@@ -1,0 +1,905 @@
+/*!
+ * renderer-base.js – gemeinsame Grundlage aller MTG-Figurenrenderer (Format: RENDERER-FORMAT.md)
+ *
+ * Diese Datei enthält alles, was nicht von der Figur abhängt:
+ *   - Optionen prüfen und mit Standardwerten zusammenführen (ein gemeinsames Optionsschema)
+ *   - Solver-Ergebnis lesen (Lösungsauswahl, gegeben-Menge, Einheit)
+ *   - Geometrie-Helfer (Abbildung auf die Zeichenfläche, Winkelbögen, Höhenfußpunkt, Rechtwinkelzeichen)
+ *   - Beschriftungen im Klartext (SVG <text>) oder als TeX (foreignObject + MathJax)
+ *   - CSS, Farben, Hervorhebungen
+ *   - Lebenszyklus beim Zeichnen in ein DOM-Element (MathJax abwarten, Wettlauf-Schutz, Klartext-Rückfall)
+ *   - zeichnePolygon: die fertige Zeichenroutine für Vielecke (Dreieck, Vierecke, …)
+ *   - erzeugeRenderer: macht aus einer Figurdefinition die öffentliche API eines Renderers
+ *
+ * Ein einzelner Renderer besteht nur noch aus seiner Figurdefinition (Geometrie, Bezeichnungen, Hilfslinien).
+ *
+ * Bereitgestellt über globalThis.MTGRendererBase bzw. module.exports. Muss vor den Renderern geladen werden.
+ */
+(function (wurzel, fabrik) {
+    'use strict';
+    const api = fabrik();
+    wurzel.MTGRendererBase = api;
+    if (typeof module === 'object' && module && module.exports) module.exports = api;
+})(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function () {
+    'use strict';
+
+    const VERSION = '1.0.0';
+    const RAD = Math.PI / 180;
+    const STYLE_ID = 'mtg-renderer-css';
+
+    // -------------------------------------------------------------------------
+    // Symbole: Klartext (klar, optional index) und TeX (tex) jedes Maßes
+    // -------------------------------------------------------------------------
+    const SYMBOLE = {
+        a: { klar: 'a', tex: 'a' },
+        b: { klar: 'b', tex: 'b' },
+        c: { klar: 'c', tex: 'c' },
+        d: { klar: 'd', tex: 'd' },
+        alpha: { klar: 'α', tex: '\\alpha' },
+        beta: { klar: 'β', tex: '\\beta' },
+        gamma: { klar: 'γ', tex: '\\gamma' },
+        delta: { klar: 'δ', tex: '\\delta' },
+        e: { klar: 'e', tex: 'e' },
+        f: { klar: 'f', tex: 'f' },
+        h: { klar: 'h', tex: 'h' },
+        ha: { klar: 'h', index: 'a', tex: 'h_a' },
+        hb: { klar: 'h', index: 'b', tex: 'h_b' },
+        hc: { klar: 'h', index: 'c', tex: 'h_c' },
+        r: { klar: 'r', tex: 'r' },
+        R: { klar: 'R', tex: 'R' },
+        s: { klar: 's', tex: 's' },
+        V: { klar: 'V', tex: 'V' },
+        a1: { klar: 'a', index: '1', tex: 'a_1' },
+        b1: { klar: 'b', index: '1', tex: 'b_1' },
+        a2: { klar: 'a', index: '2', tex: 'a_2' },
+        b2: { klar: 'b', index: '2', tex: 'b_2' },
+        A1: { klar: 'A', index: '1', tex: 'A_1' },
+        A2: { klar: 'A', index: '2', tex: 'A_2' },
+        A_G: { klar: 'A', index: 'G', tex: 'A_G' },
+        A_M: { klar: 'A', index: 'M', tex: 'A_M' },
+        A_O: { klar: 'A', index: 'O', tex: 'A_O' },
+        d: { klar: 'd', tex: 'd' },
+        u: { klar: 'u', tex: 'u' }
+    };
+
+    const WINKEL_SCHLUESSEL = ['alpha', 'beta', 'gamma', 'delta'];
+    const MARKEN = ['ring', 'unterstrich', 'plakette'];
+    const FARB_SCHLUESSEL = ['gegeben', 'berechnet', 'text', 'linie', 'flaeche', 'hilfslinie'];
+    const ZEIGE_SCHLUESSEL = ['seiten', 'winkel', 'ecken', 'werte', 'berechneteWerte', 'bezeichnungen'];
+    const OPTIONS_SCHLUESSEL = [
+        'ansicht', 'stellen', 'einheit', 'formelsatz', 'zeige', 'hilfslinien', 'spiegeln',
+        'winkelbeschriftung', 'seitenbeschriftung', 'hervorhebung', 'hervorhebungen', 'farben', 'stil', 'loesung'
+    ];
+
+    // Frühere Optionsnamen: Der Fehlertext nennt den neuen Namen.
+    const UMBENANNT = {
+        'hoehen': 'hilfslinien (Schalter je Maß: ha, hb, hc) und spiegeln',
+        'winkel': 'winkelbeschriftung (je Winkel { position, abstand }) und stil.winkelradius',
+        'zeige.unbekannteBeschriftungen': 'zeige.bezeichnungen',
+        'zeige.hoehe': 'hilfslinien.h',
+        'zeige.hoeheA': 'hilfslinien.ha',
+        'zeige.hoeheB': 'hilfslinien.hb',
+        'zeige.diagonalen': 'hilfslinien.e und hilfslinien.f',
+        'stil.strichstaerke': 'stil.linienbreite',
+        'farben.neutral': 'farben.text',
+        'farben.fuellung': 'farben.flaeche',
+        'hervorhebungen.dreieck': 'hervorhebungen.figur'
+    };
+
+    // -------------------------------------------------------------------------
+    // Kleine Helfer
+    // -------------------------------------------------------------------------
+    const istObjekt = x => x !== null && typeof x === 'object' && !Array.isArray(x);
+    const fehler = text => new Error(text);
+    const koord = x => (+x).toFixed(1);
+    const zahl2 = x => (+x).toFixed(2);
+
+    function escapeXml(text) {
+        return String(text)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    // Deutsche Zahl: Dezimalkomma, überflüssige Nullen weg, kein „-0“. Nicht endliche Werte ergeben ''.
+    function fmt(wert, stellen = 2) {
+        if (wert == null || !isFinite(wert)) return '';
+        let n = Number(wert);
+        if (Math.abs(n) < 1e-11) n = 0;
+        let s = n.toFixed(stellen);
+        if (s.includes('.')) s = s.replace(/0+$/, '').replace(/\.$/, '');
+        if (s === '-0') s = '0';
+        return s.replace('.', ',');
+    }
+
+    function fmtTex(wert, stellen = 2) {
+        return fmt(wert, stellen).replace(',', '{,}');
+    }
+
+    // -------------------------------------------------------------------------
+    // Optionen prüfen
+    // -------------------------------------------------------------------------
+    function pruefeSchluessel(obj, erlaubt, pfad) {
+        for (const k of Object.keys(obj)) {
+            if (erlaubt.includes(k)) continue;
+            const voll = pfad ? `${pfad}.${k}` : k;
+            if (UMBENANNT[voll]) throw fehler(`Die Option „${voll}“ heißt jetzt „${UMBENANNT[voll]}“.`);
+            throw fehler(`Unbekannte Option „${voll}“. Erlaubt sind: ${erlaubt.join(', ')}.`);
+        }
+    }
+
+    function objektWert(wert, pfad) {
+        if (!istObjekt(wert)) throw fehler(`Die Option „${pfad}“ muss ein Objekt sein.`);
+        return wert;
+    }
+
+    function boolWert(wert, pfad) {
+        if (typeof wert !== 'boolean') throw fehler(`Die Option „${pfad}“ muss true oder false sein.`);
+        return wert;
+    }
+
+    function zahlWert(wert, pfad, min, max, ganz) {
+        if (typeof wert !== 'number' || !isFinite(wert) || wert < min || wert > max || (ganz && !Number.isInteger(wert))) {
+            throw fehler(`Die Option „${pfad}“ muss ${ganz ? 'eine ganze Zahl' : 'eine Zahl'} von ${min} bis ${max} sein.`);
+        }
+        return wert;
+    }
+
+    function farbWert(wert, pfad) {
+        if (typeof wert !== 'string' || !/^[#a-zA-Z0-9(),.%\s-]{1,60}$/.test(wert)) {
+            throw fehler(`Die Option „${pfad}“ muss eine CSS-Farbe sein, z. B. '#c00', 'rgb(200, 0, 0)' oder 'var(--rot)'.`);
+        }
+        return wert;
+    }
+
+    function normiereHervorhebung(wert, pfad) {
+        if (typeof wert === 'string') {
+            const farbe = farbWert(wert, pfad);
+            return { farbe, linie: farbe, flaeche: null, marke: null, betont: false };
+        }
+        if (!istObjekt(wert)) {
+            throw fehler(`Die Option „${pfad}“ muss eine CSS-Farbe oder ein Objekt { farbe, linie, flaeche, marke, betont } sein.`);
+        }
+        pruefeSchluessel(wert, ['farbe', 'linie', 'flaeche', 'marke', 'betont'], pfad);
+        const h = { farbe: null, linie: null, flaeche: null, marke: null, betont: false };
+        for (const k of ['farbe', 'linie', 'flaeche']) {
+            if (wert[k] !== undefined && wert[k] !== null) h[k] = farbWert(wert[k], `${pfad}.${k}`);
+        }
+        if (wert.marke !== undefined && wert.marke !== null) {
+            if (!MARKEN.includes(wert.marke)) throw fehler(`Die Option „${pfad}.marke“ muss ${MARKEN.map(m => `'${m}'`).join(', ')} sein.`);
+            h.marke = wert.marke;
+        }
+        if (wert.betont !== undefined) h.betont = boolWert(wert.betont, `${pfad}.betont`);
+        return h;
+    }
+
+    function standardoptionen(def) {
+        const winkelbeschriftung = {};
+        if (def.winkel) {
+            for (const k of def.winkel) winkelbeschriftung[k] = { position: 0.5, abstand: null };
+        }
+        const hilfslinien = {};
+        const spiegeln = {};
+        if (def.hilfslinienSchluessel) {
+            for (const k of def.hilfslinienSchluessel) {
+                hilfslinien[k] = false;
+                spiegeln[k] = false;
+            }
+        }
+        return {
+            ansicht: { breite: 640, hoehe: 460, rand: 78 },
+            stellen: 2,
+            einheit: null,
+            formelsatz: 'mathjax',
+            zeige: { seiten: true, winkel: true, ecken: true, werte: true, berechneteWerte: true, bezeichnungen: true },
+            hilfslinien,
+            spiegeln,
+            winkelbeschriftung,
+            seitenbeschriftung: 'parallel',
+            hervorhebung: 'rolle',
+            hervorhebungen: {},
+            farben: {},
+            stil: { schriftgroesse: 15, linienbreite: 1.3, winkelradius: 30, seitenabstand: 6 },
+            loesung: 0
+        };
+    }
+
+    function normiere(opt, def) {
+        if (opt == null) opt = {};
+        objektWert(opt, 'optionen');
+        pruefeSchluessel(opt, OPTIONS_SCHLUESSEL, '');
+        const o = standardoptionen(def);
+
+        if (opt.ansicht !== undefined) {
+            const a = objektWert(opt.ansicht, 'ansicht');
+            pruefeSchluessel(a, ['breite', 'hoehe', 'rand'], 'ansicht');
+            if (a.breite !== undefined) o.ansicht.breite = zahlWert(a.breite, 'ansicht.breite', 100, 4000);
+            if (a.hoehe !== undefined) o.ansicht.hoehe = zahlWert(a.hoehe, 'ansicht.hoehe', 100, 4000);
+            if (a.rand !== undefined) o.ansicht.rand = zahlWert(a.rand, 'ansicht.rand', 0, 1000);
+            if (o.ansicht.rand * 2 + 20 > Math.min(o.ansicht.breite, o.ansicht.hoehe)) {
+                throw fehler('Die Option „ansicht.rand“ ist zu groß für die Ansicht.');
+            }
+        }
+
+        if (opt.stellen !== undefined) o.stellen = zahlWert(opt.stellen, 'stellen', 0, 10, true);
+
+        if (opt.einheit !== undefined) {
+            const e = objektWert(opt.einheit, 'einheit');
+            pruefeSchluessel(e, ['laenge', 'flaeche', 'volumen'], 'einheit');
+            o.einheit = {};
+            for (const k of Object.keys(e)) {
+                if (typeof e[k] !== 'string' || !/^[^<>&"'\\{}$#^_%~]{0,12}$/.test(e[k])) {
+                    throw fehler(`Die Option „einheit.${k}“ muss ein kurzer Text ohne Sonderzeichen sein.`);
+                }
+                o.einheit[k] = e[k];
+            }
+        }
+
+        if (opt.formelsatz !== undefined) {
+            if (opt.formelsatz !== 'mathjax' && opt.formelsatz !== 'klartext') {
+                throw fehler('Die Option „formelsatz“ muss \'mathjax\' oder \'klartext\' sein (früher true/false).');
+            }
+            o.formelsatz = opt.formelsatz;
+        }
+
+        for (const name of ['zeige', 'hilfslinien', 'spiegeln']) {
+            if (opt[name] === undefined) continue;
+            const q = objektWert(opt[name], name);
+            pruefeSchluessel(q, Object.keys(o[name]), name);
+            for (const k of Object.keys(q)) o[name][k] = boolWert(q[k], `${name}.${k}`);
+        }
+
+        if (opt.winkelbeschriftung !== undefined) {
+            const w = objektWert(opt.winkelbeschriftung, 'winkelbeschriftung');
+            pruefeSchluessel(w, def.winkel, 'winkelbeschriftung');
+            for (const k of Object.keys(w)) {
+                const pfad = `winkelbeschriftung.${k}`;
+                const q = objektWert(w[k], pfad);
+                pruefeSchluessel(q, ['position', 'abstand'], pfad);
+                if (q.position !== undefined) o.winkelbeschriftung[k].position = zahlWert(q.position, `${pfad}.position`, 0, 1);
+                if (q.abstand !== undefined && q.abstand !== null) {
+                    o.winkelbeschriftung[k].abstand = zahlWert(q.abstand, `${pfad}.abstand`, 0, 200);
+                }
+            }
+        }
+
+        if (opt.seitenbeschriftung !== undefined) {
+            if (!['parallel', 'waagerecht'].includes(opt.seitenbeschriftung)) {
+                throw fehler(`Die Option „seitenbeschriftung“ muss 'parallel' oder 'waagerecht' sein.`);
+            }
+            o.seitenbeschriftung = opt.seitenbeschriftung;
+        }
+
+        if (opt.hervorhebung !== undefined) {
+            if (!['rolle', 'eigen', 'keine'].includes(opt.hervorhebung)) {
+                throw fehler('Die Option „hervorhebung“ muss \'rolle\', \'eigen\' oder \'keine\' sein.');
+            }
+            o.hervorhebung = opt.hervorhebung;
+        }
+
+        if (opt.hervorhebungen !== undefined) {
+            const h = objektWert(opt.hervorhebungen, 'hervorhebungen');
+            pruefeSchluessel(h, [...def.masse, 'figur'], 'hervorhebungen');
+            for (const k of Object.keys(h)) o.hervorhebungen[k] = normiereHervorhebung(h[k], `hervorhebungen.${k}`);
+        }
+
+        if (opt.farben !== undefined) {
+            const f = objektWert(opt.farben, 'farben');
+            pruefeSchluessel(f, FARB_SCHLUESSEL, 'farben');
+            for (const k of Object.keys(f)) o.farben[k] = farbWert(f[k], `farben.${k}`);
+        }
+
+        if (opt.stil !== undefined) {
+            const s = objektWert(opt.stil, 'stil');
+            pruefeSchluessel(s, Object.keys(o.stil), 'stil');
+            if (s.schriftgroesse !== undefined) o.stil.schriftgroesse = zahlWert(s.schriftgroesse, 'stil.schriftgroesse', 6, 60);
+            if (s.linienbreite !== undefined) o.stil.linienbreite = zahlWert(s.linienbreite, 'stil.linienbreite', 0.2, 10);
+            if (s.winkelradius !== undefined) o.stil.winkelradius = zahlWert(s.winkelradius, 'stil.winkelradius', 5, 200);
+            if (s.seitenabstand !== undefined) o.stil.seitenabstand = zahlWert(s.seitenabstand, 'stil.seitenabstand', 0, 100);
+        }
+
+        if (opt.loesung !== undefined) o.loesung = zahlWert(opt.loesung, 'loesung', 0, 99, true);
+        return o;
+    }
+
+    // -------------------------------------------------------------------------
+    // Solver-Ergebnis lesen (der Renderer rechnet nichts nach)
+    // -------------------------------------------------------------------------
+    // Einheitliches Ergebnisformat: { figur: '<figur>', typ: '<typ>', masse, gegeben, einheit }.
+    // Hat die Figur nur einen Typ, darf `typ` fehlen. Liefert die Typkennung oder null.
+    function erkenneTyp(def, e) {
+        const typen = Object.keys(def.typen);
+        if (e.figur === def.figur) {
+            if (e.typ === undefined) return typen.length === 1 ? typen[0] : null;
+            return Object.prototype.hasOwnProperty.call(def.typen, e.typ) ? e.typ : null;
+        }
+        return def.veralteteTypkennung ? def.veralteteTypkennung(e) : null;
+    }
+
+    function keinErgebnisText(def, e) {
+        if (e.figur === def.figur) {
+            return e.typ === undefined
+                ? `Das Ergebnis hat kein Feld „typ“ (erlaubt: ${Object.keys(def.typen).join(', ')}).`
+                : `Unbekannter Typ „${e.typ}“ für figur „${def.figur}“ (erlaubt: ${Object.keys(def.typen).join(', ')}).`;
+        }
+        return `Das ist kein ${def.name}-Ergebnis (erwartet wird figur „${def.figur}“${e.figur === undefined ? ', das Feld „figur“ fehlt' : `, gefunden: „${e.figur}“`}).`;
+    }
+
+    function leseErgebnis(ergebnis, def, o) {
+        if (!istObjekt(ergebnis)) throw fehler('Das Solver-Ergebnis fehlt oder ist kein Objekt.');
+        const typ = erkenneTyp(def, ergebnis);
+        if (!typ) throw fehler(keinErgebnisText(def, ergebnis));
+
+        let e = ergebnis;
+        if (Array.isArray(ergebnis.loesungen) && ergebnis.loesungen.length) {
+            const n = ergebnis.loesungen.length;
+            if (o.loesung >= n) throw fehler(`Das Ergebnis hat nur ${n} Lösungen (Option „loesung“: 0 bis ${n - 1}).`);
+            e = ergebnis.loesungen[o.loesung];
+            if (!istObjekt(e)) throw fehler('Die gewählte Lösung im Ergebnis ist kein Objekt.');
+            const typLoesung = erkenneTyp(def, e);
+            if (typLoesung && typLoesung !== typ) throw fehler('Die Lösung im Ergebnis hat nicht dieselbe Typkennung.');
+        } else if (o.loesung !== 0) {
+            throw fehler('Das Ergebnis enthält nur eine Lösung („loesung“ muss 0 sein).');
+        }
+
+        const m = e.masse;
+        if (!istObjekt(m)) throw fehler('Im Ergebnis fehlt das Feld „masse“.');
+        for (const k of def.pflichtmasse) {
+            if (typeof m[k] !== 'number' || !isFinite(m[k]) || m[k] <= 0) {
+                throw fehler(`Im Ergebnis fehlt das Maß „${k}“ oder es ist ungültig.`);
+            }
+        }
+
+        // Felder der Lösung haben Vorrang, sonst gelten die des Gesamtergebnisses
+        const gegebenRoh = istObjekt(e.gegeben) ? e.gegeben : (istObjekt(ergebnis.gegeben) ? ergebnis.gegeben : {});
+        const einheitRoh = istObjekt(e.einheit) ? e.einheit : (istObjekt(ergebnis.einheit) ? ergebnis.einheit : {});
+        const laenge = o.einheit && o.einheit.laenge !== undefined
+            ? o.einheit.laenge
+            : (typeof einheitRoh.laenge === 'string' ? einheitRoh.laenge : '');
+
+        return { typ, bezeichnung: def.typen[typ], m, gegeben: new Set(Object.keys(gegebenRoh)), laenge };
+    }
+
+    // -------------------------------------------------------------------------
+    // Geometrie
+    // -------------------------------------------------------------------------
+
+    // Mathematische Punkte (y nach oben) → Bildschirmpunkte, zentriert und eingepasst in Ansicht minus Rand
+    function abbildung(P, ansicht) {
+        const { breite: W, hoehe: H, rand: M } = ansicht;
+        const xs = P.map(q => q[0]);
+        const ys = P.map(q => q[1]);
+        const minX = Math.min(...xs);
+        const minY = Math.min(...ys);
+        const w = Math.max(1e-6, Math.max(...xs) - minX);
+        const h = Math.max(1e-6, Math.max(...ys) - minY);
+        const s = Math.min((W - 2 * M) / w, (H - 2 * M) / h);
+        const ox = (W - w * s) / 2;
+        const oy = (H - h * s) / 2;
+        return P.map(q => [ox + (q[0] - minX) * s, H - (oy + (q[1] - minY) * s)]);
+    }
+
+    // Startwinkel a1 und Öffnungswinkel it (Bogenmaß, mathematisch) des Innenwinkels an Ecke i
+    function messeBogen(P, i) {
+        const n = P.length;
+        const V = P[i];
+        const N = P[(i + 1) % n];
+        const Pr = P[(i + n - 1) % n];
+        const a1 = Math.atan2(N[1] - V[1], N[0] - V[0]);
+        const a2 = Math.atan2(Pr[1] - V[1], Pr[0] - V[0]);
+        let it = (a2 - a1) % (2 * Math.PI);
+        if (it < 0) it += 2 * Math.PI;
+        return { a1, it };
+    }
+
+    // Fußpunkt des Lotes von V auf die Gerade durch P und Q; null, wenn entartet oder Fuß nahe an P/Q
+    function fusspunkt(V, P, Q) {
+        const dx = Q[0] - P[0];
+        const dy = Q[1] - P[1];
+        const nenner = dx * dx + dy * dy;
+        if (nenner < 1e-9) return null;
+        const t = ((V[0] - P[0]) * dx + (V[1] - P[1]) * dy) / nenner;
+        const F = [P[0] + t * dx, P[1] + t * dy];
+        const dP = Math.hypot(F[0] - P[0], F[1] - P[1]);
+        const dQ = Math.hypot(F[0] - Q[0], F[1] - Q[1]);
+        if (Math.min(dP, dQ) < 1.5) return null;
+        return { F, t, dP, dQ };
+    }
+
+    const schaetzeTextbreite = (zeichen, FS) => zeichen * 0.53 * FS + 6;
+
+    // Rechtwinkelzeichen am Punkt F zwischen den Richtungen zu V und W (Bogen mit Punkt)
+    function rechtwinkel(F, V, W, r, dr, SW, linienfarbe) {
+        const tu = Math.atan2(V[1] - F[1], V[0] - F[0]);
+        const tf = Math.atan2(W[1] - F[1], W[0] - F[0]);
+        let dl = tf - tu;
+        while (dl > Math.PI) dl -= 2 * Math.PI;
+        while (dl <= -Math.PI) dl += 2 * Math.PI;
+        let d = '';
+        for (let j = 0; j <= 12; j++) {
+            const a = tu + dl * j / 12;
+            d += `${j ? 'L' : 'M'}${koord(F[0] + r * Math.cos(a))},${koord(F[1] + r * Math.sin(a))}`;
+        }
+        const farbe = linienfarbe ? `;stroke:${linienfarbe}` : '';
+        const fuell = linienfarbe ? ` style="fill:${linienfarbe}"` : '';
+        return `<path class="mtg-r-bogen" d="${d}" style="stroke-width:${zahl2(SW * 0.6)}${farbe}"/>` +
+            `<circle class="mtg-r-punkt" cx="${koord(F[0] + dr * Math.cos(tu + dl / 2))}" cy="${koord(F[1] + dr * Math.sin(tu + dl / 2))}" r="2.2"${fuell}/>`;
+    }
+
+    // -------------------------------------------------------------------------
+    // Beschriftungen
+    // -------------------------------------------------------------------------
+    function klartextVon(sym, wert) {
+        return sym.klar + (sym.index || '') + (wert ? ` = ${wert.klar}` : '');
+    }
+
+    function farbStil(spec) {
+        return spec.farbe ? `color:${spec.farbe};` : '';
+    }
+
+    // L = { x, y, drehung, sym, wert: { klar, tex } | null, spec, FS, SW }
+    // modus 'klartext': SVG <text> (ohne DOM und ohne MathJax lauffähig); modus 'tex': foreignObject mit \( … \)
+    function beschriftung(modus, L) {
+        const { FS, spec } = L;
+        const klar = klartextVon(L.sym, L.wert);
+        const x = koord(L.x);
+        const y = koord(L.y);
+        const klassen = [spec.klasse];
+        if (spec.betont) klassen.push('mtg-r-betont');
+        if (spec.marke === 'unterstrich') klassen.push('mtg-r-unterstrich');
+
+        let ring = '';
+        if (spec.marke === 'ring') {
+            ring = `<circle class="mtg-r-ring ${spec.klasse}" cx="${x}" cy="${y}" r="${koord(FS * 1.15)}" ` +
+                `style="${farbStil(spec)}stroke-width:${zahl2(Math.max(1.5, L.SW * 1.2))}"/>`;
+        }
+
+        if (modus === 'tex') {
+            const bw = Math.ceil(klar.length * 0.52 * FS + 24);
+            const bh = Math.ceil(FS * 2.4);
+            const drehung = L.drehung ? `transform:rotate(${koord(L.drehung)}deg);` : '';
+            const innen = ['mtg-r-tex-inner', ...klassen.slice(1)];
+            if (spec.marke === 'plakette') innen.push('mtg-r-plakette-html');
+            const tex = `\\(${L.sym.tex}${L.wert ? ` = ${L.wert.tex}` : ''}\\)`;
+            return `${ring}<foreignObject class="mtg-r-fo" x="${koord(L.x - bw / 2)}" y="${koord(L.y - bh / 2)}" width="${bw}" height="${bh}">` +
+                `<div xmlns="http://www.w3.org/1999/xhtml" class="mtg-r-tex ${spec.klasse}" style="${farbStil(spec)}font-size:${FS}px;${drehung}">` +
+                `<div class="${innen.join(' ')}">${tex}</div></div></foreignObject>`;
+        }
+
+        let plakette = '';
+        if (spec.marke === 'plakette') {
+            const pw = schaetzeTextbreite(klar.length, FS) + 8;
+            const ph = FS * 1.6;
+            plakette = `<rect class="mtg-r-plakette-svg ${spec.klasse}" x="${koord(L.x - pw / 2)}" y="${koord(L.y - ph / 2)}" ` +
+                `width="${koord(pw)}" height="${koord(ph)}" rx="6" style="${farbStil(spec)}"/>`;
+        }
+        const index = L.sym.index ? `<tspan dy="4" style="font-size:75%">${escapeXml(L.sym.index)}</tspan>` : '';
+        const wert = L.wert ? `<tspan${L.sym.index ? ' dy="-4"' : ''}> = ${escapeXml(L.wert.klar)}</tspan>` : '';
+        const text = `<text class="mtg-r-text ${klassen.join(' ')}" x="${x}" y="${y}" ` +
+            `style="${farbStil(spec)}font-size:${FS}px">${escapeXml(L.sym.klar)}${index}${wert}</text>`;
+        const inhalt = ring + plakette + text;
+        return L.drehung ? `<g transform="rotate(${koord(L.drehung)} ${x} ${y})">${inhalt}</g>` : inhalt;
+    }
+
+    // -------------------------------------------------------------------------
+    // CSS: nur mtg-r-… und --mtg-…; Seitenvariablen (--txt, --acc, --fill, --surf) werden nur gelesen
+    // -------------------------------------------------------------------------
+    const DUNKEL = '--mtg-text:#e8eaf0;--mtg-linie:#e8eaf0;--mtg-hilfslinie:#e8eaf0;--mtg-flaeche:#22304a;' +
+        '--mtg-gegeben:#5fd38a;--mtg-berechnet:#7fb0ff;--mtg-grund:#1c2029';
+
+    const CSS = [
+        ':where(:root){--mtg-text:#1d2433;--mtg-linie:#1d2433;--mtg-hilfslinie:#1d2433;--mtg-flaeche:#e8f0fc;--mtg-gegeben:#1a7f37;--mtg-berechnet:#1f5fbf;--mtg-grund:#fff}',
+        `@media (prefers-color-scheme:dark){:where(:root:not([data-theme="light"])){${DUNKEL}}}`,
+        `:where(:root[data-theme="dark"]){${DUNKEL}}`,
+        '.mtg-r-svg{--mtg-r-text:var(--txt,var(--mtg-text));--mtg-r-linie:var(--txt,var(--mtg-linie));--mtg-r-hilfslinie:var(--txt,var(--mtg-hilfslinie));' +
+            '--mtg-r-flaeche:var(--fill,var(--mtg-flaeche));--mtg-r-berechnet:var(--acc,var(--mtg-berechnet));--mtg-r-gegeben:var(--mtg-gegeben);' +
+            '--mtg-r-grund:var(--surf,var(--mtg-grund));display:block;width:100%;height:auto;color:var(--mtg-r-text);' +
+            'font-family:"STIX Two Math","STIX Two Text",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}',
+        '.mtg-r-svg mjx-container{margin:0!important;display:inline-block!important}',
+        '.mtg-r-flaeche{fill:var(--mtg-r-flaeche);stroke:var(--mtg-r-linie);stroke-linejoin:round}',
+        '.mtg-r-bogen{fill:none;stroke:var(--mtg-r-linie)}',
+        '.mtg-r-hilfslinie{fill:none;stroke:var(--mtg-r-hilfslinie);stroke-dasharray:5 3}',
+        '.mtg-r-punkt{fill:var(--mtg-r-linie)}',
+        '.mtg-r-gegeben{color:var(--mtg-r-gegeben)}',
+        '.mtg-r-berechnet{color:var(--mtg-r-berechnet)}',
+        '.mtg-r-neutral{color:var(--mtg-r-text)}',
+        '.mtg-r-text{fill:currentColor;stroke:none;font-weight:400;text-anchor:middle;dominant-baseline:middle}',
+        '.mtg-r-ring{fill:none;stroke:currentColor;stroke-dasharray:4 2}',
+        '.mtg-r-plakette-svg{fill:color-mix(in srgb,currentColor 14%,var(--mtg-r-grund));stroke:currentColor;stroke-width:1.5}',
+        '.mtg-r-betont{font-weight:700}',
+        '.mtg-r-unterstrich{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px}',
+        '.mtg-r-fo{overflow:visible}',
+        '.mtg-r-tex{display:flex;align-items:center;justify-content:center;width:100%;height:100%;box-sizing:border-box;' +
+            'line-height:1.15;white-space:nowrap;pointer-events:none;visibility:hidden}',
+        '.mtg-r-svg[data-mtg-fertig] .mtg-r-tex{visibility:visible}',
+        '.mtg-r-tex-inner{display:inline-flex;align-items:center;justify-content:center;padding:1px 5px;border-radius:6px}',
+        '.mtg-r-plakette-html{background:color-mix(in srgb,currentColor 14%,var(--mtg-r-grund));border:1.5px solid currentColor;box-shadow:0 1px 4px rgba(0,0,0,.12)}'
+    ].join('\n');
+
+    function stilEinfuegen(doc) {
+        if (!doc || doc.getElementById(STYLE_ID)) return;
+        const s = doc.createElement('style');
+        s.id = STYLE_ID;
+        s.textContent = CSS;
+        (doc.head || doc.documentElement).appendChild(s);
+    }
+
+    // -------------------------------------------------------------------------
+    // Kontext: alles, was die Zeichenroutine einer Figur braucht
+    // -------------------------------------------------------------------------
+    function baueKontext(def, d, o, modus) {
+        const k = {
+            def, o, modus,
+            typ: d.typ,
+            m: d.m,
+            FS: o.stil.schriftgroesse,
+            SW: o.stil.linienbreite,
+            SG: o.stil.seitenabstand,
+            AR: o.stil.winkelradius
+        };
+        const einheitKlar = d.laenge ? ` ${d.laenge}` : '';
+        const einheitTex = d.laenge ? `\\,\\text{${d.laenge}}` : '';
+        const istWinkel = key => WINKEL_SCHLUESSEL.includes(key);
+
+        k.istGegeben = key => d.gegeben.has(key);
+        k.hatMass = key => typeof d.m[key] === 'number' && isFinite(d.m[key]);
+
+        // Darstellung eines Maßes: Rollenfarbe als Klasse, eigene Hervorhebung inline
+        k.spec = key => {
+            const roh = o.hervorhebung !== 'keine' ? o.hervorhebungen[key] : undefined;
+            const gegeben = k.istGegeben(key);
+            let klasse = 'mtg-r-neutral';
+            if (o.hervorhebung === 'rolle') klasse = gegeben ? 'mtg-r-gegeben' : 'mtg-r-berechnet';
+            return {
+                klasse,
+                gegeben,
+                farbe: roh ? roh.farbe : null,
+                linie: roh ? (roh.linie || (roh.betont ? roh.farbe : null)) : null,
+                flaeche: roh ? roh.flaeche : null,
+                marke: roh ? roh.marke : null,
+                betont: roh ? roh.betont : false
+            };
+        };
+
+        // Gegebene Maße immer, nicht gegebene nur mit zeige.bezeichnungen; Wert nach zeige.werte / berechneteWerte
+        k.sichtbar = key => k.istGegeben(key) || o.zeige.bezeichnungen;
+        k.mitWert = key => o.zeige.werte && k.hatMass(key) && (k.istGegeben(key) || o.zeige.berechneteWerte);
+        k.wert = key => {
+            if (!k.mitWert(key)) return null;
+            const z = fmt(d.m[key], o.stellen);
+            return istWinkel(key)
+                ? { klar: `${z}°`, tex: `${z.replace(',', '{,}')}^\\circ` }
+                : { klar: z + einheitKlar, tex: z.replace(',', '{,}') + einheitTex };
+        };
+        k.klarLaenge = key => klartextVon(SYMBOLE[key], k.wert(key)).length;
+        k.label = (key, x, y, drehung) => k.sichtbar(key)
+            ? beschriftung(modus, { x, y, drehung, sym: SYMBOLE[key], wert: k.wert(key), spec: k.spec(key), FS: k.FS, SW: k.SW })
+            : '';
+        return k;
+    }
+
+    // -------------------------------------------------------------------------
+    // Zeichenroutine für Vielecke
+    // -------------------------------------------------------------------------
+    function zeichnePolygon(k) {
+        const { def, o, FS, SW, SG, AR } = k;
+        const P = def.punkte(k.m);
+        const n = P.length;
+        const S = abbildung(P, o.ansicht);
+
+        // Fläche und Umriss
+        const fs = k.spec('figur');
+        let flaechenStil = `stroke-width:${zahl2(SW * (fs.betont ? 1.6 : 1))}`;
+        if (fs.flaeche) flaechenStil += `;fill:${fs.flaeche}`;
+        if (fs.linie) flaechenStil += `;stroke:${fs.linie}`;
+        let out = `<polygon class="mtg-r-flaeche" points="${S.map(q => `${koord(q[0])},${koord(q[1])}`).join(' ')}" style="${flaechenStil}"/>`;
+
+        // Ecken: Winkelbogen, Rechtwinkelpunkt, Eckbuchstabe, Winkel- und Seitenbeschriftung
+        for (let i = 0; i < n; i++) {
+            const V = S[i];
+            const N = S[(i + 1) % n];
+            const Pr = S[(i + n - 1) % n];
+            const { a1, it } = messeBogen(P, i);
+            const mw = a1 + it / 2;
+            const lu = Math.hypot(N[0] - V[0], N[1] - V[1]);
+            const lp = Math.hypot(Pr[0] - V[0], Pr[1] - V[1]);
+            const r = Math.max(8, Math.min(AR, 0.45 * Math.min(lu, lp)));
+            const rechter = Math.abs(it / RAD - 90) < 0.01;
+            const wk = def.winkel[i];
+            const ws = k.spec(wk);
+
+            if (o.zeige.winkel) {
+                const linie = ws.linie ? `;stroke:${ws.linie}` : '';
+                if (rechter) {
+                    out += `<circle class="mtg-r-punkt" cx="${koord(V[0] + 0.55 * r * Math.cos(mw))}" cy="${koord(V[1] - 0.55 * r * Math.sin(mw))}" r="2"` +
+                        `${ws.linie ? ` style="fill:${ws.linie}"` : ''}/>`;
+                }
+                let bogen = '';
+                for (let j = 0; j <= 24; j++) {
+                    const t = a1 + it * j / 24;
+                    bogen += `${j ? 'L' : 'M'}${koord(V[0] + r * Math.cos(t))},${koord(V[1] - r * Math.sin(t))}`;
+                }
+                out += `<path class="mtg-r-bogen" d="${bogen}" style="stroke-width:${zahl2(SW * (ws.betont ? 1.3 : 0.6))}${linie}"/>`;
+            }
+
+            if (o.zeige.ecken) {
+                out += `<text class="mtg-r-text mtg-r-neutral" x="${koord(V[0] - 22 * Math.cos(mw))}" y="${koord(V[1] + 22 * Math.sin(mw))}" ` +
+                    `style="font-size:${FS + 4}px">${def.ecken[i]}</text>`;
+            }
+
+            // Winkelbeschriftung: Position auf dem Bogen, Abstand zum Scheitel automatisch oder vorgegeben
+            if (o.zeige.winkel && !rechter && k.sichtbar(wk)) {
+                const wb = o.winkelbeschriftung[wk];
+                const mp = a1 + wb.position * it;
+                const ux = Math.cos(mp);
+                const uy = -Math.sin(mp);
+                const tw = schaetzeTextbreite(k.klarLaenge(wk), FS);
+                const hh = FS * 0.6;
+                const brauche = r + 7;
+                let lr = r;
+                for (; lr < 400; lr += 0.5) {
+                    if (Math.hypot(Math.max(Math.abs(lr * ux) - tw / 2, 0), Math.max(Math.abs(lr * uy) - hh, 0)) >= brauche) break;
+                }
+                if (wb.abstand !== null) lr = wb.abstand;
+                out += k.label(wk, V[0] + lr * ux, V[1] + lr * uy, 0);
+            }
+
+            // Seitenbeschriftung außen; parallel zur Seite (gedreht, nie auf dem Kopf) oder waagerecht (parallel zur Grundlinie)
+            if (o.zeige.seiten) {
+                const sk = def.seiten[i];
+                const mx = (V[0] + N[0]) / 2;
+                const my = (V[1] + N[1]) / 2;
+                const ex = (N[0] - V[0]) / Math.max(1e-6, lu);
+                const ey = (N[1] - V[1]) / Math.max(1e-6, lu);
+                const mdx = P[(i + 1) % n][0] - P[i][0];
+                const mdy = P[(i + 1) % n][1] - P[i][1];
+                const ml = Math.max(1e-6, Math.hypot(mdx, mdy));
+                let rot = 0;
+                if (o.seitenbeschriftung !== 'waagerecht') {
+                    rot = Math.atan2(ey, ex) / RAD;
+                    if (rot > 90) rot -= 180;
+                    else if (rot < -90) rot += 180;
+                }
+                const abstand = SG + FS * 0.8;
+                out += k.label(sk, mx + (mdy / ml) * abstand, my + (mdx / ml) * abstand, rot);
+            }
+        }
+
+        // Hilfslinien: Höhen und Diagonalen (nur die, die die Figur kennt und die eingeschaltet sind)
+        const aktive = def.hilfslinien(k.typ).filter(h => o.hilfslinien[h.schluessel]);
+        const schwerpunkt = [S.reduce((z, q) => z + q[0], 0) / n, S.reduce((z, q) => z + q[1], 0) / n];
+
+        const linienLabel = (V, F, h, vorzeichen) => {
+            const mx = V[0] + (F[0] - V[0]) * (h.t ?? 0.5);
+            const my = V[1] + (F[1] - V[1]) * (h.t ?? 0.5);
+            const hx = F[0] - V[0];
+            const hy = F[1] - V[1];
+            const hq = Math.max(1e-6, Math.hypot(hx, hy));
+            let nx = -hy / hq;
+            let ny = hx / hq;
+            if (vorzeichen * ((mx - schwerpunkt[0]) * nx + (my - schwerpunkt[1]) * ny) < 0) {
+                nx = -nx;
+                ny = -ny;
+            }
+            const abstand = schaetzeTextbreite(k.klarLaenge(h.schluessel), FS) / 2 * Math.abs(nx) + FS * 0.55 * Math.abs(ny) + 4;
+            return k.label(h.schluessel, mx + nx * abstand, my + ny * abstand, 0);
+        };
+
+        for (const h of aktive) {
+            const hs = k.spec(h.schluessel);
+            const strich = `stroke-width:${zahl2(SW * (hs.betont ? 1.2 : 0.6))}${hs.linie ? `;stroke:${hs.linie}` : ''}`;
+            const linie = (A, B) => `<line class="mtg-r-hilfslinie" x1="${koord(A[0])}" y1="${koord(A[1])}" x2="${koord(B[0])}" y2="${koord(B[1])}" style="${strich}"/>`;
+            const vorzeichen = (h.seite === -1 ? -1 : 1) * (o.spiegeln[h.schluessel] ? -1 : 1);
+
+            if (h.art === 'hoehe') {
+                const V = S[h.ecke];
+                const Pp = S[h.von];
+                const Q = S[h.bis];
+                const f = fusspunkt(V, Pp, Q);
+                if (!f) continue;
+                out += linie(V, f.F);
+                if (f.t < 0 || f.t > 1) out += linie(f.t < 0 ? Pp : Q, f.F);
+                out += rechtwinkel(f.F, V, f.dP > f.dQ ? Pp : Q, 16, 9, SW, hs.linie);
+                out += linienLabel(V, f.F, h, vorzeichen);
+            } else if (h.art === 'diagonale') {
+                const A = S[h.von];
+                const B = S[h.bis];
+                out += linie(A, B);
+                out += linienLabel(A, B, h, vorzeichen);
+            }
+        }
+
+        // Diagonalen, die senkrecht aufeinander stehen: ein Rechtwinkelzeichen am Schnittpunkt
+        const diagonalen = aktive.filter(h => h.art === 'diagonale' && h.senkrecht);
+        if (diagonalen.length === 2) {
+            const [e1, e2] = diagonalen;
+            const A = S[e1.von];
+            const C = S[e1.bis];
+            const B = S[e2.von];
+            const D = S[e2.bis];
+            const d1 = [C[0] - A[0], C[1] - A[1]];
+            const d2 = [D[0] - B[0], D[1] - B[1]];
+            const nenner = d1[0] * d2[1] - d1[1] * d2[0];
+            if (Math.abs(nenner) > 1e-6) {
+                const t = ((B[0] - A[0]) * d2[1] - (B[1] - A[1]) * d2[0]) / nenner;
+                out += rechtwinkel([A[0] + t * d1[0], A[1] + t * d1[1]], B, C, 14, 8, SW, null);
+            }
+        }
+        return out;
+    }
+
+    // -------------------------------------------------------------------------
+    // SVG-Hülle
+    // -------------------------------------------------------------------------
+    function baueSvg(def, d, o, modus, mitCss) {
+        const k = baueKontext(def, d, o, modus);
+        const { breite: W, hoehe: H } = o.ansicht;
+        let stil = '';
+        for (const name of Object.keys(o.farben)) stil += `--mtg-r-${name}:${o.farben[name]};`;
+        const inhalt = def.zeichne ? def.zeichne(k, BAUSTEINE) : zeichnePolygon(k);
+		return `<svg class="mtg-r-svg mtg-r-svg--${def.figur}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" ` +
+			`aria-label="Skizze: ${escapeXml(d.bezeichnung)}${(def.ecken || []).join('')}"${stil ? ` style="${stil}"` : ''}>` +
+            (mitCss ? `<style>${CSS}</style>` : '') + inhalt + '</svg>';
+    }
+
+    // -------------------------------------------------------------------------
+    // Zeichnen in ein DOM-Element (MathJax abwarten, Wettlauf-Schutz, Klartext-Rückfall)
+    // -------------------------------------------------------------------------
+    let zaehler = 0;
+
+    function loeseZiel(ziel) {
+        let el = ziel;
+        if (typeof ziel === 'string') {
+            if (typeof document === 'undefined') throw fehler('Ohne Dokument kann „ziel“ kein CSS-Selektor sein.');
+            el = document.querySelector(ziel);
+            if (!el) throw fehler(`Das Ziel „${ziel}“ wurde nicht gefunden.`);
+        }
+        if (!el || typeof el !== 'object' || el.nodeType !== 1) {
+            throw fehler('Das Ziel muss ein DOM-Element oder ein CSS-Selektor sein.');
+        }
+        return el;
+    }
+
+    function holeMathJax() {
+        const MJ = typeof globalThis !== 'undefined' ? globalThis.MathJax : undefined;
+        return MJ && typeof MJ.typesetPromise === 'function' ? MJ : null;
+    }
+
+    function warteAufMathJax(ms) {
+        return new Promise(erfuellt => {
+            const t0 = Date.now();
+            (function pruefe() {
+                const MJ = holeMathJax();
+                if (MJ) return erfuellt(MJ);
+                if (Date.now() - t0 >= ms) return erfuellt(null);
+                setTimeout(pruefe, 25);
+            })();
+        });
+    }
+
+    // Ist das Ziel selbst ein <svg>, bleibt es erhalten (id, eigene Klassen); sonst wird sein Inhalt ersetzt.
+    function setzeMarkup(el, markup) {
+        if (el.tagName && el.tagName.toLowerCase() === 'svg') {
+            const temp = el.ownerDocument.createElement('div');
+            temp.innerHTML = markup;
+            const svg = temp.firstElementChild;
+            for (const klasse of svg.getAttribute('class').split(/\s+/)) el.classList.add(klasse);
+            for (const name of ['viewBox', 'role', 'aria-label', 'style']) {
+                if (svg.hasAttribute(name)) el.setAttribute(name, svg.getAttribute(name));
+                else el.removeAttribute(name);
+            }
+            el.removeAttribute('data-mtg-fertig');
+            el.innerHTML = svg.innerHTML;
+            return el;
+        }
+        el.innerHTML = markup;
+        return el.querySelector('svg.mtg-r-svg');
+    }
+
+    async function zeichneInZiel(def, ziel, ergebnis, optionen) {
+        const el = loeseZiel(ziel);
+        const o = normiere(optionen, def);
+        const d = leseErgebnis(ergebnis, def, o);
+        stilEinfuegen(el.ownerDocument || document);
+
+        const marke = ++zaehler;
+        el.__mtgRenderMarke = marke;
+        const aktuell = () => el.__mtgRenderMarke === marke;
+        const setze = modus => setzeMarkup(el, baueSvg(def, d, o, modus, false));
+        const vorhandenes = rueckfall => (el.tagName.toLowerCase() === 'svg' ? el : el.querySelector('svg.mtg-r-svg')) || rueckfall;
+
+        if (o.formelsatz === 'klartext') return setze('klartext');
+
+        let MJ = holeMathJax();
+        if (!MJ) {
+            // Klartext zeigen, bis MathJax da ist (höchstens ca. 2 s), danach bleibt er stehen
+            const klar = setze('klartext');
+            MJ = await warteAufMathJax(2000);
+            if (!MJ) return aktuell() ? klar : vorhandenes(klar);
+            if (!aktuell()) return vorhandenes(klar);
+        }
+
+        let svg = setze('tex');
+        try {
+            await MJ.typesetPromise([svg]);
+            svg.setAttribute('data-mtg-fertig', '');
+        } catch (e) {
+            if (aktuell()) svg = setze('klartext');
+        }
+        return aktuell() ? svg : vorhandenes(svg);
+    }
+
+    // -------------------------------------------------------------------------
+    // Figurdefinition prüfen und Renderer erzeugen
+    // -------------------------------------------------------------------------
+    const PFLICHTFELDER = [
+        'figur', 'name', 'ecken', 'seiten', 'winkel', 'masse', 'pflichtmasse', 'hilfslinienSchluessel',
+        'typen', 'punkte', 'hilfslinien'
+    ];
+
+    function pruefeDefinition(def) {
+        if (!istObjekt(def)) throw fehler('Die Figurdefinition muss ein Objekt sein.');
+        const hatEigeneZeichne = typeof def.zeichne === 'function';
+        const optionalBeiEigenerZeichne = ['ecken', 'seiten', 'winkel', 'punkte', 'hilfslinien', 'hilfslinienSchluessel'];
+        for (const f of PFLICHTFELDER) {
+            if (def[f] === undefined && (!hatEigeneZeichne || !optionalBeiEigenerZeichne.includes(f))) {
+                throw fehler(`Der Figurdefinition fehlt das Feld „${f}“.`);
+            }
+        }
+        if (!hatEigeneZeichne) {
+            if (def.seiten.length !== def.ecken.length || def.winkel.length !== def.ecken.length) {
+                throw fehler('Ecken, Seiten und Winkel der Figurdefinition müssen gleich viele Einträge haben.');
+            }
+        }
+        if (hatEigeneZeichne && def.hilfslinienSchluessel) {
+            for (const k of [...def.masse, ...def.hilfslinienSchluessel]) {
+                if (!SYMBOLE[k]) throw fehler(`Für das Maß „${k}“ gibt es kein Symbol in MTGRendererBase.SYMBOLE.`);
+            }
+        } else if (!hatEigeneZeichne) {
+            for (const k of [...def.masse, ...def.hilfslinienSchluessel]) {
+                if (!SYMBOLE[k]) throw fehler(`Für das Maß „${k}“ gibt es kein Symbol in MTGRendererBase.SYMBOLE.`);
+            }
+        }
+    }
+
+    function erzeugeRenderer(def) {
+        pruefeDefinition(def);
+
+        function zeichneAlsSvg(ergebnis, optionen) {
+            const o = normiere(optionen, def);
+            return baueSvg(def, leseErgebnis(ergebnis, def, o), o, 'klartext', true);
+        }
+
+        function zeichne(ziel, ergebnis, optionen) {
+            return zeichneInZiel(def, ziel, ergebnis, optionen);
+        }
+
+        const renderer = {
+            figur: def.figur,
+            standardoptionen: () => standardoptionen(def),
+            zeichne,
+            zeichneAlsSvg
+        };
+        renderer[`zeichne${def.name}`] = zeichne;
+        renderer[`zeichne${def.name}AlsSvg`] = zeichneAlsSvg;
+        return renderer;
+    }
+
+    // Bausteine für Renderer mit eigener Zeichenroutine (def.zeichne), die zeichnePolygon nicht nutzen können
+    const BAUSTEINE = {
+        koord, zahl2, fmt, fmtTex, escapeXml, abbildung, messeBogen, fusspunkt,
+        schaetzeTextbreite, rechtwinkel, beschriftung, zeichnePolygon
+    };
+
+    return {
+        VERSION,
+        SYMBOLE,
+        BAUSTEINE,
+        CSS,
+        erzeugeRenderer,
+        stilEinfuegen,
+        fmt,
+        fmtTex
+    };
+});

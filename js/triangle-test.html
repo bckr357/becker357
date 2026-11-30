@@ -113,7 +113,7 @@ details.card > .ctl { margin-top: 10px; }
   gap: 4px;
   font-weight: 600;
 }
-input[type="text"], select {
+input[type="text"], input[type="number"], select {
   width: 100%;
   padding: 6px 8px;
   border: 1px solid var(--line);
@@ -124,7 +124,7 @@ input[type="text"], select {
 
 .layout {
   display: grid;
-  grid-template-columns: minmax(310px, 380px) minmax(0, 1fr);
+  grid-template-columns: minmax(310px, 400px) minmax(0, 1fr);
   gap: 14px;
   align-items: start;
   margin-top: 12px;
@@ -156,15 +156,59 @@ input[type="text"], select {
 .hrow .sm { font-size: 0.84rem; color: var(--mut); }
 .ctl select { width: auto; }
 .ctl input[type="range"] { width: 52%; }
+.ctl input[type="number"] { width: 96px; text-align: center; }
+
+.grid3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.mini {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.82rem;
+  color: var(--mut);
+}
+.mini input[type="number"] { width: 100%; }
 
 .hl-grid {
   display: grid;
-  grid-template-columns: 44px 1fr auto auto;
+  grid-template-columns: 46px 1fr auto;
   gap: 6px 8px;
   align-items: center;
   font-size: 0.88rem;
 }
-.hl-grid input[type="color"] {
+.hl-item {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.hl-head b { font-size: 0.95rem; }
+.hl-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  font-size: 0.82rem;
+  color: var(--mut);
+}
+.hl-colors .ck { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+input[type="color"] {
   width: 34px;
   height: 26px;
   padding: 0;
@@ -172,6 +216,16 @@ input[type="text"], select {
   border-radius: 6px;
   background: none;
   cursor: pointer;
+  vertical-align: middle;
+}
+.hl-mark { width: 100%; }
+
+.far-grid {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 6px 8px;
+  align-items: center;
+  font-size: 0.88rem;
 }
 
 .err { color: var(--err); font-weight: 600; margin: 8px 0 0; }
@@ -183,6 +237,25 @@ th, td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: lef
 th { color: var(--mut); font-size: 0.8rem; }
 .is-given { color: var(--mtg-given); font-weight: 600; }
 .is-calc { color: var(--acc); }
+
+/* Lösungsweg (HTML aus dem Solver, CSS-Klassen kg/ks/kh/res) */
+.loesung {
+  font-family: "Cambria Math", "STIX Two Text", Cambria, Georgia, serif;
+  font-size: 1.02rem;
+  line-height: 1.5;
+}
+.loesung .lw { font-size: 1.1rem; margin: 0 0 .3rem; }
+.loesung .st { margin: .4rem 0; }
+.loesung .sec { border-left: 3px solid var(--line); padding: .1rem 0 .1rem .9rem; margin: 1rem 0; }
+.loesung .sec h3 { margin: 0 0 .4rem; font-size: 1rem; font-weight: 650; }
+.loesung table.eq { border-collapse: collapse; margin: .35rem 0 .7rem; }
+.loesung table.eq td { padding: .12rem .35rem; vertical-align: baseline; }
+.loesung table.eq td.l { text-align: right; white-space: nowrap; }
+.loesung table.eq td:nth-child(2) { color: var(--mut); text-align: center; }
+.loesung .kg { color: var(--mtg-given); }
+.loesung .ks { color: var(--acc); }
+.loesung .kh { color: var(--mut); }
+.loesung .res { background: var(--fill); border-radius: 3px; padding: .05rem .4rem; font-weight: 650; }
 pre.debug {
   margin: 0;
   max-height: 220px;
@@ -202,8 +275,10 @@ window.MathJax = {
 };
 </script>
 <script id="MathJax-script" defer src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
-<script src="./triangle-solver.js"></script>
-<script src="./triangle-renderer.js"></script>
+<script src="./solver/solver-base.js"></script>
+<script src="./solver/triangle-solver.js"></script>
+<script src="./renderer/renderer-base.js"></script>
+<script src="./renderer/triangle-renderer.js"></script>
 </head>
 <body>
 <main>
@@ -220,7 +295,7 @@ window.MathJax = {
   </header>
 
   <section class="card">
-    <h2>1. Eingabe für <code>MTGTriangleSolver.solve()</code></h2>
+    <h2>1. Eingabe für <code>MTGTriangleSolver.berechneDreieck()</code></h2>
     <div class="inputs-grid" id="inputs">
       <label>a <input type="text" data-k="a"></label>
       <label>b <input type="text" data-k="b"></label>
@@ -239,12 +314,14 @@ window.MathJax = {
       <button class="btn sm" data-preset="sws">SWS (a=6,5; b=5,2; γ=68°)</button>
       <button class="btn sm" data-preset="ssw2">SsW mehrdeutig (a=5; c=7; α=35°)</button>
       <button class="btn sm" data-preset="hoehe">Mit Höhe (c=8; α=50°; h_c=4,5)</button>
+      <button class="btn sm" data-preset="www">WWW (α=50°; β=60°; c=6)</button>
       <button class="btn sm" id="clearInputs">Leeren</button>
     </div>
 
     <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:10px">
       <button class="btn pri" id="runBtn">Berechnen &amp; Zeichnen</button>
       <label class="ck"><input type="checkbox" id="allowAmb"> Mehrdeutige Lösungen erlauben</label>
+      <label class="ck"><input type="checkbox" id="showGiven" checked> „Gegeben“-Block im Lösungsweg anzeigen</label>
       <span id="solButtons" style="display:inline-flex;gap:6px"></span>
     </div>
     <p class="err" id="errMsg"></p>
@@ -253,17 +330,24 @@ window.MathJax = {
 
   <div class="layout">
     <aside class="panel">
+
       <details class="card" open>
-        <summary>Beschriftung &amp; Format</summary>
+        <summary>Beschriftung &amp; Format (<code>zeige</code>)</summary>
         <div class="ctl">
-          <label class="ck"><input type="checkbox" id="showSides" checked> Seiten anzeigen</label>
-          <label class="ck"><input type="checkbox" id="showAngles" checked> Winkel anzeigen</label>
-          <label class="ck"><input type="checkbox" id="showVertices" checked> Eckpunkte A, B, C anzeigen</label>
-          <label class="ck"><input type="checkbox" id="showValues" checked> Zahlenwerte anzeigen</label>
-          <label class="ck"><input type="checkbox" id="calcValues" checked> Berechnete Werte mit Zahl anzeigen</label>
-          <label class="ck"><input type="checkbox" id="unknownLabels" checked> Nicht gegebene Bezeichnungen anzeigen</label>
-          <label class="ck"><input type="checkbox" id="useMathJax" checked> MathJax 4 (STIX-2) verwenden</label>
-          <label class="row">Einheit
+          <label class="ck"><input type="checkbox" id="showSides" checked> <code>seiten</code> – Seiten anzeigen</label>
+          <label class="ck"><input type="checkbox" id="showAngles" checked> <code>winkel</code> – Winkel anzeigen</label>
+          <label class="ck"><input type="checkbox" id="showVertices" checked> <code>ecken</code> – Eckpunkte A, B, C</label>
+          <label class="ck"><input type="checkbox" id="showValues" checked> <code>werte</code> – Zahlenwerte anzeigen</label>
+          <label class="ck"><input type="checkbox" id="calcValues" checked> <code>berechneteWerte</code> – berechnete Werte mit Zahl</label>
+          <label class="ck"><input type="checkbox" id="unknownLabels" checked> <code>bezeichnungen</code> – nicht gegebene Bezeichnungen</label>
+          <label class="ck"><input type="checkbox" id="useMathJax" checked> <code>formelsatz</code> – MathJax 4 (STIX-2)</label>
+          <label class="row"><code>seitenbeschriftung</code> – Seiten
+            <select id="sideOrient">
+              <option value="parallel" selected>parallel zur Seite</option>
+              <option value="waagerecht">waagerecht (zur Grundlinie)</option>
+            </select>
+          </label>
+          <label class="row">Einheit <code>einheit.laenge</code>
             <select id="unitSel">
               <option value="">keine</option>
               <option value="mm">mm</option>
@@ -273,67 +357,125 @@ window.MathJax = {
               <option value="km">km</option>
             </select>
           </label>
-          <label class="row">Nachkommastellen
+          <div class="grid2">
+            <label class="mini"><code>einheit.flaeche</code> (optional)
+              <input type="text" id="einFlaeche" placeholder="auto (z. B. cm²)">
+            </label>
+            <label class="mini"><code>einheit.volumen</code> (optional)
+              <input type="text" id="einVolumen" placeholder="auto (z. B. cm³)">
+            </label>
+          </div>
+          <label class="row">Nachkommastellen <code>stellen</code>
             <select id="decSel">
               <option>0</option>
               <option>1</option>
               <option selected>2</option>
               <option>3</option>
               <option>4</option>
+              <option>5</option>
+              <option>6</option>
+              <option>8</option>
+              <option>10</option>
             </select>
           </label>
         </div>
       </details>
 
       <details class="card" open>
-        <summary>Höhen</summary>
+        <summary>Höhen (<code>hilfslinien</code> / <code>spiegeln</code>)</summary>
         <div class="ctl">
           <div class="hrow">
-            <label class="ck"><input type="checkbox" id="haOn"> \(h_a\)</label>
-            <label class="ck sm"><input type="checkbox" id="haFlip"> spiegeln</label>
+            <label class="ck"><input type="checkbox" id="haOn"> <code>hilfslinien.ha</code></label>
+            <label class="ck sm"><input type="checkbox" id="haFlip"> <code>spiegeln.ha</code></label>
           </div>
           <div class="hrow">
-            <label class="ck"><input type="checkbox" id="hbOn"> \(h_b\)</label>
-            <label class="ck sm"><input type="checkbox" id="hbFlip"> spiegeln</label>
+            <label class="ck"><input type="checkbox" id="hbOn"> <code>hilfslinien.hb</code></label>
+            <label class="ck sm"><input type="checkbox" id="hbFlip"> <code>spiegeln.hb</code></label>
           </div>
           <div class="hrow">
-            <label class="ck"><input type="checkbox" id="hcOn"> \(h_c\)</label>
-            <label class="ck sm"><input type="checkbox" id="hcFlip"> spiegeln</label>
+            <label class="ck"><input type="checkbox" id="hcOn"> <code>hilfslinien.hc</code></label>
+            <label class="ck sm"><input type="checkbox" id="hcFlip"> <code>spiegeln.hc</code></label>
           </div>
         </div>
       </details>
 
       <details class="card" open>
-        <summary>Farben &amp; Hervorhebungen</summary>
+        <summary>Winkelbeschriftung (<code>winkelbeschriftung</code>)</summary>
         <div class="ctl">
-          <label class="row">Hervorhebungsmodus
-            <select id="hlMode">
-              <option value="role" selected>Rolle (gegeben / berechnet)</option>
-              <option value="custom">Benutzerdefiniert</option>
-              <option value="none">Neutral</option>
-            </select>
-          </label>
-          <div class="hl-grid" id="hlControls"></div>
+          <div class="grid3">
+            <label class="mini">α Position
+              <input type="range" id="p0Range" min="0" max="100" value="50">
+            </label>
+            <label class="mini">β Position
+              <input type="range" id="p1Range" min="0" max="100" value="50">
+            </label>
+            <label class="mini">γ Position
+              <input type="range" id="p2Range" min="0" max="100" value="50">
+            </label>
+          </div>
+          <div class="grid3">
+            <label class="mini"><code>alpha.abstand</code>
+              <input type="number" id="a0Abstand" min="0" max="200" placeholder="auto">
+            </label>
+            <label class="mini"><code>beta.abstand</code>
+              <input type="number" id="a1Abstand" min="0" max="200" placeholder="auto">
+            </label>
+            <label class="mini"><code>gamma.abstand</code>
+              <input type="number" id="a2Abstand" min="0" max="200" placeholder="auto">
+            </label>
+          </div>
         </div>
       </details>
 
       <details class="card">
-        <summary>Darstellung &amp; Winkelbögen</summary>
+        <summary>Darstellung (<code>ansicht</code> &amp; <code>stil</code>)</summary>
         <div class="ctl">
-          <label class="row">Schriftgröße <input type="range" id="fsRange" min="11" max="24" value="15"></label>
-          <label class="row">Strichstärke <input type="range" id="swRange" min="0.6" max="3.5" step="0.1" value="1.3"></label>
-          <label class="row">Seitenabstand <input type="range" id="sgRange" min="0" max="28" value="6"></label>
-          <label class="row">Winkelbogen-Radius <input type="range" id="arRange" min="12" max="70" value="30"></label>
-          <label class="row">Winkel \(\alpha\) Position <input type="range" id="p0Range" min="0" max="100" value="50"></label>
-          <label class="row">Winkel \(\beta\) Position <input type="range" id="p1Range" min="0" max="100" value="50"></label>
-          <label class="row">Winkel \(\gamma\) Position <input type="range" id="p2Range" min="0" max="100" value="50"></label>
+          <div class="grid3">
+            <label class="mini"><code>ansicht.breite</code>
+              <input type="number" id="viewW" min="100" max="4000" value="640">
+            </label>
+            <label class="mini"><code>ansicht.hoehe</code>
+              <input type="number" id="viewH" min="100" max="4000" value="460">
+            </label>
+            <label class="mini"><code>ansicht.rand</code>
+              <input type="number" id="viewPad" min="0" max="1000" value="78">
+            </label>
+          </div>
+          <label class="row"><code>stil.schriftgroesse</code> <input type="range" id="fsRange" min="6" max="60" value="15"></label>
+          <label class="row"><code>stil.linienbreite</code> <input type="range" id="swRange" min="0.2" max="10" step="0.1" value="1.3"></label>
+          <label class="row"><code>stil.winkelradius</code> <input type="range" id="arRange" min="5" max="200" value="30"></label>
+          <label class="row"><code>stil.seitenabstand</code> <input type="range" id="sgRange" min="0" max="100" value="6"></label>
         </div>
       </details>
+
+      <details class="card">
+        <summary>Farben (<code>farben</code>)</summary>
+        <div class="ctl">
+          <p class="hint" style="margin:0">Nur aktivierte Farben werden überschrieben (sonst gelten die CSS-Standardfarben, auch im Dunkelmodus).</p>
+          <div class="far-grid" id="farControls"></div>
+        </div>
+      </details>
+
+      <details class="card" open>
+        <summary>Hervorhebungen (<code>hervorhebung</code> / <code>hervorhebungen</code>)</summary>
+        <div class="ctl">
+          <label class="row">Hervorhebungsmodus
+            <select id="hlMode">
+              <option value="role" selected>rolle (gegeben / berechnet)</option>
+              <option value="custom">eigen</option>
+              <option value="none">keine</option>
+            </select>
+          </label>
+          <div id="hlControls" style="display:flex;flex-direction:column;gap:8px"></div>
+        </div>
+      </details>
+
     </aside>
 
     <section class="stage">
       <div class="card" id="canvasBox"></div>
       <div class="card" id="resultTable"></div>
+      <div class="card" id="loesungBox"></div>
       <details class="card">
         <summary>Solver-Ausgabe (JSON)</summary>
         <pre class="debug" id="debugOut"></pre>
@@ -344,10 +486,23 @@ window.MathJax = {
 
 <script>
 const $ = s => document.querySelector(s);
+
+// renderer: hervorhebungen – erlaubte Schlüssel = masse + 'figur'
 const HL_KEYS = [
   ['a', 'a'], ['b', 'b'], ['c', 'c'],
-  ['al', 'α'], ['be', 'β'], ['ga', 'γ'],
-  ['ha', 'h_a'], ['hb', 'h_b'], ['hc', 'h_c']
+  ['alpha', 'α'], ['beta', 'β'], ['gamma', 'γ'],
+  ['ha', 'h<sub>a</sub>'], ['hb', 'h<sub>b</sub>'], ['hc', 'h<sub>c</sub>'],
+  ['figur', 'Dreieck']
+];
+
+// renderer: farben – erlaubte Schlüssel
+const FARB_KEYS = [
+  ['gegeben', 'gegeben'], ['berechnet', 'berechnet'], ['text', 'Text'],
+  ['linie', 'Linie'], ['flaeche', 'Fläche'], ['hilfslinie', 'Hilfslinie']
+];
+
+const MARKEN = [
+  ['', '—'], ['ring', 'Ring'], ['unterstrich', 'Unterstrich'], ['plakette', 'Plakette']
 ];
 
 const PRESETS = {
@@ -355,7 +510,8 @@ const PRESETS = {
   sss:   { a: '6', b: '5', c: '7' },
   sws:   { a: '6,5', b: '5,2', ga: '68' },
   ssw2:  { a: '5', c: '7', al: '35' },
-  hoehe: { c: '8', al: '50', hc: '4,5' }
+  hoehe: { c: '8', al: '50', hc: '4,5' },
+  www:   { al: '50', be: '60', c: '6' }
 };
 
 let currentResult = null;
@@ -364,18 +520,22 @@ let currentSolIndex = 0;
 function initHighlightControls() {
   const box = $('#hlControls');
   box.innerHTML = HL_KEYS.map(([k, lbl]) => `
-    <b>${lbl}</b>
-    <span style="display:inline-flex;align-items:center;gap:6px">
-      <input type="checkbox" class="hl-on" data-k="${k}" title="Aktiv">
-      <input type="color" class="hl-col" data-k="${k}" value="#d97706" title="Farbe">
-    </span>
-    <select class="hl-mark" data-k="${k}" title="Markierung">
-      <option value="">—</option>
-      <option value="ring">Ring</option>
-      <option value="underline">Unterstrich</option>
-      <option value="badge">Badge</option>
-    </select>
-    <label class="ck" title="Fett"><input type="checkbox" class="hl-emp" data-k="${k}"> fett</label>
+    <div class="hl-item" data-k="${k}">
+      <div class="hl-head">
+        <label class="ck"><input type="checkbox" class="hl-on" data-k="${k}"> <b>${lbl}</b></label>
+        <span style="display:inline-flex;align-items:center;gap:6px">
+          <select class="hl-mark" data-k="${k}" title="Markierung">
+            ${MARKEN.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}
+          </select>
+          <label class="ck sm" title="Fett"><input type="checkbox" class="hl-emp" data-k="${k}"> fett</label>
+        </span>
+      </div>
+      <div class="hl-colors">
+        <label class="ck">Farbe <input type="color" class="hl-col" data-k="${k}" value="#d97706"></label>
+        <label class="ck"><input type="checkbox" class="hl-lin-use" data-k="${k}"> Linie <input type="color" class="hl-lin" data-k="${k}" value="#b45309"></label>
+        <label class="ck"><input type="checkbox" class="hl-fla-use" data-k="${k}"> Fläche <input type="color" class="hl-fla" data-k="${k}" value="#fde68a"></label>
+      </div>
+    </div>
   `).join('');
 
   box.querySelectorAll('input, select').forEach(el => {
@@ -389,12 +549,60 @@ function collectHighlights() {
   HL_KEYS.forEach(([k]) => {
     const on = document.querySelector(`.hl-on[data-k="${k}"]`)?.checked;
     if (!on) return;
-    const color = document.querySelector(`.hl-col[data-k="${k}"]`)?.value || '#d97706';
-    const mark = document.querySelector(`.hl-mark[data-k="${k}"]`)?.value || null;
-    const emphasis = Boolean(document.querySelector(`.hl-emp[data-k="${k}"]`)?.checked);
-    highlights[k] = { color, mark: mark || null, emphasis };
+    const farbe = document.querySelector(`.hl-col[data-k="${k}"]`)?.value || '#d97706';
+    const markRaw = document.querySelector(`.hl-mark[data-k="${k}"]`)?.value || '';
+    const mark = markRaw || null;
+    const betont = Boolean(document.querySelector(`.hl-emp[data-k="${k}"]`)?.checked);
+    const h = { farbe };
+    if (document.querySelector(`.hl-lin-use[data-k="${k}"]`)?.checked) {
+      h.linie = document.querySelector(`.hl-lin[data-k="${k}"]`)?.value || farbe;
+    }
+    if (document.querySelector(`.hl-fla-use[data-k="${k}"]`)?.checked) {
+      h.flaeche = document.querySelector(`.hl-fla[data-k="${k}"]`)?.value || farbe;
+    }
+    if (mark) h.marke = mark;
+    if (betont) h.betont = true;
+    highlights[k] = h;
   });
   return highlights;
+}
+
+function initFarbenControls() {
+  const box = $('#farControls');
+  box.innerHTML = FARB_KEYS.map(([k, lbl]) => `
+    <span>${lbl} <code>${k}</code></span>
+    <label class="ck sm"><input type="checkbox" class="far-use" data-k="${k}"> aktiv</label>
+    <input type="color" class="far-col" data-k="${k}" value="#888888">
+  `).join('');
+  box.querySelectorAll('input').forEach(el => {
+    el.addEventListener('change', renderCurrent);
+    el.addEventListener('input', renderCurrent);
+  });
+}
+
+function collectFarben() {
+  const farben = {};
+  FARB_KEYS.forEach(([k]) => {
+    if (document.querySelector(`.far-use[data-k="${k}"]`)?.checked) {
+      farben[k] = document.querySelector(`.far-col[data-k="${k}"]`)?.value || '#888888';
+    }
+  });
+  return farben;
+}
+
+function collectEinheit() {
+  const laenge = $('#unitSel').value;
+  const e = { laenge };
+  const fl = $('#einFlaeche').value.trim();
+  const vo = $('#einVolumen').value.trim();
+  if (fl) e.flaeche = fl;
+  if (vo) e.volumen = vo;
+  return e;
+}
+
+function abstand(id) {
+  const v = $(id).value.trim();
+  return v === '' ? null : Number(v);
 }
 
 function solveInputs() {
@@ -406,12 +614,13 @@ function solveInputs() {
   });
 
   try {
-    const solved = window.MTGTriangleSolver.solve(rawInputs, {
-      unit: $('#unitSel').value,
-      decimals: Number($('#decSel').value),
-      allowAmbiguous: $('#allowAmb').checked
+    const result = window.MTGTriangleSolver.berechneDreieck(rawInputs, {
+      einheit: collectEinheit(),
+      stellen: Number($('#decSel').value),
+      mehrdeutigErlaubt: $('#allowAmb').checked,
+      given: $('#showGiven').checked
     });
-    currentResult = solved;
+    currentResult = result;
     currentSolIndex = 0;
     buildSolutionButtons();
     renderCurrent();
@@ -420,6 +629,7 @@ function solveInputs() {
     $('#solButtons').innerHTML = '';
     $('#canvasBox').innerHTML = '';
     $('#resultTable').innerHTML = '';
+    $('#loesungBox').innerHTML = '';
     $('#debugOut').textContent = '';
     $('#errMsg').textContent = err && err.message ? err.message : String(err);
   }
@@ -427,11 +637,12 @@ function solveInputs() {
 
 function buildSolutionButtons() {
   const wrap = $('#solButtons');
-  if (!currentResult || !currentResult.solutions || currentResult.solutions.length <= 1) {
+  const los = currentResult && currentResult.loesungen;
+  if (!los || los.length <= 1) {
     wrap.innerHTML = '';
     return;
   }
-  wrap.innerHTML = currentResult.solutions.map((_, i) =>
+  wrap.innerHTML = los.map((_, i) =>
     `<button class="btn sm${i === currentSolIndex ? ' pri' : ''}" data-idx="${i}">Lösung ${i + 1}</button>`
   ).join('');
   wrap.querySelectorAll('button').forEach(btn => {
@@ -443,75 +654,106 @@ function buildSolutionButtons() {
   });
 }
 
-function renderCurrent() {
-  if (!currentResult) return;
-  const sol = currentResult.solutions[currentSolIndex] || currentResult;
+function fmtWert(val, dec) {
+  if (val == null || !isFinite(val)) return '';
+  let n = Number(val);
+  if (Math.abs(n) < 1e-11) n = 0;
+  let s = n.toFixed(dec);
+  if (s.includes('.')) s = s.replace(/0+$/, '').replace(/\.$/, '');
+  return s.replace('.', ',');
+}
 
-  const options = {
-    given: sol.given || currentResult.given || [],
-    unit: $('#unitSel').value,
-    decimals: Number($('#decSel').value),
-    useMathJax: $('#useMathJax').checked,
-    show: {
-      sides: $('#showSides').checked,
-      angles: $('#showAngles').checked,
-      vertices: $('#showVertices').checked,
-      values: $('#showValues').checked,
-      calculatedValues: $('#calcValues').checked,
-      unknownLabels: $('#unknownLabels').checked
+function buildRenderOptions() {
+  return {
+    ansicht: {
+      breite: Number($('#viewW').value),
+      hoehe: Number($('#viewH').value),
+      rand: Number($('#viewPad').value)
     },
-    heights: {
-      a: $('#haOn').checked,
-      b: $('#hbOn').checked,
-      c: $('#hcOn').checked,
-      flip: {
-        a: $('#haFlip').checked,
-        b: $('#hbFlip').checked,
-        c: $('#hcFlip').checked
-      }
+    stellen: Number($('#decSel').value),
+    einheit: { laenge: $('#unitSel').value },
+    formelsatz: $('#useMathJax').checked ? 'mathjax' : 'klartext',
+    seitenbeschriftung: $('#sideOrient').value,
+    zeige: {
+      seiten: $('#showSides').checked,
+      winkel: $('#showAngles').checked,
+      ecken: $('#showVertices').checked,
+      werte: $('#showValues').checked,
+      berechneteWerte: $('#calcValues').checked,
+      bezeichnungen: $('#unknownLabels').checked
     },
-    highlightMode: $('#hlMode').value,
-    highlights: collectHighlights(),
-    angles: {
-      radius: Number($('#arRange').value),
-      pos: [
-        Number($('#p0Range').value) / 100,
-        Number($('#p1Range').value) / 100,
-        Number($('#p2Range').value) / 100
-      ]
+    hilfslinien: {
+      ha: $('#haOn').checked,
+      hb: $('#hbOn').checked,
+      hc: $('#hcOn').checked
     },
-    style: {
-      fontSize: Number($('#fsRange').value),
-      strokeWidth: Number($('#swRange').value),
-      sideGap: Number($('#sgRange').value)
-    }
+    spiegeln: {
+      ha: $('#haFlip').checked,
+      hb: $('#hbFlip').checked,
+      hc: $('#hcFlip').checked
+    },
+    winkelbeschriftung: {
+      alpha: { position: Number($('#p0Range').value) / 100, abstand: abstand('#a0Abstand') },
+      beta:  { position: Number($('#p1Range').value) / 100, abstand: abstand('#a1Abstand') },
+      gamma: { position: Number($('#p2Range').value) / 100, abstand: abstand('#a2Abstand') }
+    },
+    hervorhebung: ({ role: 'rolle', custom: 'eigen', none: 'keine' })[$('#hlMode').value],
+    hervorhebungen: collectHighlights(),
+    farben: collectFarben(),
+    stil: {
+      schriftgroesse: Number($('#fsRange').value),
+      linienbreite: Number($('#swRange').value),
+      winkelradius: Number($('#arRange').value),
+      seitenabstand: Number($('#sgRange').value)
+    },
+    loesung: currentSolIndex
   };
+}
 
-  window.MTGTriangleRenderer.render('#canvasBox', sol.values, options);
+async function renderCurrent() {
+  if (!currentResult) return;
+  const sol = currentResult.loesungen[currentSolIndex] || currentResult;
+  const options = buildRenderOptions();
+
+  try {
+    await window.MTGTriangleRenderer.zeichneDreieck('#canvasBox', currentResult, options);
+  } catch (e) {
+    $('#canvasBox').innerHTML = `<p class="err">${e && e.message ? e.message : e}</p>`;
+  }
   renderSummaryTable(sol);
+  $('#loesungBox').innerHTML = `<article class="loesung">${sol.html || ''}</article>`;
+  if (window.MathJax && typeof window.MathJax.typesetPromise === 'function') {
+    window.MathJax.typesetPromise([$('#loesungBox')]).catch(() => {});
+  }
   $('#debugOut').textContent = JSON.stringify({
-    unique: currentResult.unique,
-    solutionCount: currentResult.solutionCount,
-    given: sol.given,
-    formatted: sol.formatted
+    eindeutig: currentResult.eindeutig,
+    anzahlLoesungen: currentResult.anzahlLoesungen,
+    gegeben: sol.given,
+    masse: sol.masse
   }, null, 2);
 }
 
 function renderSummaryTable(sol) {
-  const keys = ['a', 'b', 'c', 'al', 'be', 'ga', 'ha', 'hb', 'hc', 'u', 'A'];
-  const labels = {
-    a: '\\(a\\)', b: '\\(b\\)', c: '\\(c\\)',
-    al: '\\(\\alpha\\)', be: '\\(\\beta\\)', ga: '\\(\\gamma\\)',
-    ha: '\\(h_a\\)', hb: '\\(h_b\\)', hc: '\\(h_c\\)',
-    u: 'Umfang \\(u\\)', A: 'Fläche \\(A\\)'
-  };
-  const givenSet = new Set(sol.given || []);
+  const dec = Number($('#decSel').value);
+  const unit = $('#unitSel').value;
+  const rowsDef = [
+    ['a', '\\(a\\)'], ['b', '\\(b\\)'], ['c', '\\(c\\)'],
+    ['alpha', '\\(\\alpha\\)'], ['beta', '\\(\\beta\\)'], ['gamma', '\\(\\gamma\\)'],
+    ['ha', '\\(h_a\\)'], ['hb', '\\(h_b\\)'], ['hc', '\\(h_c\\)'],
+    ['u', 'Umfang \\(u\\)'], ['A', 'Fläche \\(A\\)']
+  ];
+  const givenSet = new Set(Object.keys(sol.given || {}));
 
-  const rows = keys.map(k => {
+  const rows = rowsDef.map(([k, lbl]) => {
+    const val = k === 'u' ? sol.umfang : (k === 'A' ? sol.flaecheninhalt : sol.masse[k]);
+    const isAng = ['alpha', 'beta', 'gamma'].includes(k);
+    const isArea = k === 'A';
+    const uStr = isAng ? '°' : (isArea ? (unit ? ` ${unit}²` : '') : (unit ? ` ${unit}` : ''));
+    const formatted = fmtWert(val, dec) + uStr;
     const isGiven = givenSet.has(k);
     const cls = isGiven ? 'is-given' : 'is-calc';
-    const roleText = ['u', 'A'].includes(k) ? 'berechnet' : (isGiven ? 'gegeben' : 'berechnet');
-    return `<tr><td>${labels[k]}</td><td class="${cls}">${sol.formatted[k] ?? ''}</td><td>${roleText}</td></tr>`;
+    const roleText = (k === 'u' || k === 'A') ? 'berechnet' : (isGiven ? 'gegeben' : 'berechnet');
+    return `<tr><td>${lbl}</td><td class="${cls}">${formatted}</td><td>${roleText}</td></tr>`;
   }).join('');
 
   $('#resultTable').innerHTML = `<table><thead><tr><th>Größe</th><th>Wert</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>`;
@@ -526,6 +768,7 @@ document.querySelectorAll('#inputs input').forEach(inp => {
 });
 $('#runBtn').onclick = solveInputs;
 $('#allowAmb').onchange = solveInputs;
+$('#showGiven').onchange = solveInputs;
 
 document.querySelectorAll('[data-preset]').forEach(btn => {
   btn.onclick = () => {
@@ -551,28 +794,27 @@ $('#themeSel').onchange = () => {
 
 $('#copySvg').onclick = async () => {
   if (!currentResult) return;
-  const sol = currentResult.solutions[currentSolIndex] || currentResult;
-  const svgStr = window.MTGTriangleRenderer.renderToSVGString(sol.values, {
-    given: sol.given || [],
-    unit: $('#unitSel').value,
-    decimals: Number($('#decSel').value),
-    useMathJax: false
+  const svgStr = window.MTGTriangleRenderer.zeichneDreieckAlsSvg(currentResult, {
+    ...buildRenderOptions(),
+    formelsatz: 'klartext'
   });
   await navigator.clipboard?.writeText(svgStr).catch(() => {});
 };
 
 [
   '#showSides', '#showAngles', '#showVertices', '#showValues', '#calcValues',
-  '#unknownLabels', '#useMathJax', '#unitSel', '#decSel',
+  '#unknownLabels', '#useMathJax', '#sideOrient', '#unitSel', '#decSel', '#einFlaeche', '#einVolumen',
   '#haOn', '#hbOn', '#hcOn', '#haFlip', '#hbFlip', '#hcFlip',
   '#hlMode', '#fsRange', '#swRange', '#sgRange', '#arRange',
-  '#p0Range', '#p1Range', '#p2Range'
+  '#p0Range', '#p1Range', '#p2Range', '#a0Abstand', '#a1Abstand', '#a2Abstand',
+  '#viewW', '#viewH', '#viewPad'
 ].forEach(sel => {
   $(sel).addEventListener('change', renderCurrent);
   $(sel).addEventListener('input', renderCurrent);
 });
 
 initHighlightControls();
+initFarbenControls();
 solveInputs();
 </script>
 </body>

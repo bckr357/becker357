@@ -270,6 +270,7 @@
       <div class="chips" id="chips-var" role="radiogroup" aria-labelledby="h-var"></div>
     </div>
     <div id="hinweis"></div>
+    <div id="optionen"></div>
     <div class="felder" id="felder"></div>
     <div class="zeile-einheit">
       <label for="sel-einheit">Längeneinheit</label>
@@ -292,8 +293,11 @@
   </section>
 </main>
 
-<script src="triangle-solver.js"></script>
-<script src="solid-solver.js"></script>
+<script src="solver/solver-base.js"></script>
+<script src="solver/triangle-solver.js"></script>
+<script src="solver/solid-solver.js"></script>
+<script src="renderer/renderer-base.js"></script>
+<script src="renderer/solid-renderer.js"></script>
 <script>
 /* ------------------------------------------------------------------
    Konfiguration der Körper und Eingabevarianten.
@@ -392,7 +396,7 @@ const EINHEITEN = {
 };
 
 /* ------------------------------------------------------------------ */
-const zustand = { k: 'wuerfel', gf: 'pa', v: 0, einheit: 'cm' };
+const zustand = { k: 'wuerfel', gf: 'pa', v: 0, einheit: 'cm', stellen: 2, given: true };
 const speicher = {};   // Eingaben je Körper/Grundfläche/Variante bleiben beim Umschalten erhalten
 const $ = (id) => document.getElementById(id);
 const zahlFormat = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 4 });
@@ -488,7 +492,27 @@ function renderFelder() {
   }
 }
 
-function renderAlles() { renderAuswahl(); renderFelder(); berechne(); }
+function renderAlles() { renderAuswahl(); renderFelder(); renderOptionen(); berechne(); }
+
+/* ---------------- Optionen ---------------- */
+function renderOptionen() {
+  const box = $('optionen'); box.replaceChildren();
+
+  const fs1 = document.createElement('fieldset'); fs1.className = 'gruppe-felder';
+  const lg1 = document.createElement('legend'); lg1.textContent = 'Nachkommastellen';
+  const r1 = document.createElement('div'); r1.className = 'raster';
+  for (let s = 0; s <= 10; s++) {
+    r1.append(chip(String(s), zustand.stellen === s, () => { zustand.stellen = s; renderAlles(); }));
+  }
+  fs1.append(lg1, r1); box.append(fs1);
+
+  const fs2 = document.createElement('fieldset'); fs2.className = 'gruppe-felder';
+  const lg2 = document.createElement('legend'); lg2.textContent = 'Gegeben-Block anzeigen';
+  const r2 = document.createElement('div'); r2.className = 'raster';
+  r2.append(chip('an', zustand.given !== false, () => { zustand.given = true; renderAlles(); }));
+  r2.append(chip('aus', zustand.given === false, () => { zustand.given = false; renderAlles(); }));
+  fs2.append(lg2, r2); box.append(fs2);
+}
 
 /* ---------------- Berechnung ---------------- */
 let timer;
@@ -528,7 +552,9 @@ function aufrufText(K, masse, optionen) {
   const m = JSON.stringify(masse).replace(/"([a-zA-Z0-9]+)":/g, '$1: ').replace(/,/g, ', ').replace(/^\{/, '{ ').replace(/\}$/, ' }');
   const o = [];
   if (optionen.grundflaeche) o.push(`grundflaeche: '${optionen.grundflaeche}'`);
+  if (optionen.stellen !== undefined && optionen.stellen !== 2) o.push(`stellen: ${optionen.stellen}`);
   if (optionen.einheit) o.push(`einheit: ${JSON.stringify(optionen.einheit).replace(/"(\w+)":/g, '$1: ').replace(/"/g, "'").replace(/,/g, ', ')}`);
+  if (optionen.given === false) o.push('given: false');
   return `berechneKoerper('${K.id}', ${m}${o.length ? `, { ${o.join(', ')} }` : ''})`;
 }
 
@@ -550,6 +576,8 @@ function berechne() {
 
   const optionen = {};
   if (K.grundflaechen) optionen.grundflaeche = gruppe.id;
+  optionen.stellen = zustand.stellen;
+  if (zustand.given === false) optionen.given = false;
   if (zustand.einheit !== 'cm') optionen.einheit = EINHEITEN[zustand.einheit];
 
   try {
@@ -574,7 +602,23 @@ function zeigeErgebnis(r, aufruf) {
     <p class="aufruf">${esc(aufruf)}</p>
     <details open><summary>Weitere Maße im Ergebnisobjekt</summary><table class="masse">${masse}</table></details>
     <article class="loesung">${r.html}</article>
-    <details><summary>Rohdaten (JSON, ohne Lösungsweg)</summary><pre class="roh">${esc(roh)}</pre></details>`;
+    <details><summary>Rohdaten (JSON, ohne Lösungsweg)</summary><pre class="roh">${esc(roh)}</pre></details>
+    <div id="panel-3d" style="margin-top:1rem;text-align:center"></div>`;
+  zeichne3d(r, { stellen: zustand.stellen, einheit: zustand.einheit !== 'cm' ? EINHEITEN[zustand.einheit] : undefined, formelsatz: 'klartext' });
+}
+
+async function zeichne3d(ergebnis, optionen) {
+  const container = $('panel-3d');
+  container.replaceChildren();
+  if (!window.MTGKoerperRenderer) {
+    container.innerHTML = '<div class="fehler">solid-renderer.js wurde nicht geladen.</div>';
+    return;
+  }
+  try {
+    await window.MTGKoerperRenderer.zeichneKoerper(container, ergebnis, optionen);
+  } catch (err) {
+    container.innerHTML = `<div class="fehler">${esc(fehlerText(err))}</div>`;
+  }
 }
 
 /* ---------------- Selbsttest ---------------- */
@@ -594,20 +638,26 @@ function selbsttest() {
         continue;
       }
       for (const v of mitBeispiel) {
-        const optionen = K.grundflaechen ? { grundflaeche: g.id } : {};
-        let status;
-        try {
-          const r = solver.berechneKoerper(K.id, v.beispiel, optionen);
-          const probleme = [];
-          if (!(Number.isFinite(r.volumen) && r.volumen > 0)) probleme.push('Volumen ungültig');
-          if (r.oberflaecheninhalt != null && !(Number.isFinite(r.oberflaecheninhalt) && r.oberflaecheninhalt > 0)) probleme.push('Oberfläche ungültig');
-          if (/NaN|undefined/.test(r.html)) probleme.push('„NaN“ oder „undefined“ im Lösungsweg');
-          if (probleme.length) { fehler++; status = `<span class="status-fehler">✗ ${esc(probleme.join('; '))}</span>`; }
-          else { ok++; status = `<span class="status-ok">✓ V = ${zahlFormat.format(r.volumen)}</span>`; }
-        } catch (err) {
-          fehler++; status = `<span class="status-fehler">✗ ${esc(fehlerText(err))}</span>`;
+        const stellenListe = [0, 2, 5, 10];
+        const givenListe = [true, false];
+        for (const stellen of stellenListe) {
+          for (const given of givenListe) {
+            const optionen = K.grundflaechen ? { grundflaeche: g.id, stellen, given } : { stellen, given };
+            let status;
+            try {
+              const r = solver.berechneKoerper(K.id, v.beispiel, optionen);
+              const probleme = [];
+              if (!(Number.isFinite(r.volumen) && r.volumen > 0)) probleme.push('Volumen ungültig');
+              if (r.oberflaecheninhalt != null && !(Number.isFinite(r.oberflaecheninhalt) && r.oberflaecheninhalt > 0)) probleme.push('Oberfläche ungültig');
+              if (/NaN|undefined/.test(r.html)) probleme.push('„NaN“ oder „undefined“ im Lösungsweg');
+              if (probleme.length) { fehler++; status = `<span class="status-fehler">✗ s=${stellen},g=${given}: ${esc(probleme.join('; '))}</span>`; }
+              else { ok++; status = `<span class="status-ok">✓ s=${stellen},g=${given}</span>`; }
+            } catch (err) {
+              fehler++; status = `<span class="status-fehler">✗ s=${stellen},g=${given}: ${esc(fehlerText(err))}</span>`;
+            }
+            zeilen.push(`<tr><td>${esc(bezeichnung)}</td><td>${esc(varName(v))} (stellen ${stellen}, gegeben ${given ? 'an' : 'aus'})</td><td>${status}</td></tr>`);
+          }
         }
-        zeilen.push(`<tr><td>${esc(bezeichnung)}</td><td>${esc(varName(v))}</td><td>${status}</td></tr>`);
       }
     }
   }
@@ -619,7 +669,7 @@ function selbsttest() {
       <span><strong class="${fehler ? 'status-fehler' : 'status-ok'}">${ok} bestanden, ${fehler} fehlgeschlagen</strong>${uebersprungen ? `, ${uebersprungen} übersprungen` : ''}</span>
     </div>
     <table class="test"><thead><tr><th>Körper</th><th>Eingabe</th><th>Ergebnis</th></tr></thead><tbody>${zeilen.join('')}</tbody></table>
-    <p class="leer">Geprüft wird mit den Beispielwerten je Variante: kein Fehler, V und A<sub>O</sub> positiv, kein „NaN“ im Lösungsweg.</p>`;
+    <p class="leer">Geprüft wird mit den Beispielwerten je Variante und allen Kombinationen aus stellen ∈ {0,2,5,10} × given ∈ {an,aus}: kein Fehler, V und A<sub>O</sub> positiv, kein „NaN“ im Lösungsweg.</p>`;
   $('btn-test').addEventListener('click', selbsttest);
 }
 

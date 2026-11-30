@@ -89,7 +89,18 @@
                 </div>
                 <div class="settings-selection-actions">
                     <button @click="selectAllTypes" class="btn btn--export settings-compact-btn">Alle</button>
-                    <button @click="randomizeTypeSelection" class="btn btn--export settings-compact-btn" title="Zufall">Zufall</button>
+                    <div class="random-selection-menu">
+                        <button @click.stop="toggleRandomSelectionMenu" class="btn btn--export settings-compact-btn" title="Zufall">Zufall</button>
+                        <div v-if="randomSelectionMenuOpen" class="random-selection-menu-dropdown" @click.stop>
+                            <button
+                                v-for="option in randomSelectionOptions"
+                                :key="option.key"
+                                type="button"
+                                :class="['random-selection-menu-item', { 'is-active': option.key === randomSelectionKey }]"
+                                @click="chooseRandomSelection(option.key)"
+                            >{{ option.label }}</button>
+                        </div>
+                    </div>
                     <button @click="refreshCurrentView" class="btn btn--primary settings-quick-generate settings-compact-btn" :disabled="!hasSelectedTypes">
                         Erzeugen
                     </button>

@@ -70,6 +70,17 @@ createApp({
         const selectedGrade = ref(10);
         const gradeOptions = ['GS', 5, 6, 7, 8, 9, 10];
         const randomSelectionConfig = ref(window.MTG_RANDOM_SELECTION_CONFIG ?? null);
+        const randomSelectionMenuOpen = ref(false);
+        const randomSelectionKey = ref('GK');
+        const getRandomSelectionMode = () => state.currentView.value === 'quiz'
+            ? 'quiz'
+            : (state.taskMode.value === 'calculator' ? 'calculator' : 'generator');
+        const randomSelectionOptions = computed(() => {
+            if (!window.MTGRandomSelection) {
+                return [];
+            }
+            return window.MTGRandomSelection.list(getRandomSelectionMode());
+        });
         if (initialShareConfig.grade !== null) {
             selectedGrade.value = initialShareConfig.grade;
         }
@@ -934,12 +945,10 @@ createApp({
             const classTypes = activeVisibleTypeKeys.value;
             const selectedTypesRef = getActiveSelectedTypesRef();
             const taskWeightsRef = getActiveTaskWeightsRef();
-            const mode = state.currentView.value === 'quiz'
-                ? 'quiz'
-                : (state.taskMode.value === 'calculator' ? 'calculator' : 'default');
             const result = window.MTGRandomSelection.select({
-                mode,
+                mode: getRandomSelectionMode(),
                 grade: selectedGrade.value,
+                selection: randomSelectionKey.value,
                 availableTypes: classTypes
             });
             if (!result) {
@@ -954,6 +963,34 @@ createApp({
                 taskWeightsRef.value[type] = result.weights[type] ?? 1;
             });
             return true;
+        };
+
+        const closeRandomSelectionMenu = () => {
+            randomSelectionMenuOpen.value = false;
+        };
+
+        const toggleRandomSelectionMenu = () => {
+            if (randomSelectionMenuOpen.value) {
+                closeRandomSelectionMenu();
+                return;
+            }
+            const options = randomSelectionOptions.value;
+            if (!options.some(option => option.key === randomSelectionKey.value)) {
+                randomSelectionKey.value = options[0]?.key ?? 'GK';
+            }
+            randomSelectionMenuOpen.value = true;
+        };
+
+        const chooseRandomSelection = key => {
+            randomSelectionKey.value = key;
+            closeRandomSelectionMenu();
+            randomizeTypeSelection();
+        };
+
+        const handleDocumentClick = event => {
+            if (!event.target.closest('.random-selection-menu')) {
+                closeRandomSelectionMenu();
+            }
         };
 
         const generateRandomWorksheet = async () => {
@@ -1145,7 +1182,7 @@ createApp({
 
         const loadRandomSelectionConfig = async () => {
             const config = window.MTG_RANDOM_SELECTION_CONFIG;
-            if (!config || typeof config !== 'object' || !config.default || typeof config.default !== 'object') {
+            if (!config || typeof config !== 'object' || (!config.generator && !config.default)) {
                 throw new Error('MTG: Zufallsauswahl-Konfiguration fehlt oder ist ungültig.');
             }
             randomSelectionConfig.value = config;
@@ -1166,6 +1203,7 @@ createApp({
             window.addEventListener('drop', handleGlobalJsonDrop);
             window.addEventListener('scroll', updatePresentationHeaderVisibility, { passive: true });
             window.addEventListener('resize', updatePresentationHeaderVisibility);
+            document.addEventListener('click', handleDocumentClick);
         });
 
         onBeforeUnmount(() => {
@@ -1174,6 +1212,7 @@ createApp({
             window.removeEventListener('drop', handleGlobalJsonDrop);
             window.removeEventListener('scroll', updatePresentationHeaderVisibility);
             window.removeEventListener('resize', updatePresentationHeaderVisibility);
+            document.removeEventListener('click', handleDocumentClick);
         });
 
         return {
@@ -1191,6 +1230,12 @@ createApp({
             activeSelectedTypesCount,
             selectAllTypes,
             randomizeTypeSelection,
+            randomSelectionMenuOpen,
+            randomSelectionKey,
+            randomSelectionOptions,
+            toggleRandomSelectionMenu,
+            closeRandomSelectionMenu,
+            chooseRandomSelection,
             selectAllQuizTypes,
             generateRandomWorksheet,
             refreshCurrentView,

@@ -1,95 +1,246 @@
 ﻿// ============================================================
 // ZENTRALE UTILITY-FUNKTIONEN & FORMATIERUNG
 // ============================================================
+// Aufbau:
+//   1. Konstanten
+//   2. Zufallszahlen-Generatoren
+//   3. mathUtils      (Mathematik)
+//   4. formatUtils    (Zahlenformatierung)
+//   5. htmlUtils      (HTML-Bausteine)
+//   6. Import-Sicherheit, Parsing, Shuffle
+//   7. Veraltete Aliase (Abwärtskompatibilität)
+//   8. Exporte
+// ============================================================
+
+// ============================================================
+// 1. KONSTANTEN
+// ============================================================
+
+const EINHEIT_DEFAULT = { laenge: 'cm', flaeche: 'cm²', volumen: 'cm³' };
+
+// Geschütztes Leerzeichen: verhindert Zeilenumbruch zwischen Zahl und Einheit.
+const NBSP = '\u00A0';
+
+// Minuszeichen der Ausgabe. Für typografisches Minus auf '\u2212' setzen.
+const MINUS_SIGN = '-';
+
+// Veraltete Funktionsnamen: einmalige Warnung in der Konsole (false = still).
+const DEPRECATION_WARNINGS = true;
+
+
+// ============================================================
+// 2. ZUFALLSZAHLEN-GENERATOREN
+// ============================================================
+
+/** Ganzzahl in [min, max] (beide inklusive). Wirft RangeError bei leerem Bereich. */
+const randInt = (min, max) => {
+    const lo = Math.ceil(min);
+    const hi = Math.floor(max);
+    if (!(lo <= hi)) throw new RangeError(`randInt: leerer Bereich [${min}, ${max}]`);
+    return Math.floor(Math.random() * (hi - lo + 1)) + lo;
+};
+
+/**
+ * Ganzzahl in [min, max], die `pred` erfüllt.
+ * Terminiert immer; wirft RangeError, wenn keine Zahl passt.
+ */
+const randIntWhere = (min, max, pred = () => true) => {
+    const pool = [];
+    for (let i = Math.ceil(min); i <= Math.floor(max); i++) {
+        if (pred(i)) pool.push(i);
+    }
+    if (!pool.length) {
+        throw new RangeError(`randIntWhere: keine gültige Zahl in [${min}, ${max}]`);
+    }
+    return pool[Math.floor(Math.random() * pool.length)];
+};
+
+/** Ganzzahl in [min, max] mit |n| ≥ 2 (schließt -1, 0, 1 aus). */
+const rnd = (min, max) => randIntWhere(min, max, n => Math.abs(n) > 1);
+
+/** Dezimalzahl in [min, max] mit genau einer Nachkommastelle, die nicht 0 ist (z. B. 2,3 – nie 2,0). */
+const trueDec = (min, max) =>
+    randIntWhere(Math.round(min * 10), Math.round(max * 10), n => n % 10 !== 0) / 10;
+
+
+// ============================================================
+// 3. MATHEMATISCHE FUNKTIONEN
+// ============================================================
 
 const mathUtils = {
-    // Mathematische Funktionen
-    getGcd: (a, b) => (b === 0 ? a : mathUtils.getGcd(b, a % b)),
-    
-    getPrimeFactors: (num) => {
-        const primes = [];
-        let d = 2;
-        let temp = num;
-        while (temp > 1) {
-            while (temp % d === 0) {
-                primes.push(d);
-                temp /= d;
-            }
-            d++;
-        }
-        return primes.sort((a, b) => a - b);
+    /** Größter gemeinsamer Teiler (immer ≥ 0). */
+    getGcd: (a, b) => {
+        a = Math.abs(a);
+        b = Math.abs(b);
+        while (b) [a, b] = [b, a % b];
+        return a;
     },
-    
+
+    /** Primfaktorzerlegung, aufsteigend. Für Nicht-Ganzzahlen und Zahlen < 2: []. */
+    getPrimeFactors: (num) => {
+        if (!Number.isInteger(num) || num < 2) return [];
+        const primes = [];
+        let n = num;
+        for (let d = 2; d * d <= n; d += (d === 2 ? 1 : 2)) {
+            while (n % d === 0) {
+                primes.push(d);
+                n /= d;
+            }
+        }
+        if (n > 1) primes.push(n);
+        return primes;
+    },
+
     isPrime: (num) => {
-        if (num < 2) return false;
-        for (let i = 2; i <= Math.sqrt(num); i++) {
+        if (!Number.isInteger(num) || num < 2) return false;
+        if (num % 2 === 0) return num === 2;
+        for (let i = 3; i * i <= num; i += 2) {
             if (num % i === 0) return false;
         }
         return true;
+    },
+
+    /**
+     * Zufälliger Bruch mit gcd(zähler, nenner) = 1.
+     * Wirft RangeError, wenn die Konfiguration keinen gültigen Bruch zulässt.
+     * @returns {Array} [zähler, nenner]
+     */
+    generateCoprimeFraction: ({
+        minNum = 1, maxNum = 12,
+        minDen = 2, maxDen = 12,
+        forbiddenDen = []
+    } = {}) => {
+        const pairs = [];
+        for (let z = minNum; z <= maxNum; z++) {
+            for (let n = minDen; n <= maxDen; n++) {
+                if (!forbiddenDen.includes(n) && mathUtils.getGcd(z, n) === 1) {
+                    pairs.push([z, n]);
+                }
+            }
+        }
+        if (!pairs.length) {
+            throw new RangeError('generateCoprimeFraction: keine gültige Kombination');
+        }
+        return pairs[randInt(0, pairs.length - 1)];
     }
 };
 
+
 // ============================================================
-// ZENTRALE FORMATIERUNGS-FUNKTIONEN
+// 4. ZENTRALE FORMATIERUNGS-FUNKTIONEN
 // ============================================================
+
+// ------------------------------------------------------------------
+// Kernfunktion: Zahl → formatierter String
+// ------------------------------------------------------------------
+// Optionen:
+//   decimals     exakt n Nachkommastellen (inkl. Trailing-Nullen: 3,50)
+//   maxDecimals  bis zu n Nachkommastellen, Nullen am Ende entfallen (3,5);
+//                gilt, wenn `decimals` fehlt. Default: 2
+//   separator    Dezimaltrennzeichen ',' oder '.'
+//   sign         'auto' (nur Minus bei negativen Werten) | '+' (Plus bei positiven Werten)
+//   parentheses  negative Werte in Klammern setzen: (-5)
+//   absolute     Betrag formatieren (Vorzeichen ignorieren)
+//   noZero       leeren String zurückgeben, wenn der gerundete Wert 0 ist
+//   unit         Einheit anhängen (z. B. 'cm', '°', '€'), getrennt durch NBSP
+//
+// Nicht-endliche Werte (NaN, ±Infinity, Nicht-Zahlen) werden unverändert
+// als String zurückgegeben. Gerundet wird mit toFixed (Gleitkomma-Grenzfälle
+// wie 1,005 → 1,00 sind damit möglich).
+// ------------------------------------------------------------------
+const formatNumber = (value, {
+    decimals,
+    maxDecimals = 2,
+    separator = ',',
+    sign = 'auto',
+    parentheses = false,
+    absolute = false,
+    noZero = false,
+    unit = ''
+} = {}) => {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return String(value);
+
+    const digits = decimals ?? maxDecimals;
+    // Erst runden, dann Vorzeichen bestimmen: -0.001 wird so zu 0, nicht zu "-0".
+    const rounded = Number((absolute ? Math.abs(value) : value).toFixed(digits));
+    if (noZero && rounded === 0) return '';
+
+    const fixed = Math.abs(rounded).toFixed(digits);
+    let body = decimals !== undefined ? fixed : String(Number(fixed));
+    if (separator === ',') body = body.replace('.', ',');
+
+    const negative = rounded < 0;
+    let out = body;
+    if (negative) out = MINUS_SIGN + body;
+    else if (sign === '+' && rounded > 0) out = '+' + body;
+
+    if (negative && parentheses) out = `(${out})`;
+    return unit ? `${out}${NBSP}${unit}` : out;
+};
+
 const formatUtils = {
-    // Tauscht den Dezimalpunkt gegen ein Komma, wie es im deutschen Zahlensystem üblich ist.
-    comma: (val) => val.toString().replace('.', ','),
-    
-    // Formatiert negative Werte für mathematische Ausdrücke.
-    // Strings bleiben erhalten, sofern sie bereits in Klammern stehen.
-    // Wenn das Ergebnis negativ ist, wird es in runde Klammern gesetzt.
-    fmt: (value) => {
-        if (typeof value === 'string') {
-            const trimmed = value.trim();
-            if (trimmed.startsWith('(') && trimmed.endsWith(')')) return value;
-            return trimmed.startsWith('-') ? `(${value})` : value;
+    formatNumber,
+
+    // Wie formatNumber, aber Rückgabe { text, raw } für Solver-Schritte
+    formatValue: (value, unit = '', options = {}) => {
+        const text = formatNumber(value, { ...options, unit });
+        return { text, raw: typeof value === 'number' ? value : 0 };
+    },
+
+    // Fabrik: wiederverwendbarer Formatierer-Kontext (einmalig pro Solver-Aufruf)
+    //   stellen  Standard-Nachkommastellen; jede fmt*-Funktion akzeptiert ein
+    //            optionales zweites Argument `s`, das `stellen` überschreibt
+    //   fix      true: exakt `stellen` Stellen (3,50); false: bis zu `stellen` (3,5)
+    createFormatter: ({ einheit, stellen = 2, separator = ',', fix = false } = {}) => {
+        const e = { ...EINHEIT_DEFAULT, ...einheit };
+        const num = (x, unit = '', s = stellen) =>
+            formatNumber(x, { [fix ? 'decimals' : 'maxDecimals']: s, separator, unit });
+
+        return {
+            einheit: e,
+            stellen,
+            separator,
+            FL: e.flaeche,
+            LE: e.laenge,
+            VO: e.volumen,
+            fmtZahl:    (x, s) => num(x, '', s),
+            fmtWert:    (x, u = '', s) => ({ text: num(x, u, s), raw: typeof x === 'number' ? x : 0 }),
+            fmtLaenge:  (x, s) => num(x, e.laenge, s),
+            fmtFlaeche: (x, s) => num(x, e.flaeche, s),
+            fmtVolumen: (x, s) => num(x, e.volumen, s),
+            fmtWinkel:  (x, s) => num(x, '°', s),
+        };
+    },
+
+    // Vorzeichen / Klammern für Terme.
+    // Rundet nicht auf 2 Stellen: Standard ist bis zu 10 Nachkommastellen.
+    // Weitere Optionen (decimals, maxDecimals, separator, unit) werden durchgereicht.
+    formatSigned: (value, { prefix = false, maxDecimals = 10, ...rest } = {}) =>
+        formatNumber(value, { ...rest, maxDecimals, sign: prefix ? '+' : 'auto' }),
+
+    // Negative Werte (Zahl oder String) in Klammern setzen: -5 → "(-5)". Rückgabe: String.
+    wrapNegative: (value) => {
+        if (typeof value === 'number') {
+            return formatNumber(value, { maxDecimals: 10, parentheses: true });
         }
-        return value < 0 ? `(${value})` : value;
-    },
-    
-    // Wandelt eine Zahl auf drei Nachkommastellen und ersetzt den Punkt durch ein Komma.
-    toCleanString: (val) => {
-        let s = Number(val.toFixed(3)).toString();
-        return s.replace('.', ',');
+        const s = String(value).trim();
+        if (s.startsWith('(') && s.endsWith(')')) return String(value);
+        return (s.startsWith('-') || s.startsWith('\u2212')) ? `(${s})` : String(value);
     },
 
-    // Gibt eine Zahl mit maximal `maxDecimals` Nachkommastellen zurück.
-    // Unnötige Nullen werden abgeschnitten und der Dezimalpunkt durch ein Komma ersetzt.
-    // Beispiele: 2.50 -> "2,5", 3.00 -> "3", 2.66666 -> "2,67".
-    formatDecimal: (val, maxDecimals = 2) => {
-        if (typeof val !== 'number' || !isFinite(val)) {
-            return String(val);
-        }
-        return Number(val.toFixed(maxDecimals)).toString().replace('.', ',');
-    },
+    // Prozentwert mit fester Nachkommastellenzahl: 5 → "5,00 %"
+    formatPercent: (val, decimals = 2) =>
+        formatNumber(val, { decimals, unit: '%' }),
+};
 
-    // Gibt eine Zahl mit genau `decimals` Nachkommastellen zurück.
-    // Beispiel: 2 -> "2,00" bei decimals=2.
-    formatFixedDecimal: (val, decimals = 2) => {
-        if (typeof val !== 'number' || !isFinite(val)) {
-            return String(val);
-        }
-        return Number(val).toFixed(decimals).replace('.', ',');
-    },
 
-    // Formatiert Werte einheitenabhängig.
-    // Für Euro wird immer fest auf 2 Nachkommastellen formatiert.
-    // Für andere Einheiten werden maxDecimals (ohne unnötige Nullen) verwendet.
-    formatByUnit: (val, unit, maxDecimals = 2) => {
-        if (unit === '€') {
-            return formatUtils.formatFixedDecimal(val, 2);
-        }
-        return formatUtils.formatDecimal(val, maxDecimals);
-    },
+// ============================================================
+// 5. HTML-BAUSTEINE
+// ============================================================
 
-    // Formatiert einen Prozentwert mit fester Nachkommastellenzahl.
-    formatPercent: (val, decimals = 2) => {
-        return `${formatUtils.formatFixedDecimal(val, decimals)} %`;
-    },
-
-    // Baut eine kompakte 2-Spalten-Lösungstabelle mit einer vertikalen Trennlinie und oberem Rand.
-    // Wenn `isEmpty` true, bleibt nur die reine Tabelle mit leeren Zellen übrig.
+const htmlUtils = {
+    // Kompakte 2-Spalten-Lösungstabelle (vertikale Trennlinie, oberer Rand per CSS-Klasse).
+    // ACHTUNG: `label` und `value` werden NICHT escaped und müssen vertrauenswürdiges HTML sein.
     buildSolutionTable: (rows, className = 'prop-solution-table', isEmpty = false) => `
         <table class="${className}">
             ${rows.map(([label, value]) => `
@@ -99,88 +250,12 @@ const formatUtils = {
                 </tr>
             `).join('')}
         </table>
-    `,
-
-    /**
-     * Formatiert eine Zahl mit Vorzeichen für mathematische Ausdrücke
-     * @param {number} value - Die zu formatierende Zahl
-     * @param {Object} options - Optionen: { prefix, absolute, parentheses, noZero }
-     * @returns {string} Formatierte Zeichenkette
-     */
-    formatSignedValue: (value, options = {}) => {
-        const { prefix = false, absolute = false, parentheses = false, noZero = false } = options;
-        
-        if (noZero && value === 0) return '';
-        
-        const absVal = absolute ? Math.abs(value) : value;
-        const sign = value >= 0 ? '+' : '-';
-        const absNum = Math.abs(absVal);
-        
-        let result = absolute ? absNum.toString() : (value >= 0 ? absNum.toString() : `-${absNum}`);
-        
-        if (prefix && value !== 0) {
-            result = value >= 0 ? `+ ${absNum}` : `- ${absNum}`;
-        }
-        
-        if (parentheses && value < 0) {
-            result = `(${value})`;
-        }
-        
-        return result;
-    },
-
-    /**
-     * Generiert einen Bruch mit gcd(zähler, nenner) = 1
-     * @param {Object} config - Konfiguration
-     * @returns {Array} [zähler, nenner]
-     */
-    generateCoprimeFraction: (config = {}) => {
-        const {
-            minNum = 1, maxNum = 12,
-            minDen = 2, maxDen = 12,
-            forbiddenDen = [],
-            maxAttempts = 100
-        } = config;
-
-        let z, n, attempt = 0;
-        const getGcd = mathUtils.getGcd;
-
-        do {
-            z = randInt(minNum, maxNum);
-            n = randInt(minDen, maxDen);
-            attempt++;
-        } while (
-            attempt < maxAttempts &&
-            (getGcd(z, n) !== 1 || forbiddenDen.includes(n))
-        );
-
-        return [z, n];
-    }
+    `
 };
 
 
 // ============================================================
-// ZUFALLSZAHLEN-GENERATOREN
-// ============================================================
-
-const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
-
-const rnd = (min, max) => {
-    let result; 
-do { result = randInt(min, max); } while (result >= -1 && result <= 1);
-    return result;
-};
-
-const trueDec = (min, max) => {
-    let n;
-    do {
-        n = rnd(min * 10, max * 10);
-    } while (n % 10 === 0); 
-    return (n / 10);
-};
-
-// ============================================================
-// IMPORT-SICHERHEIT, PARSING UND SHUFFLE
+// 6. IMPORT-SICHERHEIT, PARSING UND SHUFFLE
 // ============================================================
 
 const safeJSONParse = (jsonText) => {
@@ -191,81 +266,175 @@ const safeJSONParse = (jsonText) => {
     }
 };
 
+// Whitelist: nur diese CSS-Properties überleben den Import. Bei Bedarf erweitern.
+const ALLOWED_CSS_PROPS = new Set([
+    'color', 'background-color',
+    'font-weight', 'font-style', 'font-size', 'line-height',
+    'text-align', 'text-decoration', 'vertical-align', 'white-space',
+    'width', 'height', 'min-width', 'max-width', 'min-height', 'max-height',
+    'margin', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
+    'padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
+    'border', 'border-top', 'border-right', 'border-bottom', 'border-left',
+    'border-color', 'border-style', 'border-width', 'border-collapse', 'border-radius'
+]);
+
+// Erlaubte Zeichen in Werten: keine Anführungszeichen, Backslashes, Doppelpunkte, '@', '!' usw.
+const SAFE_CSS_VALUE = /^[\w\s.,%#()+\-/*]*$/;
+
+/** Gibt den bereinigten style-String zurück (nur Whitelist-Properties), sonst ''. */
 const sanitizeStyleValue = (styleValue) => {
-    const value = String(styleValue || '');
-    const lower = value.toLowerCase();
-    if (lower.includes('javascript:') || lower.includes('expression(') || lower.includes('url(')) {
-        return '';
-    }
-    return value;
+    const kept = [];
+    String(styleValue ?? '').split(';').forEach(decl => {
+        const idx = decl.indexOf(':');
+        if (idx < 0) return;
+        const prop = decl.slice(0, idx).trim().toLowerCase();
+        const val = decl.slice(idx + 1).trim();
+        if (!val || !ALLOWED_CSS_PROPS.has(prop) || !SAFE_CSS_VALUE.test(val)) return;
+        const lower = val.toLowerCase();
+        if (lower.includes('url(') || lower.includes('image-set(') || lower.includes('expression(')) return;
+        kept.push(`${prop}: ${val}`);
+    });
+    return kept.join('; ');
 };
 
+const IMPORT_ALLOWED_TAGS = new Set([
+    'br', 'b', 'strong', 'i', 'em', 'u', 'sup', 'sub', 'span', 'div', 'p',
+    'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th'
+]);
+
+// Diese Tags werden samt Inhalt entfernt; alle anderen nicht erlaubten Tags
+// werden "ausgepackt" (Tag weg, bereinigte Kinder bleiben).
+const IMPORT_DROP_TAGS = new Set([
+    'script', 'style', 'iframe', 'object', 'embed', 'link', 'meta',
+    'noscript', 'svg', 'math', 'template'
+]);
+
+const IMPORT_ALLOWED_ATTRIBUTES = new Set(['class', 'colspan', 'rowspan', 'style', 'title']);
+
+/** Bereinigt importiertes HTML. Benötigt einen DOM (Browser); wirft sonst einen Error. */
 const sanitizeImportedHtml = (input) => {
     const raw = String(input ?? '');
     if (!raw) return '';
-
-    const allowedTags = new Set([
-        'br', 'b', 'strong', 'i', 'em', 'u', 'sup', 'sub', 'span', 'div', 'p',
-        'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th'
-    ]);
-    const allowedAttributes = new Set(['class', 'colspan', 'rowspan', 'style', 'title']);
+    if (typeof document === 'undefined') {
+        throw new Error('sanitizeImportedHtml benötigt einen DOM (document).');
+    }
 
     const template = document.createElement('template');
     template.innerHTML = raw;
 
     const walk = (node) => {
-        if (!node) return;
-
-        if (node.nodeType === Node.ELEMENT_NODE) {
-            const tagName = node.tagName.toLowerCase();
-            if (!allowedTags.has(tagName)) {
-                const replacement = document.createTextNode(node.textContent || '');
-                node.replaceWith(replacement);
-                return;
-            }
-
-            const attrs = [...node.attributes];
-            attrs.forEach(attr => {
-                const attrName = attr.name.toLowerCase();
-                const isAria = attrName.startsWith('aria-');
-                const isData = attrName.startsWith('data-');
-                const allowed = allowedAttributes.has(attrName) || isAria || isData;
-
-                if (!allowed || attrName.startsWith('on')) {
-                    node.removeAttribute(attr.name);
-                    return;
-                }
-
-                if (attrName === 'style') {
-                    const safeStyle = sanitizeStyleValue(attr.value);
-                    if (!safeStyle) {
-                        node.removeAttribute(attr.name);
-                    } else {
-                        node.setAttribute('style', safeStyle);
-                    }
-                }
-            });
+        if (node.nodeType === Node.TEXT_NODE) return;
+        if (node.nodeType !== Node.ELEMENT_NODE) {   // Kommentare u. Ä.
+            node.remove();
+            return;
         }
 
-        [...node.childNodes].forEach(child => walk(child));
+        const tagName = node.tagName.toLowerCase();
+        if (!IMPORT_ALLOWED_TAGS.has(tagName)) {
+            if (IMPORT_DROP_TAGS.has(tagName)) {
+                node.remove();
+                return;
+            }
+            [...node.childNodes].forEach(walk);       // Kinder zuerst bereinigen
+            node.replaceWith(...node.childNodes);     // dann Tag auspacken
+            return;
+        }
+
+        [...node.attributes].forEach(attr => {
+            const name = attr.name.toLowerCase();
+            const allowed = IMPORT_ALLOWED_ATTRIBUTES.has(name)
+                || name.startsWith('aria-')
+                || name.startsWith('data-');
+
+            if (!allowed) {
+                node.removeAttribute(attr.name);
+                return;
+            }
+            if (name === 'style') {
+                const safeStyle = sanitizeStyleValue(attr.value);
+                if (safeStyle) node.setAttribute('style', safeStyle);
+                else node.removeAttribute('style');
+            }
+        });
+
+        [...node.childNodes].forEach(walk);
     };
 
-    [...template.content.childNodes].forEach(child => walk(child));
+    [...template.content.childNodes].forEach(walk);
     return template.innerHTML;
 };
 
 const fisherYatesShuffle = (items) => {
     const arr = Array.isArray(items) ? [...items] : [];
     for (let index = arr.length - 1; index > 0; index--) {
-        const swapIndex = Math.floor(Math.random() * (index + 1));
+        const swapIndex = randInt(0, index);
         [arr[index], arr[swapIndex]] = [arr[swapIndex], arr[index]];
     }
     return arr;
 };
 
-if (typeof window !== 'undefined') {
-    window.safeJSONParse = safeJSONParse;
-    window.sanitizeImportedHtml = sanitizeImportedHtml;
-    window.fisherYatesShuffle = fisherYatesShuffle;
-}
 
+// ============================================================
+// 7. VERALTETE ALIASE (Abwärtskompatibilität)
+// ============================================================
+// Alte Namen funktionieren weiter, melden sich aber einmalig in der Konsole.
+// Nach der Migration der Aufrufer diesen Abschnitt löschen.
+
+const _deprecationWarned = new Set();
+const deprecated = (oldName, newName, fn) => (...args) => {
+    if (DEPRECATION_WARNINGS && !_deprecationWarned.has(oldName)) {
+        _deprecationWarned.add(oldName);
+        console.warn(`[utils] ${oldName} ist veraltet – bitte ${newName} verwenden.`);
+    }
+    return fn(...args);
+};
+
+Object.assign(formatUtils, {
+    comma: deprecated('formatUtils.comma', 'formatNumber (separator: \',\')',
+        (val) => String(val).replace('.', ',')),
+
+    fmt: deprecated('formatUtils.fmt', 'formatUtils.wrapNegative',
+        (value) => formatUtils.wrapNegative(value)),
+
+    formatDecimal: deprecated('formatUtils.formatDecimal', 'formatNumber(val, { maxDecimals })',
+        (val, maxDecimals = 2) => formatNumber(val, { maxDecimals })),
+
+    formatFixedDecimal: deprecated('formatUtils.formatFixedDecimal', 'formatNumber(val, { decimals })',
+        (val, decimals = 2) => formatNumber(val, { decimals })),
+
+    toCleanString: deprecated('formatUtils.toCleanString', 'formatNumber(val, { maxDecimals: 3 })',
+        (val) => formatNumber(val, { maxDecimals: 3 })),
+
+    formatSignedValue: deprecated('formatUtils.formatSignedValue', 'formatUtils.formatSigned',
+        (value, options = {}) => formatUtils.formatSigned(value, options)),
+
+    formatByUnit: deprecated('formatUtils.formatByUnit', 'formatNumber(val, { decimals | maxDecimals, unit })',
+        (val, unit, maxDecimals = 2) => unit === '€'
+            ? formatNumber(val, { decimals: 2 })
+            : formatNumber(val, { maxDecimals })),
+
+    buildSolutionTable: deprecated('formatUtils.buildSolutionTable', 'htmlUtils.buildSolutionTable',
+        (...args) => htmlUtils.buildSolutionTable(...args)),
+
+    generateCoprimeFraction: deprecated('formatUtils.generateCoprimeFraction', 'mathUtils.generateCoprimeFraction',
+        (...args) => mathUtils.generateCoprimeFraction(...args)),
+});
+
+
+// ============================================================
+// 8. EXPORTE
+// ============================================================
+
+const _utilsExports = {
+    EINHEIT_DEFAULT, NBSP,
+    mathUtils, formatUtils, htmlUtils,
+    randInt, randIntWhere, rnd, trueDec,
+    safeJSONParse, sanitizeStyleValue, sanitizeImportedHtml, fisherYatesShuffle
+};
+
+if (typeof window !== 'undefined') {
+    Object.assign(window, _utilsExports);
+}
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = _utilsExports;
+}

@@ -2,9 +2,9 @@
 // AUFGABEN-GENERATOR (TASCHENRECHNERMODUS)
 // ==========================================================
 
-const fmt = formatUtils.fmt;
-const comma = formatUtils.comma;
-const formatDecimal = formatUtils.formatDecimal;
+const fmt = formatUtils.wrapNegative;
+const comma = (val) => formatUtils.formatNumber(val, { separator: ',' });
+const formatDecimal = (val, maxDecimals = 2) => formatUtils.formatNumber(val, { maxDecimals });
 
 function createCalculatorTask(type, grade = 5, options = {}) {
 	if (typeof grade === 'string') {

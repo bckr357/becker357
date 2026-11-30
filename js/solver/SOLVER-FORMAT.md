@@ -10,6 +10,7 @@ Referenz: `solid-solver.js`. Alle Solver (Körper, Dreieck, weitere) halten sich
 `berechne<Gegenstand>(masse, optionen)`; bei mehreren Typen steht die Typkennung vorn: `berechneKoerper(koerper, masse, optionen)`.
 - `masse`: flaches Objekt, Längen > 0, Winkel in Grad (`alpha`, `beta`, `gamma`).
 - `optionen`: `einheit: { laenge, flaeche, volumen }` (Standard cm / cm² / cm³), weitere Optionen deutsch benannt (`stellen`, `mehrdeutigErlaubt`, …).
+- Weitere geläufige Optionen: `stellen` (Nachkommastellen im Lösungsweg), `mehrdeutigErlaubt` (bei mehreren Lösungen statt Fehler alle liefern); typspezifisch z. B. `alleHoehen` (Viereck: auch nicht benötigte Höhen im Lösungsweg aufnehmen).
 - Ungültige Eingaben: `throw new Error('<deutsche, schülertaugliche Meldung>')`, nie `null`/stilles Ignorieren.
 
 ## Ergebnis
@@ -27,6 +28,8 @@ Referenz: `solid-solver.js`. Alle Solver (Körper, Dreieck, weitere) halten sich
 
 Mehrere mögliche Lösungen: zusätzlich `eindeutig`, `anzahlLoesungen`, `loesungen` (jede im selben Format).
 
+Bei mehreren Typen kann der Solver zusätzlich Metadaten für Oberflächen exportieren: `typen` (je Typ `bezeichnung`, `felder`, `pflicht`, `alternativ`, `hinweis`, `beispiel`, ggf. `varianten`) und einen `eckenhinweis` (siehe Viereck-Solver).
+
 ## Lösungsweg
 ```
 schritte = [ { titel, elemente: [ Element, … ] }, … ]
@@ -38,6 +41,8 @@ Element  = { typ: 'text', text }                                   // HTML
 - Zeilen je Gleichung: Formel → eingesetzt → (Zwischenschritte) → Ergebnis.
 - `ergebnis: true` nur auf der letzten Zeile der Endergebnisse, nie bei Zwischenwerten.
 - CSS-Klassen: `lw`, `sec`, `st`, `eq`, `l`, `res`, Farbklassen `kg`/`ks`/`kh`.
+- Markup einheitlich tabellenbasiert: `<h2 class="lw">`, `<p class="st">Gegeben: …</p>`, `<section class="sec"><h3>…</h3>`, `<table class="eq"><tr><td class="l">…</td><td>…</td><td>…</td></tr>…</table>`.
+- `schritteZuHtml(typ, gegeben, schritte, optionen)` ist einheitlich: `optionen` enthält `einheit`, `stellen`, `given` (false unterdrückt den Gegeben-Block), `inlineStil` (Standard false; true ergänzt Inline-Styles als Rückfall, falls die Seite die CSS-Klassen nicht gestaltet) sowie typspezifisch `grundflaeche` (Prisma).
 
 ## Renderer
 Referenz: `triangle-renderer.js`. Ein Renderer zeichnet das Ergebnis eines Solvers; er rechnet nichts selbst.
@@ -56,6 +61,4 @@ Referenz: `triangle-renderer.js`. Ein Renderer zeichnet das Ergebnis eines Solve
 4. Kurztest: ein Standardfall, ein Fehlerfall.
 
 ## Noch nicht vereinheitlicht
-- `solid-solver.js` hält die Einheit global (`setEinheit`); das Dreieck bekommt sie pro Aufruf.
 - Farbsemantik: Körper-HTML färbt nach Rolle (Grundkante/Seite/Höhe), Dreieck-HTML und Dreieck-Renderer nach gegeben/berechnet. Ein Körper-Renderer braucht vorher eine Entscheidung.
-- `triangle-solver.js`: `solve()` (alte Optionsnamen, `values`, `steps` als LaTeX) bleibt vorerst als veraltete Hülle bestehen.

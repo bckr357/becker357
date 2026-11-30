@@ -1,0 +1,224 @@
+# Renderer-Format (MTG)
+
+Dieses Dokument legt fest, wie jeder Figurenrenderer aufgebaut sein muss. Es gilt für `triangle-renderer.js`, `quadrilateral-renderer.js` und alle künftigen Renderer und kann den bisherigen Abschnitt „Renderer“ in `SOLVER-FORMAT.md` ersetzen.
+
+**Grundidee:** Alles, was nicht von der Figur abhängt, steht in `renderer-base.js`. Ein Renderer besteht nur aus einer *Figurdefinition* (Geometrie, Bezeichnungen, Hilfslinien) und einer kurzen Hülle. Dadurch haben alle Renderer dieselbe API, dieselben Optionen, dieselben Fehlermeldungen und dasselbe Aussehen.
+
+## 1. Dateien und Ladereihenfolge
+
+| Datei | Inhalt | Globaler Name |
+|---|---|---|
+| `renderer-base.js` | gemeinsame Grundlage | `MTGRendererBase` |
+| `triangle-renderer.js` | Dreieck | `MTGTriangleRenderer` |
+| `quadrilateral-renderer.js` | Viereck (alle Typen) | `MTGQuadrilateralRenderer` |
+| `<figur>-renderer.js` | künftige Renderer | `MTG<Figur>Renderer` |
+
+Im Browser kommt `renderer-base.js` **vor** den Renderern. In Node lädt jeder Renderer die Base selbst per `require('./renderer-base.js')`.
+
+```html
+<script src="renderer-base.js"></script>
+<script src="triangle-renderer.js"></script>
+<script src="quadrilateral-renderer.js"></script>
+```
+
+Dateinamen: Kleinbuchstaben, englischer Figurname, Endung `-renderer.js`.
+
+## 2. Öffentliche API (für jeden Renderer gleich)
+
+Jeder Renderer liefert dieses Objekt (erzeugt von `MTGRendererBase.erzeugeRenderer`):
+
+| Eintrag | Bedeutung |
+|---|---|
+| `zeichne<Figur>(ziel, ergebnis, optionen)` | `Promise<SVGElement>`; zeichnet in das Ziel und erfüllt sich, nachdem MathJax gesetzt hat |
+| `zeichne<Figur>AlsSvg(ergebnis, optionen)` | SVG-String; synchron, ohne DOM, immer mit Klartext-Beschriftung, CSS ist im SVG eingebettet |
+| `zeichne(…)` / `zeichneAlsSvg(…)` | dieselben Funktionen unter allgemeinem Namen (für einen späteren Verteiler) |
+| `standardoptionen()` | frische Kopie der Standardoptionen (kein veränderbares Konstantenobjekt) |
+| `figur` | Kennung der Figur, z. B. `'dreieck'` |
+
+`ziel` ist ein DOM-Element oder ein CSS-Selektor. Ist das Ziel selbst ein `<svg>`, bleibt es erhalten (id, eigene Klassen); sonst wird sein Inhalt ersetzt. Zeichnet man mehrfach in dasselbe Ziel, gewinnt der letzte Aufruf (Wettlauf-Schutz).
+
+## 3. Eingabe: das Solver-Ergebnis
+
+Der Renderer **rechnet nichts nach**. Er liest nur:
+
+- `masse` – alle Maße als Zahlen (Pflichtmaße je Figur, siehe Figurdefinition)
+- `gegeben` – Objekt; nur die Schlüssel zählen (gegebene Maße werden grün, berechnete blau)
+- `einheit` – `{ laenge }`; die Option `einheit` überschreibt sie (`''` = keine Einheit)
+- die Typkennung, für **alle** Solver gleich: `figur` (Figurfamilie, z. B. `'dreieck'`, `'viereck'`) und `typ` (Untertyp, z. B. `'raute'`). Hat eine Figur nur einen Typ (Dreieck), darf `typ` fehlen.
+- optional `loesungen` (Array) bei mehreren Lösungen; gewählt wird mit der Option `loesung` (Index, Standard 0). `gegeben` und `einheit` der Lösung haben Vorrang vor denen des Gesamtergebnisses.
+
+Beispiele:
+
+```js
+{ figur: 'dreieck', masse: { … }, gegeben: { … }, einheit: { laenge: 'cm' } }
+{ figur: 'viereck', typ: 'raute', masse: { … }, gegeben: { … }, einheit: { laenge: 'cm' } }
+```
+
+Auch jede Lösung in `loesungen` trägt `figur` und `typ` (fehlen sie dort, gelten die des Gesamtergebnisses; ein abweichender Typ wirft einen Fehler). Das alte Viereck-Format `{ viereck: '<typ>' }` wird übergangsweise noch gelesen (`veralteteTypkennung` in der Figurdefinition), gilt aber als veraltet und fällt weg, sobald der Solver umgestellt ist.
+
+## 4. Optionen
+
+Alle Optionen sind optional. **Unbekannte oder ungültige Optionen werfen einen Fehler** – auch verschachtelte. Das Schema ist für alle Renderer gleich; nur die Schlüssel in `hilfslinien`, `spiegeln`, `winkelbeschriftung` und `hervorhebungen` hängen von der Figur ab.
+
+| Option | Standard | Bedeutung |
+|---|---|---|
+| `ansicht` | `{ breite: 640, hoehe: 460, rand: 78 }` | Größe der Zeichenfläche (`viewBox`) und Rand |
+| `stellen` | `2` | Nachkommastellen, ganze Zahl 0–10 (überflüssige Nullen entfallen, Dezimalkomma) |
+| `einheit` | `null` | `{ laenge, flaeche, volumen }`; kurzer Text ohne Sonderzeichen |
+| `formelsatz` | `'mathjax'` | `'mathjax'` (TeX per MathJax, Klartext als Rückfall) oder `'klartext'` |
+| `zeige` | alles `true` | `seiten`, `winkel` (Bögen und Winkelbeschriftung), `ecken` (Buchstaben), `werte` (Zahlenwerte überhaupt), `berechneteWerte`, `bezeichnungen` (auch nicht gegebene Maße beschriften) |
+| `hilfslinien` | alles `false` | Schalter je Hilfslinie, benannt nach dem Maß: `ha`, `hb`, `hc`, `h`, `e`, `f` |
+| `spiegeln` | alles `false` | Beschriftung der Hilfslinie auf die andere Seite, gleiche Schlüssel wie `hilfslinien` |
+| `winkelbeschriftung` | je Winkel `{ position: 0.5, abstand: null }` | `position` 0–1 entlang des Bogens, `abstand` 0–200 px zum Scheitel (`null` = automatisch) |
+| `hervorhebung` | `'rolle'` | `'rolle'`: gegeben/berechnet farbig, eigene Hervorhebungen zusätzlich; `'eigen'`: nur eigene Hervorhebungen; `'keine'`: alles neutral, `hervorhebungen` wird ignoriert |
+| `hervorhebungen` | `{}` | je Maß (und `figur` für die Fläche) eine CSS-Farbe oder `{ farbe, linie, flaeche, marke, betont }`; `marke`: `'ring'`, `'unterstrich'`, `'plakette'` |
+| `farben` | aus CSS | `gegeben`, `berechnet`, `text`, `linie`, `flaeche`, `hilfslinie` (CSS-Farben) |
+| `stil` | `{ schriftgroesse: 15, linienbreite: 1.3, winkelradius: 30, seitenabstand: 6 }` | Schrift und Linien in px |
+| `loesung` | `0` | Index bei mehreren Lösungen |
+
+Regeln:
+
+- Eine Farbe ist ein CSS-Farbwert aus Buchstaben, Ziffern und `# ( ) , . % -` (z. B. `'#c00'`, `'rgb(200, 0, 0)'`, `'var(--rot)'`). Alles andere wird abgelehnt.
+- Hilfslinien, die zur Figur nicht passen (z. B. `hilfslinien.ha` bei der Raute), haben keine Wirkung, werfen aber keinen Fehler.
+- Ein Maß wird beschriftet, wenn es gegeben ist oder `zeige.bezeichnungen` gilt. Der Wert erscheint, wenn `zeige.werte` gilt und das Maß gegeben ist oder `zeige.berechneteWerte` gilt.
+- Eine Hervorhebung als String (`'#0e7490'`) färbt Beschriftung und Linie; als Objekt lässt sie sich feiner steuern. `betont` macht Linien dicker und die Schrift fett. `flaeche` wirkt nur bei `figur`.
+
+## 5. Darstellung
+
+**Beschriftungen** gibt es in zwei Modi, die dasselbe zeigen:
+
+- `klartext`: SVG-`<text>` (Index als `<tspan>`). Läuft ohne DOM und ohne MathJax; wird von `…AlsSvg` verwendet.
+- `tex`: `foreignObject` mit `\( … \)`, gesetzt von MathJax. Bis MathJax fertig ist, sind die Beschriftungen unsichtbar (`data-mtg-fertig` am `<svg>` macht sie sichtbar).
+
+Seitenbeschriftungen stehen außen, entlang der Seite gedreht und nie auf dem Kopf. Winkelbeschriftungen rücken automatisch vom Bogen weg. Hilfslinien-Beschriftungen weichen der Linie aus; die Standardseite je Hilfslinie legt die Figurdefinition fest (`seite: -1` = innen).
+
+**CSS:** Die Base fügt einmal ein `<style id="mtg-renderer-css">` ein. Alle Klassen beginnen mit `mtg-r-`, alle eigenen Variablen mit `--mtg-`. Die Seite kann Farben setzen über `--txt`, `--acc`, `--fill`, `--surf` oder die `--mtg-…`-Variablen; Hell/Dunkel folgt `prefers-color-scheme` bzw. `data-theme`. Das `<svg>` trägt `class="mtg-r-svg mtg-r-svg--<figur>"`, `role="img"` und ein `aria-label` („Skizze: Raute ABCD“).
+
+| Klasse | Element |
+|---|---|
+| `mtg-r-flaeche` | Vieleck |
+| `mtg-r-bogen`, `mtg-r-punkt` | Winkelbogen, Rechtwinkelpunkt |
+| `mtg-r-hilfslinie` | Höhen, Diagonalen |
+| `mtg-r-gegeben` / `-berechnet` / `-neutral` | Rollenfarbe einer Beschriftung |
+| `mtg-r-text`, `mtg-r-betont`, `mtg-r-unterstrich`, `mtg-r-ring`, `mtg-r-plakette-svg` / `-html` | Beschriftung und Marken |
+
+Zahlenwerte (Linienbreiten, Schriftgrößen) stehen als Zahlen im SVG, nicht in CSS-Variablen; Farben laufen über Klassen und Variablen. Dadurch bleibt ein exportiertes SVG eigenständig.
+
+## 6. Aufbau einer Renderer-Datei
+
+Jede Renderer-Datei hat genau diese Teile, in dieser Reihenfolge:
+
+1. **Dateikopf** (`/*! … */`): Zweck, Eingabefelder des Ergebnisses, die zwei Einstiegsfunktionen, die figurspezifischen Schlüssel (`hilfslinien`, `winkelbeschriftung`, `hervorhebungen`), Hinweis „Voraussetzung: renderer-base.js“. Die gemeinsamen Optionen werden nur verlinkt, nicht wiederholt.
+2. **Hülle:** holt die Base (global oder `require`), ruft die Fabrik auf, setzt `wurzel.MTG<Figur>Renderer` und `module.exports`.
+3. **Konstanten der Figur:** Seiten, Winkel, Namen, Hilfslinien.
+4. **Geometrie** `punkte(m)`: reine Funktion, die aus den Maßen die Eckpunkte liefert und bei unstimmigen Maßen mit verständlicher Meldung wirft.
+5. **`return Basis.erzeugeRenderer({ … })`** mit der Figurdefinition.
+
+Ein Renderer enthält **keine** eigene Optionsprüfung, kein eigenes CSS, keine eigene Beschriftung und keinen eigenen DOM-Code. Fehlt etwas, wird es in der Base ergänzt, nicht im Renderer kopiert.
+
+### Figurdefinition
+
+| Feld | Typ | Bedeutung |
+|---|---|---|
+| `figur` | String | Kennung, z. B. `'dreieck'` (CSS-Klasse und `renderer.figur`) |
+| `name` | String | Namensteil der API, z. B. `'Dreieck'` → `zeichneDreieck` |
+| `ecken` | Array | Eckbuchstaben, gegen den Uhrzeigersinn |
+| `seiten` | Array | Maßschlüssel der Seite von Ecke *i* zu Ecke *i+1* |
+| `winkel` | Array | Maßschlüssel des Innenwinkels an Ecke *i* |
+| `masse` | Array | alle gültigen Maßschlüssel (für `hervorhebungen`) |
+| `pflichtmasse` | Array | Maße, die im Ergebnis vorhanden und > 0 sein müssen |
+| `hilfslinienSchluessel` | Array | alle möglichen Hilfslinien der Figur (für `hilfslinien` und `spiegeln`) |
+| `typen` | Objekt | erlaubte Typen mit Anzeigename, z. B. `{ raute: 'Raute', … }`; ein einziger Eintrag macht `typ` im Ergebnis optional |
+| `veralteteTypkennung(e)` | Funktion, optional | liest ein Ergebnis im alten Format und liefert den Typ oder `null`; nur für die Übergangszeit |
+| `punkte(m)` | Funktion | Eckpunkte `[[x, y], …]`, mathematisch (y nach oben), gegen den Uhrzeigersinn |
+| `hilfslinien(typ)` | Funktion | Liste der Hilfslinien dieses Typs |
+| `zeichne(k, Bausteine)` | Funktion, optional | eigene Zeichenroutine statt `zeichnePolygon` |
+
+Eine Hilfslinie ist ein Objekt:
+
+- Höhe: `{ schluessel, art: 'hoehe', ecke, von, bis, seite? }` – Lot von Ecke `ecke` auf die Gerade durch `von` und `bis` (Indizes in `ecken`).
+- Diagonale: `{ schluessel, art: 'diagonale', von, bis, t?, senkrecht? }` – sind beide Diagonalen eingeschaltet und `senkrecht: true`, wird am Schnittpunkt ein Rechtwinkelzeichen gezeichnet.
+- `t` (0–1) ist die Position der Beschriftung entlang der Linie (Standard 0,5); `seite: -1` legt die Beschriftung standardmäßig nach innen.
+
+Jeder Schlüssel in `masse` und `hilfslinienSchluessel` braucht ein Symbol in `MTGRendererBase.SYMBOLE` (Klartext und TeX). Neue Symbole werden dort ergänzt.
+
+## 7. Neuen Renderer anlegen (Checkliste)
+
+1. Prüfen, ob alle Maße ein Symbol in `SYMBOLE` haben; sonst dort ergänzen.
+2. `<figur>-renderer.js` aus `triangle-renderer.js` kopieren und Namen, Kopf und Konstanten anpassen.
+3. `punkte(m)` schreiben (A bei (0|0), gegen den Uhrzeigersinn, Maße unstimmig → `throw new Error('…')` mit deutscher Meldung).
+4. Figurdefinition ausfüllen (Tabelle oben); Die Typen in `typen` müssen mit `figur`/`typ` im Solver-Ergebnis übereinstimmen.
+5. Hilfslinien als Daten angeben, nicht als Code.
+6. Mit einem Ergebnis je Typ testen: `…AlsSvg` im Node-Aufruf (keine `NaN` im SVG, Eckpunkte stimmen), dann im Browser mit MathJax und mit `formelsatz: 'klartext'`.
+7. Eintrag in der Tabelle in Abschnitt 1 und in der Oberfläche ergänzen.
+
+Beispiel (Skelett eines Rechteck-Renderers):
+
+```js
+return Basis.erzeugeRenderer({
+    figur: 'rechteck', name: 'Rechteck',
+    ecken: ['A', 'B', 'C', 'D'],
+    seiten: ['a', 'b', 'c', 'd'],
+    winkel: ['alpha', 'beta', 'gamma', 'delta'],
+    masse: ['a', 'b', 'c', 'd', 'alpha', 'beta', 'gamma', 'delta', 'e', 'f'],
+    pflichtmasse: ['a', 'b'],
+    hilfslinienSchluessel: ['e', 'f'],
+    typen: { rechteck: 'Rechteck' },
+    punkte: m => [[0, 0], [m.a, 0], [m.a, m.b], [0, m.b]],
+    hilfslinien: () => [
+        { schluessel: 'e', art: 'diagonale', von: 0, bis: 2, t: 0.3 },
+        { schluessel: 'f', art: 'diagonale', von: 1, bis: 3, t: 0.3 }
+    ]
+});
+```
+
+## 8. Code-Stil
+
+- `'use strict'`, `const`/`let`, kein `var`; Einrückung 4 Leerzeichen; eine Anweisung pro Zeile.
+- Domänenbegriffe, Optionen und Meldungen auf Deutsch ohne Umlautersatz in Meldungen („größer“), in Bezeichnern mit `ae/oe/ue/ss` (`hoehe`, `flaeche`, `loesung`).
+- Optionsnamen in `camelCase`, ohne Abkürzungen (`schriftgroesse`, nicht `fs`).
+- Funktionen zuerst als `function`-Deklaration; Pfeilfunktionen nur für kurze Rückrufe.
+- Fehler sind `Error` mit deutschem Satz, der sagt, was falsch ist und was erlaubt wäre.
+- Keine Berechnung der Mathematik im Renderer, die der Solver schon liefert; Geometrie nur für die Lage der Punkte.
+- Typografische Anführungszeichen („…“) in Meldungen, gerade `'` und `"` im Code.
+
+## 9. Was sich gegenüber den alten Dateien geändert hat
+
+### Umbenannte Optionen (alte Namen werfen einen Fehler mit dem neuen Namen)
+
+| Alt | Neu |
+|---|---|
+| Dreieck: `hoehen: { a, b, c, spiegeln }` | `hilfslinien: { ha, hb, hc }`, `spiegeln: { ha, hb, hc }` |
+| Viereck: `zeige.hoehe`, `hoeheA`, `hoeheB` | `hilfslinien.h`, `ha`, `hb` |
+| Viereck: `zeige.diagonalen` | `hilfslinien.e` und `hilfslinien.f` |
+| Dreieck: `winkel: { radius, position[], abstand[] }` | `winkelbeschriftung: { alpha: { position, abstand }, … }` und `stil.winkelradius` |
+| Dreieck: `zeige.unbekannteBeschriftungen` | `zeige.bezeichnungen` |
+| `stil.strichstaerke` (Viereck) | `stil.linienbreite` |
+| `farben.neutral` (Dreieck) | `farben.text` |
+| `farben.fuellung` (Viereck) | `farben.flaeche` |
+| Dreieck: `hervorhebungen.dreieck` | `hervorhebungen.figur` |
+| Dreieck: `formelsatz: true/false` | `formelsatz: 'mathjax'` / `'klartext'` |
+| Solver-Ergebnis Viereck: `viereck: '<typ>'` | `figur: 'viereck'`, `typ: '<typ>'` (alt wird übergangsweise gelesen) |
+| Dreieck: `STANDARD_OPTIONEN` (Konstante) | `standardoptionen()` (Funktion) |
+| Klassen `mtg-tri-*`, `mtg-quad-*`, `mtg-fo-*`; Style-IDs der Einzelrenderer | `mtg-r-*`, `#mtg-renderer-css` |
+
+### Neu in beiden Renderern
+
+- Viereck: `zeige.seiten`, `winkel`, `ecken`, `werte`; Hervorhebungen als Objekt mit `linie`, `flaeche`, `marke`, `betont`; `hervorhebungen.figur`.
+- Dreieck: `loesung` (Index) statt manuellem Übergeben der Lösung (ein übergebenes Einzellösungs-Objekt mit `figur: 'dreieck'` funktioniert weiter); strenge Prüfung aller Optionen und Farben; Wettlauf-Schutz und Klartext-Anzeige, bis MathJax da ist; Zielelement darf ein `<svg>` sein (blieb vom Dreieck erhalten, jetzt auch beim Viereck).
+- Beide: Marken `ring`, `unterstrich`, `plakette` auch im Klartext-Modus.
+
+### Geändertes Verhalten (bitte beachten)
+
+- `zeichneDreieckAlsSvg` liefert jetzt wirklich Klartext. Vorher enthielt der String bei `formelsatz: true` rohe `\( … \)`-Schreibweise.
+- Die Höhenbeschriftung des Dreiecks hängt nicht mehr an `zeige.seiten`, sondern wie alle Maße an `bezeichnungen`/`werte`.
+- `zeige.winkel: false` blendet beim Dreieck auch den Rechtwinkelpunkt aus (vorher blieb er stehen).
+- `hervorhebung: 'keine'` ignoriert `hervorhebungen` jetzt auch beim Dreieck.
+- Abstände der Beschriftungen sind angeglichen (Seiten: `seitenabstand` + 0,8 × Schrift; Winkel und Hilfslinien: nach Textgröße); die Lage kann sich um wenige Pixel verschieben. Die Höhe `hc` liegt wie bisher standardmäßig innen.
+- Eigenfarben werden als CSS-Farbwerte geprüft (kein Einschleusen weiterer CSS-Angaben).
+
+## 10. Offene Punkte
+
+- **Solver umstellen:** `MTGQuadrilateralSolver.berechneViereck` soll `figur: 'viereck'` und `typ: '<typ>'` liefern statt `viereck: '<typ>'`. Danach kann `veralteteTypkennung` aus `quadrilateral-renderer.js` gelöscht werden. Der Dreieck-Solver liefert bereits `figur: 'dreieck'`.
+- **Nicht-Vielecke** (Kreis, Körper): `zeichnePolygon` passt nicht. Vorgesehen ist `def.zeichne(k, Bausteine)`; `pruefeDefinition` verlangt aber noch Ecken, Seiten und Winkel. Beim ersten solchen Renderer die Pflichtfelder lockern.
+- **Tests:** Die Renderer wurden in Node (Geometrie gegen den alten Viereck-Renderer, Fehlermeldungen, DOM-Ablauf mit jsdom und simuliertem MathJax) und als Klartext-SVG in Chromium geprüft. Der TeX-Modus mit echtem MathJax muss einmal im Browser angesehen werden.

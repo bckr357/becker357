@@ -1,58 +1,102 @@
 window.MTG_RANDOM_SELECTION_CONFIG = {
-    default: {
-        default: {
-            taskCount: 17,
-            targetTypeCount: 16,
-            atMostOnePickChance: 0.1,
-            requiredTypes: [
-                'einheiten',
-                'prozentrechnung',
-                'zehnerpotenzen_multiplizieren_dividieren',
-                'kongruenz',
-                'termtabellen',
-                'natuerliche_zahlen_addieren_subtrahieren',
-                'natuerliche_zahlen_multiplizieren_dividieren'
-            ],
-            exactOneGroups: [
-                [
-                    'ganze_zahlen_addieren_subtrahieren',
-                    'ganze_zahlen_multiplizieren_dividieren'
+    generator: {
+        "Grundlagen-Kontrolle": {
+            default: {
+                taskCount: 17,
+                targetTypeCount: 16,
+                atMostOnePickChance: 0.1,
+                requiredTypes: [
+                    'einheiten',
+                    'prozentrechnung',
+                    'zehnerpotenzen_multiplizieren_dividieren',
+                    'kongruenz',
+                    'termtabellen',
+                    'natuerliche_zahlen_addieren_subtrahieren',
+                    'natuerliche_zahlen_multiplizieren_dividieren'
                 ],
-                [
-                    'dezimalbrueche_addieren_subtrahieren',
-                    'dezimalbrueche_multiplizieren_dividieren'
+                exactOneGroups: [
+                    [
+                        'ganze_zahlen_addieren_subtrahieren',
+                        'ganze_zahlen_multiplizieren_dividieren'
+                    ],
+                    [
+                        'dezimalbrueche_addieren_subtrahieren',
+                        'dezimalbrueche_multiplizieren_dividieren'
+                    ],
+                    [
+                        'schriftliche_addition_subtraktion',
+                        'schriftliche_multiplikation_division'
+                    ]
                 ],
-                [
-                    'schriftliche_addition_subtraktion',
-                    'schriftliche_multiplikation_division'
-                ]
-            ],
-            atMostOneGroups: [
-                [
-                    'additionstabellen',
-                    'subtraktionstabellen',
-                    'multiplikationstabellen'
-                ]
-            ],
-            defaultWeight: 1,
-            weights: {
-                einheiten: 2,
-                schriftliche_addition_subtraktion: 0,
-                schriftliche_multiplikation_division: 0,
-                additionstabellen: 0,
-                subtraktionstabellen: 0,
-                multiplikationstabellen: 0,
-                termtabellen: 0,
-                kongruenz: 0
+                atMostOneGroups: [
+                    [
+                        'additionstabellen',
+                        'subtraktionstabellen',
+                        'multiplikationstabellen'
+                    ]
+                ],
+                defaultWeight: 1,
+                weights: {
+                    einheiten: 2,
+                    schriftliche_addition_subtraktion: 0,
+                    schriftliche_multiplikation_division: 0,
+                    additionstabellen: 0,
+                    subtraktionstabellen: 0,
+                    multiplikationstabellen: 0,
+                    termtabellen: 0,
+                    kongruenz: 0
+                }
+            },
+            grades: {
+                '5': {},
+                '6': {},
+                '7': {},
+                '8': {},
+                '9': {},
+                '10': {}
             }
-        },
-        grades: {
-            '5': {},
-            '6': {},
-            '7': {},
-            '8': {},
-            '9': {},
-            '10': {}
+        }, 
+        "Warm-Up": {
+            default: {
+                taskCount: 7,
+                targetTypeCount: 5,
+                atMostOnePickChance: 0.1,
+                requiredTypes: [
+                    'einheiten'
+                ],
+                exactOneGroups: [
+                    [
+                        'anteile',
+                        'proportionalitaet',
+                        'prozentrechnung'
+                    ],
+                    [
+                        'natuerliche_zahlen_addieren_subtrahieren',
+                        'natuerliche_zahlen_multiplizieren_dividieren'
+                    ],
+                    [
+                        'ganze_zahlen_addieren_subtrahieren',
+                        'ganze_zahlen_multiplizieren_dividieren'
+                    ],
+                    [
+                        'dezimalbrueche_addieren_subtrahieren',
+                        'dezimalbrueche_multiplizieren_dividieren'
+                    ]
+                ],
+                atMostOneGroups: [
+                ],
+                defaultWeight: 1,
+                weights: {
+                }
+            },
+            grades: {
+                '5': {},
+                '6': {},
+                '7': {},
+                '8': {},
+                '9': {},
+                '10': {}
+            }
         }
     },
     calculator: {
@@ -133,42 +177,89 @@ window.MTG_RANDOM_SELECTION_CONFIG = {
 };
 
 window.MTGRandomSelection = {
-    resolve(mode, grade) {
+    normalizeMode(mode) {
+        return mode === 'calculator' || mode === 'quiz' || mode === 'generator'
+            ? mode
+            : 'generator';
+    },
+
+    isMultiSelection(modeConfig) {
+        return !modeConfig
+            || typeof modeConfig !== 'object'
+            || !modeConfig.default
+            || typeof modeConfig.default !== 'object';
+    },
+
+    list(mode) {
+        const root = window.MTG_RANDOM_SELECTION_CONFIG;
+        if (!root || typeof root !== 'object') {
+            return [];
+        }
+
+        const modeConfig = root[this.normalizeMode(mode)];
+        if (!modeConfig || typeof modeConfig !== 'object') {
+            return [];
+        }
+
+        if (!this.isMultiSelection(modeConfig)) {
+            return [{ key: 'default', label: 'Standard' }];
+        }
+
+        return Object.keys(modeConfig).map(key => {
+            const entry = modeConfig[key];
+            const label = entry && typeof entry.label === 'string' && entry.label.trim()
+                ? entry.label
+                : key;
+            return { key, label };
+        });
+    },
+
+    resolve(mode, grade, selection) {
         const root = window.MTG_RANDOM_SELECTION_CONFIG;
         if (!root || typeof root !== 'object') {
             return null;
         }
 
-        const normalizedMode = mode === 'calculator' || mode === 'quiz' ? mode : 'default';
-        let modeConfig = root[normalizedMode];
-
-        if (normalizedMode === 'default' && modeConfig && !modeConfig.default) {
-            modeConfig = {
-                default: modeConfig,
-                grades: root.grades ?? {}
-            };
-        }
-
-        if (!modeConfig?.default || typeof modeConfig.default !== 'object') {
+        const modeConfig = root[this.normalizeMode(mode)];
+        if (!modeConfig || typeof modeConfig !== 'object') {
             return null;
         }
 
-        const gradeConfig = modeConfig.grades?.[String(grade)] ?? {};
+        let selectionConfig;
+        if (this.isMultiSelection(modeConfig)) {
+            const keys = Object.keys(modeConfig);
+            const key = selection && modeConfig[selection] ? selection : keys[0];
+            selectionConfig = modeConfig[key];
+            if (selectionConfig && !selectionConfig.default) {
+                selectionConfig = {
+                    default: selectionConfig,
+                    grades: root.grades ?? {}
+                };
+            }
+        } else {
+            selectionConfig = modeConfig;
+        }
+
+        if (!selectionConfig?.default || typeof selectionConfig.default !== 'object') {
+            return null;
+        }
+
+        const gradeConfig = selectionConfig.grades?.[String(grade)] ?? {};
         return {
-            ...modeConfig.default,
+            ...selectionConfig.default,
             ...gradeConfig,
-            requiredTypes: gradeConfig.requiredTypes ?? modeConfig.default.requiredTypes ?? [],
-            exactOneGroups: gradeConfig.exactOneGroups ?? modeConfig.default.exactOneGroups ?? [],
-            atMostOneGroups: gradeConfig.atMostOneGroups ?? modeConfig.default.atMostOneGroups ?? [],
+            requiredTypes: gradeConfig.requiredTypes ?? selectionConfig.default.requiredTypes ?? [],
+            exactOneGroups: gradeConfig.exactOneGroups ?? selectionConfig.default.exactOneGroups ?? [],
+            atMostOneGroups: gradeConfig.atMostOneGroups ?? selectionConfig.default.atMostOneGroups ?? [],
             weights: {
-                ...(modeConfig.default.weights ?? {}),
+                ...(selectionConfig.default.weights ?? {}),
                 ...(gradeConfig.weights ?? {})
             }
         };
     },
 
-    select({ mode, grade, availableTypes, taskCount }) {
-        const config = this.resolve(mode, grade);
+    select({ mode, grade, selection, availableTypes, taskCount }) {
+        const config = this.resolve(mode, grade, selection);
         const classTypes = [...new Set((availableTypes ?? []).filter(type => typeof type === 'string'))];
         if (!config) {
             return null;

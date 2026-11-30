@@ -354,6 +354,54 @@
 	height: auto;
 }
 
+.prop-solution-table {
+	border-collapse: collapse;
+	display: inline-table;
+	margin-top: 0.45rem;
+	border-top: 1px solid #000;
+}
+
+.prop-solution-table td {
+	line-height: 1.35;
+	white-space: nowrap;
+}
+
+.prop-solution-table td:first-child {
+	border-right: 1px solid #000;
+	text-align: right;
+	padding-right: 0.5rem;
+}
+
+.prop-solution-table td:last-child {
+	text-align: right;
+	padding-left: 0.5rem;
+}
+
+.prop-solution-table--empty {
+	table-layout: fixed;
+	width: auto;
+	margin: 10px auto 0 auto;
+	display: table;
+}
+
+.prop-solution-table--empty td {
+	border-bottom: 0.2mm solid #aaa;
+	width: 3cm;
+	min-width: 3cm;
+	max-width: 3cm;
+	text-align: center;
+	padding-left: 0.25rem;
+	padding-right: 0.25rem;
+}
+
+.prop-solution-table--empty td:first-child {
+	border-right: 1px solid #000;
+}
+
+.prop-solution-table--empty td:last-child {
+	text-align: center;
+}
+
 .quiz-single-answer-section {
 	display: flex;
 	flex-direction: column;

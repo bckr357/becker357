@@ -38,7 +38,7 @@ body{display:flex;flex-direction:column}
 #side button{display:flex;align-items:center;gap:7px;text-align:left;white-space:nowrap;padding:6px 9px;min-height:32px}
 #side .ic{display:inline-block;min-width:1.3em;text-align:center;flex:0 0 auto}
 #main{flex:1;min-width:0;display:flex;flex-direction:column}
-#opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));grid-auto-rows:1fr;gap:8px;padding:8px 10px;background:var(--bar);border-bottom:1px solid var(--bd);max-height:45vh;overflow-y:auto;flex:0 0 auto}
+#opts{display:flex;flex-wrap:wrap;justify-content:center;align-items:stretch;gap:8px;padding:8px 10px;background:var(--bar);border-bottom:1px solid var(--bd);max-height:45vh;overflow-y:auto;flex:0 0 auto}
 .grp{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:6px 10px;border:1px solid var(--bd);border-radius:8px}
 .grp.full{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 14px}
 .grp b{font-size:11px;text-transform:uppercase;letter-spacing:.04em;opacity:.65}
@@ -111,6 +111,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #protoList li{padding:3px 6px;margin:2px 0;border-radius:6px;cursor:pointer}
 #protoList li:hover{background:var(--btn)}
 #protoList li.on{background:var(--on);color:var(--onf)}
+#protoList li .proto-delete{float:right;border:none;background:transparent;color:inherit;padding:0 3px;margin-left:6px;opacity:.65}
+#protoList li .proto-delete:hover{opacity:1;background:rgba(128,128,128,.18)}
 #dropOv{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(28,95,212,.18);border:4px dashed var(--on);z-index:60;font-size:22px;font-weight:700;pointer-events:none;box-sizing:border-box}
 #dropOv.show{display:flex}
 #restoreBox{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.35);z-index:70}
@@ -120,12 +122,12 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 @media (max-width:820px){#proto{flex-basis:210px}}
 #coordsBtn{white-space:normal;text-align:left;line-height:1.25}
 #opts input[type=range]{width:100px;max-width:100%}
-@media (min-width:1000px){#opts{grid-template-columns:repeat(4,1fr)}}
+#opts .grp{flex:0 0 auto;width:max-content;max-width:100%;box-sizing:border-box}
 </style>
 <script>
 /* Lösungswege: MathJax 4 mit STIX-Two-Schrift (SVG-Ausgabe); ohne Internet greift die einfache Textdarstellung */
 window.MathJax={startup:{typeset:false,ready(){MathJax.startup.defaultReady();MathJax.startup.promise.then(()=>{window.__mathReady=true;if(typeof draw==='function')draw()})}},
- svg:{fontCache:'none',linebreaks:{inline:false}},output:{font:'mathjax-stix2'},options:{enableMenu:false,enableAssistiveMml:false}};
+ svg:{fontCache:'none',linebreaks:{inline:false}},output:{font:'mathjax-stix2'},options:{enableMenu:false}};
 </script>
 <script async src="https://cdn.jsdelivr.net/npm/mathjax@4.1.3/tex-svg.js"></script>
 </head><body>
@@ -232,7 +234,7 @@ window.MathJax={startup:{typeset:false,ready(){MathJax.startup.defaultReady();Ma
 <div id="restoreBox" role="dialog" aria-modal="true"><div class="card"><div id="rbTitle" style="font-weight:700;font-size:16px"></div><div id="rbText" style="margin-top:6px;opacity:.8"></div><div class="row"><button id="rbNo" type="button"></button><button id="rbYes" type="button" class="on"></button></div></div></div>
 <script>
 const $=id=>document.getElementById(id),cv=$('c'),ctx=cv.getContext('2d'),inp=$('inp'),inpBox=$('inpBox'),inpOk=$('inpOk'),ctxMenu=$('ctxMenu');
-let P=[],L=[],K=[],A=[],F=[],BD=[],Q=[],nid=1,hist=[],redoSt=[],actSnap=null,actLen=0,start=null,sel=[],faceWithEdges=false,multiSel=[],bsel=null,mode='line',grid='dots',showGrid=true,ptStyle='cross',hover=null,hl=-1,hk=-1,W=0,H=0,k=100,ox=0,oy=0,fs=16,mouse={x:0,y:0},drag=null,space=false,shiftDown=false,M=new Map(),crossKey='',crossCache=[],legPos=null,legR=null,legRows=[],playSeq=[],protoSel=-1,protoOpen=false,protoHtml='',protoCount=0,labelRects=[],cons=null,autosaveOn=false,playing=false,live=null,pi=0,pt=null,touchPointers=new Map(),pinch=null,touchTap=null,touchGesture=false,touchHoldTimer=null,touchLongPressed=false,touchMoved=false,lastTouchTapTime=0,lastTouchTapPos=null,lastTwoFingerTapTime=0,twoFingerMoved=false,isTouch=false,geoPos=null,geoDrag=null,geoSize=100,geoAngle=0,compass=null,ctxTargets=null,rmbDown=null;
+let P=[],L=[],K=[],A=[],F=[],BD=[],Q=[],nid=1,hist=[],redoSt=[],actSnap=null,actLen=0,start=null,sel=[],faceWithEdges=false,multiSel=[],bsel=null,mode='line',grid='dots',showGrid=true,ptStyle='cross',hover=null,hl=-1,hk=-1,W=0,H=0,k=100,ox=0,oy=0,fs=16,mouse={x:0,y:0},drag=null,space=false,shiftDown=false,M=new Map(),crossKey='',crossCache=[],legPos=null,legR=null,legRows=[],playSeq=[],protoSel=-1,protoOpen=false,protoHtml='',protoCount=0,labelRects=[],cons=null,autosaveOn=false,playing=false,live=null,pi=0,pt=null,touchPointers=new Map(),pinch=null,touchTap=null,touchGesture=false,touchHoldTimer=null,touchLongPressed=false,touchMoved=false,lastTouchTapTime=0,lastTouchTapPos=null,lastTwoFingerTapTime=0,twoFingerMoved=false,isTouch=false,geoPos=null,geoDrag=null,geoSize=100,geoAngle=0,compass=null,ctxTargets=null,rmbDown=null,nextLineStyle=0,nextLineColor='',nextLineWidth=2,nextLineArrow=0,nextLineLabel='',nextLineSh='',nextLineVis=true;
 const STD_COLORS=['#1a1a1a','#d92626','#1c64f2','#0e9f6e','#e3a008'];
 const geoImg=new Image();
 geoImg.src='Geodreieck.png';
@@ -248,6 +250,7 @@ const MODES=[
   ['text','Text (T)','cat-edit','T'],
   ['angle','Winkel (W)','cat-const','∠'],
   ['face','Fläche (F)','cat-const','▱'],
+  ['perp','Senkrechte (N)','cat-const','⊥'],
   ['mid','Mittelpunkt (M)','cat-const','⊕'],
   ['refl','Achsenspiegelung (A)','cat-const','⇆'],
   ['trans','Verschiebung (V)','cat-const','➜'],
@@ -256,7 +259,7 @@ const MODES=[
   ['select','Zeiger (Z)','cat-ctrl','↖'],
   ['del','Löschen (L)','cat-ctrl','⌫']
 ];
-const KEYS={z:'select',s:'line',g:'infline',p:'point',k:'arc',t:'text',w:'angle',f:'face',l:'del',m:'mid',a:'refl',r:'ray',v:'trans',d:'rot',e:'dil'};
+const KEYS={z:'select',s:'line',g:'infline',p:'point',k:'arc',t:'text',w:'angle',f:'face',l:'del',m:'mid',n:'perp',a:'refl',r:'ray',v:'trans',d:'rot',e:'dil'};
 const HINTS={
  select:'Objekt anklicken und ziehen zum Verschieben (Shift: ohne Raster). Strg+Klick wählt mehrere Objekte für gemeinsames Verschieben oder Formatieren per Rechtsklick.',
  line:'Punkt anklicken/antippen, Maus bewegen und erneut klicken (Shift: ohne Raster). Rechtsklick ziehen: Zeichenfläche verschieben.',
@@ -283,7 +286,7 @@ const fmt=(n,d=2)=>(+n.toFixed(d)).toString().replace('.',','),fmt1=n=>fmt(n,1);
 function lenTxt(v){return fmt1(v)+($('unitsDraw').checked?' '+$('unit').value:'')}
 const X=x=>ox+x*k,Y=y=>oy+y*k,wx=x=>(x-ox)/k,wy=y=>(y-oy)/k;
 const S=()=>[P,L,K,A,F,BD,Q,nid],snap=()=>JSON.stringify(S()),load=a=>{[P,L,K,A,F,BD,Q,nid]=a.length==8?a:[...a.slice(0,6),[],a[6]]};
-const vis=o=>o&&o.vis!==false;
+const vis=o=>o&&o.vis!==false&&!o.hid;
 const curColor=()=>$('fc').value||'#1a1a1a';
 const isDefaultDarkInk=c=>!c||String(c).trim().toLowerCase()==='#1a1a1a';
 const resolveInkColor=(c,fg)=>isDefaultDarkInk(c)?fg:c;
@@ -327,14 +330,70 @@ function ui(){
  btns($('grids'),[['dots','Punkte'],['karo','Karo'],['off','Aus']],()=>showGrid?grid:'off',key=>{if(key=='off')showGrid=false;else{showGrid=true;grid=key}});
 }
 function hideCtx(){ctxMenu.style.display='none';ctxTargets=null}
+function openNextLineCtxMenu(sx,sy){
+ const kind=mode=='ray'?'Strahl':mode=='infline'?'Gerade':'Strecke';
+ ctxTargets=null;
+ ctxMenu.innerHTML=`
+  <div class="ctx-hdr"><span class="ctx-title">Nächste ${kind}</span><button type="button" class="ctx-close" id="ctxNextX" title="Schließen">✕</button></div>
+  <div class="ctx-row"><span>Farbe</span><div class="pal-row"><span id="ctxNextSwatches" class="pal-row"></span><span class="rainbow-pick" title="Eigene Farbe wählen"><input type="color" id="ctxNextCol" value="${esc(nextLineColor||curColor())}"></span></div></div>
+  <div class="ctx-row"><span>Stil</span><button type="button" id="ctxNextStyle" title="Stil wechseln">${nextLineStyle==1?'Gestrichelt':nextLineStyle==2?'Hilfslinie':'Normal'}</button></div>
+  <div class="ctx-row"><span>Linienstärke</span><button type="button" id="ctxNextW" title="Linienstärke wechseln">${nextLineWidth==1.5?'Dünn':nextLineWidth==3.5?'Stark':'Normal'}</button></div>
+  ${mode=='infline'?'' : `<div class="ctx-row"><label>Pfeilspitzen</label><select id="ctxNextAr">
+   <option value="0" ${nextLineArrow==0?'selected':''}>Keine</option>
+   <option value="1" ${nextLineArrow==1?'selected':''}>Rechts (→)</option>
+   <option value="2" ${nextLineArrow==2?'selected':''}>Links (←)</option>
+   <option value="3" ${nextLineArrow==3?'selected':''}>Beidseitig (↔)</option>
+  </select></div>`}
+  <div class="ctx-row"><label>Name</label><input type="text" id="ctxNextLbl" value="${esc(nextLineLabel)}" maxlength="100"></div>
+  <div class="ctx-row"><label title="Gilt für die nächste erzeugte ${kind}">Anzeige</label><select id="ctxNextSh">
+   <option value="" ${nextLineSh===''?'selected':''}>Automatisch</option>
+   <option value="0" ${nextLineSh==='0'?'selected':''}>Nichts</option>
+   <option value="1" ${nextLineSh==='1'?'selected':''}>Nur Beschriftung</option>
+   <option value="2" ${nextLineSh==='2'?'selected':''}>Nur Größe</option>
+   <option value="3" ${nextLineSh==='3'?'selected':''}>Beides</option>
+  </select></div>
+  <div class="ctx-row"><label><input type="checkbox" id="ctxNextVis" ${nextLineVis?'checked':''}> Sichtbar</label></div>
+ `;
+ ctxMenu.style.display='flex';
+ ctxMenu.style.left=Math.min(W-255,Math.max(8,sx+6))+'px';
+ ctxMenu.style.top=Math.min(H-320,Math.max(8,sy+6))+'px';
+ $('ctxNextX').onclick=()=>hideCtx();
+ const applyNextColor=hex=>{
+  nextLineColor=hex;
+  $('ctxNextCol').value=hex;
+  renderSwatches($('ctxNextSwatches'),hex,applyNextColor);
+  draw();
+ };
+ renderSwatches($('ctxNextSwatches'),nextLineColor||curColor(),applyNextColor);
+ $('ctxNextCol').oninput=e=>applyNextColor(e.target.value);
+ $('ctxNextStyle').onclick=()=>{
+  const styles=[0,1,2],labels=['Normal','Gestrichelt','Hilfslinie'];
+  const i=(styles.indexOf(nextLineStyle)+1)%styles.length;
+  nextLineStyle=styles[i];
+  $('ctxNextStyle').textContent=labels[i];
+  draw();
+ };
+ $('ctxNextW').onclick=()=>{
+  const widths=[1.5,2,3.5],labels=['Dünn','Normal','Stark'];
+  let i=widths.indexOf(nextLineWidth);i=(i<0?1:i+1)%widths.length;
+  nextLineWidth=widths[i];
+  $('ctxNextW').textContent=labels[i];
+  draw();
+ };
+ if($('ctxNextAr'))$('ctxNextAr').onchange=e=>{nextLineArrow=+e.target.value;draw()};
+ $('ctxNextLbl').oninput=e=>{nextLineLabel=e.target.value.trim();draw()};
+ $('ctxNextLbl').onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'||e.key==='Escape')hideCtx()};
+ $('ctxNextSh').onchange=e=>{nextLineSh=e.target.value;draw()};
+ $('ctxNextVis').onchange=e=>{nextLineVis=e.target.checked;draw()};
+}
 function cancelActive(){start=null;sel=[];faceWithEdges=false;multiSel=[];bsel=null;compass=null;drag=null;pinch=null;rmbDown=null;cons=null;hideCtx();$('hint').textContent=HINTS[mode]}
 function setMode(m){
- const keep=CONS.includes(m)?multiSel.slice():null;
+ const keep=(CONS.includes(m)&&m!='perp')?multiSel.slice():null;
  const pre=(m=='arc'&&mode!='arc')?multiSel.filter(t=>t.kind==='p').map(t=>t.obj):null;
  abortAction();mode=m;cancelActive();inpBox.style.display='none';cv.style.cursor=m=='select'?'default':'crosshair';
  if(keep)multiSel=keep;
  ui();
- if(keep){if(m=='mid'&&keep.length)startMid();else{if(keep.length&&m!='mid')cons={ok:true};consHint()}}
+ if(keep){if(m=='mid'&&keep.length)startMid();else{if(keep.length&&m!='mid')cons={ok:true};consHint()}}else if(m=='perp')consHint();
  if(pre&&pre.length==2)startCompassFrom(pre[0],pre[1]);
  draw()}
 function resize(){const r=cv.parentNode.getBoundingClientRect(),d=devicePixelRatio||1;W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0);if(!ox&&!oy){ox=Math.round(W/2);oy=Math.round(H/2)}draw()}
@@ -346,7 +405,7 @@ function setSideCompact(c){
 }
 $('sideMin').onclick=e=>{setSideCompact(!$('side').classList.contains('compact'));e.currentTarget.blur()};
 function setOpts(open){
- $('opts').style.display=open?'grid':'none';
+ $('opts').style.display=open?'flex':'none';
  $('tog').innerHTML='<span class="ic">'+(open?'▲':'▼')+'</span><span class="lb">Karten '+(open?'ausblenden':'einblenden')+'</span>';
  $('tog').title=open?'Kartenleiste oben ausblenden':'Kartenleiste oben einblenden';
  labMenu.classList.remove('open');namMenu.classList.remove('open');
@@ -477,11 +536,11 @@ function cleanState(a){
  if(![p0,l0,k0,a0,f0,b0,q0].every(Array.isArray)||!num(n0))throw new Error('state');
  const col=c=>okCol(c)||'#1a1a1a',ids=v=>Array.isArray(v)&&v.every(num);
  const lof=v=>v&&num(v.x)&&num(v.y)&&(v.x||v.y)?{x:Math.max(-2000,Math.min(2000,v.x)),y:Math.max(-2000,Math.min(2000,v.y))}:null;
- const addLo=(n,src)=>{const v=lof(src.lo);if(v)n.lo=v;return n};
+ const addLo=(n,src)=>{const v=lof(src.lo);if(v)n.lo=v;if([0,1,2,3].includes(src.sh))n.sh=src.sh;return n};
  const addId=(n,src)=>{if(num(src.id))n.id=src.id;return n};
  const sty=v=>[0,1,2].includes(v)?v:0,wid=v=>num(v)?Math.min(12,Math.max(.5,v)):2;
  const pp=p0.filter(p=>p&&num(p.id)&&num(p.x)&&num(p.y)).map(p=>{
-  const o={id:p.id,x:p.x,y:p.y,vis:p.vis!==false,c:col(p.c)};
+  const o={id:p.id,x:p.x,y:p.y,vis:p.vis!==false,c:col(p.c),...(p.hid?{hid:1}:{})};
   if(strL(p.l))o.l=strL(p.l);
   if(Array.isArray(p.cx)&&['seg','circleSeg','circleCircle',...DEPCX].includes(p.cx[0])&&p.cx.slice(1).every(num))o.cx=p.cx.slice();
   if(num(p.ang))o.ang=p.ang;
@@ -498,7 +557,7 @@ function cleanState(a){
   if((f.kind==='poly'||f.kind===undefined)&&ids(f.p)&&f.p.length>=3)return addLo(addId({kind:'poly',p:f.p.slice(),c:col(f.c),vis:f.vis!==false,l:strL(f.l)},f),f);
   return null}).filter(Boolean);
  const qq=q0.filter(q=>q&&num(q.x)&&num(q.y)&&typeof q.t==='string'&&q.t).map(q=>({x:q.x,y:q.y,t:q.t.slice(0,200),c:col(q.c),vis:q.vis!==false}));
- const KINDS=['pt','seg','line','circle','angle','face','ix','mid','map','geo'];
+ const KINDS=['pt','seg','line','circle','angle','face','ix','mid','map','geo','perp'];
  const bb=b0.filter(b=>b&&KINDS.includes(b.k)&&ids(b.o)&&b.o.length<=300).slice(0,2000).map(b=>{const n={k:b.k,o:b.o.slice()};if(ids(b.s)&&b.s.length<=300)n.s=b.s.slice();if(ids(b.q)&&b.q.length<=8)n.q=b.q.slice();if(typeof b.t==='string')n.t=b.t.slice(0,12);if(num(b.v))n.v=b.v;if(b.k==='geo'){['x','y','a','sz','k0'].forEach(f=>{if(num(b[f]))n[f]=b[f]});n.on=b.on?1:0}return n});
  const maxId=Math.max(0,...pp.map(p=>p.id),...ll.map(l=>l.id),...kk.map(o=>o.id),...aa.map(x=>x.id||0),...ff.map(x=>x.id||0));
  return[pp,ll,kk,aa,ff,bb,qq,Math.max(n0,maxId+1)];
@@ -827,17 +886,33 @@ $('bstop').onclick=e=>{e.currentTarget.blur();stop()};
 
 /* Konstruktionsprotokoll */
 const subH=t=>esc(String(t)).replace(/_(\{[^}]*\}|[^&;\s])/g,(m,g)=>'<sub>'+g.replace(/^\{|\}$/g,'')+'</sub>');
-const byId=id=>P.find(o=>o.id===id)||L.find(o=>o.id===id)||K.find(o=>o.id===id)||A.find(o=>o.id===id)||F.find(o=>o.id===id)||null;
+const byId=id=>P.find(o=>o.id===id)||L.find(o=>o.id===id)||K.find(o=>o.id===id)||A.find(o=>o.id===id)||F.find(o=>o.id===id)||Q.find(o=>o.id===id)||null;
 const pn=id=>{const p=M.get(id);if(!p)return '?';return p.l?p.l:'('+fmt(p.x)+'|'+fmt(-p.y)+')'};
 const ends=(a,b)=>{const p=M.get(a),q=M.get(b);return p&&q&&p.l&&q.l?p.l+q.l:'von '+pn(a)+' nach '+pn(b)};
 const lnName=l=>l?(l.l?l.l:ends(l.a,l.b)):'?';
 const kName=o=>o?(o.l?o.l:'um '+pn(o.a)):'?';
 const joinN=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' und '+a[a.length-1];
 function logStep(e){BD.push(e)}
+const formatObjectName=id=>{
+ const o=byId(id);if(!o)return '?';
+ if(P.includes(o))return o.l?`Punkt ${o.l}`:'Punkt';
+ if(L.includes(o))return `${o.ray?'Strahl':o.inf?'Gerade':'Strecke'}${o.l?' '+o.l:''}`;
+ if(K.includes(o))return `Kreis${o.l?' '+o.l:''}`;
+ if(A.includes(o))return `Winkel${o.l?' '+o.l:''}`;
+ if(F.includes(o))return `Fläche${o.l?' '+o.l:''}`;
+ if(Q.includes(o))return 'Text';
+ return 'Objekt';
+};
 function protoText(e){
  const o=byId(e.o&&e.o[0]),u=$('unit').value;
  switch(e.k){
   case 'pt':{const p=M.get(e.o[0]);return p?'Zeichne den Punkt '+(p.l?p.l+' ('+fmt(p.x)+' | '+fmt(-p.y)+')':pn(p.id)):''}
+  case 'text':{const q=Q.find(x=>x.id===e.o[0]);return q?'Zeichne den Text „'+q.t+'“ bei ('+fmt(q.x)+' | '+fmt(-q.y)+')':''}
+  case 'format':{
+   const names=(e.o||[]).map(formatObjectName).filter(Boolean);
+   const subjects=names.length?` bei ${joinN(names)}`:'';
+   return (e.title||'Formatierung geändert')+subjects;
+  }
   case 'seg':{if(!o)return '';const a=M.get(o.a),b=M.get(o.b);return 'Zeichne die Strecke '+(o.l?o.l+' = ':'')+ends(o.a,o.b)+(a&&b?' mit der Länge '+fmt(Math.hypot(a.x-b.x,a.y-b.y))+' '+u:'')}
   case 'line':return o?(o.ray?'Zeichne den Strahl '+(o.l?o.l+' ':'')+'mit dem Anfangspunkt '+pn(o.a)+' durch den Punkt '+pn(o.b):'Zeichne die Gerade '+(o.l?o.l+' ':'')+'durch die Punkte '+pn(o.a)+' und '+pn(o.b)):'';
   case 'circle':{if(!o)return '';const r=circleRadiusWorld(o);return 'Zeichne den Kreis '+(o.l?o.l+' ':'')+'um '+pn(o.a)+' mit dem Radius '+fmt(r)+' '+u+(o.b!=null?' (durch '+pn(o.b)+')':'')}
@@ -850,6 +925,7 @@ function protoText(e){
    const gen={Kreis:'des Kreises',Strecke:'der Strecke',Gerade:'der Geraden',Strahl:'des Strahls'},pl={Kreis:'der Kreise',Strecke:'der Strecken',Gerade:'der Geraden',Strahl:'der Strahlen'};
    return 'Der Schnittpunkt '+(kn(o1)===kn(o2)?pl[kn(o1)]+' '+nm(o1)+' und '+nm(o2):gen[kn(o1)]+' '+nm(o1)+' und '+gen[kn(o2)]+' '+nm(o2))+' ist '+pn(p.id);
   }
+  case 'perp':{const g0=o,base=byId(e.s&&e.s[1]);if(!g0||!base)return '';const bn=(base.ray?'dem Strahl ':base.inf?'der Geraden ':'der Strecke ')+lnName(base);return 'Zeichne die Senkrechte '+(g0.l?g0.l+' ':'')+'zu '+bn+' durch den Punkt '+pn(e.s[0])+(e.q&&e.q[0]!==undefined?'. Der Lotfußpunkt ist '+pn(e.q[0]):'')}
   case 'geo':return 'Lege das Geodreieck an: Nullpunkt bei ('+fmt(e.x||0)+' | '+fmt(-(e.y||0))+'), Drehung '+fmt(e.a||0,0)+'°.';
   case 'mid':{const p=M.get(e.o[0]);return p&&e.s?'Der Mittelpunkt der Strecke '+ends(e.s[0],e.s[1])+' ist '+pn(p.id):''}
   case 'map':{
@@ -869,7 +945,7 @@ function protoText(e){
 function renderProto(){
  if(!protoOpen)return;
  const box=$('protoList'),items=[];
- BD.forEach((e,i)=>{let t='';try{t=protoText(e)}catch(err){t=''}if(t)items.push('<li data-i="'+i+'"'+(i===protoSel?' class="on"':'')+'>'+subH(t)+'</li>')});
+ BD.forEach((e,i)=>{let t='';try{t=protoText(e)}catch(err){t=''}if(t)items.push('<li data-i="'+i+'"'+(i===protoSel?' class="on"':'')+'>'+subH(t)+'<button type="button" class="proto-delete" data-delete-i="'+i+'" title="Einzelschritt löschen" aria-label="Einzelschritt löschen">✕</button></li>')});
  const html=items.join('');
  if(html===protoHtml)return;
  const grow=items.length>protoCount;protoHtml=html;protoCount=items.length;
@@ -879,7 +955,39 @@ function renderProto(){
 function setProto(open,nodraw){protoOpen=!!open;$('proto').classList.toggle('open',protoOpen);$('protoBtn').classList.toggle('on',protoOpen);protoHtml='';if(!nodraw){renderProto();draw()}}
 $('protoBtn').onclick=e=>{e.currentTarget.blur();setProto(!protoOpen)};
 $('protoX').onclick=()=>setProto(false);
-$('protoList').onclick=e=>{const li=e.target.closest('li');if(!li)return;const i=+li.dataset.i;protoSel=protoSel===i?-1:i;protoHtml='';draw()};
+$('protoList').onclick=e=>{
+ const del=e.target.closest('[data-delete-i]');
+ if(del){e.stopPropagation();deleteProtoStep(+del.dataset.deleteI);return}
+ const li=e.target.closest('li');if(!li)return;
+ const i=+li.dataset.i;protoSel=protoSel===i?-1:i;protoHtml='';draw();
+};
+function deleteProtoStep(i){
+ if(playing||!BD[i])return;
+ push();
+ const e=BD[i],ids=new Set(e.o||[]);
+ if(e.k==='format'){
+  BD.splice(i,1);
+  protoSel=-1;
+  protoHtml='';
+  renderProto();
+  recUI();
+  draw();
+  return;
+ }
+ P=P.filter(p=>!ids.has(p.id));
+ L=L.filter(l=>!ids.has(l.id));
+ K=K.filter(k=>!ids.has(k.id));
+ A=A.filter(a=>!ids.has(a.id));
+ F=F.filter(f=>!ids.has(f.id));
+ Q=Q.filter(q=>!ids.has(q.id));
+ BD.splice(i,1);
+ protoSel=-1;
+ protoHtml='';
+ rebuild();
+ renderProto();
+ recUI();
+ draw();
+}
 function sync(){$('fix').disabled=!$('ras').checked;$('step').disabled=!$('ras').checked||$('fix').checked;$('legpts').disabled=!$('leg').checked;$('sol').disabled=!$('leg').checked}
 document.querySelectorAll('#opts input[type=checkbox]:not(#labMenu input)').forEach(c=>c.onchange=()=>{
  c.blur();
@@ -1019,7 +1127,9 @@ function rebuild(){const ok=new Set(P.map(p=>p.id));let removed=0;
  });removed+=oldK-K.length;
  const oldA=A.length;A=A.filter(a=>ok.has(a.a)&&ok.has(a.b)&&ok.has(a.c)&&a.a!==a.b&&a.b!==a.c);removed+=oldA-A.length;
  const oldF=F.length;F=F.filter(f=>f.kind=='circle'?(ok.has(f.center)&&ok.has(f.pt)):f.p.every(i=>ok.has(i)));removed+=oldF-F.length;
- const idSet=new Set([...P,...L,...K,...A,...F].map(o=>o.id).filter(x=>x!==undefined));BD=BD.filter(b=>b&&Array.isArray(b.o)&&(b.k==='geo'||b.o.some(i=>idSet.has(i))));
+ const idSet=new Set([...P,...L,...K,...A,...F,...Q].map(o=>o.id).filter(x=>x!==undefined));BD=BD.filter(b=>b&&Array.isArray(b.o)&&(b.k==='geo'||b.o.some(i=>idSet.has(i))));
+ const usedPts=new Set();L.forEach(l=>{usedPts.add(l.a);usedPts.add(l.b)});A.forEach(a=>{usedPts.add(a.a);usedPts.add(a.b);usedPts.add(a.c)});
+ if(P.some(p=>p.hid&&!usedPts.has(p.id))){P=P.filter(p=>!p.hid||usedPts.has(p.id));M=new Map(P.map(p=>[p.id,p]))}
  multiSel=multiSel.filter(it=>it&&it.obj&&(P.includes(it.obj)||L.includes(it.obj)||K.includes(it.obj)||A.includes(it.obj)||F.includes(it.obj)||Q.includes(it.obj)));
  crossKey='';crossCache=[];anchor();capturePointAngles();
  if(removed)$('hint').textContent=removed+' ungültige oder abhängige Objekte entfernt.'}
@@ -1259,6 +1369,14 @@ function openCtxMenu(sx,sy,targets){
  const list=Array.isArray(targets)?targets:[targets];
  if(!list.length)return;
  ctxTargets=list;
+ const logFormatChange=title=>{
+  const ids=[];
+  list.forEach(t=>{
+   if(t.obj&&t.obj.id!==undefined&&!ids.includes(t.obj.id))ids.push(t.obj.id);
+  });
+  logStep({k:'format',o:ids,title:title||'Formatierung geändert'});
+  protoHtml='';
+ };
  const single=list.length===1;
  const first=list[0];
  const o=first.obj;
@@ -1279,19 +1397,22 @@ function openCtxMenu(sx,sy,targets){
  const colOf=t=>inkOf(t.obj)||curColor();
  const sameCol=list.every(t=>colOf(t)===colOf(first))?colOf(first):'';
  const curCol=sameCol||curColor();
- const curStyle=o.d||0;
- const curW=o.w||2;
+ let curStyle=o.d||0;
+ let curW=o.w||2;
  const curArrow=o.ar||0;
  const curLbl=hasText?(o.t||''):(o.l||'');
  const allVis=list.every(t=>t.obj.vis!==false),canHide=list.every(legendable);
+ const hasSh=list.every(t=>['p','l','k','a','f'].includes(t.kind)),hasSz=list.every(t=>t.kind==='a'||t.kind==='f'||(t.kind==='l'&&!t.obj.inf)||(t.kind==='k'&&t.obj.s==='circle'));
+ const curSh=list.every(t=>t.obj.sh===first.obj.sh)?(first.obj.sh===undefined?'':String(first.obj.sh)):'';
 
  ctxMenu.innerHTML=`
   <div class="ctx-hdr"><span class="ctx-title">${esc(titleText)}</span><button type="button" class="ctx-close" id="ctxX" title="Schließen">✕</button></div>
   ${hasColor?`<div class="ctx-row"><span>Farbe</span><div class="pal-row"><span id="ctxSwatches" class="pal-row"></span><span class="rainbow-pick" title="Eigene Farbe wählen"><input type="color" id="ctxCol" value="${curCol}"></span></div></div>`:''}
-  ${hasStyle?`<div class="ctx-row"><label>Stil</label><select id="ctxStyle"><option value="0" ${curStyle==0?'selected':''}>Normal</option><option value="1" ${curStyle==1?'selected':''}>Gestrichelt</option><option value="2" ${curStyle==2?'selected':''}>Hilfslinie</option></select></div>`:''}
-  ${hasWidth?`<div class="ctx-row"><label>Linienstärke</label><select id="ctxW"><option value="1.5" ${curW==1.5?'selected':''}>Dünn</option><option value="2" ${curW==2?'selected':''}>Normal</option><option value="3.5" ${curW==3.5?'selected':''}>Stark</option><option value="5" ${curW==5?'selected':''}>Sehr stark</option></select></div>`:''}
+  ${hasStyle?`<div class="ctx-row"><span>Stil</span><button type="button" id="ctxStyle" title="Stil wechseln">${curStyle==1?'Gestrichelt':curStyle==2?'Hilfslinie':'Normal'}</button></div>`:''}
+  ${hasWidth?`<div class="ctx-row"><span>Linienstärke</span><button type="button" id="ctxW" title="Linienstärke wechseln">${curW==1.5?'Dünn':curW==3.5?'Stark':'Normal'}</button></div>`:''}
   ${hasArrow?`<div class="ctx-row"><label>Pfeilspitzen</label><select id="ctxAr"><option value="0" ${curArrow==0?'selected':''}>Keine</option><option value="1" ${curArrow==1?'selected':''}>Rechts (→)</option><option value="2" ${curArrow==2?'selected':''}>Links (←)</option><option value="3" ${curArrow==3?'selected':''}>Beidseitig (↔)</option></select></div>`:''}
   ${(hasLabel||hasText)?`<div class="ctx-row"><label>${hasText?'Text':'Name'}</label><input type="text" id="ctxLbl" value="${esc(curLbl)}" maxlength="100"></div>`:''}
+  ${hasSh?`<div class="ctx-row"><label title="Gilt dauerhaft für dieses Objekt und überschreibt die Einstellungen unter Anzeige">Anzeige</label><select id="ctxSh"><option value="" ${curSh===''?'selected':''}>Automatisch</option><option value="0" ${curSh==='0'?'selected':''}>Nichts</option><option value="1" ${curSh==='1'?'selected':''}>Nur Beschriftung</option>${hasSz?`<option value="2" ${curSh==='2'?'selected':''}>Nur Größe</option><option value="3" ${curSh==='3'?'selected':''}>Beides</option>`:''}</select></div>`:''}
   ${hasVis?`<div class="ctx-row"><label title="${canHide?'':'Ausblenden nur, wenn das Objekt einen Namen hat und in der Legende steht'}"><input type="checkbox" id="ctxVis" ${allVis?'checked':''} ${allVis&&!canHide?'disabled':''}> Sichtbar</label></div>`:''}
   ${single?`<div class="ctx-row"><button type="button" class="ctx-dup" id="ctxDup">⧉ Duplizieren</button></div>`:''}
   ${single&&o.lo?`<div class="ctx-row"><button type="button" class="ctx-dup" id="ctxLo">↺ Beschriftung zurücksetzen</button></div>`:''}
@@ -1308,27 +1429,44 @@ function openCtxMenu(sx,sy,targets){
  $('ctxDel').onclick=()=>{multiSel=list.slice();deleteSelection()};
  if(hasColor){
   const applyCtxColor=hex=>{
-   push();list.forEach(t=>{if(t.kind==='a')t.obj.col=hex;else t.obj.c=hex});$('ctxCol').value=hex;
+   push();list.forEach(t=>{if(t.kind==='a')t.obj.col=hex;else t.obj.c=hex});logFormatChange('Farbe geändert');$('ctxCol').value=hex;
    renderSwatches($('ctxSwatches'),hex,applyCtxColor);draw();
   };
   renderSwatches($('ctxSwatches'),sameCol,applyCtxColor);
   $('ctxCol').oninput=e=>applyCtxColor(e.target.value);
  }
- if($('ctxStyle'))$('ctxStyle').onchange=e=>{push();const v=+e.target.value;list.forEach(t=>{t.obj.d=v});draw()};
- if($('ctxW'))$('ctxW').onchange=e=>{push();const v=+e.target.value;list.forEach(t=>{t.obj.w=v});draw()};
- if($('ctxAr'))$('ctxAr').onchange=e=>{push();const v=+e.target.value;list.forEach(t=>{t.obj.ar=v});draw()};
+ if($('ctxStyle'))$('ctxStyle').onclick=()=>{
+  const styles=[0,1,2],labels=['Normal','Gestrichelt','Hilfslinie'];
+  const i=(styles.indexOf(curStyle)+1)%styles.length;
+  push();curStyle=styles[i];list.forEach(t=>{t.obj.d=curStyle});logFormatChange('Stil geändert');
+  $('ctxStyle').textContent=labels[i];draw();
+ };
+ if($('ctxW'))$('ctxW').onclick=()=>{
+  const widths=[1.5,2,3.5],labels=['Dünn','Normal','Stark'];
+  let i=widths.indexOf(curW);i=(i<0?1:i+1)%widths.length;
+  push();curW=widths[i];list.forEach(t=>{t.obj.w=curW});logFormatChange('Linienstärke geändert');
+  $('ctxW').textContent=labels[i];draw();
+ };
+ if($('ctxAr'))$('ctxAr').onchange=e=>{push();const v=+e.target.value;list.forEach(t=>{t.obj.ar=v});logFormatChange('Pfeilspitzen geändert');draw()};
  if($('ctxLbl')){
-  $('ctxLbl').onkeydown=ev=>{ev.stopPropagation();if(ev.key==='Enter')hideCtx();if(ev.key==='Escape')hideCtx()};
+  let labelLogged=false;
+  $('ctxLbl').onkeydown=ev=>{
+   ev.stopPropagation();
+   if(ev.key==='Enter'||ev.key==='Escape'){
+    hideCtx();
+   }
+  };
   $('ctxLbl').oninput=ev=>{
    const val=ev.target.value;
-   if(hasText){if(val.trim()){o.t=val;draw()}}
+    if(hasText){if(val.trim()){if(!labelLogged){push();logFormatChange('Text geändert');labelLogged=true}o.t=val;draw()}}
    else{
     const kind=first.kind,idx=kind==='p'?o.id:first.idx;
-    if(!nameUsed(kind,idx,val.trim())){o.l=val.trim();draw()}
+     if(!nameUsed(kind,idx,val.trim())){if(!labelLogged){push();logFormatChange('Name geändert');labelLogged=true}o.l=val.trim();draw()}
    }
   };
  }
- if($('ctxVis'))$('ctxVis').onchange=e=>{push();const v=e.target.checked;list.forEach(t=>{t.obj.vis=v});draw()};
+ if($('ctxSh'))$('ctxSh').onchange=e=>{push();const v=e.target.value;list.forEach(t=>{if(v==='')delete t.obj.sh;else t.obj.sh=+v});logFormatChange('Anzeige geändert');draw()};
+ if($('ctxVis'))$('ctxVis').onchange=e=>{push();const v=e.target.checked;list.forEach(t=>{t.obj.vis=v});logFormatChange('Sichtbarkeit geändert');draw()};
 }
 
 cv.addEventListener('contextmenu',e=>e.preventDefault());
@@ -1511,7 +1649,7 @@ function openText(x,y){inpBox.style.display='flex';inpBox.style.left=Math.min(W-
 function commitInp(){
  const v=inp.value.trim(),i=+inp.dataset.i,kd=inp.dataset.k;
  if(kd=='rot'||kd=='dil'){commitParam(kd,v);return}
- if(kd=='t'){if(v){push();Q.push({x:+inp.dataset.x,y:+inp.dataset.y,t:v,c:curColor(),vis:true})}}
+ if(kd=='t'){if(v){push();const qid=nid++;Q.push({id:qid,x:+inp.dataset.x,y:+inp.dataset.y,t:v,c:curColor(),vis:true});logStep({k:'text',o:[qid]})}}
  else{if(nameUsed(kd,i,v)){$('hint').textContent='Der Name ist bereits vergeben.';return}push();if(kd=='p'){const p=M.get(i);if(p)p.l=v}else if(kd=='l'){if(L[i])L[i].l=v}else if(kd=='k'){if(K[i])K[i].l=v}else if(kd=='a'){if(A[i])A[i].l=v}else if(F[i])F[i].l=v}
  inpBox.style.display='none';draw();
 }
@@ -1567,7 +1705,7 @@ function collectPtsFromTargets(targets){
 }
 
 /* ===== Konstruktionswerkzeuge: Mittelpunkt und Abbildungen (abhängige Objekte) ===== */
-const CONS=['mid','refl','pref','trans','rot','dil'],DEPCX=CONS.slice();
+const CONS=['mid','refl','pref','trans','rot','dil','perp'],DEPCX=[...CONS,'foot'];
 function reflectPt(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy;if(d2<1e-12)return null;const t=((p.x-a.x)*dx+(p.y-a.y)*dy)/d2;return{x:2*(a.x+t*dx)-p.x,y:2*(a.y+t*dy)-p.y}}
 /* Lage eines abhängigen Bildpunkts aus den aktuellen Ausgangspunkten (y-Achse zeigt nach unten: Drehwinkel gegen den Uhrzeigersinn auf dem Bildschirm) */
 function evalDep(cx){
@@ -1577,6 +1715,13 @@ function evalDep(cx){
  if(cx[0]==='pref'){const p=g(1),c=g(2);return p&&c?{x:2*c.x-p.x,y:2*c.y-p.y}:null}
  if(cx[0]==='trans'){const p=g(1),a=g(2),b=g(3);return p&&a&&b?{x:p.x+b.x-a.x,y:p.y+b.y-a.y}:null}
  if(cx[0]==='rot'){const p=g(1),c=g(2);if(!p||!c||!num(cx[3]))return null;const t=cx[3]*Math.PI/180,sn=Math.sin(t),cs=Math.cos(t),dx=p.x-c.x,dy=p.y-c.y;return{x:c.x+dx*cs+dy*sn,y:c.y-dx*sn+dy*cs}}
+ if(cx[0]==='perp'||cx[0]==='foot'){
+  const p=g(1),l=L.find(m=>m.id==cx[2]);if(!p||!l)return null;
+  const a=M.get(l.a),b=M.get(l.b);if(!a||!b)return null;
+  const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<1e-9)return null;
+  if(cx[0]==='perp')return{x:p.x-dy/len,y:p.y+dx/len};
+  const t=((p.x-a.x)*dx+(p.y-a.y)*dy)/(len*len);return{x:a.x+t*dx,y:a.y+t*dy};
+ }
  if(cx[0]==='dil'){const p=g(1),c=g(2);if(!p||!c||!num(cx[3]))return null;return{x:c.x+cx[3]*(p.x-c.x),y:c.y+cx[3]*(p.y-c.y)}}
  return null;
 }
@@ -1606,6 +1751,7 @@ const CONS_STEPS={
  dil:[OBJ_STEP,'Streckzentrum anklicken (Punkt)','Streckfaktor eingeben, dann Enter – die Strahlen vom Zentrum erscheinen als Hilfslinien']
 };
 Object.assign(HINTS,{
+ perp:'Senkrechte: ① Punkt anklicken → ② Gerade, Strecke oder Strahl anklicken (Reihenfolge egal). Lotfußpunkt und rechter Winkel entstehen automatisch.',
  mid:'Mittelpunkt: ① Strecke anklicken – oder ① ersten und ② zweiten Punkt anklicken.',
  refl:'Achsenspiegelung: ① Objekt anklicken (Strg+Klick für mehrere, dann Enter) → ② Spiegelachse (Gerade oder Strecke) anklicken.',
  pref:'Punktspiegelung: ① Objekt anklicken (Strg+Klick für mehrere, dann Enter) → ② Spiegelzentrum (Punkt) anklicken.',
@@ -1621,6 +1767,10 @@ function consStage(){
  return 1;
 }
 function consHint(extra){
+ if(mode=='perp'){
+  const hp=cons&&cons.p!=null,hl=cons&&cons.l!=null;
+  const t=hp?'Gerade, Strecke oder Strahl anklicken, zu der die Senkrechte entstehen soll':hl?'Punkt anklicken, durch den die Senkrechte gehen soll':'Punkt anklicken – oder zuerst die Gerade, Strecke oder den Strahl';
+  $('hint').textContent=(extra?extra+' ':'')+'Senkrechte – Schritt '+((hp||hl)?2:1)+' von 2: '+t+'.';return}
  const st=CONS_STEPS[mode];if(!st)return;
  const i=consStage();
  $('hint').textContent=(extra?extra+' ':'')+CONS_NAME[mode]+' – Schritt '+(i+1)+' von '+st.length+': '+st[i]+'.';
@@ -1697,8 +1847,43 @@ function commitParam(kd,v){
  if(!cons||cons.c==null)return;
  applyMap(kd,{c:cons.c,v:x});
 }
+function applyPerp(pId,lId){
+ const p0=M.get(pId),base=L.find(l=>l.id===lId);
+ const a=base&&M.get(base.a),b=base&&M.get(base.b);
+ cons=null;sel=[];
+ if(!p0||!a||!b||Math.hypot(a.x-b.x,a.y-b.y)<1e-9){consHint('Das geht hier nicht.');draw();return}
+ push();
+ /* unsichtbarer Hilfspunkt Q auf dem Lot (abhängig von P und der Ausgangsgeraden) */
+ const cxq=['perp',pId,lId],qq=evalDep(cxq);
+ const q={id:nid++,x:qq.x,y:qq.y,vis:true,hid:1,c:curColor(),cx:cxq};P.push(q);M.set(q.id,q);
+ const ln={id:nid++,a:pId,b:q.id,inf:true,d:0,w:2,ar:0,vis:true,c:curColor(),l:$('autol').checked?nextG():''};L.push(ln);
+ /* Lotfußpunkt als abhängiger Punkt */
+ const cxf=['foot',pId,lId],ff=evalDep(cxf),ex=P.find(m=>m!==q&&Math.hypot(m.x-ff.x,m.y-ff.y)<.02);
+ let footId,created=[ln.id];
+ if(ex)footId=ex.id;else{const fp={id:nid++,x:ff.x,y:ff.y,vis:true,c:curColor(),cx:cxf};if($('auto').checked)fp.l=nextP();P.push(fp);M.set(fp.id,fp);footId=fp.id;created.push(fp.id)}
+ logStep({k:'perp',o:created,s:[pId,lId],q:[footId]});
+ /* rechter Winkel am Lotfußpunkt wird automatisch angelegt und benannt */
+ const F0=M.get(footId),xId=[base.b,base.a].find(i=>{const m=M.get(i);return m&&Math.hypot(m.x-F0.x,m.y-F0.y)>1e-6}),yId=footId!==pId?pId:q.id;
+ if(xId!==undefined){
+  const ang={id:nid++,a:xId,b:footId,c:yId,vis:true,col:curColor(),l:$('autoa').checked?nextA():''};
+  A.push(ang);
+  const v=angleInfo(ang,null).v;if(v!==null&&Math.abs(v-90)>1e-3){ang.a=yId;ang.c=xId}
+  logStep({k:'angle',o:[ang.id]});
+ }
+ rebuild();consHint('Fertig: Senkrechte mit Lotfußpunkt und rechtem Winkel angelegt.');draw();
+}
 function consClick(h,cr,li,e){
  const multi=!!(e&&(e.ctrlKey||e.metaKey));
+ if(mode=='perp'){
+  if(!cons)cons={};
+  const wantP=cons.p==null,wantL=cons.l==null;
+  if(wantL&&li>=0&&(!wantP||!h))cons.l=L[li].id;
+  else if(wantP&&h)cons.p=h.id;
+  else if(wantP&&cr)cons.p=pickPoint(h,cr);
+  else{consHint('Hier ist kein passendes Objekt.');return}
+  sel=cons.p!=null?[cons.p]:[];
+  if(cons.p!=null&&cons.l!=null){applyPerp(cons.p,cons.l);return}
+  consHint();return}
  if(mode=='mid'){
   if(h){
    if(cons&&cons.p!=null&&cons.p!==h.id){const a=cons.p;cons=null;sel=[];push();const id=makeMid(a,h.id);finishCons(id!==null?[id]:[],'Der Mittelpunkt existiert bereits.')}
@@ -1741,6 +1926,10 @@ function startCompassFrom(c,e){
  sel=[c.id,e.id];$('hint').textContent='Radius aus den gewählten Punkten übernommen. Maus um den Mittelpunkt bewegen, um den Kreis zu zeichnen.'}
 
 /* Beschriftungen: Offset (in Pixeln) wird am Objekt gespeichert und lässt sich per Ziehen im Zeiger-Modus ändern */
+/* Einzelwahl pro Objekt (o.sh: 0 nichts, 1 Beschriftung, 2 Größe, 3 beides) überschreibt dauerhaft die globalen Einstellungen */
+const shName=(o,g)=>o.sh===undefined?g:!!(o.sh&1),shSize=(o,g)=>o.sh===undefined?g:!!(o.sh&2);
+function circText(o,slS){const cn=shName(o,slS)&&o.l?o.l:'',cs=(o.sh!==undefined&&(o.sh&2)&&o.s=='circle')?'r = '+lenTxt(circleRadiusWorld(o)):'';return [cn,cs].filter(Boolean).join(': ')}
+function faceText(f,slF,T){const cn=shName(f,slF)&&f.l?f.l:'';let cs='';if(f.sh!==undefined&&(f.sh&2)){const r=areaInfo(f,T);if(r&&r.v!==null)cs=fmt1(r.v)+($('unitsDraw').checked?' '+$('unit').value+'²':'')}return [cn,cs].filter(Boolean).join(' = ')}
 function lab(o,t,x,y,fg,bg,al,st,fam,size){
  if(o&&o.lo){x+=o.lo.x;y+=o.lo.y}
  const w=halo(t,x,y,fg,bg,al,st,fam,size),sz=size||fs,left=al=='center'?x-w/2:x;
@@ -1766,8 +1955,15 @@ function handleClick(e){
           bx=t.id!==undefined?M.get(b).x:t.x,
           by=t.id!==undefined?M.get(b).y:t.y;
     if(a!==b&&Math.hypot(ax-bx,ay-by)>1e-9&&!L.some(l=>!!l.inf===isInf&&!!l.ray===isRay&&((l.a==a&&l.b==b)||(l.a==b&&l.b==a)))){
-     const lbl=$('autol').checked?(isInf?nextG():nextL()):'';
-     const lid=nid++;L.push({id:lid,a,b,inf:isInf,...(isRay?{ray:1}:{}),d:0,w:2,ar:0,vis:true,c:curColor(),l:lbl});logStep({k:isInf?'line':'seg',o:[lid]});
+     const lbl=nextLineLabel||($('autol').checked?(isInf?nextG():nextL()):'');
+     const lid=nid++;L.push({id:lid,a,b,inf:isInf,...(isRay?{ray:1}:{}),d:nextLineStyle,w:nextLineWidth,ar:isInf?0:nextLineArrow,vis:nextLineVis,c:nextLineColor||curColor(),l:lbl,...(nextLineSh===''?{}:{sh:+nextLineSh})});logStep({k:isInf?'line':'seg',o:[lid]});
+     nextLineStyle=0;
+     nextLineColor='';
+     nextLineWidth=2;
+     nextLineArrow=0;
+     nextLineLabel='';
+     nextLineSh='';
+     nextLineVis=true;
     }
     rebuild();start=null;
    }
@@ -1957,6 +2153,9 @@ cv.addEventListener('pointerdown',e=>{
     const targets=(multiSel.length>1&&multiSel.some(t=>t.obj===hitObj.obj))?multiSel:[hitObj];
     openCtxMenu(mouse.x,mouse.y,targets);draw();return;
    }
+   if(!start&&(mode=='line'||mode=='infline'||mode=='ray')){
+    openNextLineCtxMenu(mouse.x,mouse.y);touchLongPressed=false;draw();return;
+   }
    handleClick(e);cv.setPointerCapture(e.pointerId);
   },420);
   return;
@@ -2069,7 +2268,7 @@ cv.addEventListener('pointermove',e=>{
    let dx=wx(mouse.x)-drag.mx,dy=wy(mouse.y)-drag.my;if(isSnapActive()&&!$('fix').checked){const step=+$('step').value||.1;dx=Math.round((drag.o[0].x+dx)/step)*step-drag.o[0].x;dy=Math.round((drag.o[0].y+dy)/step)*step-drag.o[0].y}
    if(!drag.moved&&(dx||dy)){push();drag.moved=1;drag.pts.forEach(p=>{p.cx=null})}
    drag.pts.forEach((p,i)=>{p.x=drag.o[i].x+dx;p.y=drag.o[i].y+dy});rebuild()}}
- hover=hit(mouse.x,mouse.y);const lm=['label','select','del','arc','refl','mid','trans'].includes(mode)&&(!hover||mode=='arc');hk=lm?arcHit(mouse.x,mouse.y):-1;hl=lm&&hk<0?lineHit(mouse.x,mouse.y):-1;if(mode=='select'&&!drag)cv.style.cursor=labelAt(mouse.x,mouse.y)?'move':'default';draw()});
+ hover=hit(mouse.x,mouse.y);const lm=['label','select','del','arc','refl','mid','trans','perp'].includes(mode)&&(!hover||mode=='arc');hk=lm?arcHit(mouse.x,mouse.y):-1;hl=lm&&hk<0?lineHit(mouse.x,mouse.y):-1;if(mode=='select'&&!drag)cv.style.cursor=labelAt(mouse.x,mouse.y)?'move':'default';draw()});
 
 const up=e=>{
  shiftDown=!!e.shiftKey;
@@ -2079,6 +2278,8 @@ const up=e=>{
    const targets=(multiSel.length>1&&multiSel.some(t=>t.obj===info.hitObj.obj))?multiSel:[info.hitObj];
    if(targets.length===1)multiSel=[info.hitObj];
    openCtxMenu(info.sx,info.sy,targets);
+  }else if(!info.moved&&!info.hitObj&&!start&&(mode=='line'||mode=='infline'||mode=='ray')){
+   openNextLineCtxMenu(info.sx,info.sy);
   }
   draw();return;
  }
@@ -2291,19 +2492,19 @@ function draw(){const cs=getComputedStyle(document.documentElement),fg=cs.getPro
   }
   let t='';
   if(l.inf){
-   t=(slG&&l.l)?l.l:'';
+   t=(shName(l,slG)&&l.l)?l.l:'';
   }else{
    const r=lenInfo(l,T);
-   t=txt(l.l,r.v===null?r.s:lenTxt(r.v),slS,ss&&($('onlyn').checked||!!l.l));
+   t=txt(l.l,r.v===null?r.s:lenTxt(r.v),shName(l,slS),shSize(l,ss&&($('onlyn').checked||!!l.l)));
   }
   if(t){const dx=x2-x1,dy=y2-y1,n=Math.hypot(dx,dy)||1;let nx=-dy/n,ny=dx/n;if(ny>0){nx=-nx;ny=-ny}lab(l,t,(x1+x2)/2+nx*(fs*.8),(y1+y2)/2+ny*(fs*.8)+fs*.3,fg,bg,'center')}});
  K.forEach((o,i)=>{if(!vis(o))return;const a=M.get(o.a),b=M.get(o.b),hlp=o.d==2,baseW=o.w||2,baseCol=resolveInkColor(o.c,fg),isMS=multiObjs.has(o);
   ctx.strokeStyle=(i==hk||isMS)?ac:hlp?hp:baseCol;ctx.lineWidth=(i==hk||isMS)?baseW+1.5:hlp?Math.max(1.2,baseW*.75):baseW;ctx.setLineDash(o.d==1?[8,6]:[]);ctx.beginPath();
   if(o.s=='circle'){ctx.arc(X(a.x),Y(a.y),circleRadiusWorld(o)*k,0,Math.PI*2)}
   else{arcPath(a,b,o.s)}ctx.stroke();ctx.setLineDash([]);
-  if(slS&&o.l){
-   if(o.s=='circle'&&a){const radius=circleRadiusWorld(o),ang=-Math.PI/4,lx=X(a.x)+Math.cos(ang)*radius*k+6,ly=Y(a.y)+Math.sin(ang)*radius*k-4;lab(o,o.l,lx,ly,fg,bg,'left')}
-   else if(a&&b){const q=arcData(a,b);lab(o,o.l,q.cx,q.cy-q.r-6,fg,bg,'center')}
+  const ct=circText(o,slS);if(ct){
+   if(o.s=='circle'&&a){const radius=circleRadiusWorld(o),ang=-Math.PI/4,lx=X(a.x)+Math.cos(ang)*radius*k+6,ly=Y(a.y)+Math.sin(ang)*radius*k-4;lab(o,ct,lx,ly,fg,bg,'left')}
+   else if(a&&b){const q=arcData(a,b);lab(o,ct,q.cx,q.cy-q.r-6,fg,bg,'center')}
   }
  });
  if(compass){
@@ -2323,9 +2524,9 @@ function draw(){const cs=getComputedStyle(document.documentElement),fg=cs.getPro
  }
  F.forEach(f=>{
   if(!vis(f))return;
-  if(slF&&f.l){
-   if(f.kind=='circle'){const c=M.get(f.center);if(c)lab(f,f.l,X(c.x),Y(c.y)+fs*.3,fg,bg,'center')}
-   else{let cx=0,cy=0;f.p.forEach(i=>{const p=M.get(i);cx+=X(p.x);cy+=Y(p.y)});lab(f,f.l,cx/f.p.length,cy/f.p.length+fs*.3,fg,bg,'center')}
+  const ft=faceText(f,slF,T);if(ft){
+   if(f.kind=='circle'){const c=M.get(f.center);if(c)lab(f,ft,X(c.x),Y(c.y)+fs*.3,fg,bg,'center')}
+   else{let cx=0,cy=0;f.p.forEach(i=>{const p=M.get(i);cx+=X(p.x);cy+=Y(p.y)});lab(f,ft,cx/f.p.length,cy/f.p.length+fs*.3,fg,bg,'center')}
   }
  });
  A.forEach(a=>{
@@ -2334,20 +2535,20 @@ function draw(){const cs=getComputedStyle(document.documentElement),fg=cs.getPro
   const ahl=a.d==2,aw=a.w||2;ctx.strokeStyle=(ahl&&!isMS)?hp:acol;ctx.lineWidth=isMS?aw+1:(ahl?Math.max(1.2,aw*.75):aw);ctx.setLineDash(a.d==1?[6,4]:[]);
   ctx.beginPath();ctx.arc(bx,by,r,g.a2,g.a2+g.d,false);ctx.stroke();ctx.setLineDash([]);
   if(g.right){ctx.fillStyle=acol;ctx.beginPath();ctx.arc(bx+Math.cos(m)*r*.55,by+Math.sin(m)*r*.55,2.8,0,7);ctx.fill()}
-  const av=deg===null?ai.s:fmt(deg,1)+'°',t=txt(a.l,av,slA,ss);
+  const av=deg===null?ai.s:fmt(deg,1)+'°',t=txt(a.l,av,shName(a,slA),shSize(a,ss));
   if(t)lab(a,t,bx+Math.cos(m)*(r+fs+4),by+Math.sin(m)*(r+fs+4)+fs*.3,acol,bg,'center','','serif',fs-2);
  });
  Q.forEach(q=>{if(q.vis===false)return;const isMS=multiObjs.has(q);halo(q.t,X(q.x),Y(q.y),isMS?ac:resolveInkColor(q.c,fg),bg,'left')});
  const s=sp(),t=(mode=='line'||mode=='infline'||mode=='ray')?target():null;
  if(s&&t){
-  ctx.strokeStyle=ac;ctx.lineWidth=2;ctx.beginPath();
+  ctx.strokeStyle=nextLineStyle==2?hp:(nextLineColor||ac);ctx.lineWidth=nextLineWidth;ctx.setLineDash(nextLineStyle==1?[8,6]:[]);ctx.beginPath();
   if(mode=='infline'||mode=='ray'){
    const cl=(mode=='ray'?clipRayScreen:clipInfLineScreen)(X(s.x),Y(s.y),X(t.x),Y(t.y));
    if(cl){ctx.moveTo(cl.x1,cl.y1);ctx.lineTo(cl.x2,cl.y2)}
   }else{
    ctx.moveTo(X(s.x),Y(s.y));ctx.lineTo(X(t.x),Y(t.y));
   }
-  ctx.stroke();ctx.fillStyle=ac;ctx.beginPath();ctx.arc(X(t.x),Y(t.y),5,0,7);ctx.fill();
+  ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=ac;ctx.beginPath();ctx.arc(X(t.x),Y(t.y),5,0,7);ctx.fill();
   if(mode=='line')halo(lenTxt(Math.hypot(t.x-s.x,t.y-s.y)),X(t.x)+12,Y(t.y)-12,ac,bg,'left','','sans-serif',14);
  }
  if(s){ctx.strokeStyle=ac;ctx.lineWidth=2;ctx.beginPath();ctx.arc(X(s.x),Y(s.y),7,0,7);ctx.stroke()}
@@ -2416,7 +2617,7 @@ function draw(){const cs=getComputedStyle(document.documentElement),fg=cs.getPro
   }
   else if(ptStyle=='circle'){ctx.beginPath();ctx.arc(x,y,on?5:3.5,0,7);ctx.fill()}
   if(isMS){ctx.strokeStyle=ac;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,8.5,0,7);ctx.stroke()}
-  if(slP&&p.l)lab(p,p.l,x+7,y-7,fg,bg,'left')});
+  if(shName(p,slP)&&p.l)lab(p,p.l,x+7,y-7,fg,bg,'left')});
  /* festgehaltene Geodreiecke (nur beim Abspielen bzw. beim Anklicken des Protokollschritts) */
  if(geoImg.complete&&geoImg.naturalWidth){BD.forEach((g,gi)=>{if(g.k!=='geo'||!((playing&&g.on)||gi===protoSel))return;const kk=g.k0?k/g.k0:1,w=520*((g.sz||100)/100)*kk,h=w*(geoImg.naturalHeight/geoImg.naturalWidth);ctx.save();ctx.globalAlpha=.8;ctx.translate(X(g.x),Y(g.y));ctx.rotate((g.a||0)*Math.PI/180);ctx.drawImage(geoImg,-w/2,-h,w,h);ctx.restore()})}
  if($('geo').checked&&geoPos&&geoImg.complete&&geoImg.naturalWidth){

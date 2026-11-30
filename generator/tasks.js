@@ -2,9 +2,9 @@
 // AUFGABEN-GENERATOR
 // ==========================================================
 
-const fmt = formatUtils.fmt;
-const comma = formatUtils.comma;
-const formatDecimal = formatUtils.formatDecimal;
+const fmt = formatUtils.wrapNegative;
+const comma = (val) => formatUtils.formatNumber(Number(val), { separator: ',' });
+const formatDecimal = (val, maxDecimals = 2) => formatUtils.formatNumber(val, { maxDecimals });
 
 /* TODO / Roadmap
  - Grafik-Modus
@@ -131,7 +131,7 @@ function createTask(type, grade = 5, options = {}) {
 		`;
 	};
 
-	const buildEmptyRatioTable = () => formatUtils.buildSolutionTable(
+	const buildEmptyRatioTable = () => htmlUtils.buildSolutionTable(
 		[['', ''], ['', ''], ['', '']],
 		'prop-solution-table prop-solution-table--empty',
 		true
@@ -405,7 +405,7 @@ function createTask(type, grade = 5, options = {}) {
 		}
 
 	case 'dezimalbrueche_addieren_subtrahieren': {
-		const a = trueDec(0, 15);
+		const a = trueDec(0.2, 15);
 		let b = grade >= 7 ? trueDec(0, 13) : trueDec(0, a - 0.1);
 		b = Math.random() < 0.3 ? b - (b < 4 ? 0 : trueDec(b-3, b-1)) - trueDec(0, 1)/10 : b;
 		const isAddition = Math.random() > 0.5;
@@ -423,15 +423,15 @@ function createTask(type, grade = 5, options = {}) {
 			const a = allowNegativeDecimals ? trueDec(-9, 9) : trueDec(0, 9);
 			const b = allowNegativeDecimals ? rnd(-7, 7) : rnd(1, 7);
 			const result = a * b;
-			textDisplay = `\\( ${comma(a)} \\cdot ${comma(fmt(b))} =\\)`;
-			s = `\\( ${comma(a)} \\cdot ${comma(fmt(b))} = ${comma(result.toFixed(1))} \\)`;
+			textDisplay = `\\( ${comma(a)} \\cdot ${fmt(comma(b))} =\\)`;
+			s = `\\( ${comma(a)} \\cdot ${fmt(comma(b))} = ${comma(result.toFixed(1))} \\)`;
 			answer = numericAnswer(Number(result.toFixed(1)));
 		} else if (rdLocal > 0.4) {
 			const a = allowNegativeDecimals ? trueDec(-1.5, 1.5) : trueDec(0, 1.5);
 			const b = allowNegativeDecimals ? trueDec(-1.5, 1.5) : trueDec(0, 1.5);
 			const result = a * b;
-			textDisplay = `\\[ ${comma(a)} \\cdot ${comma(fmt(b))} = \\]`;
-			s = `\\[ ${comma(a)} \\cdot ${comma(fmt(b))} = ${comma(result.toFixed(2))} \\]`;
+			textDisplay = `\\[ ${comma(a)} \\cdot ${fmt(comma(b))} = \\]`;
+			s = `\\[ ${comma(a)} \\cdot ${fmt(comma(b))} = ${comma(result.toFixed(2))} \\]`;
 			answer = numericAnswer(Number(result.toFixed(2)));
 		} else {
 			const res = allowNegativeDecimals ? trueDec(-1.5, 1.5) : trueDec(0, 1.5);
@@ -440,8 +440,8 @@ function createTask(type, grade = 5, options = {}) {
 				b = allowNegativeDecimals ? rnd(-9, 9) : rnd(2, 9);
 			}
 			const a = res * b;
-			textDisplay = `\\[ ${comma(a.toFixed(1))} : ${comma(fmt(b))} = \\]`;
-			s = `\\[ ${comma(a.toFixed(1))} : ${comma(fmt(b))} = ${comma(res.toFixed(1))} \\]`;
+			textDisplay = `\\[ ${comma(a.toFixed(1))} : ${fmt(comma(b))} = \\]`;
+			s = `\\[ ${comma(a.toFixed(1))} : ${fmt(comma(b))} = ${comma(res.toFixed(1))} \\]`;
 			answer = numericAnswer(Number(res.toFixed(1)));
 		}
 		break;
@@ -1730,7 +1730,7 @@ function createTask(type, grade = 5, options = {}) {
 			if (!isQuizMode) {
 				textPrint = `Berechne mit dem Dreisatz: ${p} % von ${pVal} ${einheit} sind . . .<br>${buildEmptyRatioTable()}`;
 			}
-			s = formatUtils.buildSolutionTable([
+			s = htmlUtils.buildSolutionTable([
 				[`100 %`, `${comma(pVal)} ${einheit}`],
 				[`1 %`, `${comma(pVal / 100)} ${einheit}`],
 				[`${p} %`, `<b>${comma(result)} ${einheit}</b>`]
@@ -1752,7 +1752,7 @@ function createTask(type, grade = 5, options = {}) {
 					textPrint = `Berechne mit dem Dreisatz: ${pVal} ${einheit} sind ${p} % von . . .<br>${buildEmptyRatioTable()}`;
 				}
 			}
-			s = formatUtils.buildSolutionTable(isQuizMode
+			s = htmlUtils.buildSolutionTable(isQuizMode
 				? [
 					[`${p} %`, `${comma(pVal)} ${einheit}`],
 					[`1 %`, `${comma(pVal / p)} ${einheit}`],
@@ -1776,7 +1776,7 @@ function createTask(type, grade = 5, options = {}) {
 			if (!isQuizMode) {
 				textPrint = `Berechne mit dem Dreisatz: ${comma(percentageValue)} ${einheit} von ${comma(baseValue)} ${einheit} sind . . . %<br>${buildEmptyRatioTable()}`;
 			}
-			s = formatUtils.buildSolutionTable([
+			s = htmlUtils.buildSolutionTable([
 				[`100 %`, `${comma(baseValue)} ${einheit}`],
 				[`1 %`, `${comma(baseValue / 100)} ${einheit}`],
 				[`<b>${p} %</b>`, `${comma(percentageValue)} ${einheit}`]
@@ -1812,7 +1812,7 @@ function createTask(type, grade = 5, options = {}) {
 			case 0: {
 				const result = pVal + (pVal / 100 * p);
 				textDisplay = `${pVal} ${einheit} um ${p} % erhöht sind ${blank(3)}`;
-				s = formatUtils.buildSolutionTable([
+				s = htmlUtils.buildSolutionTable([
 					[`100 %`, `${comma(pVal)} ${einheit}`],
 					[`1 %`, `${comma(pVal / 100)} ${einheit}`],
 					[isQuizMode ? `${100 + p} %` : `100 % + ${p} % = ${100 + p} %`, `<b>${comma(result)} ${einheit}</b>`]
@@ -1823,7 +1823,7 @@ function createTask(type, grade = 5, options = {}) {
 			case 1: {
 				const result = pVal - (pVal / 100 * p);
 				textDisplay = `${pVal} ${einheit} um ${p} % reduziert sind ${blank(3)}`;
-				s = formatUtils.buildSolutionTable([
+				s = htmlUtils.buildSolutionTable([
 					[`100 %`, `${comma(pVal)} ${einheit}`],
 					[`1 %`, `${comma(pVal / 100)} ${einheit}`],
 					[isQuizMode ? `${100 - p} %` : `100 % - ${p} % = ${100 - p} %`, `<b>${comma(result)} ${einheit}</b>`]
@@ -1834,7 +1834,7 @@ function createTask(type, grade = 5, options = {}) {
 			case 2: {
 				const result = pVal + (pVal / 100 * p);
 				textDisplay = `${pVal} ${einheit} auf ${100 + p} % erhöht sind ${blank(3)}`;
-				s = formatUtils.buildSolutionTable([
+				s = htmlUtils.buildSolutionTable([
 					[`100 %`, `${comma(pVal)} ${einheit}`],
 					[`1 %`, `${comma(pVal / 100)} ${einheit}`],
 					[`${100 + p} %`, `<b>${comma(result)} ${einheit}</b>`]
@@ -1845,7 +1845,7 @@ function createTask(type, grade = 5, options = {}) {
 			case 3: {
 				const result = pVal - (pVal / 100 * p);
 				textDisplay = `${pVal} ${einheit} auf ${100 - p} % reduziert sind ${blank(3)}`;
-				s = formatUtils.buildSolutionTable([
+				s = htmlUtils.buildSolutionTable([
 					[`100 %`, `${comma(pVal)} ${einheit}`],
 					[`1 %`, `${comma(pVal / 100)} ${einheit}`],
 					[`${100 - p} %`, `<b>${comma(result)} ${einheit}</b>`]
@@ -1862,7 +1862,7 @@ function createTask(type, grade = 5, options = {}) {
 					? `${rabatt} % Rabatt auf ${originalPrice} €. Neuer Preis: ${blank(3)}`
 					: `${rabatt} % Rabatt auf ${originalPrice} €. <br>Berechne den neuen Preis.`;
 				textPrint = isQuizMode ? undefined : `${rabatt} % Rabatt auf ${originalPrice} €. Neuer Preis: ${blank(3)}`;
-				s = formatUtils.buildSolutionTable([
+				s = htmlUtils.buildSolutionTable([
 					[`100 %`, `${comma(originalPrice)} €`],
 					[`1 %`, `${comma(originalPrice / 100)} €`],
 					[isQuizMode ? `${100 - rabatt} %` : `100 % - ${rabatt} % = ${100 - rabatt} %`, `<b>${comma(discountedPrice)} €</b>`]
@@ -1879,7 +1879,7 @@ function createTask(type, grade = 5, options = {}) {
 					? `Preissenkung von ${originalPrice} € auf ${discountedPrice} €. Rabatt: ${blank(2)} %`
 					: `Preissenkung von ${originalPrice} € auf ${discountedPrice} €. <br>Berechne den Rabatt.`;
 				textPrint = isQuizMode ? undefined : `Preissenkung von ${originalPrice} € auf ${discountedPrice} €. Rabatt: ${blank(1)} %`;
-				s = formatUtils.buildSolutionTable([
+				s = htmlUtils.buildSolutionTable([
 					[`100 %`, `${comma(originalPrice)} €`],
 					[`1 %`, `${comma(originalPrice / 100)} €`],
 					isQuizMode
@@ -1893,7 +1893,7 @@ function createTask(type, grade = 5, options = {}) {
 		break;
 	}
 	case 'zinsen': {
-		const subTypeConfig = isQuizMode ? [0, 1, 2, 3, 4] : [0, 1, 2, 3];
+		const subTypeConfig = isQuizMode ? [0, 1, 2, 3, 4, 5] : [0, 1, 2, 3, 4];
 		const subType = subTypeConfig[randInt(0, subTypeConfig.length - 1)];
 		const pList = [2, 3, 4, 5, 6, 7, 8];
 
@@ -1907,7 +1907,7 @@ function createTask(type, grade = 5, options = {}) {
 					? `${comma(K)} € mit ${p} % Zinsen. Jahreszinsen Z = ${blank(3)}`
 					: `Ein Kapital von ${comma(K)} € wird zu einem Zinssatz von ${p} % angelegt. <br>Berechne die Jahreszinsen.`;
 				textPrint = isQuizMode ? undefined : `${comma(K)} € mit ${p} % Zinsen. Jahreszinsen Z = ${blank(3)}`;
-				s = formatUtils.buildSolutionTable([
+				s = htmlUtils.buildSolutionTable([
 					[`100 %`, `${comma(K)} €`],
 					[`1 %`, `${comma(K / 100)} €`],
 					[`${p} %`, `<b>${comma(Z)} €</b>`]
@@ -1925,7 +1925,7 @@ function createTask(type, grade = 5, options = {}) {
 					? `${comma(K)} € mit ${p} % Zinsen. Kapital am Jahresende: ${blank(3)}`
 					: `Ein Kapital von ${comma(K)} € wird für 1 Jahr zu einem Zinssatz von ${p} % angelegt. <br>Berechne das Kapital nach einem Jahr.`;
 				textPrint = isQuizMode ? undefined : `${comma(K)} € mit ${p} % Zinsen. Kapital am Jahresende: ${blank(3)}`;
-				s = formatUtils.buildSolutionTable([
+				s = htmlUtils.buildSolutionTable([
 					[`100 %`, `${comma(K)} €`],
 					[`1 %`, `${comma(K / 100)} €`],
 					[`${100 + p} %`, `<b>${comma(K1)} €</b>${isQuizMode ? ` (${comma(K)} € + ${comma(Z)} €)` : ''}`]
@@ -1948,12 +1948,12 @@ function createTask(type, grade = 5, options = {}) {
 					textDisplay = `Ein Sparguthaben bringt bei einem Zinssatz von ${p} % nach einem Jahr genau ${comma(Z)} € Zinsen. <br>Berechne das Anfangskapital.`;
 				}
 				s = isQuizMode
-					? formatUtils.buildSolutionTable([
+					? htmlUtils.buildSolutionTable([
 						[`100 %`, `${comma(K)} €`],
 						[`1 %`, `${comma(factor)} €`],
 						[`<b>${p} %</b>`, `${comma(Z)} €`]
 					])
-					: formatUtils.buildSolutionTable([
+					: htmlUtils.buildSolutionTable([
 						[`100 %`, `<b>${comma(K)} €</b>`],
 						[`1 %`, `${comma(factor)} €`],
 						[`${p} %`, `${comma(Z)} €`]
@@ -1967,34 +1967,12 @@ function createTask(type, grade = 5, options = {}) {
 				const p = pList[randInt(0, pList.length - 1)];
 				const K = factor * 100;
 				const Z = factor * p;
-				if (isQuizMode) {
-					const m = randInt(1, 11);
-					const pMonat = [2, 3, 4, 5, 6, 8][randInt(0, 5)];
-					let zMonat;
-					if (pMonat === 5) zMonat = [5, 10, 15, 20][randInt(0, 3)];
-					else if (pMonat === 8) zMonat = [4, 6, 8, 10, 12][randInt(0, 4)];
-					else zMonat = randInt(3, 12);
-					const zJahr = zMonat * 12;
-					const KMonat = (zJahr * 100) / pMonat;
-					const zTotal = zMonat * m;
-					const monateWord = m === 1 ? '1 Monat' : `${m} Monate`;
-					textDisplay = `${comma(KMonat)} € werden zu ${pMonat} % für ${monateWord} angelegt. <br>Zinsen Z = ${blank(3)}`;
-					s = formatUtils.buildSolutionTable([
-						[`100 % (12 Monate)`, `${comma(KMonat)} €`],
-						[`1 %`, `${comma(KMonat / 100)} €`],
-						[`${pMonat} % (Jahreszinsen)`, `${comma(zJahr)} €`],
-						[`1 Monat (: 12)`, `${comma(zMonat)} €`],
-						[`<b>${monateWord}</b>`, `<b>${comma(zTotal)} €</b>`]
-					]);
-					answer = { kind: 'number', value: zTotal, unit: '€' };
-				} else {
-					textDisplay = `Auf ${comma(K)} € gibt es ${comma(Z)} € Jahreszinsen. Zinssatz p % = ${blank(1)}`;
-					s = formatUtils.buildSolutionTable([
-						[`100 %`, `${comma(K)} €`],
-						[`1 %`, `${comma(factor)} €`],
-						[`<b>${p} %</b>`, `${comma(Z)} €`]
-					]);
-				}
+				textDisplay = `Auf ${comma(K)} € gibt es ${comma(Z)} € Jahreszinsen. Zinssatz p % = ${blank(1)}`;
+				s = htmlUtils.buildSolutionTable([
+					[`100 %`, `${comma(K)} €`],
+					[`1 %`, `${comma(factor)} €`],
+					[`<b>${p} %</b>`, `${comma(Z)} €`]
+				]);
 				break;
 			}
 			case 4: {
@@ -2004,12 +1982,39 @@ function createTask(type, grade = 5, options = {}) {
 				const Z = factor * p;
 				const K = factor * 100;
 				textDisplay = `Bei ${p} % gibt es ${comma(Z)} € Jahreszinsen. Kapital K = ${blank(3)}`;
-				s = formatUtils.buildSolutionTable([
+				s = htmlUtils.buildSolutionTable([
 					[`${p} %`, `${comma(Z)} €`],
 					[`1 %`, `${comma(factor)} €`],
 					[`100 %`, `<b>${comma(K)} €</b>`]
 				]);
 				answer = { kind: 'number', value: K, unit: '€' };
+				break;
+			}
+			case 5: {
+				const factors = [14, 15, 16, 18, 22, 24, 25, 28, 32, 35, 42, 45, 48, 55, 64];
+				const factor = factors[randInt(0, factors.length - 1)];
+				const p = pList[randInt(0, pList.length - 1)];
+				const K = factor * 100;
+				const Z = factor * p;
+				const m = randInt(1, 11);
+				const pMonat = [2, 3, 4, 5, 6, 8][randInt(0, 5)];
+				let zMonat;
+				if (pMonat === 5) zMonat = [5, 10, 15, 20][randInt(0, 3)];
+				else if (pMonat === 8) zMonat = [4, 6, 8, 10, 12][randInt(0, 4)];
+				else zMonat = randInt(3, 12);
+				const zJahr = zMonat * 12;
+				const KMonat = (zJahr * 100) / pMonat;
+				const zTotal = zMonat * m;
+				const monateWord = m === 1 ? '1 Monat' : `${m} Monate`;
+				textDisplay = `${comma(KMonat)} € werden zu ${pMonat} % für ${monateWord} angelegt. <br>Zinsen Z = ${blank(3)}`;
+				s = htmlUtils.buildSolutionTable([
+					[`100 %`, `${comma(KMonat)} €`],
+					[`1 %`, `${comma(KMonat / 100)} €`],
+					[`${pMonat} % (Jahreszinsen)`, `${comma(zJahr)} €`],
+					[`1 Monat (: 12)`, `${comma(zMonat)} €`],
+					[`${monateWord}`, `<b>${comma(zTotal)} €</b>`]
+				]);
+				answer = { kind: 'number', value: zTotal, unit: '€' };
 				break;
 			}
 		}
@@ -2149,7 +2154,7 @@ function createTask(type, grade = 5, options = {}) {
 
 case 'einheiten': {
 		if (isQuizMode) {
-			const toCleanString = formatUtils.toCleanString;
+			const toCleanString = (val) => formatUtils.formatNumber(val, { maxDecimals: 3 });
 
 			// 1. Definition der Einheiten-Ketten (geordnet von klein nach groß)
 			let unitGroups = [
@@ -2207,14 +2212,14 @@ case 'einheiten': {
 						// Zahl wird größer (Multiplikation)
 						// Wir erzeugen einen Startwert mit 0 bis 2 Nachkommastellen
 						const raw = rnd(1, 5000);
-						const shift = [1, 10, 100][rnd(0, 2)]; // Teiler für 0, 1 oder 2 Stellen
+						const shift = [1, 10, 100][randInt(0, 2)]; // Teiler für 0, 1 oder 2 Stellen
 						startValue = raw / shift;
 						result = toCleanString(startValue * factor);
 					} else {
 						// Zahl wird kleiner (Division)
 						// Wir bestimmen erst das Ergebnis (bis zu 3 Stellen), damit keine unendlichen Brüche entstehen
 						const resRaw = rnd(1, 2000);
-						const resShift = [10, 100, 1000][rnd(0, 2)];
+						const resShift = [10, 100, 1000][randInt(0, 2)];
 						const resNum = resRaw / resShift;
 						startValue = resNum * factor;
 						result = toCleanString(resNum);
@@ -2227,7 +2232,7 @@ case 'einheiten': {
 			s = `${toCleanString(startValue)} ${fromUnit} = ${result} ${toUnit} &emsp; ( ${operation} )`;
 			answer = { kind: 'number', value: numericResult };
 } else {
-			const toCleanString = formatUtils.toCleanString;
+			const toCleanString = (val) => formatUtils.formatNumber(val, { maxDecimals: 3 });
 			const getDisplayVolumeUnits = (units) => {
 				if (Math.random() < 0.5) {
 					return units;
@@ -2295,14 +2300,14 @@ case 'einheiten': {
 						// Zahl wird größer (Multiplikation)
 						// Wir erzeugen einen Startwert mit 0 bis 2 Nachkommastellen
 						const raw = rnd(1, 5000);
-						const shift = [1, 10, 100][rnd(0, 2)]; // Teiler für 0, 1 oder 2 Stellen
+						const shift = [1, 10, 100][randInt(0, 2)]; // Teiler für 0, 1 oder 2 Stellen
 						startValue = raw / shift;
 						result = toCleanString(startValue * factor);
 					} else {
 						// Zahl wird kleiner (Division)
 						// Wir bestimmen erst das Ergebnis (bis zu 3 Stellen), damit keine unendlichen Brüche entstehen
 						const resRaw = rnd(1, 2000);
-						const resShift = [10, 100, 1000][rnd(0, 2)];
+						const resShift = [10, 100, 1000][randInt(0, 2)];
 						const resNum = resRaw / resShift;
 						startValue = resNum * factor;
 						result = toCleanString(resNum);
@@ -3517,15 +3522,15 @@ case 'einheiten': {
 		// Funktionsgleichung
 		const mStr = m === 1 ? 'x' : (m === -1 ? '-x' : `${m}x`);
 		const funcStr = b === 0
-			? `f(x) = ${comma(mStr)}`
+			? `f(x) = ${mStr}`
 			: b > 0
-				? `f(x) = ${comma(mStr)} + ${comma(b)}`
-				: `f(x) = ${comma(mStr)} - ${comma(Math.abs(b))}`;
+				? `f(x) = ${mStr} + ${comma(b)}`
+				: `f(x) = ${mStr} - ${comma(Math.abs(b))}`;
 
 		textDisplay = `Zeichne den Graphen und gib die Nullstelle an: \\( ${funcStr} \\)`;
 		textPrint = `Zeichne und gib die Nullstelle an: \\( \\; ${funcStr} \\) ${karo(11, 20)}` ;
 
-		const x0 = comma(formatDecimal(xIntercept, 2));
+		const x0 = formatDecimal(xIntercept, 2);
 		s = `<div style="display:flex; justify-content: center; align-items:center; gap:20px;">
 			<div style="min-width:180px;">
 				<span>\\( ${funcStr} \\)</span><br><br>
@@ -4446,8 +4451,9 @@ case 'einheiten': {
 		];
 		const sz = szenarien[randInt(0, szenarien.length - 1)];
 		const de = num => {
-			if (sz.type === 'food' || sz.type === 'job') return comma(num.toFixed(2));
-			return Math.round(num).toString();
+			const rounded = Number(num.toFixed(2));
+			if (Number.isInteger(rounded)) return formatUtils.formatNumber(rounded, { maxDecimals: 0 });
+			return formatUtils.formatNumber(rounded, { decimals: 2, separator: ',' });
 		};
 
 		const menge1 = randInt(3, 6);
@@ -4500,7 +4506,7 @@ case 'einheiten': {
 		}
 
 		textDisplay = `${s1}.<br> ${sFrage}`;
-		s = formatUtils.buildSolutionTable([
+		s = htmlUtils.buildSolutionTable([
 			[`${menge1} ${sz.einheit1}`, `${de(wert1)} ${sz.einheit2}`],
 			[`1 ${einheitSingular}`, `${de(einzelwert)} ${sz.einheit2}`],
 			[`${menge2} ${sz.einheit1}`, `${de(wert2)} ${sz.einheit2}`]
