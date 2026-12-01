@@ -464,6 +464,31 @@
 
     const schaetzeTextbreite = (zeichen, FS) => zeichen * 0.53 * FS + 6;
 
+    // Schneidet eine Strecke die Achsen-parallele Rechteckfläche? Liang-Barsky
+    // stellt dies ohne Punkte-Abtasten robust fest.
+    function streckeSchneidetAabb(a, b, xmin, ymin, xmax, ymax) {
+        const dx = b[0] - a[0];
+        const dy = b[1] - a[1];
+        let t0 = 0;
+        let t1 = 1;
+        const pruefe = (p, q) => {
+            if (Math.abs(p) < 1e-9) return q >= 0;
+            const r = q / p;
+            if (p < 0) {
+                if (r > t1) return false;
+                if (r > t0) t0 = r;
+            } else {
+                if (r < t0) return false;
+                if (r < t1) t1 = r;
+            }
+            return true;
+        };
+        return pruefe(-dx, a[0] - xmin)
+            && pruefe(dx, xmax - a[0])
+            && pruefe(-dy, a[1] - ymin)
+            && pruefe(dy, ymax - a[1]);
+    }
+
     // Rechtwinkelzeichen am Punkt F zwischen den Richtungen zu V und W (Bogen mit Punkt)
     function rechtwinkel(F, V, W, r, dr, SW, linienfarbe) {
         const tu = Math.atan2(V[1] - F[1], V[0] - F[0]);
@@ -717,7 +742,33 @@
                     else if (rot < -90) rot += 180;
                 }
                 const abstand = SG + FS * 0.8;
-                out += k.label(sk, mx + (mdy / ml) * abstand, my + (mdx / ml) * abstand, rot);
+                let lx = mx + (mdy / ml) * abstand;
+                let ly = my + (mdx / ml) * abstand;
+
+                if (o.seitenbeschriftung === 'waagerecht') {
+                    const nx = -ey;
+                    const ny = ex;
+                    const schwerpunkt = [
+                        S.reduce((sum, q) => sum + q[0], 0) / n,
+                        S.reduce((sum, q) => sum + q[1], 0) / n
+                    ];
+                    const richtungsVorzeichen =
+                        ((mx + nx - schwerpunkt[0]) * nx + (my + ny - schwerpunkt[1]) * ny
+                            > (mx - schwerpunkt[0]) * nx + (my - schwerpunkt[1]) * ny) ? 1 : -1;
+                    const ax = richtungsVorzeichen * nx;
+                    const ay = richtungsVorzeichen * ny;
+                    const hw = schaetzeTextbreite(k.klarLaenge(sk), FS) / 2 + 4;
+                    const hh = FS * 0.85;
+                    let rueck = abstand;
+                    const maxRueck = 2 * Math.hypot(o.ansicht.breite, o.ansicht.hoehe);
+                    for (; rueck < maxRueck; rueck += 0.5) {
+                        lx = mx + ax * rueck;
+                        ly = my + ay * rueck;
+                        if (!streckeSchneidetAabb(V, N,
+                            lx - hw, ly - hh, lx + hw, ly + hh)) break;
+                    }
+                }
+                out += k.label(sk, lx, ly, rot);
             }
         }
 
@@ -956,7 +1007,7 @@
     // Bausteine für Renderer mit eigener Zeichenroutine (def.zeichne), die zeichnePolygon nicht nutzen können
     const BAUSTEINE = {
         koord, zahl2, fmt, fmtTex, escapeXml, abbildung, messeBogen, fusspunkt,
-        schaetzeTextbreite, rechtwinkel, beschriftung, zeichnePolygon,
+        schaetzeTextbreite, streckeSchneidetAabb, rechtwinkel, beschriftung, zeichnePolygon,
         flaechenStil, hilfsLinienStil, svgPolygon, svgEllipse, svgLinie, svgRect, svgCircle
     };
 

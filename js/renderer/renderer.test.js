@@ -21,6 +21,14 @@ noInvalidSvg(Triangle.zeichneDreieckAlsSvg({
     einheit: { laenge: 'cm' }
 }), 'dreieck');
 
+const dreieckWaagerecht = Triangle.zeichneDreieckAlsSvg({
+    figur: 'dreieck',
+    masse: { a: 5, b: 4, c: 3 },
+    gegeben: { a: true, b: true, c: true },
+    einheit: { laenge: 'cm' }
+}, { seitenbeschriftung: 'waagerecht', formelsatz: 'klartext' });
+noInvalidSvg(dreieckWaagerecht, 'dreieck-waagerecht');
+
 noInvalidSvg(Quadrilateral.zeichneViereckAlsSvg({
     figur: 'viereck',
     typ: 'rechteck',
@@ -28,6 +36,14 @@ noInvalidSvg(Quadrilateral.zeichneViereckAlsSvg({
     gegeben: { a: true, b: true },
     einheit: { laenge: 'cm' }
 }), 'viereck');
+
+noInvalidSvg(Quadrilateral.zeichneViereckAlsSvg({
+    figur: 'viereck',
+    typ: 'rechteck',
+    masse: { a: 4, b: 3, c: 4, d: 3, alpha: 90, beta: 90, gamma: 90, delta: 90 },
+    gegeben: { a: true, b: true },
+    einheit: { laenge: 'cm' }
+}, { seitenbeschriftung: 'waagerecht', formelsatz: 'klartext' }), 'viereck-waagerecht');
 
 noInvalidSvg(Solid.zeichneKoerperAlsSvg({
     figur: 'koerper',
