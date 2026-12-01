@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuadrilateralSolver &amp; QuadrilateralRenderer – Testseite</title>
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(', '\\)']], packages: { '[-]': ['textmacros'] } },
+  chtml: { mtextInheritFont: true, matchFontHeight: false, scale: 1 },
+  output: { font: 'mathjax-stix2' }
+};
+</script>
+<script id="MathJax-script" defer src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+<script src="./solver/solver-base.js"></script>
+<script src="./solver/quadrilateral-solver.js"></script>
+<script src="./renderer/renderer-base.js"></script>
+<script src="./renderer/quadrilateral-renderer.js"></script>
+<style>
+:root{--bg:#f4f5f2;--surf:#fff;--txt:#1d2433;--mut:#667085;--line:#d9dde5;--acc:#1f5fbf;--fill:#e8f0fc;--err:#b42318;--given:#1a7f37}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#14171d;--surf:#1c2029;--txt:#e8eaf0;--mut:#9aa3b2;--line:#323846;--acc:#7fb0ff;--fill:#22304a;--err:#ff8a80;--given:#5fd38a}}
+:root[data-theme=dark]{--bg:#14171d;--surf:#1c2029;--txt:#e8eaf0;--mut:#9aa3b2;--line:#323846;--acc:#7fb0ff;--fill:#22304a;--err:#ff8a80;--given:#5fd38a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:1220px;margin:auto;padding:16px}header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}h1{font-size:1.25rem;margin:0}.toolbar,.presets,.hrow,.grid3,.grid2{display:flex;flex-wrap:wrap;gap:8px}.layout{display:grid;grid-template-columns:minmax(310px,400px) minmax(0,1fr);gap:14px;align-items:start}.panel,.stage{display:flex;flex-direction:column;gap:10px}.card{background:var(--surf);border:1px solid var(--line);border-radius:12px;padding:12px 14px}.card h2{font-size:.98rem;margin:0 0 10px}details.card>summary{cursor:pointer;font-weight:600}.ctl{display:flex;flex-direction:column;gap:8px}.row{display:flex!important;align-items:center;justify-content:space-between;gap:10px}.ck{display:inline-flex;align-items:center;gap:7px}.btn{border:1px solid var(--line);background:var(--surf);color:var(--txt);padding:6px 12px;border-radius:8px;cursor:pointer}.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}.inputs-grid{display:grid;grid-template-columns:repeat(7,minmax(76px,1fr));gap:10px}.inputs-grid label{display:flex;flex-direction:column;gap:4px;font-weight:600;text-align:center}.inputs-grid input,.mini input,.row select,.row input{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surf);color:var(--txt)}.grid3>*{flex:1 1 120px}.grid2>*{flex:1 1 180px}.mini{display:flex;flex-direction:column;gap:3px;font-size:.82rem;color:var(--mut)}.err{color:var(--err);font-weight:600}.hint{color:var(--mut);font-size:.86rem}.far-grid,.hl-grid{display:grid;gap:7px}.far-grid{grid-template-columns:1fr auto auto}.hl-item{border:1px solid var(--line);border-radius:8px;padding:7px}.hl-head{display:flex;justify-content:space-between;gap:8px}.hl-colors{display:flex;flex-wrap:wrap;gap:8px}.hl-colors input[type=color],.far-grid input[type=color]{width:34px;height:26px;padding:0;border:1px solid var(--line);border-radius:6px}table{width:100%;border-collapse:collapse;font-size:.9rem}th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left}.is-given{color:var(--given);font-weight:600}.is-calc{color:var(--acc)}.loesung{font-family:"Cambria Math","STIX Two Text",Cambria,serif}.loesung .sec{border-left:3px solid var(--line);padding:.1rem 0 .1rem .9rem;margin:1rem 0}.loesung table.eq{border-collapse:collapse}.loesung .kg{color:var(--given)}.loesung .ks{color:var(--acc)}.loesung .res{background:var(--fill);border-radius:3px;padding:.05rem .4rem}.debug{max-height:220px;overflow:auto;background:var(--bg);padding:8px;border-radius:8px}@media(max-width:900px){.layout{grid-template-columns:1fr}.stage{order:-1}.inputs-grid{grid-template-columns:repeat(3,minmax(76px,1fr))}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>QuadrilateralSolver &amp; QuadrilateralRenderer – Testseite</h1><div class="toolbar"><select id="themeSel"><option value="auto">System</option><option value="light">Hell</option><option value="dark">Dunkel</option></select><button class="btn" id="copySvg">SVG kopieren</button></div></header>
+<section class="card">
+  <h2>1. Vierecktyp und Eingabe</h2>
+  <div class="ctl">
+    <label class="row">Typ <select id="typSel"></select></label>
+    <div class="inputs-grid" id="inputs"></div>
+    <div class="presets" id="presets"></div>
+    <div class="toolbar">
+      <button class="btn pri" id="runBtn">Berechnen &amp; Zeichnen</button>
+      <label class="ck"><input type="checkbox" id="allowAmb"> Mehrdeutige Lösungen erlauben</label>
+      <label class="ck"><input type="checkbox" id="showGiven" checked> Gegeben-Block anzeigen</label>
+      <span id="solButtons"></span>
+    </div>
+    <p class="err" id="errMsg"></p>
+  </div>
+</section>
+<div class="layout">
+<aside class="panel">
+  <details class="card" open><summary>Beschriftung &amp; Format</summary><div class="ctl">
+    <label class="ck"><input type="checkbox" id="showSides" checked> <code>zeige.seiten</code></label>
+    <label class="ck"><input type="checkbox" id="showAngles" checked> <code>zeige.winkel</code></label>
+    <label class="ck"><input type="checkbox" id="showVertices" checked> <code>zeige.ecken</code></label>
+    <label class="ck"><input type="checkbox" id="showValues" checked> <code>zeige.werte</code></label>
+    <label class="ck"><input type="checkbox" id="calcValues" checked> <code>zeige.berechneteWerte</code></label>
+    <label class="ck"><input type="checkbox" id="unknownLabels" checked> <code>zeige.bezeichnungen</code></label>
+    <label class="ck"><input type="checkbox" id="useMathJax" checked> MathJax</label>
+    <label class="row"><code>seitenbeschriftung</code><select id="sideOrient"><option value="parallel">parallel</option><option value="waagerecht">waagerecht</option></select></label>
+    <label class="row"><code>einheit.laenge</code><select id="unitSel"><option value="">keine</option><option value="mm">mm</option><option value="cm" selected>cm</option><option value="dm">dm</option><option value="m">m</option></select></label>
+    <label class="row"><code>stellen</code><select id="decSel"><option>0</option><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>8</option><option>10</option></select></label>
+  </div></details>
+  <details class="card" open><summary>Hilfslinien &amp; Spiegeln</summary><div class="ctl" id="hilfsControls"></div></details>
+  <details class="card" open><summary>Winkelbeschriftung</summary><div class="ctl" id="winkelControls"></div></details>
+  <details class="card"><summary>Ansicht &amp; Stil</summary><div class="ctl">
+    <div class="grid3"><label class="mini">breite<input type="number" id="viewW" min="100" max="4000" value="640"></label><label class="mini">höhe<input type="number" id="viewH" min="100" max="4000" value="460"></label><label class="mini">rand<input type="number" id="viewPad" min="0" max="1000" value="78"></label></div>
+    <label class="row">schriftgroesse<input type="range" id="fsRange" min="6" max="60" value="15"></label><label class="row">linienbreite<input type="range" id="swRange" min=".2" max="10" step=".1" value="1.3"></label><label class="row">winkelradius<input type="range" id="arRange" min="5" max="200" value="30"></label><label class="row">seitenabstand<input type="range" id="sgRange" min="0" max="100" value="6"></label>
+  </div></details>
+  <details class="card"><summary>Farben</summary><div class="far-grid" id="farControls"></div></details>
+  <details class="card" open><summary>Hervorhebungen</summary><div class="ctl"><label class="row">Modus<select id="hlMode"><option value="rolle">rolle</option><option value="eigen">eigen</option><option value="keine">keine</option></select></label><div id="hlControls"></div></div></details>
+</aside>
+<section class="stage"><div class="card" id="canvasBox"></div><div class="card" id="resultTable"></div><div class="card" id="loesungBox"></div><details class="card"><summary>Solver-Ausgabe (JSON)</summary><pre class="debug" id="debugOut"></pre></details></section>
+</div>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const TYPEN={
+  quadrat:{name:'Quadrat',felder:['a'],beispiel:{a:5}},
+  rechteck:{name:'Rechteck',felder:['a','b'],beispiel:{a:6,b:4}},
+  raute:{name:'Raute',felder:['a','alpha','h'],beispiel:{a:5,alpha:60}},
+  parallelogramm:{name:'Parallelogramm',felder:['a','b','alpha','ha','hb'],beispiel:{a:6,b:4,alpha:70}},
+  drachen:{name:'Drachen',felder:['a','b','beta'],beispiel:{a:4,b:6,beta:100}},
+  'gleichschenkliges-trapez':{name:'Gleichschenkliges Trapez',felder:['a','c','alpha','h'],beispiel:{a:8,c:4,alpha:65}},
+  allgemein:{name:'Allgemeines Viereck',felder:['a','b','c','d','alpha','beta','gamma'],beispiel:{a:7,b:5,alpha:80,beta:100,gamma:90}}
+};
+const LABELS={a:'a',b:'b',c:'c',d:'d',alpha:'α',beta:'β',gamma:'γ',delta:'δ',h:'h',ha:'hₐ',hb:'hᵦ',e:'e',f:'f'};
+const HILFS=['h','ha','hb','e','f'];
+const WINKEL=['alpha','beta','gamma','delta'];
+const FARBE_KEYS=[['gegeben','gegeben'],['berechnet','berechnet'],['text','Text'],['linie','Linie'],['flaeche','Fläche'],['hilfslinie','Hilfslinie']];
+const HL_KEYS=[...['a','b','c','d','e','f','h','ha','hb','alpha','beta','gamma','delta'].map(k=>[k,LABELS[k]||k]),['figur','Figur']];
+let currentResult=null,currentSolIndex=0;
+
+function comma(v){return String(v).replace('.',',')}
+function parse(v){v=String(v).trim().replace(',','.');return v===''?null:Number(v)}
+function init(){
+  $('#typSel').innerHTML=Object.entries(TYPEN).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('');
+  $('#typSel').value='rechteck';
+  initHilfs();initWinkel();initFarben();initHighlights();renderType();
+}
+function renderType(){
+  const typ=$('#typSel').value,cfg=TYPEN[typ];
+  $('#inputs').innerHTML=cfg.felder.map(k=>`<label>${LABELS[k]}<input type="text" data-k="${k}" value="${cfg.beispiel[k]??''}"></label>`).join('');
+  $('#presets').innerHTML='<button class="btn" data-clear>Leeren</button>';
+  document.querySelectorAll('#inputs input').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter')solve()});
+  $('#presets [data-clear]').onclick=()=>{document.querySelectorAll('#inputs input').forEach(i=>i.value='');solve()};
+  solve();
+}
+function initHilfs(){
+  $('#hilfsControls').innerHTML=HILFS.map(k=>`<div class="hrow"><label class="ck"><input type="checkbox" id="hilf-${k}"> hilfslinien.${k}</label><label class="ck"><input type="checkbox" id="spiegel-${k}"> spiegeln.${k}</label></div>`).join('');
+}
+function initWinkel(){
+  $('#winkelControls').innerHTML=WINKEL.map(k=>`<div class="grid2"><label class="mini">${LABELS[k]} Position<input type="range" id="pos-${k}" min="0" max="100" value="50"></label><label class="mini">${LABELS[k]} Abstand<input type="number" id="ab-${k}" min="0" max="200" placeholder="auto"></label></div>`).join('');
+}
+function initFarben(){
+  $('#farControls').innerHTML=FARBE_KEYS.map(([k,l])=>`<span>${l} <code>${k}</code></span><label class="ck"><input type="checkbox" class="far-on" data-k="${k}"> aktiv</label><input type="color" class="far-col" data-k="${k}" value="#888888">`).join('');
+}
+function initHighlights(){
+  $('#hlControls').innerHTML=HL_KEYS.map(([k,l])=>`<div class="hl-item" data-k="${k}"><div class="hl-head"><label class="ck"><input type="checkbox" class="hl-on" data-k="${k}"><b>${l}</b></label><select class="hl-mark" data-k="${k}"><option value="">—</option><option>ring</option><option>unterstrich</option><option>plakette</option></select></div><div class="hl-colors"><label class="ck">Farbe <input type="color" class="hl-col" data-k="${k}" value="#d97706"></label><label class="ck"><input type="checkbox" class="hl-lin-on" data-k="${k}"> Linie <input type="color" class="hl-lin" data-k="${k}" value="#b45309"></label><label class="ck"><input type="checkbox" class="hl-fla-on" data-k="${k}"> Fläche <input type="color" class="hl-fla" data-k="${k}" value="#fde68a"></label><label class="ck"><input type="checkbox" class="hl-bold" data-k="${k}"> betont</label></div></div>`).join('');
+}
+function collectFarben(){const o={};document.querySelectorAll('.far-on').forEach(i=>{if(i.checked){const k=i.dataset.k;const col=document.querySelector(`.far-col[data-k="${k}"]`);if(col)o[k]=col.value}});return o}
+function collectHighlights(){const o={};document.querySelectorAll('.hl-on').forEach(i=>{if(i.checked){const k=i.dataset.k;const col=document.querySelector(`.hl-col[data-k="${k}"]`);const h={farbe:col?.value||'#d97706'};const lin=document.querySelector(`.hl-lin-on[data-k="${k}"]`),linCol=document.querySelector(`.hl-lin[data-k="${k}"]`);if(lin?.checked&&linCol)h.linie=linCol.value;const fla=document.querySelector(`.hl-fla-on[data-k="${k}"]`),flaCol=document.querySelector(`.hl-fla[data-k="${k}"]`);if(fla?.checked&&flaCol)h.flaeche=flaCol.value;const mark=document.querySelector(`.hl-mark[data-k="${k}"]`);if(mark?.value)h.marke=mark.value;const bold=document.querySelector(`.hl-bold[data-k="${k}"]`);if(bold?.checked)h.betont=true;o[k]=h}});return o}
+function buildOptions(){
+  const hilfslinien={},spiegeln={},winkelbeschriftung={};
+  HILFS.forEach(k=>{hilfslinien[k]=$(`hilf-${k}`)?.checked||false;spiegeln[k]=$(`spiegel-${k}`)?.checked||false});
+  WINKEL.forEach(k=>{const ab=$(`ab-${k}`),pos=$(`pos-${k}`);const a=ab?.value?.trim()||'';winkelbeschriftung[k]={position:Number(pos?.value||50)/100,abstand:a===''?null:Number(a)}});
+  return{ansicht:{breite:Number($('#viewW').value),hoehe:Number($('#viewH').value),rand:Number($('#viewPad').value)},stellen:Number($('#decSel').value),einheit:{laenge:$('#unitSel').value},formelsatz:$('#useMathJax').checked?'mathjax':'klartext',zeige:{seiten:$('#showSides').checked,winkel:$('#showAngles').checked,ecken:$('#showVertices').checked,werte:$('#showValues').checked,berechneteWerte:$('#calcValues').checked,bezeichnungen:$('#unknownLabels').checked},seitenbeschriftung:$('#sideOrient').value,hilfslinien,spiegeln,winkelbeschriftung,hervorhebung:$('#hlMode').value,hervorhebungen:collectHighlights(),farben:collectFarben(),stil:{schriftgroesse:Number($('#fsRange').value),linienbreite:Number($('#swRange').value),winkelradius:Number($('#arRange').value),seitenabstand:Number($('#sgRange').value)},loesung:currentSolIndex};
+}
+function solve(){
+  $('#errMsg').textContent='';
+  const masse={};
+  document.querySelectorAll('#inputs input').forEach(i=>{const v=parse(i.value);if(v!==null)masse[i.dataset.k]=v});
+  try{
+    const typ=$('#typSel').value;
+    const result=window.MTGQuadrilateralSolver.berechneViereck(typ,masse,{einheit:{laenge:$('#unitSel').value,flaeche:($('#unitSel').value?$('#unitSel').value+'²':''),volumen:($('#unitSel').value?$('#unitSel').value+'³':'')},stellen:Number($('#decSel').value),mehrdeutigErlaubt:$('#allowAmb').checked,given:$('#showGiven').checked});
+    currentResult=result;currentSolIndex=0;buildSolutionButtons();renderCurrent();
+  }catch(e){currentResult=null;$('#canvasBox').innerHTML='';$('#resultTable').innerHTML='';$('#loesungBox').innerHTML='';$('#debugOut').textContent='';$('#errMsg').textContent=e.message||String(e)}
+}
+function buildSolutionButtons(){
+  const list=currentResult?.loesungen||[];
+  $('#solButtons').innerHTML=list.length>1?list.map((_,i)=>`<button class="btn pri" data-i="${i}" style="${i===currentSolIndex?'':'margin-left:4px'}">Lösung ${i+1}</button>`).join(''):'';
+  document.querySelectorAll('#solButtons button').forEach(b=>b.onclick=()=>{currentSolIndex=Number(b.dataset.i);buildSolutionButtons();renderCurrent()});
+}
+async function renderCurrent(){
+  if(!currentResult)return;
+  const sol=currentResult.loesungen?.[currentSolIndex]||currentResult;
+  const opt=buildOptions();
+  try{await window.MTGQuadrilateralRenderer.zeichneViereck('#canvasBox',currentResult,opt)}catch(e){$('#canvasBox').innerHTML=`<p class="err">${e.message||e}</p>`}
+  $('#loesungBox').innerHTML=`<article class="loesung">${sol.html||''}</article>`;
+  const unit=$('#unitSel').value;
+  const dec=Number($('#decSel').value);
+  const fmt=v=>v==null||!isFinite(v)?'':(v.toFixed(dec).replace(/\.?0+$/,'').replace('.',','));
+  const rows=[...['a','b','c','d','alpha','beta','gamma','delta','e','f','h','ha','hb'].map(k=>[k,sol.masse?.[k]]),['umfang',sol.umfang],['flaecheninhalt',sol.flaecheninhalt]];
+  $('#resultTable').innerHTML='<table><thead><tr><th>Größe</th><th>Wert</th><th>Status</th></tr></thead><tbody>'+rows.filter(([k,v])=>v!==undefined).map(([k,v])=>{const given=Object.prototype.hasOwnProperty.call(sol.gegeben||{},k);const ang=['alpha','beta','gamma','delta'].includes(k);const area=k==='flaecheninhalt';return `<tr><td>${LABELS[k]||k}</td><td class="${given?'is-given':'is-calc'}">${fmt(v)}${ang?'°':area?(unit?' '+unit+'²':''):(k==='umfang'||!['alpha','beta','gamma','delta'].includes(k)?(unit?' '+unit:''):'')}</td><td>${given?'gegeben':'berechnet'}</td></tr>`}).join('')+'</tbody></table>';
+  $('#debugOut').textContent=JSON.stringify({typ:sol.typ,gegeben:sol.gegeben,einheit:sol.einheit,masse:sol.masse,umfang:sol.umfang,flaecheninhalt:sol.flaecheninhalt,loesung:currentSolIndex,optionen:opt},null,2);
+  if(window.MathJax?.typesetPromise)window.MathJax.typesetPromise([$('#loesungBox'),$('#resultTable')]).catch(()=>{});
+}
+document.querySelectorAll('input,select').forEach(el=>{el.addEventListener('change',()=>{if(el.id==='typSel'||el.id==='allowAmb'||el.id==='showGiven'||el.id==='unitSel'||el.id==='decSel')solve();else renderCurrent()});el.addEventListener('input',renderCurrent)});
+$('#typSel').addEventListener('change',renderType);$('#runBtn').onclick=solve;
+$('#allowAmb').onchange=solve;$('#showGiven').onchange=solve;$('#unitSel').onchange=solve;$('#decSel').onchange=solve;
+$('#themeSel').onchange=e=>{if(e.target.value==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',e.target.value)};
+$('#copySvg').onclick=async()=>{if(!currentResult)return;const svg=window.MTGQuadrilateralRenderer.zeichneViereckAlsSvg(currentResult,{...buildOptions(),formelsatz:'klartext'});await navigator.clipboard?.writeText(svg).catch(()=>{})};
+init();
+</script>
+</body>
+</html>

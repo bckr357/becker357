@@ -20,8 +20,7 @@
     const Basis = wurzel.MTGRendererBase || (typeof require === 'function' ? require('./renderer-base.js') : null);
     if (!Basis) throw new Error('renderer-base.js muss vor solid-renderer.js geladen werden.');
     const api = fabrik(Basis);
-    wurzel.MTGKoerperRenderer = api;
-    if (typeof module === 'object' && module && module.exports) module.exports = api;
+    Basis.registriereRenderer(wurzel, typeof module !== 'undefined' ? module : null, 'MTGKoerperRenderer', api);
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function (Basis) {
     'use strict';
 
@@ -41,7 +40,10 @@
         kugel: 'Kugel'
     };
 
-    const MASSE = ['a', 'b', 'c', 'r', 'R', 's', 'h', 'ha', 'hb', 'V', 'a1', 'b1', 'a2', 'b2', 'e', 'f'];
+    const MASSE = [
+        'a', 'b', 'c', 'r', 'R', 's', 'h', 'ha', 'hb', 'V',
+        'a1', 'b1', 'a2', 'b2', 'A1', 'A2', 'e', 'f'
+    ];
     const HILFSLINIEN_SCHLUESSEL = [];
 
     // Tiefe-Versatz für 3D-Schrägprojektion (kabinettartig)
@@ -49,10 +51,6 @@
     const TIEFE_FAKTOR = 0.55;
     function tiefeVersatz(z) {
         return [z * TIEFE_FAKTOR * Math.cos(TIEFE_ANG), -z * TIEFE_FAKTOR * Math.sin(TIEFE_ANG)];
-    }
-
-    function koordStr(p) {
-        return BAU.koord(p[0]) + ',' + BAU.koord(p[1]);
     }
 
     // Ein Rechteck in 3D (Vorderseite + Tiefe) als Quader-Darstellung
@@ -66,16 +64,13 @@
         const r10 = [v10[0] + dx[0], v10[1] + dx[1]];
         const r11 = [v11[0] + dx[0], v11[1] + dx[1]];
         const r01 = [v01[0] + dx[0], v01[1] + dx[1]];
-        const fs = k.spec(klasse || 'figur');
-        const flaechenStil = 'stroke-width:' + BAU.zahl2(k.SW * (fs.betont ? 1.6 : 1)) + ';fill:' + (fs.flaeche || 'none') + ';stroke:' + (fs.linie || 'currentColor');
-        const kantenStil = 'stroke-width:' + BAU.zahl2(k.SW * 0.6) + ';stroke:var(--mtg-r-hilfslinie);stroke-dasharray:5 3';
         const out = [];
-        out.push('<polygon class="mtg-r-flaeche" points="' + [v00, v10, v11, v01].map(koordStr).join(' ') + '" style="' + flaechenStil + '"/>');
-        out.push('<polygon class="mtg-r-flaeche" points="' + [r00, r10, r11, r01].map(koordStr).join(' ') + '" style="' + flaechenStil + '"/>');
-        out.push('<line x1="' + BAU.koord(v00[0]) + '" y1="' + BAU.koord(v00[1]) + '" x2="' + BAU.koord(r00[0]) + '" y2="' + BAU.koord(r00[1]) + '" style="' + kantenStil + '"/>');
-        out.push('<line x1="' + BAU.koord(v10[0]) + '" y1="' + BAU.koord(v10[1]) + '" x2="' + BAU.koord(r10[0]) + '" y2="' + BAU.koord(r10[1]) + '" style="' + kantenStil + '"/>');
-        out.push('<line x1="' + BAU.koord(v11[0]) + '" y1="' + BAU.koord(v11[1]) + '" x2="' + BAU.koord(r11[0]) + '" y2="' + BAU.koord(r11[1]) + '" style="' + kantenStil + '"/>');
-        out.push('<line x1="' + BAU.koord(v01[0]) + '" y1="' + BAU.koord(v01[1]) + '" x2="' + BAU.koord(r01[0]) + '" y2="' + BAU.koord(r01[1]) + '" style="' + kantenStil + '"/>');
+        out.push(b.svgPolygon(k, [v00, v10, v11, v01]));
+        out.push(b.svgPolygon(k, [r00, r10, r11, r01]));
+        out.push(b.svgLinie(k, v00, r00));
+        out.push(b.svgLinie(k, v10, r10));
+        out.push(b.svgLinie(k, v11, r11));
+        out.push(b.svgLinie(k, v01, r01));
         return out.join('');
     }
 
@@ -87,21 +82,25 @@
     // Zeichne-Funktionen pro Körper
     function zeichneWuerfel(k, b) {
         const { m } = k;
-        return quader3d(m.a, m.a, m.a, k, b, 'figur');
+        return quader3d(m.a, m.a, m.a, k, b, 'figur') +
+            etikett(k, 'a', m.a / 2, m.a + 12, 0);
     }
 
     function zeichneQuader(k, b) {
         const { m } = k;
-        return quader3d(m.a, m.b, m.c, k, b, 'figur');
+        return quader3d(m.a, m.b, m.c, k, b, 'figur') +
+            etikett(k, 'a', m.a / 2, m.b + 12, 0) +
+            etikett(k, 'b', m.a + 12, m.b / 2, 90) +
+            etikett(k, 'c', m.a + tiefeVersatz(m.c)[0] / 2, tiefeVersatz(m.c)[1] / 2, 0);
     }
 
     function zeichneKugel(k, b) {
         const { m } = k;
         const r = m.r;
-        const fs = k.spec('figur');
-        const flaechenStil = 'stroke-width:' + b.zahl2(k.SW * (fs.betont ? 1.6 : 1)) + ';fill:' + (fs.flaeche || 'none') + ';stroke:' + (fs.linie || 'currentColor');
-        return '<circle class="mtg-r-flaeche" cx="' + b.koord(0) + '" cy="' + b.koord(0) + '" r="' + b.koord(r) + '" style="' + flaechenStil + '"/>' +
-            '<ellipse class="mtg-r-hilfslinie" cx="' + b.koord(0) + '" cy="' + b.koord(0) + '" rx="' + b.koord(r * 0.6) + '" ry="' + b.koord(r * 0.25) + '" style="fill:none;stroke:var(--mtg-r-hilfslinie);stroke-width:' + b.zahl2(k.SW * 0.6) + ';stroke-dasharray:5 3"/>';
+        return b.svgCircle(k, 0, 0, r) +
+            b.svgEllipse(k, 0, 0, r * 0.6, r * 0.25, 'mtg-r-hilfslinie',
+                'fill:none;stroke:var(--mtg-r-hilfslinie);stroke-width:' + b.zahl2(k.SW * 0.6) + ';stroke-dasharray:5 3') +
+            etikett(k, 'r', r + 12, 0, 0);
     }
 
     function zeichneZylinder(k, b) {
@@ -109,19 +108,17 @@
         const r = m.r;
         const h = m.h;
         const dx = tiefeVersatz(r * 0.6);
-        const fs = k.spec('figur');
-        const flaechenStil = 'stroke-width:' + b.zahl2(k.SW * (fs.betont ? 1.6 : 1)) + ';fill:' + (fs.flaeche || 'none') + ';stroke:' + (fs.linie || 'currentColor');
-        const kantenStil = 'stroke-width:' + b.zahl2(k.SW * 0.6) + ';stroke:var(--mtg-r-hilfslinie);stroke-dasharray:5 3';
-        const ellStil = 'fill:none;stroke:var(--mtg-r-linie);stroke-width:' + b.zahl2(k.SW * 0.8);
         const out = [];
-        out.push('<rect class="mtg-r-flaeche" x="' + b.koord(-r) + '" y="' + b.koord(0) + '" width="' + b.koord(2 * r) + '" height="' + b.koord(h) + '" style="' + flaechenStil + '"/>');
-        out.push('<ellipse class="mtg-r-hilfslinie" cx="' + b.koord(0) + '" cy="' + b.koord(0) + '" rx="' + b.koord(r) + '" ry="' + b.koord(r * 0.3) + '" style="' + ellStil + '"/>');
-        out.push('<ellipse class="mtg-r-hilfslinie" cx="' + b.koord(dx[0]) + '" cy="' + b.koord(h + dx[1]) + '" rx="' + b.koord(r) + '" ry="' + b.koord(r * 0.3) + '" style="' + ellStil + '"/>');
-        out.push('<line x1="' + b.koord(-r) + '" y1="' + b.koord(0) + '" x2="' + b.koord(-r + dx[0]) + '" y2="' + b.koord(dx[1]) + '" style="' + kantenStil + '"/>');
-        out.push('<line x1="' + b.koord(r) + '" y1="' + b.koord(0) + '" x2="' + b.koord(r + dx[0]) + '" y2="' + b.koord(dx[1]) + '" style="' + kantenStil + '"/>');
-        out.push('<line x1="' + b.koord(-r) + '" y1="' + b.koord(h) + '" x2="' + b.koord(-r + dx[0]) + '" y2="' + b.koord(h + dx[1]) + '" style="' + kantenStil + '"/>');
-        out.push('<line x1="' + b.koord(r) + '" y1="' + b.koord(h) + '" x2="' + b.koord(r + dx[0]) + '" y2="' + b.koord(h + dx[1]) + '" style="' + kantenStil + '"/>');
-        return out.join('');
+        out.push(b.svgRect(k, -r, 0, 2 * r, h));
+        out.push(b.svgEllipse(k, 0, 0, r, r * 0.3));
+        out.push(b.svgEllipse(k, dx[0], h + dx[1], r, r * 0.3));
+        out.push(b.svgLinie(k, [-r, 0], [-r + dx[0], dx[1]]));
+        out.push(b.svgLinie(k, [r, 0], [r + dx[0], dx[1]]));
+        out.push(b.svgLinie(k, [-r, h], [-r + dx[0], h + dx[1]]));
+        out.push(b.svgLinie(k, [r, h], [r + dx[0], h + dx[1]]));
+        return out.join('') +
+            etikett(k, 'r', r + 10, h / 2, 0) +
+            etikett(k, 'h', -r - 12, h / 2, 90);
     }
 
     function zeichneHohlzylinder(k, b) {
@@ -130,36 +127,33 @@
         const R = m.R;
         const h = m.h;
         const dx = tiefeVersatz(R * 0.6);
-        const fs = k.spec('figur');
-        const flaechenStil = 'stroke-width:' + b.zahl2(k.SW * (fs.betont ? 1.6 : 1)) + ';fill:' + (fs.flaeche || 'none') + ';stroke:' + (fs.linie || 'currentColor');
-        const kantenStil = 'stroke-width:' + b.zahl2(k.SW * 0.6) + ';stroke:var(--mtg-r-hilfslinie);stroke-dasharray:5 3';
-        const ellStil = 'fill:none;stroke:var(--mtg-r-linie);stroke-width:' + b.zahl2(k.SW * 0.8);
         const out = [];
-        out.push('<rect class="mtg-r-flaeche" x="' + b.koord(-R) + '" y="' + b.koord(0) + '" width="' + b.koord(2 * R) + '" height="' + b.koord(h) + '" style="' + flaechenStil + '"/>');
-        out.push('<rect x="' + b.koord(-r) + '" y="' + b.koord(0) + '" width="' + b.koord(2 * r) + '" height="' + b.koord(h) + '" style="fill:' + (fs.flaeche || 'none') + ';stroke:' + (fs.linie || 'currentColor') + ';stroke-width:' + b.zahl2(k.SW * 0.8) + '"/>');
-        out.push('<ellipse class="mtg-r-hilfslinie" cx="' + b.koord(0) + '" cy="' + b.koord(0) + '" rx="' + b.koord(R) + '" ry="' + b.koord(R * 0.3) + '" style="' + ellStil + '"/>');
-        out.push('<ellipse class="mtg-r-hilfslinie" cx="' + b.koord(0) + '" cy="' + b.koord(0) + '" rx="' + b.koord(r) + '" ry="' + b.koord(r * 0.3) + '" style="' + ellStil + '"/>');
-        out.push('<ellipse class="mtg-r-hilfslinie" cx="' + b.koord(dx[0]) + '" cy="' + b.koord(h + dx[1]) + '" rx="' + b.koord(R) + '" ry="' + b.koord(R * 0.3) + '" style="' + ellStil + '"/>');
-        out.push('<ellipse class="mtg-r-hilfslinie" cx="' + b.koord(dx[0]) + '" cy="' + b.koord(h + dx[1]) + '" rx="' + b.koord(r) + '" ry="' + b.koord(r * 0.3) + '" style="' + ellStil + '"/>');
-        out.push('<line x1="' + b.koord(-R) + '" y1="' + b.koord(0) + '" x2="' + b.koord(-R + dx[0]) + '" y2="' + b.koord(dx[1]) + '" style="' + kantenStil + '"/>');
-        out.push('<line x1="' + b.koord(R) + '" y1="' + b.koord(0) + '" x2="' + b.koord(R + dx[0]) + '" y2="' + b.koord(dx[1]) + '" style="' + kantenStil + '"/>');
-        out.push('<line x1="' + b.koord(-R) + '" y1="' + b.koord(h) + '" x2="' + b.koord(-R + dx[0]) + '" y2="' + b.koord(h + dx[1]) + '" style="' + kantenStil + '"/>');
-        out.push('<line x1="' + b.koord(R) + '" y1="' + b.koord(h) + '" x2="' + b.koord(R + dx[0]) + '" y2="' + b.koord(h + dx[1]) + '" style="' + kantenStil + '"/>');
-        return out.join('');
+        out.push(b.svgRect(k, -R, 0, 2 * R, h));
+        out.push(b.svgRect(k, -r, 0, 2 * r, h, 'mtg-r-flaeche'));
+        out.push(b.svgEllipse(k, 0, 0, R, R * 0.3));
+        out.push(b.svgEllipse(k, 0, 0, r, r * 0.3));
+        out.push(b.svgEllipse(k, dx[0], h + dx[1], R, R * 0.3));
+        out.push(b.svgEllipse(k, dx[0], h + dx[1], r, r * 0.3));
+        out.push(b.svgLinie(k, [-R, 0], [-R + dx[0], dx[1]]));
+        out.push(b.svgLinie(k, [R, 0], [R + dx[0], dx[1]]));
+        out.push(b.svgLinie(k, [-R, h], [-R + dx[0], h + dx[1]]));
+        out.push(b.svgLinie(k, [R, h], [R + dx[0], h + dx[1]]));
+        return out.join('') +
+            etikett(k, 'r', r + 10, h / 2, 0) +
+            etikett(k, 'R', R + 12, h / 2, 0) +
+            etikett(k, 'h', -R - 12, h / 2, 90);
     }
 
     function zeichneKegel(k, b) {
         const { m } = k;
         const r = m.r;
         const h = m.h;
-        const fs = k.spec('figur');
-        const flaechenStil = 'stroke-width:' + b.zahl2(k.SW * (fs.betont ? 1.6 : 1)) + ';fill:' + (fs.flaeche || 'none') + ';stroke:' + (fs.linie || 'currentColor');
-        const kantenStil = 'stroke-width:' + b.zahl2(k.SW * 0.6) + ';stroke:var(--mtg-r-hilfslinie);stroke-dasharray:5 3';
-        const ellStil = 'fill:none;stroke:var(--mtg-r-linie);stroke-width:' + b.zahl2(k.SW * 0.8);
-        return '<polygon class="mtg-r-flaeche" points="' + b.koord(-r) + ',' + b.koord(0) + ' ' + b.koord(r) + ',' + b.koord(0) + ' ' + b.koord(0) + ',' + b.koord(-h) + '" style="' + flaechenStil + '"/>' +
-            '<ellipse class="mtg-r-hilfslinie" cx="' + b.koord(0) + '" cy="' + b.koord(0) + '" rx="' + b.koord(r) + '" ry="' + b.koord(r * 0.3) + '" style="' + ellStil + '"/>' +
-            '<line x1="' + b.koord(-r) + '" y1="' + b.koord(0) + '" x2="' + b.koord(0) + '" y2="' + b.koord(-h) + '" style="' + kantenStil + '"/>' +
-            '<line x1="' + b.koord(r) + '" y1="' + b.koord(0) + '" x2="' + b.koord(0) + '" y2="' + b.koord(-h) + '" style="' + kantenStil + '"/>';
+        return b.svgPolygon(k, [[-r, 0], [r, 0], [0, -h]]) +
+            b.svgEllipse(k, 0, 0, r, r * 0.3) +
+            b.svgLinie(k, [-r, 0], [0, -h]) +
+            b.svgLinie(k, [r, 0], [0, -h]) +
+            etikett(k, 'r', r + 10, 0, 0) +
+            etikett(k, 'h', 12, -h / 2, 90);
     }
 
     function zeichneKegelstumpf(k, b) {
@@ -167,72 +161,74 @@
         const r = m.r;
         const R = m.R;
         const h = m.h;
-        const fs = k.spec('figur');
-        const flaechenStil = 'stroke-width:' + b.zahl2(k.SW * (fs.betont ? 1.6 : 1)) + ';fill:' + (fs.flaeche || 'none') + ';stroke:' + (fs.linie || 'currentColor');
-        const ellStil = 'fill:none;stroke:var(--mtg-r-linie);stroke-width:' + b.zahl2(k.SW * 0.8);
-        return '<polygon class="mtg-r-flaeche" points="' + b.koord(-R) + ',' + b.koord(0) + ' ' + b.koord(R) + ',' + b.koord(0) + ' ' + b.koord(r) + ',' + b.koord(-h) + ' ' + b.koord(-r) + ',' + b.koord(-h) + '" style="' + flaechenStil + '"/>' +
-            '<ellipse class="mtg-r-hilfslinie" cx="' + b.koord(0) + '" cy="' + b.koord(0) + '" rx="' + b.koord(R) + '" ry="' + b.koord(R * 0.3) + '" style="' + ellStil + '"/>' +
-            '<ellipse class="mtg-r-hilfslinie" cx="' + b.koord(0) + '" cy="' + b.koord(-h) + '" rx="' + b.koord(r) + '" ry="' + b.koord(r * 0.3) + '" style="' + ellStil + '"/>';
+        return b.svgPolygon(k, [[-R, 0], [R, 0], [r, -h], [-r, -h]]) +
+            b.svgEllipse(k, 0, 0, R, R * 0.3) +
+            b.svgEllipse(k, 0, -h, r, r * 0.3) +
+            etikett(k, 'r', r + 10, -h, 0) +
+            etikett(k, 'R', R + 10, 0, 0) +
+            etikett(k, 'h', -R - 12, -h / 2, 90);
     }
 
     function zeichnePyramide(k, b) {
         const { m } = k;
         const a = m.a;
-        const bSeite = m.b;
+        const bSeite = m.b || m.a;
         const h = m.h;
-        const fs = k.spec('figur');
-        const flaechenStil = 'stroke-width:' + b.zahl2(k.SW * (fs.betont ? 1.6 : 1)) + ';fill:' + (fs.flaeche || 'none') + ';stroke:' + (fs.linie || 'currentColor');
-        const kantenStil = 'stroke-width:' + b.zahl2(k.SW * 0.6) + ';stroke:var(--mtg-r-hilfslinie);stroke-dasharray:5 3';
         const dx = tiefeVersatz(bSeite * 0.6);
         const out = [];
-        out.push('<polygon class="mtg-r-flaeche" points="' + b.koord(0) + ',' + b.koord(0) + ' ' + b.koord(a) + ',' + b.koord(0) + ' ' + b.koord(a + dx[0]) + ',' + b.koord(dx[1]) + ' ' + b.koord(dx[0]) + ',' + b.koord(dx[1]) + '" style="' + flaechenStil + '"/>');
+        out.push(b.svgPolygon(k, [[0, 0], [a, 0], [a + dx[0], dx[1]], [dx[0], dx[1]]]));
         const sx = a / 2 + dx[0] * 0.3;
         const sy = -h + dx[1] * 0.3;
-        out.push('<line x1="' + b.koord(0) + '" y1="' + b.koord(0) + '" x2="' + b.koord(sx) + '" y2="' + b.koord(sy) + '" style="' + kantenStil + '"/>');
-        out.push('<line x1="' + b.koord(a) + '" y1="' + b.koord(0) + '" x2="' + b.koord(sx) + '" y2="' + b.koord(sy) + '" style="' + kantenStil + '"/>');
-        out.push('<line x1="' + b.koord(0) + '" y1="' + b.koord(0) + '" x2="' + b.koord(dx[0]) + '" y2="' + b.koord(dx[1]) + '" style="' + kantenStil + '"/>');
-        out.push('<line x1="' + b.koord(a) + '" y1="' + b.koord(0) + '" x2="' + b.koord(a + dx[0]) + '" y2="' + b.koord(dx[1]) + '" style="' + kantenStil + '"/>');
-        out.push('<line x1="' + b.koord(dx[0]) + '" y1="' + b.koord(dx[1]) + '" x2="' + b.koord(a + dx[0]) + '" y2="' + b.koord(dx[1]) + '" style="' + kantenStil + '"/>');
-        return out.join('');
+        out.push(b.svgLinie(k, [0, 0], [sx, sy]));
+        out.push(b.svgLinie(k, [a, 0], [sx, sy]));
+        out.push(b.svgLinie(k, [0, 0], [dx[0], dx[1]]));
+        out.push(b.svgLinie(k, [a, 0], [a + dx[0], dx[1]]));
+        out.push(b.svgLinie(k, [dx[0], dx[1]], [a + dx[0], dx[1]]));
+        return out.join('') +
+            etikett(k, 'a', a / 2, 12, 0) +
+            etikett(k, 'b', a + 12, dx[1] / 2, 0) +
+            etikett(k, 'h', sx + 12, sy / 2, 90);
     }
 
     function zeichnePyramidenstumpf(k, b) {
         const { m } = k;
-        const a1 = m.a1;
-        const b1 = m.b1;
-        const a2 = m.a2;
-        const b2 = m.b2;
+        const hatSeiten = typeof m.a1 === 'number' && typeof m.a2 === 'number';
+        const a1 = hatSeiten ? m.a1 : Math.sqrt(m.A1);
+        const b1 = hatSeiten ? (m.b1 || m.a1) : a1;
+        const a2 = hatSeiten ? m.a2 : Math.sqrt(m.A2);
+        const b2 = hatSeiten ? (m.b2 || m.a2) : a2;
         const h = m.h;
-        const fs = k.spec('figur');
-        const flaechenStil = 'stroke-width:' + b.zahl2(k.SW * (fs.betont ? 1.6 : 1)) + ';fill:' + (fs.flaeche || 'none') + ';stroke:' + (fs.linie || 'currentColor');
-        const kantenStil = 'stroke-width:' + b.zahl2(k.SW * 0.6) + ';stroke:var(--mtg-r-hilfslinie);stroke-dasharray:5 3';
         const dx = tiefeVersatz(b1 * 0.6);
         const out = [];
-        out.push('<polygon class="mtg-r-flaeche" points="' + b.koord(0) + ',' + b.koord(0) + ' ' + b.koord(a1) + ',' + b.koord(0) + ' ' + b.koord(a1 + dx[0]) + ',' + b.koord(dx[1]) + ' ' + b.koord(dx[0]) + ',' + b.koord(dx[1]) + '" style="' + flaechenStil + '"/>');
+        out.push(b.svgPolygon(k, [[0, 0], [a1, 0], [a1 + dx[0], dx[1]], [dx[0], dx[1]]]));
         const ox = (a1 - a2) / 2 + dx[0] * 0.3;
         const oy = -h + dx[1] * 0.3;
-        out.push('<polygon class="mtg-r-flaeche" points="' + b.koord(ox) + ',' + b.koord(oy) + ' ' + b.koord(ox + a2) + ',' + b.koord(oy) + ' ' + b.koord(ox + a2 + dx[0]) + ',' + b.koord(oy + dx[1]) + ' ' + b.koord(ox + dx[0]) + ',' + b.koord(oy + dx[1]) + '" style="' + flaechenStil + '"/>');
-        out.push('<line x1="' + b.koord(0) + '" y1="' + b.koord(0) + '" x2="' + b.koord(ox) + '" y2="' + b.koord(oy) + '" style="' + kantenStil + '"/>');
-        out.push('<line x1="' + b.koord(a1) + '" y1="' + b.koord(0) + '" x2="' + b.koord(ox + a2) + '" y2="' + b.koord(oy) + '" style="' + kantenStil + '"/>');
-        out.push('<line x1="' + b.koord(0) + '" y1="' + b.koord(0) + '" x2="' + b.koord(dx[0]) + '" y2="' + b.koord(dx[1]) + '" style="' + kantenStil + '"/>');
-        out.push('<line x1="' + b.koord(a1) + '" y1="' + b.koord(0) + '" x2="' + b.koord(a1 + dx[0]) + '" y2="' + b.koord(dx[1]) + '" style="' + kantenStil + '"/>');
-        return out.join('');
+        out.push(b.svgPolygon(k, [[ox, oy], [ox + a2, oy], [ox + a2 + dx[0], oy + dx[1]], [ox + dx[0], oy + dx[1]]]));
+        out.push(b.svgLinie(k, [0, 0], [ox, oy]));
+        out.push(b.svgLinie(k, [a1, 0], [ox + a2, oy]));
+        out.push(b.svgLinie(k, [0, 0], [dx[0], dx[1]]));
+        out.push(b.svgLinie(k, [a1, 0], [a1 + dx[0], dx[1]]));
+        return out.join('') +
+            etikett(k, 'a1', a1 / 2, 12, 0) +
+            etikett(k, 'a2', ox + a2 / 2, oy - 12, 0) +
+            etikett(k, 'h', ox - 12, oy / 2, 90);
     }
 
     function zeichnePrisma(k, b) {
         const { m } = k;
         const h = m.h;
-        const fs = k.spec('figur');
-        const flaechenStil = 'stroke-width:' + b.zahl2(k.SW * (fs.betont ? 1.6 : 1)) + ';fill:' + (fs.flaeche || 'none') + ';stroke:' + (fs.linie || 'currentColor');
-        const kantenStil = 'stroke-width:' + b.zahl2(k.SW * 0.6) + ';stroke:var(--mtg-r-hilfslinie);stroke-dasharray:5 3';
+        const breite = m.a || m.c || m.e || 60;
+        const tiefe = m.b || m.d || 20;
         const out = [];
-        out.push('<rect class="mtg-r-flaeche" x="' + b.koord(0) + '" y="' + b.koord(0) + '" width="' + b.koord(60) + '" height="' + b.koord(h) + '" style="' + flaechenStil + '"/>');
-        const dx = tiefeVersatz(20);
-        out.push('<line x1="' + b.koord(0) + '" y1="' + b.koord(0) + '" x2="' + b.koord(dx[0]) + '" y2="' + b.koord(dx[1]) + '" style="' + kantenStil + '"/>');
-        out.push('<line x1="' + b.koord(60) + '" y1="' + b.koord(0) + '" x2="' + b.koord(60 + dx[0]) + '" y2="' + b.koord(dx[1]) + '" style="' + kantenStil + '"/>');
-        out.push('<line x1="' + b.koord(0) + '" y1="' + b.koord(h) + '" x2="' + b.koord(dx[0]) + '" y2="' + b.koord(h + dx[1]) + '" style="' + kantenStil + '"/>');
-        out.push('<line x1="' + b.koord(60) + '" y1="' + b.koord(h) + '" x2="' + b.koord(60 + dx[0]) + '" y2="' + b.koord(h + dx[1]) + '" style="' + kantenStil + '"/>');
-        return out.join('');
+        out.push(b.svgRect(k, 0, 0, breite, h));
+        const dx = tiefeVersatz(tiefe);
+        out.push(b.svgLinie(k, [0, 0], [dx[0], dx[1]]));
+        out.push(b.svgLinie(k, [breite, 0], [breite + dx[0], dx[1]]));
+        out.push(b.svgLinie(k, [0, h], [dx[0], h + dx[1]]));
+        out.push(b.svgLinie(k, [breite, h], [breite + dx[0], h + dx[1]]));
+        return out.join('') +
+            etikett(k, 'h', -12, h / 2, 90) +
+            etikett(k, 'a', breite / 2, h + 12, 0);
     }
 
     const ZEICHNE = {
@@ -251,15 +247,44 @@
     function zeichneKoerper(k, bausteine) {
         const fn = ZEICHNE[k.typ];
         if (!fn) throw new Error('Keine Zeichenroutine für Körper „' + k.typ + '".');
+        if (k.typ === 'pyramidenstumpf') {
+            const m = k.m;
+            const hatFlaechen = typeof m.A1 === 'number' && typeof m.A2 === 'number';
+            const hatSeiten = typeof m.a1 === 'number' && typeof m.a2 === 'number'
+                && typeof m.b1 === 'number' && typeof m.b2 === 'number';
+            if (!hatFlaechen && !hatSeiten) {
+                throw new Error('Für einen Pyramidenstumpf werden A1 und A2 oder passende Seitenmaße benötigt.');
+            }
+        }
         const inhalt = fn(k, bausteine);
-        return '<g class="mtg-r-koerper">' + inhalt + '</g>';
+        const geometrieKeys = ['a', 'b', 'c', 'r', 'R', 's', 'h', 'ha', 'hb', 'a1', 'b1', 'a2', 'b2', 'e', 'f'];
+        const maxDim = geometrieKeys.reduce((max, key) => {
+            const value = k.m[key];
+            return typeof value === 'number' && isFinite(value) ? Math.max(max, value) : max;
+        }, 1);
+        const faktor = Math.min(1.2, 220 / maxDim);
+        return '<g class="mtg-r-koerper" transform="translate(320 350) scale(' + bausteine.zahl2(faktor) + ')">' + inhalt + '</g>';
     }
 
     return Basis.erzeugeRenderer({
         figur: 'koerper',
         name: 'Koerper',
         masse: MASSE,
-        pflichtmasse: [],
+        pflichtmasse: typ => ({
+            wuerfel: ['a'],
+            quader: ['a', 'b', 'c'],
+            pyramide: ['a', 'b', 'h'],
+            kegel: ['r', 'h'],
+            zylinder: ['r', 'h'],
+            hohlzylinder: ['r', 'R', 'h'],
+            kegelstumpf: ['r', 'R', 'h'],
+            pyramidenstumpf: {
+                alle: ['h'],
+                alternativen: [['A1', 'A2'], ['a1', 'b1', 'a2', 'b2']]
+            },
+            prisma: ['h'],
+            kugel: ['r']
+        }[typ] || []),
         hilfslinienSchluessel: HILFSLINIEN_SCHLUESSEL,
         typen: TYPEN,
         zeichne: zeichneKoerper

@@ -34,6 +34,15 @@
   const CSS_BERECHNET = 'ks';
   const CSS_HILFS = 'kh';
   const CSS_ERGEBNIS = 'res';
+  const ALLOWED_OPTION_KEYS = [
+    'einheit',
+    'stellen',
+    'mehrdeutigErlaubt',
+    'alleHoehen',
+    'given',
+    'inlineStil',
+    'grundflaeche'
+  ];
 
   /* ------------------------------------------------------------------ */
   /* Grundlegende Helfer                                                 */
@@ -90,13 +99,36 @@
     return x !== null && typeof x === 'object' && !Array.isArray(x);
   }
 
+  function einheitFuerFeld(k, einheit) {
+    const key = String(k);
+    if (['alpha', 'beta', 'gamma', 'delta', 'al', 'be', 'ga'].includes(key)) return '\u00B0';
+    if (key === 'V' || key === 'volumen' || key.toLowerCase().includes('volumen')) return einheit.volumen;
+    const lower = key.toLowerCase();
+    if (
+      lower === 'flaecheninhalt'
+      || lower === 'oberflaecheninhalt'
+      || lower.includes('flaeche')
+      || lower.includes('inhalt')
+      || lower === 'area'
+      || lower.startsWith('a1')
+      || lower.startsWith('a2')
+      || ['ag', 'am', 'ao', 'ak', 'ar', 'aa', 'ai'].includes(lower)
+    ) return einheit.flaeche;
+    return einheit.laenge;
+  }
+
   /* ------------------------------------------------------------------ */
   /* Optionen-Normalisierung                                             */
   /* ------------------------------------------------------------------ */
   function normalizeOptions(options = {}, defaults = {}) {
+    if (!istObjekt(options)) throw new Error('Die Optionen müssen ein Objekt sein.');
+    if (!istObjekt(defaults)) throw new Error('Die Standardoptionen müssen ein Objekt sein.');
+    for (const key of Object.keys(options)) {
+      if (!ALLOWED_OPTION_KEYS.includes(key)) {
+        throw new Error(`Unbekannte Option "${key}".`);
+      }
+    }
     const o = { ...defaults, ...options };
-    
-    if (!istObjekt(o)) throw new Error('Die Optionen müssen ein Objekt sein.');
 
     // Einheit
     let einheit = { ...EINHEIT_DEFAULT };
@@ -111,10 +143,16 @@
           throw new Error(`Die Einheit "${k}" muss ein kurzer Text sein.`);
         }
       }
+      if (e.laenge !== undefined && !ALLOWED_UNITS.includes(e.laenge)) {
+        throw new Error(`Unbekannte Längeneinheit "${e.laenge}". Erlaubt sind: ${ALLOWED_UNITS.join(', ').replace(/^, /, '') || 'eine leere Einheit'}.`);
+      }
       einheit = { ...einheit, ...e };
       // Fallback: flaeche aus laenge ableiten, wenn nur laenge gegeben
       if (e.laenge !== undefined && e.flaeche === undefined) {
         einheit.flaeche = e.laenge ? e.laenge + '\u00B2' : '';
+      }
+      if (e.laenge !== undefined && e.volumen === undefined) {
+        einheit.volumen = e.laenge ? e.laenge + '\u00B3' : '';
       }
     }
 
@@ -139,7 +177,9 @@
       stellen,
       mehrdeutigErlaubt: bool('mehrdeutigErlaubt', false),
       alleHoehen: bool('alleHoehen', true),
-      given: bool('given', true)
+      given: bool('given', true),
+      inlineStil: bool('inlineStil', false),
+      grundflaeche: o.grundflaeche
     };
   }
 
@@ -181,10 +221,6 @@
   /* ------------------------------------------------------------------ */
   /* Schritt-Struktur: Builder-Funktionen                               */
   /* ------------------------------------------------------------------ */
-  function span(klasse, inhalt) {
-    return `<span class="${klasse}">${inhalt}</span>`;
-  }
-
   function eq(links, zeilen, ergebnisHervorheben = false) {
     return {
       typ: 'gleichung',
@@ -225,8 +261,7 @@
     const st = optionen.stellen ?? 2;
     const gegebenText = Object.entries(gegeben || {})
       .map(([k, v]) => {
-        const isWinkel = ['alpha', 'beta', 'gamma', 'delta', 'al', 'be', 'ga'].includes(k);
-        const u = isWinkel ? '\u00B0' : (k === 'V' ? einheit.volumen : einheit.laenge);
+        const u = einheitFuerFeld(k, einheit);
         const name = {
           alpha: '\u03B1', beta: '\u03B2', gamma: '\u03B3', delta: '\u03B4',
           al: '\u03B1', be: '\u03B2', ga: '\u03B3',
@@ -284,6 +319,7 @@
 
     const result = {
       figur,
+      typ: typ || figur,
       bezeichnung,
       einheit,
       gegeben: { ...gegeben },
@@ -295,8 +331,6 @@
       loesungen
     };
 
-    if (typ) result.typ = typ;
-
     if (umfang !== undefined && umfang !== null) result.umfang = umfang;
     if (flaecheninhalt !== undefined && flaecheninhalt !== null) result.flaecheninhalt = flaecheninhalt;
     if (volumen !== undefined && volumen !== null) result.volumen = volumen;
@@ -306,16 +340,24 @@
     return result;
   }
 
+  function buildSolutionSet(loesungen) {
+    if (!Array.isArray(loesungen) || loesungen.length === 0) {
+      throw new Error('Für buildSolutionSet muss mindestens eine Lösung vorhanden sein.');
+    }
+    if (loesungen.length === 1) {
+      return { ...loesungen[0], eindeutig: true, anzahlLoesungen: 1, loesungen: [] };
+    }
+    return {
+      ...loesungen[0],
+      eindeutig: false,
+      anzahlLoesungen: loesungen.length,
+      loesungen
+    };
+  }
+
   /* ------------------------------------------------------------------ */
   /* Validierungs-Helper (Schema-basiert)                               */
   /* ------------------------------------------------------------------ */
-  function validateRequired(masse, required, typName) {
-    const missing = required.filter(k => !hatWert(masse[k]));
-    if (missing.length) {
-      throw new Error(`Für "${typName}" fehlen Pflichtangaben: ${missing.join(', ')}.`);
-    }
-  }
-
   function validateVariants(masse, variants, typName) {
     const matching = variants.filter(v => v.every(k => hatWert(masse[k])));
     if (matching.length === 0) {
@@ -345,6 +387,7 @@
     CSS_BERECHNET,
     CSS_HILFS,
     CSS_ERGEBNIS,
+    ALLOWED_OPTION_KEYS,
 
     // Helfer
     bereinige,
@@ -354,13 +397,13 @@
     hatWert,
     pruefePositiv,
     istObjekt,
+    einheitFuerFeld,
 
     // Optionen & Formatierung
     normalizeOptions,
     createFormatter,
 
     // Schritt-Builder
-    span,
     eq,
     textSchritt,
     abschnitt,
@@ -371,9 +414,9 @@
 
     // Ergebnis
     buildResult,
+    buildSolutionSet,
 
     // Validierung
-    validateRequired,
     validateVariants
   };
 }));

@@ -21,8 +21,7 @@
     const Basis = wurzel.MTGRendererBase || (typeof require === 'function' ? require('./renderer-base.js') : null);
     if (!Basis) throw new Error('renderer-base.js muss vor triangle-renderer.js geladen werden.');
     const api = fabrik(Basis);
-    wurzel.MTGTriangleRenderer = api;
-    if (typeof module === 'object' && module && module.exports) module.exports = api;
+    Basis.registriereRenderer(wurzel, typeof module !== 'undefined' ? module : null, 'MTGTriangleRenderer', api);
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function (Basis) {
     'use strict';
 

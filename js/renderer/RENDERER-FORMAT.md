@@ -126,7 +126,7 @@ Ein Renderer enthält **keine** eigene Optionsprüfung, kein eigenes CSS, keine 
 | `seiten` | Array | Maßschlüssel der Seite von Ecke *i* zu Ecke *i+1* |
 | `winkel` | Array | Maßschlüssel des Innenwinkels an Ecke *i* |
 | `masse` | Array | alle gültigen Maßschlüssel (für `hervorhebungen`) |
-| `pflichtmasse` | Array | Maße, die im Ergebnis vorhanden und > 0 sein müssen |
+| `pflichtmasse` | Array, Objekt oder Funktion | Maße, die im Ergebnis vorhanden und > 0 sein müssen; Objekt `{ alle, alternativen }`; eine Funktion erhält den erkannten Typ |
 | `hilfslinienSchluessel` | Array | alle möglichen Hilfslinien der Figur (für `hilfslinien` und `spiegeln`) |
 | `typen` | Objekt | erlaubte Typen mit Anzeigename, z. B. `{ raute: 'Raute', … }`; ein einziger Eintrag macht `typ` im Ergebnis optional |
 | `veralteteTypkennung(e)` | Funktion, optional | liest ein Ergebnis im alten Format und liefert den Typ oder `null`; nur für die Übergangszeit |

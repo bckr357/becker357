@@ -58,7 +58,6 @@
         A_G: { klar: 'A', index: 'G', tex: 'A_G' },
         A_M: { klar: 'A', index: 'M', tex: 'A_M' },
         A_O: { klar: 'A', index: 'O', tex: 'A_O' },
-        d: { klar: 'd', tex: 'd' },
         u: { klar: 'u', tex: 'u' }
     };
 
@@ -100,6 +99,40 @@
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;');
+    }
+
+    function flaechenStil(k, extra) {
+        const fs = k.spec(extra && extra.klasse ? extra.klasse : 'figur');
+        const teile = [
+            `stroke-width:${zahl2(k.SW * (fs.betont ? 1.6 : 1))}`,
+            `fill:${fs.flaeche || 'none'}`,
+            `stroke:${fs.linie || 'currentColor'}`
+        ];
+        return teile.join(';');
+    }
+
+    function hilfsLinienStil(k, faktor = 0.6) {
+        return `stroke-width:${zahl2(k.SW * faktor)};stroke:var(--mtg-r-hilfslinie);stroke-dasharray:5 3`;
+    }
+
+    function svgPolygon(k, punkte, klasse = 'mtg-r-flaeche', stil) {
+        return `<polygon class="${klasse}" points="${punkte.map(p => `${koord(p[0])},${koord(p[1])}`).join(' ')}" style="${stil || flaechenStil(k)}"/>`;
+    }
+
+    function svgEllipse(k, cx, cy, rx, ry, klasse = 'mtg-r-hilfslinie', stil) {
+        return `<ellipse class="${klasse}" cx="${koord(cx)}" cy="${koord(cy)}" rx="${koord(rx)}" ry="${koord(ry)}" style="${stil || `fill:none;stroke:var(--mtg-r-linie);stroke-width:${zahl2(k.SW * 0.8)}`}"/>`;
+    }
+
+    function svgLinie(k, a, b, stil) {
+        return `<line x1="${koord(a[0])}" y1="${koord(a[1])}" x2="${koord(b[0])}" y2="${koord(b[1])}" style="${stil || hilfsLinienStil(k)}"/>`;
+    }
+
+    function svgRect(k, x, y, breite, hoehe, klasse = 'mtg-r-flaeche', stil) {
+        return `<rect class="${klasse}" x="${koord(x)}" y="${koord(y)}" width="${koord(breite)}" height="${koord(hoehe)}" style="${stil || flaechenStil(k)}"/>`;
+    }
+
+    function svgCircle(k, cx, cy, radius, klasse = 'mtg-r-flaeche', stil) {
+        return `<circle class="${klasse}" cx="${koord(cx)}" cy="${koord(cy)}" r="${koord(radius)}" style="${stil || flaechenStil(k)}"/>`;
     }
 
     // Deutsche Zahl: Dezimalkomma, überflüssige Nullen weg, kein „-0“. Nicht endliche Werte ergeben ''.
@@ -176,7 +209,7 @@
 
     function standardoptionen(def) {
         const winkelbeschriftung = {};
-        if (def.winkel) {
+        if (Array.isArray(def.winkel)) {
             for (const k of def.winkel) winkelbeschriftung[k] = { position: 0.5, abstand: null };
         }
         const hilfslinien = {};
@@ -252,7 +285,7 @@
 
         if (opt.winkelbeschriftung !== undefined) {
             const w = objektWert(opt.winkelbeschriftung, 'winkelbeschriftung');
-            pruefeSchluessel(w, def.winkel, 'winkelbeschriftung');
+            pruefeSchluessel(w, Array.isArray(def.winkel) ? def.winkel : [], 'winkelbeschriftung');
             for (const k of Object.keys(w)) {
                 const pfad = `winkelbeschriftung.${k}`;
                 const q = objektWert(w[k], pfad);
@@ -345,7 +378,29 @@
 
         const m = e.masse;
         if (!istObjekt(m)) throw fehler('Im Ergebnis fehlt das Feld „masse“.');
-        for (const k of def.pflichtmasse) {
+        const pflichtmasse = typeof def.pflichtmasse === 'function'
+            ? def.pflichtmasse(typ)
+            : (def.pflichtmasse || []);
+        if (!Array.isArray(pflichtmasse) && !istObjekt(pflichtmasse)) {
+            throw fehler('Die Pflichtmaße der Figurdefinition müssen ein Array oder Objekt sein.');
+        }
+        if (istObjekt(pflichtmasse)) {
+            if (!Array.isArray(pflichtmasse.alle) || !Array.isArray(pflichtmasse.alternativen)) {
+                throw fehler('Objekt „pflichtmasse“ benötigt „alle“ und „alternativen“ als Arrays.');
+            }
+            for (const k of pflichtmasse.alle) {
+                if (typeof m[k] !== 'number' || !isFinite(m[k]) || m[k] <= 0) {
+                    throw fehler(`Im Ergebnis fehlt das Maß „${k}“ oder es ist ungültig.`);
+                }
+            }
+            const erfuellt = pflichtmasse.alternativen.some(gruppe => gruppe.every(k =>
+                typeof m[k] === 'number' && isFinite(m[k]) && m[k] > 0
+            ));
+            if (!erfuellt) {
+                throw fehler(`Im Ergebnis fehlt eine gültige Maßevariante (erlaubt: ${pflichtmasse.alternativen.map(g => g.join(', ')).join(' oder ')}).`);
+            }
+        }
+        if (Array.isArray(pflichtmasse)) for (const k of pflichtmasse) {
             if (typeof m[k] !== 'number' || !isFinite(m[k]) || m[k] <= 0) {
                 throw fehler(`Im Ergebnis fehlt das Maß „${k}“ oder es ist ungültig.`);
             }
@@ -833,34 +888,40 @@
     // -------------------------------------------------------------------------
     // Figurdefinition prüfen und Renderer erzeugen
     // -------------------------------------------------------------------------
-    const PFLICHTFELDER = [
-        'figur', 'name', 'ecken', 'seiten', 'winkel', 'masse', 'pflichtmasse', 'hilfslinienSchluessel',
-        'typen', 'punkte', 'hilfslinien'
-    ];
+    function pruefeVielecksdefinition(def) {
+        if (!def.seiten || !def.winkel || !def.ecken) {
+            throw fehler('Eine Vielecksdefinition benötigt „ecken“, „seiten“, „winkel“ und „punkte“.');
+        }
+        if (def.seiten.length !== def.ecken.length || def.winkel.length !== def.ecken.length) {
+            throw fehler('Ecken, Seiten und Winkel der Figurdefinition müssen gleich viele Einträge haben.');
+        }
+        if (typeof def.punkte !== 'function' || typeof def.hilfslinien !== 'function') {
+            throw fehler('Eine Vielecksdefinition benötigt „punkte“ und „hilfslinien“ als Funktionen.');
+        }
+    }
+
+    function pruefeSymbole(def) {
+        for (const k of [...(def.masse || []), ...(def.hilfslinienSchluessel || [])]) {
+            if (!SYMBOLE[k]) throw fehler(`Für das Maß „${k}“ gibt es kein Symbol in MTGRendererBase.SYMBOLE.`);
+        }
+    }
 
     function pruefeDefinition(def) {
         if (!istObjekt(def)) throw fehler('Die Figurdefinition muss ein Objekt sein.');
         const hatEigeneZeichne = typeof def.zeichne === 'function';
-        const optionalBeiEigenerZeichne = ['ecken', 'seiten', 'winkel', 'punkte', 'hilfslinien', 'hilfslinienSchluessel'];
-        for (const f of PFLICHTFELDER) {
-            if (def[f] === undefined && (!hatEigeneZeichne || !optionalBeiEigenerZeichne.includes(f))) {
-                throw fehler(`Der Figurdefinition fehlt das Feld „${f}“.`);
-            }
+        for (const f of ['figur', 'name', 'masse', 'pflichtmasse', 'typen']) {
+            if (def[f] === undefined) throw fehler(`Der Figurdefinition fehlt das Feld „${f}“.`);
         }
-        if (!hatEigeneZeichne) {
-            if (def.seiten.length !== def.ecken.length || def.winkel.length !== def.ecken.length) {
-                throw fehler('Ecken, Seiten und Winkel der Figurdefinition müssen gleich viele Einträge haben.');
-            }
+        if (def.pflichtmasse !== undefined && typeof def.pflichtmasse !== 'function'
+            && !Array.isArray(def.pflichtmasse) && !istObjekt(def.pflichtmasse)) {
+            throw fehler('Das Feld „pflichtmasse“ muss ein Array, Objekt oder eine Funktion sein.');
         }
-        if (hatEigeneZeichne && def.hilfslinienSchluessel) {
-            for (const k of [...def.masse, ...def.hilfslinienSchluessel]) {
-                if (!SYMBOLE[k]) throw fehler(`Für das Maß „${k}“ gibt es kein Symbol in MTGRendererBase.SYMBOLE.`);
-            }
-        } else if (!hatEigeneZeichne) {
-            for (const k of [...def.masse, ...def.hilfslinienSchluessel]) {
-                if (!SYMBOLE[k]) throw fehler(`Für das Maß „${k}“ gibt es kein Symbol in MTGRendererBase.SYMBOLE.`);
-            }
+        if (hatEigeneZeichne) {
+            if (typeof def.zeichne !== 'function') throw fehler('Die eigene Zeichenroutine muss eine Funktion sein.');
+        } else {
+            pruefeVielecksdefinition(def);
         }
+        pruefeSymbole(def);
     }
 
     function erzeugeRenderer(def) {
@@ -886,10 +947,17 @@
         return renderer;
     }
 
+    function registriereRenderer(wurzel, mod, globalName, api) {
+        wurzel[globalName] = api;
+        if (typeof mod === 'object' && mod && mod.exports) mod.exports = api;
+        return api;
+    }
+
     // Bausteine für Renderer mit eigener Zeichenroutine (def.zeichne), die zeichnePolygon nicht nutzen können
     const BAUSTEINE = {
         koord, zahl2, fmt, fmtTex, escapeXml, abbildung, messeBogen, fusspunkt,
-        schaetzeTextbreite, rechtwinkel, beschriftung, zeichnePolygon
+        schaetzeTextbreite, rechtwinkel, beschriftung, zeichnePolygon,
+        flaechenStil, hilfsLinienStil, svgPolygon, svgEllipse, svgLinie, svgRect, svgCircle
     };
 
     return {
@@ -898,6 +966,7 @@
         BAUSTEINE,
         CSS,
         erzeugeRenderer,
+        registriereRenderer,
         stilEinfuegen,
         fmt,
         fmtTex

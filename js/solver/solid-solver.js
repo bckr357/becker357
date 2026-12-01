@@ -66,7 +66,8 @@
     abschnitt,
     mitErgebnis,
     schritteZuHtml,
-    buildResult
+    buildResult,
+    validateVariants
   } = Base;
 
   // Referenz zur zentralen Formatbibliothek (utils.js)
@@ -131,35 +132,21 @@ function createStringFormatter(einheit, stellen) {
 }
 
   const KOERPER_META = {
-    wuerfel: { name: 'Würfel', genitiv: 'des Würfels' },
-    quader: { name: 'Quader', genitiv: 'des Quaders' },
-    pyramide: { name: 'Pyramide', genitiv: 'der Pyramide' },
-    kegel: { name: 'Kreiskegel', genitiv: 'des Kreiskegels' },
-    zylinder: { name: 'Kreiszylinder', genitiv: 'des Kreiszylinders' },
-    hohlzylinder: { name: 'Hohlzylinder', genitiv: 'des Hohlzylinders' },
-    kegelstumpf: { name: 'Kreiskegelstumpf', genitiv: 'des Kreiskegelstumpfes' },
-    pyramidenstumpf: { name: 'Pyramidenstumpf', genitiv: 'des Pyramidenstumpfes' },
-    prisma: { name: 'Prisma', genitiv: 'des Prismas' },
-    kugel: { name: 'Kugel', genitiv: 'der Kugel' }
+    wuerfel: { name: 'Würfel', genitiv: 'des Würfels', felder: ['a', 'V'], pflicht: null, alternativ: ['a', 'V'], hinweis: 'Entweder Kantenlänge a oder Volumen V.', beispiel: { a: 3 } },
+    quader: { name: 'Quader', genitiv: 'des Quaders', felder: ['a', 'b', 'c', 'V'], pflicht: ['a', 'b'], alternativ: ['c', 'V'], hinweis: 'Entweder alle drei Kanten oder a, b und das Volumen.', beispiel: { a: 2, b: 3, c: 4 } },
+    pyramide: { name: 'Pyramide', genitiv: 'der Pyramide', felder: ['a', 'b', 'h', 'ha', 'hb', 's', 'V'], pflicht: ['a', 'b'], alternativ: ['h', 'ha', 'hb', 's', 'V'], hinweis: 'Grundkanten a, b und eine passende Höhen- oder Volumenangabe.', beispiel: { a: 4, b: 6, h: 5 } },
+    kegel: { name: 'Kreiskegel', genitiv: 'des Kreiskegels', felder: ['r', 'h', 's', 'V'], pflicht: ['r'], alternativ: ['h', 's', 'V'], hinweis: 'Radius r und eine zweite geeignete Angabe.', beispiel: { r: 3, h: 4 } },
+    zylinder: { name: 'Kreiszylinder', genitiv: 'des Kreiszylinders', felder: ['r', 'h', 'V'], pflicht: ['r'], alternativ: ['h', 'V'], hinweis: 'Radius r und entweder Höhe h oder Volumen V.', beispiel: { r: 3, h: 4 } },
+    hohlzylinder: { name: 'Hohlzylinder', genitiv: 'des Hohlzylinders', felder: ['r', 'R', 'h'], pflicht: ['r', 'R', 'h'], alternativ: null, hinweis: 'Innenradius r, Außenradius R und Höhe h.', beispiel: { r: 2, R: 3, h: 4 } },
+    kegelstumpf: { name: 'Kreiskegelstumpf', genitiv: 'des Kreiskegelstumpfes', felder: ['r', 'R', 'h'], pflicht: ['r', 'R', 'h'], alternativ: null, hinweis: 'Oberer Radius r, unterer Radius R und Höhe h.', beispiel: { r: 2, R: 4, h: 3 } },
+    pyramidenstumpf: { name: 'Pyramidenstumpf', genitiv: 'des Pyramidenstumpfes', felder: ['a1', 'b1', 'a2', 'b2', 'A1', 'A2', 'h'], pflicht: ['h'], alternativ: ['a1', 'a2', 'A1', 'A2'], hinweis: 'Seiten der beiden Rechteckgrundflächen oder Grundflächen A1 und A2.', beispiel: { a1: 6, b1: 4, a2: 3, b2: 2, h: 4 } },
+    prisma: { name: 'Prisma', genitiv: 'des Prismas', felder: ['h', 'grundflaeche'], pflicht: ['h', 'grundflaeche'], alternativ: null, hinweis: 'Prismenhöhe h und eine Grundfläche auswählen.', beispiel: { h: 5 } },
+    kugel: { name: 'Kugel', genitiv: 'der Kugel', felder: ['r'], pflicht: ['r'], alternativ: null, hinweis: 'Radius r genügt.', beispiel: { r: 3 } }
   };
 
   const R = DEG_TO_RAD;
   const rad = (g) => g * R;
   const grad = (r) => r * RAD_TO_DEG;
-
-  function waehleVariante(masse, varianten) {
-    const passend = varianten.filter((v) => v.every((k) => hatWert(masse[k])));
-    const liste = varianten.map((v) => v.join(', ')).join('  oder  ');
-    if (passend.length === 0) {
-      throw new Error(`Unvollständige Angaben. Erlaubt sind: ${liste}.`);
-    }
-    if (passend.length > 1) {
-      throw new Error(`Die Angaben sind überbestimmt. Bitte genau eine Variante verwenden: ${liste}.`);
-    }
-    const variante = passend[0];
-    pruefePositiv(Object.fromEntries(variante.map((k) => [k, masse[k]])));
-    return variante;
-  }
 
   function gegebenAus(masse, variante) {
     return Object.fromEntries(variante.map((k) => [k, masse[k]]));
@@ -178,7 +165,7 @@ function createStringFormatter(einheit, stellen) {
     const { einheit, FL, LE, VO, stellen, fmtLaenge, fmtFlaeche, fmtVolumen, gVal, sVal, hVal, vVal } = 
       createFormatter(optionen.einheit, optionen.stellen);
     const f = createStringFormatter(optionen.einheit, optionen.stellen);
-    const variante = waehleVariante(masse, [['a'], ['V']]);
+    const variante = validateVariants(masse, [['a'], ['V']], 'Würfel');
     const ausVolumen = variante.includes('V');
     const a = ausVolumen ? Math.cbrt(masse.V) : masse.a;
 
@@ -233,7 +220,7 @@ function createStringFormatter(einheit, stellen) {
   function berechneQuader(masse, optionen) {
     const { einheit, FL, LE, VO, stellen, fmtLaenge, fmtFlaeche, fmtVolumen, gVal, sVal, hVal, vVal } = 
       createFormatter(optionen.einheit, optionen.stellen);
-    const variante = waehleVariante(masse, [['a', 'b', 'c'], ['a', 'b', 'V']]);
+    const variante = validateVariants(masse, [['a', 'b', 'c'], ['a', 'b', 'V']], 'Quader');
     const ausVolumen = variante.includes('V');
     const { a, b } = masse;
     const c = ausVolumen ? masse.V / (a * b) : masse.c;
@@ -297,13 +284,13 @@ function createStringFormatter(einheit, stellen) {
   function berechnePyramide(masse, optionen) {
     const { einheit, FL, LE, VO, stellen, fmtLaenge, fmtFlaeche, fmtVolumen, gVal, sVal, hVal, vVal } = 
       createFormatter(optionen.einheit, optionen.stellen);
-    const variante = waehleVariante(masse, [
+    const variante = validateVariants(masse, [
       ['a', 'b', 'h'],
       ['a', 'b', 'ha'],
       ['a', 'b', 'hb'],
       ['a', 'b', 's'],
       ['a', 'b', 'V']
-    ]);
+    ], 'Pyramide');
     const { a, b } = masse;
     const ausVolumen = variante.includes('V');
     let h;
@@ -392,7 +379,7 @@ function createStringFormatter(einheit, stellen) {
   function berechneKegel(masse, optionen) {
     const { einheit, FL, LE, VO, stellen, fmtLaenge, fmtFlaeche, fmtVolumen, gVal, sVal, hVal, vVal } = 
       createFormatter(optionen.einheit, optionen.stellen);
-    const variante = waehleVariante(masse, [['r', 'h'], ['r', 's'], ['r', 'V']]);
+    const variante = validateVariants(masse, [['r', 'h'], ['r', 's'], ['r', 'V']], 'Kreiskegel');
     const { r } = masse;
     const ausVolumen = variante.includes('V');
     let h;
@@ -467,7 +454,7 @@ function createStringFormatter(einheit, stellen) {
   function berechneZylinder(masse, optionen) {
     const { einheit, FL, LE, VO, stellen, fmtLaenge, fmtFlaeche, fmtVolumen, gVal, sVal, hVal, vVal } = 
       createFormatter(optionen.einheit, optionen.stellen);
-    const variante = waehleVariante(masse, [['r', 'h'], ['r', 'V']]);
+    const variante = validateVariants(masse, [['r', 'h'], ['r', 'V']], 'Kreiszylinder');
     const { r } = masse;
     const ausVolumen = variante.includes('V');
     const h = ausVolumen ? masse.V / (Math.PI * r * r) : masse.h;
@@ -750,7 +737,7 @@ function createStringFormatter(einheit, stellen) {
     const D = '°';
 
     if (grundflaeche === 'pa') {
-      variante = waehleVariante(masse, [['a', 'b', 'ha'], ['a', 'b', 'alpha']]);
+      variante = validateVariants(masse, [['a', 'b', 'ha'], ['a', 'b', 'alpha']], 'Dreieckiges Prisma');
       const { a, b } = masse;
       let ha, alpha;
       if (variante.includes('ha')) {
@@ -773,7 +760,7 @@ function createStringFormatter(einheit, stellen) {
       formelUmfang = [`2 · (${gVal('a')} + ${gVal('b')})`, `2 · (${gVal(a)} + ${gVal(b)})`, fmtLaenge(umfangGrundflaeche)];
       weitereMasse = { a, b, ha, alpha, beta };
     } else if (grundflaeche === 'tr') {
-      variante = waehleVariante(masse, [['a', 'c', 'ha'], ['a', 'c', 'alpha']]);
+      variante = validateVariants(masse, [['a', 'c', 'ha'], ['a', 'c', 'alpha']], 'Trapezförmiges Prisma');
       const { a, c } = masse;
       if (a <= c) throw new Error('Beim gleichschenkligen Trapez muss a die längere (untere) Grundseite sein: a > c.');
       const halbDiff = (a - c) / 2;
@@ -829,7 +816,7 @@ function createStringFormatter(einheit, stellen) {
       weitereMasse = { ...dreieck.masse };
     } else {
       // 'ra' Raute
-      variante = waehleVariante(masse, [['e', 'f'], ['a', 'alpha']]);
+      variante = validateVariants(masse, [['e', 'f'], ['a', 'alpha']], 'Rautenförmiges Prisma');
       let e, f, a, alpha;
       if (variante.includes('e')) {
         e = masse.e; f = masse.f;
@@ -936,7 +923,34 @@ function createStringFormatter(einheit, stellen) {
     if (!optionen || typeof optionen !== 'object') throw new Error('Die Körperoptionen müssen als Objekt übergeben werden.');
 
     const opt = normalizeOptions(optionen);
-    const extra = { einheit: opt.einheit, stellen: opt.stellen, given: opt.given };
+    if (!KOERPER_META[koerper]) throw new Error(`Unbekannter Körper: "${koerper}".`);
+    const allowed = new Set(KOERPER_META[koerper].felder);
+    if (koerper === 'prisma') {
+      const gf = opt.grundflaeche ?? masse.grundflaeche;
+      if (gf) {
+        const gfKeys = {
+          pa: ['a', 'b', 'ha', 'alpha', 'h'],
+          tr: ['a', 'c', 'ha', 'alpha', 'h'],
+          ra: ['e', 'f', 'a', 'alpha', 'h'],
+          al: ['a', 'b', 'c', 'al', 'be', 'ga', 'alpha', 'beta', 'gamma', 'ha', 'hb', 'hc', 'h']
+        }[gf];
+        if (gfKeys) gfKeys.forEach(k => allowed.add(k));
+      }
+    }
+    for (const key of Object.keys(masse)) {
+      if (!allowed.has(key) && key !== 'grundflaeche') {
+        throw new Error(`Unbekannte Angabe "${key}" für "${KOERPER_META[koerper].name}". Erlaubt sind: ${[...allowed].join(', ')}.`);
+      }
+    }
+    const extra = {
+      einheit: opt.einheit,
+      stellen: opt.stellen,
+      given: opt.given,
+      mehrdeutigErlaubt: opt.mehrdeutigErlaubt,
+      alleHoehen: opt.alleHoehen,
+      inlineStil: opt.inlineStil,
+      grundflaeche: opt.grundflaeche
+    };
 
     switch (koerper) {
       case 'wuerfel': return berechneWuerfel(masse, extra);
@@ -948,7 +962,7 @@ function createStringFormatter(einheit, stellen) {
       case 'kegelstumpf': return berechneKegelstumpf(masse, extra);
       case 'pyramidenstumpf': return berechnePyramidenstumpf(masse, extra);
       case 'prisma': {
-        const gf = optionen.grundflaeche ?? masse.grundflaeche;
+        const gf = opt.grundflaeche ?? masse.grundflaeche;
         if (!gf) throw new Error(`Bitte eine Grundfläche für das Prisma wählen: ${Object.keys(GRUNDFLAECHEN_NAMEN).join(', ')}.`);
         return berechnePrisma(gf, masse, extra);
       }
@@ -965,16 +979,16 @@ function createStringFormatter(einheit, stellen) {
   const api = {
     berechneKoerper,
     berechne,
-    berechneWuerfel: (m, o) => berechneWuerfel(m, { einheit: o?.einheit ?? EINHEIT_DEFAULT, stellen: o?.stellen ?? 2 }),
-    berechneQuader: (m, o) => berechneQuader(m, { einheit: o?.einheit ?? EINHEIT_DEFAULT, stellen: o?.stellen ?? 2 }),
-    berechnePyramide: (m, o) => berechnePyramide(m, { einheit: o?.einheit ?? EINHEIT_DEFAULT, stellen: o?.stellen ?? 2 }),
-    berechneKegel: (m, o) => berechneKegel(m, { einheit: o?.einheit ?? EINHEIT_DEFAULT, stellen: o?.stellen ?? 2 }),
-    berechneZylinder: (m, o) => berechneZylinder(m, { einheit: o?.einheit ?? EINHEIT_DEFAULT, stellen: o?.stellen ?? 2 }),
-    berechneHohlzylinder: (m, o) => berechneHohlzylinder(m, { einheit: o?.einheit ?? EINHEIT_DEFAULT, stellen: o?.stellen ?? 2 }),
-    berechneKegelstumpf: (m, o) => berechneKegelstumpf(m, { einheit: o?.einheit ?? EINHEIT_DEFAULT, stellen: o?.stellen ?? 2 }),
-    berechnePyramidenstumpf: (m, o) => berechnePyramidenstumpf(m, { einheit: o?.einheit ?? EINHEIT_DEFAULT, stellen: o?.stellen ?? 2 }),
-    berechnePrisma: (gf, m, o) => berechnePrisma(gf, m, { einheit: o?.einheit ?? EINHEIT_DEFAULT, stellen: o?.stellen ?? 2 }),
-    berechneKugel: (m, o) => berechneKugel(m, { einheit: o?.einheit ?? EINHEIT_DEFAULT, stellen: o?.stellen ?? 2 }),
+    berechneWuerfel: (m, o) => berechneKoerper('wuerfel', m, o),
+    berechneQuader: (m, o) => berechneKoerper('quader', m, o),
+    berechnePyramide: (m, o) => berechneKoerper('pyramide', m, o),
+    berechneKegel: (m, o) => berechneKoerper('kegel', m, o),
+    berechneZylinder: (m, o) => berechneKoerper('zylinder', m, o),
+    berechneHohlzylinder: (m, o) => berechneKoerper('hohlzylinder', m, o),
+    berechneKegelstumpf: (m, o) => berechneKoerper('kegelstumpf', m, o),
+    berechnePyramidenstumpf: (m, o) => berechneKoerper('pyramidenstumpf', m, o),
+    berechnePrisma: (gf, m, o) => berechneKoerper('prisma', m, { ...(o || {}), grundflaeche: gf }),
+    berechneKugel: (m, o) => berechneKoerper('kugel', m, o),
     schritteZuHtml,
     typen: KOERPER_META,
     grundflaechenNamen: GRUNDFLAECHEN_NAMEN

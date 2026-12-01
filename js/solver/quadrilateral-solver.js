@@ -53,8 +53,8 @@
     mitErgebnis,
     schritteZuHtml,
     buildResult,
-    validateRequired,
-    validateVariants
+    validateVariants,
+    buildSolutionSet
   } = Base;
 
   // -------------------------------------------------------------------------
@@ -501,7 +501,7 @@
     const flaecheninhalt = bereinige(w.flaeche);
     const schritte = schritteBauen(viereck, variante, p, masse, gegeben, { umfang, flaecheninhalt }, opt);
     const einheit = { laenge: opt.einheit.laenge, flaeche: opt.einheit.flaeche, volumen: opt.einheit.volumen };
-    const html = schritteZuHtml(viereck, TYPEN[viereck].bezeichnung, gegeben, schritte, { einheit, stellen: opt.stellen, given: true });
+    const html = schritteZuHtml(viereck, TYPEN[viereck].bezeichnung, gegeben, schritte, { einheit, stellen: opt.stellen, given: opt.given });
     return buildResult({
       figur: 'viereck',
       typ: viereck,
@@ -516,7 +516,7 @@
     });
   }
 
-  function berechneViereck(viereck, masse, optionen) {
+  function berechneViereck(viereck, masse, optionen = {}) {
     const opt = normalizeOptions(optionen, { mehrdeutigErlaubt: false, alleHoehen: true });
     const { v, variante } = pruefeEingabe(viereck, masse);
     const polygone = konstruiere(viereck, v, variante);
@@ -534,9 +534,12 @@
     }
 
     const loesungen = passend.map(p => baueErgebnis(viereck, variante, p, v, opt));
-    if (loesungen.length === 1) return { ...loesungen[0], eindeutig: true, anzahlLoesungen: 1 };
-    return { ...loesungen[0], eindeutig: false, anzahlLoesungen: loesungen.length, loesungen };
+    return buildSolutionSet(loesungen);
   }
 
-  return { berechneViereck, schritteZuHtml, typen: TYPEN, eckenhinweis: ECKENHINWEIS };
+  function berechne(viereck, masse, optionen = {}) {
+    return berechneViereck(viereck, masse, optionen);
+  }
+
+  return { berechneViereck, berechne, schritteZuHtml, typen: TYPEN, eckenhinweis: ECKENHINWEIS };
 });

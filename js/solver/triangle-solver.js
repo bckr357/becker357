@@ -62,7 +62,8 @@
     abschnitt,
     mitErgebnis,
     schritteZuHtml,
-    buildResult
+    buildResult,
+    buildSolutionSet
   } = Base;
 
   const FIGUR = 'dreieck';
@@ -532,7 +533,7 @@
   // Zwischenergebnisse werden immer mit 4 Nachkommastellen angezeigt.
   // -------------------------------------------------------------------------
   function deriveSteps(val, givenKeys, normOpts, fm) {
-    const unit = normOpts.unit;
+    const unit = normOpts.einheit.laenge;
     const midDec = INTERMEDIATE_DECIMALS;
 
     const known = new Set(givenKeys);
@@ -801,8 +802,8 @@
   // Wandelt Rohschritte in das finale Schritt-Format (Abschnitte) um
   // -------------------------------------------------------------------------
   function buildSchritte(val, givenKeys, normOpts, norm) {
-    const unit = normOpts.unit;
-    const dec = normOpts.decimals;
+    const unit = normOpts.einheit.laenge;
+    const dec = normOpts.stellen;
     const ctx = { given: new Set(givenKeys), plain: false };
     const zw = k => fmtZahl(val[k], INTERMEDIATE_DECIMALS, ',').replace(',', '{,}');
 
@@ -863,7 +864,7 @@
     return {
       schritte,
       abschnitte,
-      html: schritteZuHtml(FIGUR, BEZEICHNUNG, gegebenKanonisch(norm), abschnitte, { einheit: { ...EINHEIT_DEFAULT, laenge: unit }, stellen: dec, given: normOpts.given })
+      html: schritteZuHtml(FIGUR, BEZEICHNUNG, gegebenKanonisch(norm), abschnitte, { einheit: normOpts.einheit, stellen: dec, given: normOpts.given })
     };
   }
 
@@ -875,14 +876,24 @@
   }
 
   function masseKanonisch(sol) {
-    return { a: sol.a, b: sol.b, c: sol.c, alpha: sol.al, beta: sol.be, gamma: sol.ga, ha: sol.ha, hb: sol.hb, hc: sol.hc };
+    return Object.fromEntries(Object.entries({
+      a: sol.a,
+      b: sol.b,
+      c: sol.c,
+      alpha: sol.al,
+      beta: sol.be,
+      gamma: sol.ga,
+      ha: sol.ha,
+      hb: sol.hb,
+      hc: sol.hc
+    }).filter(([, value]) => value != null));
   }
 
   // -------------------------------------------------------------------------
   // Gemeinsamer Rechenkern: Eingaben prüfen, Dreieck(e) lösen, Eindeutigkeit prüfen
   // -------------------------------------------------------------------------
   function loeseIntern(inputs, options = {}) {
-    const normOpts = normalizeOptions(options);
+    const normOpts = options;
     const norm = normalizeInputs(inputs);
     const givenKeys = Object.keys(norm);
 
@@ -942,23 +953,16 @@
     if (!optionen || typeof optionen !== 'object') {
       throw new Error('Die Optionen müssen als Objekt übergeben werden.');
     }
-    const einheit = optionen.einheit ?? EINHEIT_DEFAULT;
-    if (!einheit || typeof einheit !== 'object') {
-      throw new Error('Die Einheit muss als Objekt { laenge, flaeche, volumen } übergeben werden.');
-    }
-
-    const { normOpts, norm, givenKeys, allSolutions, isUnique } = loeseIntern(masse, {
-      unit: einheit.laenge ?? '',
-      decimals: optionen.stellen,
-      mehrdeutigErlaubt: optionen.mehrdeutigErlaubt,
-      given: optionen.given
-    });
+    const normOptInput = normalizeOptions(optionen);
+    const einheit = normOptInput.einheit;
+    const { normOpts, norm, givenKeys, allSolutions } = loeseIntern(masse, normOptInput);
 
     const gegeben = gegebenKanonisch(norm);
     const loesungen = allSolutions.map(sol => {
       const { abschnitte, html } = buildSchritte(sol, givenKeys, normOpts, norm);
       return buildResult({
         figur: FIGUR,
+        typ: FIGUR,
         bezeichnung: BEZEICHNUNG,
         einheit,
         gegeben,
@@ -970,11 +974,16 @@
       });
     });
 
-    return { ...loesungen[0], eindeutig: isUnique, anzahlLoesungen: loesungen.length, loesungen };
+    return buildSolutionSet(loesungen);
+  }
+
+  function berechne(masse, optionen = {}) {
+    return berechneDreieck(masse, optionen);
   }
 
   return {
     berechneDreieck,
+    berechne,
     schritteZuHtml,
     normalizeInputs,
     normalizeOptions,

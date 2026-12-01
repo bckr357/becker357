@@ -12,6 +12,8 @@ Referenz: `solid-solver.js`. Alle Solver (Körper, Dreieck, weitere) halten sich
 - `optionen`: `einheit: { laenge, flaeche, volumen }` (Standard cm / cm² / cm³), weitere Optionen deutsch benannt (`stellen`, `mehrdeutigErlaubt`, …).
 - Weitere geläufige Optionen: `stellen` (Nachkommastellen im Lösungsweg), `mehrdeutigErlaubt` (bei mehreren Lösungen statt Fehler alle liefern); typspezifisch z. B. `alleHoehen` (Viereck: auch nicht benötigte Höhen im Lösungsweg aufnehmen).
 - Ungültige Eingaben: `throw new Error('<deutsche, schülertaugliche Meldung>')`, nie `null`/stilles Ignorieren.
+- Längeneinheiten sind nur `''`, `mm`, `cm`, `dm`, `m`, `km`; Flächen- und Volumeneinheiten werden aus einer Längeneinheit abgeleitet, wenn sie nicht ausdrücklich gesetzt werden.
+- Unbekannte Optionen und Eingabefelder werden mit einer deutschen Fehlermeldung abgelehnt.
 
 ## Ergebnis
 ```

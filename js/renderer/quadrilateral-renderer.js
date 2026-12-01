@@ -25,8 +25,7 @@
     const Basis = wurzel.MTGRendererBase || (typeof require === 'function' ? require('./renderer-base.js') : null);
     if (!Basis) throw new Error('renderer-base.js muss vor quadrilateral-renderer.js geladen werden.');
     const api = fabrik(Basis);
-    wurzel.MTGQuadrilateralRenderer = api;
-    if (typeof module === 'object' && module && module.exports) module.exports = api;
+    Basis.registriereRenderer(wurzel, typeof module !== 'undefined' ? module : null, 'MTGQuadrilateralRenderer', api);
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function (Basis) {
     'use strict';
 

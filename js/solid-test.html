@@ -253,6 +253,14 @@
 <header class="kopf">
   <h1>Solid Solver testen</h1>
   <p>Körper wählen, Maße eingeben, Lösungsweg prüfen. Erwartet <code>solid-solver.js</code> im selben Verzeichnis.</p>
+  <div style="margin-left:auto;display:flex;gap:.5rem">
+    <select id="themeSel" aria-label="Farbschema">
+      <option value="auto">System</option>
+      <option value="light">Hell</option>
+      <option value="dark">Dunkel</option>
+    </select>
+    <button type="button" class="aktion" id="copySvg">SVG kopieren</button>
+  </div>
 </header>
 
 <main>
@@ -396,7 +404,15 @@ const EINHEITEN = {
 };
 
 /* ------------------------------------------------------------------ */
-const zustand = { k: 'wuerfel', gf: 'pa', v: 0, einheit: 'cm', stellen: 2, given: true };
+const zustand = {
+  k: 'wuerfel', gf: 'pa', v: 0, einheit: 'cm', stellen: 2, given: true,
+  formelsatz: 'klartext', seitenbeschriftung: 'parallel',
+  zeige: { seiten: true, winkel: true, ecken: true, werte: true, berechneteWerte: true, bezeichnungen: true },
+  ansicht: { breite: 640, hoehe: 460, rand: 78 },
+  stil: { schriftgroesse: 15, linienbreite: 1.3, winkelradius: 30, seitenabstand: 6 },
+  hervorhebung: 'rolle', loesung: 0,
+  farben: {}, hervorhebungen: {}
+};
 const speicher = {};   // Eingaben je Körper/Grundfläche/Variante bleiben beim Umschalten erhalten
 const $ = (id) => document.getElementById(id);
 const zahlFormat = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 4 });
@@ -512,6 +528,128 @@ function renderOptionen() {
   r2.append(chip('an', zustand.given !== false, () => { zustand.given = true; renderAlles(); }));
   r2.append(chip('aus', zustand.given === false, () => { zustand.given = false; renderAlles(); }));
   fs2.append(lg2, r2); box.append(fs2);
+
+  const fs3 = document.createElement('fieldset'); fs3.className = 'gruppe-felder';
+  fs3.innerHTML = '<legend>Renderer-Optionen</legend>';
+  const r3 = document.createElement('div'); r3.className = 'raster';
+  r3.innerHTML = `
+    <label class="feld"><span>Formelsatz</span><select id="opt-formelsatz">
+      <option value="mathjax">MathJax</option><option value="klartext" selected>Klartext</option>
+    </select></label>
+    <label class="feld"><span>Hervorhebungsmodus</span><select id="opt-hervorhebung">
+      <option value="rolle" selected>rolle</option><option value="eigen">eigen</option><option value="keine">keine</option>
+    </select></label>
+    <label class="feld"><span>Ansicht breite</span><input id="opt-breite" type="number" min="100" max="4000" value="640"></label>
+    <label class="feld"><span>Ansicht Höhe</span><input id="opt-hohe" type="number" min="100" max="4000" value="460"></label>
+    <label class="feld"><span>Ansicht Rand</span><input id="opt-rand" type="number" min="0" max="1000" value="78"></label>
+    <label class="feld"><span>Schriftgröße</span><input id="opt-schrift" type="number" min="6" max="60" value="15"></label>
+    <label class="feld"><span>Linienbreite</span><input id="opt-linie" type="number" min="0.2" max="10" step="0.1" value="1.3"></label>
+    <label class="feld"><span>Winkelradius</span><input id="opt-winkelradius" type="number" min="5" max="200" value="30"></label>
+    <label class="feld"><span>Seitenabstand</span><input id="opt-seitenabstand" type="number" min="0" max="100" value="6"></label>`;
+  fs3.append(r3); box.append(fs3);
+
+  const fs4 = document.createElement('fieldset'); fs4.className = 'gruppe-felder';
+  fs4.innerHTML = '<legend>Anzeige</legend>';
+  const r4 = document.createElement('div'); r4.className = 'raster';
+  for (const [key, label] of [['seiten','Seiten'],['winkel','Winkel'],['ecken','Ecken'],['werte','Werte'],['berechneteWerte','Berechnete Werte'],['bezeichnungen','Bezeichnungen']]) {
+    r4.append(chip(label, zustand.zeige[key], () => { zustand.zeige[key] = !zustand.zeige[key]; renderAlles(); }));
+  }
+  fs4.append(r4); box.append(fs4);
+
+  const fs5 = document.createElement('fieldset'); fs5.className = 'gruppe-felder';
+  fs5.innerHTML = '<legend>Farben & Hervorhebung</legend>';
+  const r5 = document.createElement('div'); r5.className = 'raster';
+  r5.innerHTML = `
+    <label class="feld"><span>Gegeben</span><input id="col-gegeben" type="color" value="#1a7f37"></label>
+    <label class="feld"><span>Berechnet</span><input id="col-berechnet" type="color" value="#1f5fbf"></label>
+    <label class="feld"><span>Linie</span><input id="col-linie" type="color" value="#1d2433"></label>
+    <label class="feld"><span>Fläche</span><input id="col-flaeche" type="color" value="#e8f0fc"></label>
+    <label class="feld"><span>Text</span><input id="col-text" type="color" value="#1d2433"></label>
+    <label class="feld"><span>Hilfslinie</span><input id="col-hilfslinie" type="color" value="#667085"></label>
+    <label class="feld"><span>Eigene Hervorhebung</span><input id="col-highlight" type="color" value="#d97706"></label>
+    <label class="feld"><span>Marke</span><select id="opt-marke"><option value="">—</option><option>ring</option><option>unterstrich</option><option>plakette</option></select></label>
+    <label class="feld"><span><input id="opt-betont" type="checkbox"> betont</span></label>`;
+  fs5.append(r5); box.append(fs5);
+
+  const fs6 = document.createElement('fieldset'); fs6.className = 'gruppe-felder';
+  fs6.innerHTML = '<legend>Eigene Hervorhebung je Maß</legend>';
+  const r6 = document.createElement('div'); r6.className = 'raster';
+  for (const key of ['a','b','c','r','R','s','h','ha','hb','V','a1','b1','a2','b2','A1','A2','e','f','figur']) {
+    r6.append(chip(key, Boolean(zustand.hervorhebungen[key]), () => {
+      if (zustand.hervorhebungen[key]) delete zustand.hervorhebungen[key];
+      else zustand.hervorhebungen[key] = {
+        farbe: $('col-highlight')?.value || '#d97706',
+        marke: $('opt-marke')?.value || null,
+        betont: Boolean($('opt-betont')?.checked)
+      };
+      renderAlles();
+    }));
+  }
+  fs6.append(r6); box.append(fs6);
+
+  for (const id of ['opt-formelsatz','opt-hervorhebung','opt-breite','opt-hohe','opt-rand','opt-schrift','opt-linie','opt-winkelradius','opt-seitenabstand','col-gegeben','col-berechnet','col-linie','col-flaeche','col-text','col-hilfslinie','col-highlight','opt-marke','opt-betont']) {
+    $(id).addEventListener('change', () => { syncRendererOptions(); renderAlles(); });
+    $(id).addEventListener('input', () => { syncRendererOptions(); berechne(); });
+  }
+  syncRendererOptions();
+}
+
+function syncRendererOptions() {
+  const val = id => $(id)?.value;
+  zustand.formelsatz = val('opt-formelsatz') || zustand.formelsatz;
+  zustand.hervorhebung = val('opt-hervorhebung') || zustand.hervorhebung;
+  zustand.ansicht = {
+    breite: Number(val('opt-breite') || 640),
+    hoehe: Number(val('opt-hohe') || 460),
+    rand: Number(val('opt-rand') || 78)
+  };
+  zustand.stil = {
+    schriftgroesse: Number(val('opt-schrift') || 15),
+    linienbreite: Number(val('opt-linie') || 1.3),
+    winkelradius: Number(val('opt-winkelradius') || 30),
+    seitenabstand: Number(val('opt-seitenabstand') || 6)
+  };
+
+  zustand.farben = {};
+  for (const key of ['gegeben','berechnet','linie','flaeche','text','hilfslinie']) {
+    const input = $('col-' + key);
+    if (input) zustand.farben[key] = input.value;
+  }
+
+  const highlight = val('col-highlight');
+  if (highlight) {
+    const marke = val('opt-marke') || null;
+    zustand.hervorhebungen = {
+      figur: {
+        farbe: highlight,
+        linie: highlight,
+        flaeche: highlight,
+        marke,
+        betont: Boolean($('opt-betont')?.checked)
+      }
+    };
+  }
+}
+
+function buildRendererOptions() {
+  const einheit = zustand.einheit === 'cm'
+    ? { laenge: 'cm', flaeche: 'cm²', volumen: 'cm³' }
+    : EINHEITEN[zustand.einheit];
+  return {
+    ansicht: zustand.ansicht,
+    stellen: zustand.stellen,
+    einheit,
+    formelsatz: zustand.formelsatz,
+    zeige: zustand.zeige,
+    seitenbeschriftung: zustand.seitenbeschriftung,
+    hilfslinien: {},
+    spiegeln: {},
+    hervorhebung: zustand.hervorhebung,
+    hervorhebungen: zustand.hervorhebung === 'keine' ? {} : zustand.hervorhebungen,
+    farben: zustand.farben,
+    stil: zustand.stil,
+    loesung: zustand.loesung
+  };
 }
 
 /* ---------------- Berechnung ---------------- */
@@ -604,7 +742,7 @@ function zeigeErgebnis(r, aufruf) {
     <article class="loesung">${r.html}</article>
     <details><summary>Rohdaten (JSON, ohne Lösungsweg)</summary><pre class="roh">${esc(roh)}</pre></details>
     <div id="panel-3d" style="margin-top:1rem;text-align:center"></div>`;
-  zeichne3d(r, { stellen: zustand.stellen, einheit: zustand.einheit !== 'cm' ? EINHEITEN[zustand.einheit] : undefined, formelsatz: 'klartext' });
+  zeichne3d(r, buildRendererOptions());
 }
 
 async function zeichne3d(ergebnis, optionen) {
@@ -688,6 +826,16 @@ function zeigeTab(name) {
 $('tab-rechner').addEventListener('click', () => zeigeTab('rechner'));
 $('tab-test').addEventListener('click', () => zeigeTab('test'));
 $('sel-einheit').addEventListener('change', (ev) => { zustand.einheit = ev.target.value; renderFelder(); berechne(); });
+$('themeSel').addEventListener('change', (ev) => {
+  if (ev.target.value === 'auto') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', ev.target.value);
+});
+$('copySvg').addEventListener('click', async () => {
+  const out = $('panel-3d');
+  const svg = out?.querySelector('svg');
+  if (!svg) return;
+  await navigator.clipboard?.writeText(svg.outerHTML).catch(() => {});
+});
 
 renderAlles();
 </script>
