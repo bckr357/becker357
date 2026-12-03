@@ -39,7 +39,14 @@
             label: 'Individuelles Quiz',
             icon: '🎯',
             url: 'quiz-auto/',
-            desc: 'Löse Aufgaben in Serien'
+            desc: 'Kostenloses freies Üben'
+        },
+        {
+            key: 'teacher-dashboard',
+            label: 'Lehrer-Dashboard',
+            icon: '👩‍🏫',
+            url: 'quiz-auto/teacher-dashboard.html',
+            desc: 'Klassen und Anwesenheit'
         }
     ];
 
@@ -67,6 +74,7 @@
             'quiz-auto': 'quiz-auto',
             'visualisierung': 'visualisierung'
         };
+        if (window.location.pathname.endsWith('/teacher-dashboard.html')) return 'teacher-dashboard';
         return dirMap[lastSegment] ?? 'home';
     }
 

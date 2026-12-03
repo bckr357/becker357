@@ -8,7 +8,30 @@
 
 	const normalizeRaw = (raw) => String(raw ?? '').trim();
 
-	const normalizeUnit = (unit) => String(unit ?? '').trim().replace(/\s+/g, '').toLowerCase();
+	// Kanonische Einheiten-Normalisierung: akzeptiert u. a. "m^2", "m2", "qm",
+	// "Quadratmeter" -> "m²" sowie "m^3", "m3", "cbm", "Kubikmeter" -> "m³".
+	const UNIT_ALIASES = {
+		'm²': 'm²', 'm2': 'm²', 'qm': 'm²', 'quadratmeter': 'm²',
+		'm³': 'm³', 'm3': 'm³', 'cbm': 'm³', 'kubikmeter': 'm³',
+		'cm²': 'cm²', 'cm2': 'cm²', 'quadratcentimeter': 'cm²',
+		'cm³': 'cm³', 'cm3': 'cm³', 'kubikzentimeter': 'cm³',
+		'mm²': 'mm²', 'mm2': 'mm²', 'quadratmillimeter': 'mm²',
+		'mm³': 'mm³', 'mm3': 'mm³', 'kubikmillimeter': 'mm³',
+		'dm²': 'dm²', 'dm2': 'dm²', 'quadratdezimeter': 'dm²',
+		'dm³': 'dm³', 'dm3': 'dm³', 'kubikdezimeter': 'dm³',
+		'km²': 'km²', 'km2': 'km²', 'quadratkilometer': 'km²',
+		'km³': 'km³', 'km3': 'km³', 'kubikkilometer': 'km³',
+		'a': 'a', 'ha': 'ha', 'ar': 'a', 'hektar': 'ha',
+	};
+
+	const normalizeUnit = (unit) => {
+		let normalized = String(unit ?? '').trim().replace(/\s+/g, '').toLowerCase();
+		if (!normalized) {
+			return '';
+		}
+		normalized = normalized.replace(/\^2/g, '²').replace(/\^3/g, '³');
+		return UNIT_ALIASES[normalized] || normalized;
+	};
 
 	const parseSingleNumber = (value) => {
 		const rawText = String(value ?? '').trim();

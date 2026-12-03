@@ -1,0 +1,85 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "institutions": {
+      "$schoolId": {
+        "classes": {
+          ".read": "auth != null && auth.token.role == 'teacher' && auth.token.schoolId == $schoolId && auth.token.allClasses == true",
+          "$classId": {
+            "profile": {
+              ".read": "auth != null && auth.token.role == 'teacher' && auth.token.schoolId == $schoolId && (auth.token.allClasses == true || auth.token.classIds[$classId] == true)"
+            },
+            "memberIds": {
+              ".read": "auth != null && auth.token.role == 'teacher' && auth.token.schoolId == $schoolId && (auth.token.allClasses == true || auth.token.classIds[$classId] == true)",
+              "$studentId": {
+                ".write": "auth != null && auth.token.role == 'teacher' && auth.token.schoolId == $schoolId && (auth.token.allClasses == true || auth.token.classIds[$classId] == true)"
+              }
+            }
+          }
+        },
+        "students": {
+          ".read": "auth != null && auth.token.role == 'teacher' && auth.token.schoolId == $schoolId && auth.token.allClasses == true",
+          "$studentId": {
+            ".read": "auth != null && auth.token.schoolId == $schoolId && ((auth.token.role == 'student' && auth.token.studentId == $studentId) || (auth.token.role == 'teacher' && (auth.token.allClasses == true || auth.token.classIds[root.child('institutions').child($schoolId).child('students').child($studentId).child('profile').child('classId').val()] == true)))",
+            "profile": {
+              ".write": "auth != null && auth.token.role == 'teacher' && auth.token.schoolId == $schoolId",
+              ".validate": "newData.exists() && newData.hasChildren(['displayName','classId','grade','active']) && newData.child('displayName').isString() && newData.child('classId').isString() && newData.child('grade').isNumber() && newData.child('active').isBoolean() && (auth.token.allClasses == true || (auth.token.classIds[data.child('classId').val()] == true && auth.token.classIds[newData.child('classId').val()] == true))"
+            },
+            "activity": {
+              ".write": "auth != null && auth.token.role == 'student' && auth.token.schoolId == $schoolId && auth.token.studentId == $studentId"
+            },
+            "progress": {
+              "$taskType": {
+                ".write": "auth != null && auth.token.role == 'student' && auth.token.schoolId == $schoolId && auth.token.studentId == $studentId",
+                ".validate": "newData.hasChildren(['attempted','correct','wrong','streak','bestStreak','lastSeen']) && newData.child('attempted').isNumber() && newData.child('correct').isNumber() && newData.child('wrong').isNumber() && newData.child('streak').isNumber() && newData.child('bestStreak').isNumber() && newData.child('attempted').val() == newData.child('correct').val() + newData.child('wrong').val()"
+              }
+            },
+            "practiceStats": {
+              "$taskType": {
+                ".write": "auth != null && auth.token.role == 'student' && auth.token.schoolId == $schoolId && auth.token.studentId == $studentId",
+                ".validate": "newData.hasChildren(['attempted','correct','wrong','lastSeen']) && newData.child('attempted').isNumber() && newData.child('correct').isNumber() && newData.child('wrong').isNumber() && newData.child('lastSeen').isNumber() && newData.child('attempted').val() == newData.child('correct').val() + newData.child('wrong').val()"
+              }
+            },
+            "assignmentProgress": {
+              "$assignmentId": {
+                "$taskType": {
+                  ".write": "auth != null && auth.token.role == 'student' && auth.token.schoolId == $schoolId && auth.token.studentId == $studentId",
+                  ".validate": "newData.hasChildren(['attempted','correct','wrong','lastSeen']) && newData.child('attempted').isNumber() && newData.child('correct').isNumber() && newData.child('wrong').isNumber() && newData.child('lastSeen').isNumber() && newData.child('attempted').val() == newData.child('correct').val() + newData.child('wrong').val()"
+                }
+              }
+            },
+            "results": {
+              "$eventId": {
+                ".write": "auth != null && auth.token.role == 'student' && auth.token.schoolId == $schoolId && auth.token.studentId == $studentId",
+                ".validate": "newData.hasChildren(['taskType','correct','timestamp','source'])"
+              }
+            }
+          }
+        },
+        "classTaskSettings": {
+          "$classId": {
+            ".read": "auth != null && auth.token.schoolId == $schoolId && ((auth.token.role == 'student' && auth.token.classId == $classId) || (auth.token.role == 'teacher' && (auth.token.allClasses == true || auth.token.classIds[$classId] == true)))",
+            ".write": "auth != null && auth.token.role == 'teacher' && auth.token.schoolId == $schoolId && (auth.token.allClasses == true || auth.token.classIds[$classId] == true)"
+          }
+        },
+        "studentTaskSettings": {
+          "$studentId": {
+            ".read": "auth != null && auth.token.schoolId == $schoolId && ((auth.token.role == 'student' && auth.token.studentId == $studentId) || auth.token.role == 'teacher')",
+            ".write": "auth != null && auth.token.role == 'teacher' && auth.token.schoolId == $schoolId && (auth.token.allClasses == true || auth.token.classIds[root.child('institutions').child($schoolId).child('students').child($studentId).child('profile').child('classId').val()] == true)"
+          }
+        },
+        "presence": {
+          "$classId": {
+            ".read": "auth != null && auth.token.schoolId == $schoolId && ((auth.token.role == 'student' && auth.token.classId == $classId) || (auth.token.role == 'teacher' && (auth.token.allClasses == true || auth.token.classIds[$classId] == true)))",
+            "$studentId": {
+              "$deviceId": {
+                ".write": "auth != null && auth.token.schoolId == $schoolId && ((auth.token.role == 'student' && auth.token.studentId == $studentId && auth.token.classId == $classId) || (auth.token.role == 'teacher' && (auth.token.allClasses == true || auth.token.classIds[$classId] == true)))"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

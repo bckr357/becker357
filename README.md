@@ -55,6 +55,127 @@ muss die Generator-Seite neu geladen werden.
 - Tests: keine speziellen Test-Skripte vorhanden; einfache manuelle Tests im Browser.
 - Beiträge: Fork → Branch → Pull Request.
 
+## Firebase-Testinstallation
+
+Die Firebase-Integration läuft mit der bereits vorhandenen Realtime Database
+`becker357-de`. Für die anfängliche Einrichtung sind keine Firebase Functions
+erforderlich.
+
+### 1. Firebase-Konsole vorbereiten
+
+1. Firebase Authentication öffnen.
+2. Unter „Anmeldemethode“ Email/Password aktivieren.
+3. Realtime Database auf Spark/Free belassen.
+4. Die Datenbankregeln aus `database.rules.json` bereitstellen.
+5. Einen lokalen privaten Service-Account-Key erzeugen:
+   - Google Cloud Console → IAM und Verwaltung → Servicekonten
+   - Projekt `becker357-de`
+   - Service Account auswählen
+   - Schlüssel → Schlüssel hinzufügen → Neue Schlüssel erstellen → JSON
+6. Die JSON-Datei außerhalb des Repositorys ablegen.
+
+Der Service-Account-Key darf niemals eingecheckt oder in eine HTML-/JavaScript-Datei kopiert werden.
+
+### 2. Lokale Abhängigkeiten und Firebase CLI
+
+Im Projektordner:
+
+```powershell
+npm.cmd install
+firebase.cmd login
+firebase.cmd use becker357-de
+firebase.cmd deploy --only database
+```
+
+Bei einer Sperre der PowerShell-Skripte können die Befehlsdateien direkt verwendet werden:
+
+```powershell
+npm.cmd ...
+firebase.cmd ...
+node ...
+```
+
+### 3. Lokale Umgebungsvariablen
+
+In derselben PowerShell-Sitzung:
+
+```powershell
+$env:FIREBASE_SERVICE_ACCOUNT='C:\Sicherer-Pfad\firebase-admin-key.json'
+$env:MTG_TEST_STUDENT_CODE='<lokaler-Testcode>'
+```
+
+Die Testwerte aus dieser Sitzung sind bewusst nicht Teil des Repositorys.
+
+### 4. Testdaten und Accounts anlegen
+
+```powershell
+npm.cmd run admin:seed
+npm.cmd run admin:student -- scripts/testschueler.json
+npm.cmd run admin:teacher -- m.becker@oskp.lernsax.de '<sicheres-Lehrerpasswort>'
+```
+
+Die Befehlsparameter für das Lehrerpasswort nicht dauerhaft in eine Datei oder ein Skript schreiben.
+
+### Schülerverwaltung
+
+Account-, Code- und Löschaktionen werden ausschließlich lokal mit dem Adminskript ausgeführt:
+
+```powershell
+node scripts/manage-students.js list
+node scripts/manage-students.js create --id schueler-neu --name "Neuer Schüler" --class test-6a --grade 6 --code "sicherer-code"
+node scripts/manage-students.js update --id schueler-neu --name "Geänderter Name" --class test-6a --grade 6 --active true
+node scripts/manage-students.js code --id schueler-neu --code "neuer-sicherer-code"
+node scripts/manage-students.js disable --id schueler-neu --active false
+node scripts/manage-students.js delete --id schueler-neu
+```
+
+### CSV-Import
+
+CSV-Dateien werden lokal importiert. Codes werden nicht in der Webseite oder in Git gespeichert.
+
+Unterstützte Pflichtspalten:
+
+```csv
+studentId,displayName,classId,grade,code,active
+schueler-101,"Anna Beispiel",test-6a,6,sicherer-code-101,true
+schueler-102,"Ben Beispiel",test-6a,6,sicherer-code-102,true
+```
+
+Komma- und Semikolon-Trennung werden erkannt. Die Datei kann auch in Excel als UTF-8 gespeichert werden.
+
+```powershell
+# Vorprüfung ohne Änderungen
+node scripts/import-students-csv.js "C:\Sicherer-Pfad\schueler.csv" --dry-run
+
+# Bestehende Schüler aktualisieren oder neue Schüler erstellen
+node scripts/import-students-csv.js "C:\Sicherer-Pfad\schueler.csv" --mode=upsert
+
+# Nur neue Schüler erlauben
+node scripts/import-students-csv.js "C:\Sicherer-Pfad\schueler.csv" --mode=create
+```
+
+Die Seed-Daten legen zunächst genau diese Testwerte an:
+
+- Schule: `default-schule`
+- Klasse: `test-6a`
+- Stufe: 6
+- Schüler: `schueler-001`
+- Name: `Testschüler`
+- Aufgabentyp: `brueche_kuerzen`
+- Ziel: 10 richtige Lösungen
+- Termin: 11.12.2026, 23:59:00
+
+### 5. Manuelle Testseite
+
+Nach dem ersten Login öffnen:
+
+- Schüler-Dashboard: `quiz-auto/student-dashboard.html`
+- Quiz mit Aufgabe: `quiz-auto/index.html`
+- Lehrer-Dashboard: `quiz-auto/teacher-dashboard.html`
+
+Das Lehrer-Dashboard benötigt den dort erstellten Lehrer-Email-Account.
+Das Schüler-Dashboard benötigt den persönlichen Schülercode.
+
 ## Lizenz
 Dieses Projekt ist lizenziert unter der MIT License. Siehe die Datei [LICENSE](LICENSE) für den vollständigen Lizenztext.
 

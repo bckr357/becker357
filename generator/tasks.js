@@ -448,7 +448,7 @@ function createTask(type, grade = 5, options = {}) {
 	}
 	case 'natuerliche_zahlen_addieren_subtrahieren': {
 		const isAddition = Math.random() < 0.5;
-		const isGapTask = Math.random() < 0.4;
+		const isGapTask = Math.random() < 0.3;
 		if (isGapTask) {
 			if (isAddition) {
 				const v1 = randInt(20, 300);
@@ -508,7 +508,7 @@ function createTask(type, grade = 5, options = {}) {
 		break;
 	}
 	case 'ganze_zahlen_addieren_subtrahieren': {
-		const isGapTask = Math.random() < 0.5;
+		const isGapTask = Math.random() < 0.3;
 		if (Math.random() > 0.5) {
 			let first, second;
 			do {
@@ -549,7 +549,7 @@ function createTask(type, grade = 5, options = {}) {
 		break;
 	}
 	case 'natuerliche_zahlen_multiplizieren_dividieren': {
-		const isGapTask = Math.random() < 0.5;
+		const isGapTask = Math.random() < 0.3;
 		if (Math.random() < 0.6) {
 			if (Math.random() < 0.3) {
 				const factorCount = Math.random() < 0.5 ? 3 : 4;
@@ -1973,6 +1973,7 @@ function createTask(type, grade = 5, options = {}) {
 					[`1 %`, `${comma(factor)} €`],
 					[`<b>${p} %</b>`, `${comma(Z)} €`]
 				]);
+				answer = { kind: 'number', value: p, unit: '%' };
 				break;
 			}
 			case 4: {
@@ -2084,15 +2085,7 @@ function createTask(type, grade = 5, options = {}) {
 					if (isGrade5) {
 						// 1. Faktor: 3- oder 4-stellig
 						v1 = randInt(100, 9999);
-						// 2. Faktor: 2- oder 3-stellig, nur Ziffern 0, 1, 2, 3, 4, 5, 6
-						const numDigits = randInt(2, 3);
-						const firstDigit = randInt(1, 6);
-						const allowedDigits = [0, 1, 2, 3, 4, 5, 6];
-						let digits = [firstDigit];
-						for (let i = 1; i < numDigits; i++) {
-							digits.push(allowedDigits[randInt(0, allowedDigits.length - 1)]);
-						}
-						v2 = parseInt(digits.join(''), 10);
+						v2 = randInt(0, 1) * randInt(1, 5) * 100  + randInt(0, 3) * 10 + randInt(1, 4)
 						res = v1 * v2;
 						const factor2Digits = countDigits(v2);
 						const mulRows = factor2Digits + 3;
@@ -2101,11 +2094,20 @@ function createTask(type, grade = 5, options = {}) {
 						s = `\\( ${v1} \\cdot ${v2} = ${res} \\)`;
 					} else {
 						// Faktor 1: 0-2 Stellen, Faktor 2: 0-2 Stellen
+						// Nur v2 enthält ausschließlich die Ziffern 0 bis 6
+						const digits0to6 = (minDigits, maxDigits) => {
+							const digitCount = randInt(minDigits, maxDigits);
+							let s = String(randInt(1, 6));            // führende Ziffer ohne 0
+							for (let i = 1; i < digitCount; i++) {
+								s += String(randInt(0, 6));            // alle weiteren Ziffern 0-6
+							}
+							return Number(s);
+						};
 						do {
-							const p1 = rnd(2, 4) - 1;
-							const p2 = rnd(2, 4) - 2;
-							v1 = rnd(11, 499) / Math.pow(10, p1);
-							v2 = rnd(11, 299) / Math.pow(10, p2);
+							const p1 = randInt(1, 3);                  // 1-3 Nachkommastellen
+							const p2 = randInt(1, 2);                  // 1-2 Nachkommastellen
+							v1 = rnd(11, 499) / Math.pow(10, p1);      // unverändert
+							v2 = digits0to6(2, 3) / Math.pow(10, p2);  // nur Ziffern 0-6
 						} while (Number.isInteger(v1) && Number.isInteger(v2));
 						res = v1 * v2;
 						const factor2Digits = countDigits(comma(v2));
@@ -2515,12 +2517,8 @@ case 'einheiten': {
 		break;
 	}
 		case 'ueberschlag': {
-			const fmtNum = (value) => {
-				const v = Math.round(value * 100) / 100;
-				if (Number.isInteger(v)) return `${v}`;
-				return comma(v.toFixed(1));
-			};
-			const fmtInt = (value) => `${Math.round(value)}`;
+			const fmtNum = (value) => formatUtils.formatNumber(value, { decimals: 1 });
+			const fmtInt = (value) => formatUtils.formatNumber(value, { decimals: 0 });
 
 			// Einheitlicher Abweichungskorridor für alle Zahlen und beide Modi.
 			const maxOffset = (value) => {
@@ -2530,15 +2528,14 @@ case 'einheiten': {
 				return 10;
 			};
 
-			// Verschiebt base leicht; immer mindestens minDelta abweichend,
-			// zufällig mit 1 oder 2 Nachkommastellen beim Offset.
+			// Verschiebt base leicht mit einer echten Nachkommastelle (nie ganzzahlig).
 			const nudge = (base) => {
 				const mo = maxOffset(base);
 				const minDelta = Math.max(0.05, mo * 0.2);
 				const sign = Math.random() < 0.5 ? -1 : 1;
-				const delta = Math.random() * (mo - minDelta) + minDelta;
-				const decimals = Math.random() < 0.5 ? 1 : 2;
-				const roundedDelta = Number((sign * delta).toFixed(decimals));
+				let delta = Math.random() * (mo - minDelta) + minDelta;
+				let roundedDelta = Number((sign * delta).toFixed(1));
+				if (roundedDelta % 1 === 0) roundedDelta += sign * 0.1;
 				const shifted = base + roundedDelta;
 				return shifted > 0 ? shifted : base - roundedDelta;
 			};
@@ -2570,7 +2567,7 @@ case 'einheiten': {
 			} else {
 				const baseDivisor = allowedDivisors[randInt(0, allowedDivisors.length - 1)];
 				const quotientDigit = randInt(2, 9);
-				const factor = quotientDigit < 5 ? [1, 10, 100][randInt(0, 2)] : [1, 10][randInt(0, 1)];
+				const factor = [1, 10][randInt(0, 1)];
 				const baseDividend = quotientDigit * baseDivisor * factor;
 
 				const taskDivisor = nudge(baseDivisor);
@@ -2582,8 +2579,8 @@ case 'einheiten': {
 				roundedExpr = `${fmtNum(baseDividend)} : ${fmtNum(baseDivisor)}`;
 			}
 
-			textDisplay = `Überschlage das Ergebnis: <br>\\( ${taskExpr} \\)`;
-			textPrint = `Überschlage das Ergebnis: \\( ${taskExpr} \\approx \\)`;
+			textDisplay = `Überschlage (mit LW): <br>\\( ${taskExpr} \\)`;
+			textPrint = `Überschlage (mit LW):  \\( \\quad ${taskExpr} \\approx \\)`;
 			s = `z. B. \\( ${taskExpr} \\approx ${roundedExpr} \\approx ${fmtInt(estimateResult)} \\)`;
 			break;
 		}
@@ -2594,14 +2591,18 @@ case 'einheiten': {
 
 		if (formType === 0) {
 			x = rnd(-12, 12);
-			a = rnd(-12, 12);
+			do {
+				a = rnd(-12, 12);
+			} while (a === 0);
 			b = rnd(-20, 20);
 			c = a * x + b;
 			const bPart = b >= 0 ? `+ ${b}` : `- ${Math.abs(b)}`;
+			const cMinusB = c - b;
 			textDisplay = `Löse die Gleichung schrittweise: <br> \\( ${a}x ${bPart} = ${c} \\)`;
 			textPrint = `Löse die Gleichung schrittweise: \\(\\quad ${a}x ${bPart} = ${c} \\qquad |\\)${space(1.5)}`;
 			s = `\\[ \\begin{aligned}
 			${a}x ${bPart} &= ${c} &&| \\, ${b >= 0 ? '-' : '+'} ${Math.abs(b)} \\\\
+			${a}x &= ${cMinusB} &&| \\, : ${fmt(a)} \\\\
 			x &= ${comma(x)}
 			\\end{aligned} \\]`;
 		} else if (formType === 1) {
@@ -2620,6 +2621,7 @@ case 'einheiten': {
 			textPrint = `Löse die Gleichung schrittweise: \\(\\quad ${a}x = ${b}x ${cPart} \\qquad | \\)${space(2)}`;
 			s = `\\[ \\begin{aligned}
 			${a}x &= ${b}x ${cPart} &&| \\, ${op1} \\\\
+			${aMinusB}x &= ${c} &&| \\, : ${divOp} \\\\
 			x &= ${comma(x)}
 			\\end{aligned} \\]`;
 		} else if (formType === 2) {
@@ -2634,22 +2636,29 @@ case 'einheiten': {
 			const op1 = c >= 0 ? `- ${c}x` : `+ ${Math.abs(c)}x`;
 			const aMinusC = a - c;
 			const divOp = fmt(aMinusC);
+			const op2 = b >= 0 ? `- ${b}` : `+ ${Math.abs(b)}`;
 			textDisplay = `Löse die Gleichung schrittweise:<br>\\( ${a}x ${bPart} = ${c}x \\)`;
 			textPrint = `Löse die Gleichung schrittweise: \\(\\quad ${a}x ${bPart} = ${c}x \\qquad | \\)${space(2)}`;
 			s = `\\[ \\begin{aligned}
 			${a}x ${bPart} &= ${c}x &&| \\, ${op1} \\\\
+			${aMinusC}x ${bPart} &= 0 &&| \\, ${op2} \\\\
+			${aMinusC}x &= ${-b} &&| \\, : ${divOp} \\\\
 			x &= ${comma(x)}
 			\\end{aligned} \\]`;
 		} else {
 			x = rnd(-12, 12);
-			b = rnd(-10, 10);
+			do {
+				b = rnd(-10, 10);
+			} while (b === 0);
 			c = rnd(-20, 20);
 			a = b * x + c;
 			const cPart = c >= 0 ? `+ ${c}` : `- ${Math.abs(c)}`;
+			const aMinusC = a - c;
 			textDisplay = `Löse die Gleichung schrittweise: <br> \\( ${a} = ${b}x ${cPart} \\)`;
 			textPrint = `Löse die Gleichung schrittweise: \\(\\quad ${a} = ${b}x ${cPart} \\qquad |\\)${space(1.5)}`;
 			s = `\\[ \\begin{aligned}
 			${a} &= ${b}x ${cPart} &&| \\, ${c >= 0 ? '-' : '+'} ${Math.abs(c)} \\\\
+			${aMinusC} &= ${b}x &&| \\, : ${fmt(b)} \\\\
 			${comma(x)} &= x
 			\\end{aligned} \\]`;
 		}
@@ -4684,10 +4693,7 @@ case 'einheiten': {
 				h: [0.5, 1, 1.5, 2, 2.5, 3]
 			};
 		
-			const fmtNum = (num) => {
-				const rounded = Number((Math.round(num * 10) / 10).toFixed(1).replace(/\.0$/, ''));
-				return comma(rounded);
-			};
+			const fmtNum = (num) => formatUtils.formatNumber(num, { maxDecimals: 1 });
 		
 			const pickSimpleValue = () => {
 				if (Math.random() < 0.8) {

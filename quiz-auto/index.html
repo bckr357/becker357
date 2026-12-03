@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <base href="/quiz-auto/">
     <link rel="icon" type="image/x-icon" href="../img/favicon.ico">
     <title>Quiz-Auto (Einzelfragen) – Mathe-Werkzeuge</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -11,7 +12,7 @@
 
     <link rel="stylesheet" href="../css/base.css">
     <link rel="stylesheet" href="../css/shell.css">
-    <link rel="stylesheet" href="./quiz-auto.css">
+    <link rel="stylesheet" href="./quiz-auto.css?v=20261202-dark2">
 
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
     <script>
@@ -47,11 +48,83 @@
     <main class="quiz-single-main">
         <div class="quiz-single-header">
             <h1 class="quiz-single-title">✅ Quiz mit Auswertung</h1>
-            <p class="quiz-single-subtitle">Löse Aufgaben und versuche, eine möglichst lange Antwort-Serie zu erreichen.</p>
+            <p class="quiz-single-subtitle">
+                <span v-if="loggedInProfile">Angemeldet – Ergebnisse aus freiem und persönlichem Üben werden dauerhaft gespeichert.</span>
+                <span v-else>Freies Üben – ohne Anmeldung und ohne gespeicherten Fortschritt.</span>
+            </p>
         </div>
 
         <!-- SETUP BEREICH -->
         <section v-if="!quizStarted && !showResultOverview" class="quiz-single-setup">
+            <div class="quiz-access-panel">
+                <div v-if="loggedInProfile" class="quiz-access-signed-in">
+                    <strong>{{ loggedInProfile?.displayName || 'Schüler' }}</strong>
+                    <span>Dauerhafte Anmeldung aktiv</span>
+                    <div class="quiz-access-actions">
+                        <button class="btn" type="button" :class="{ 'btn--primary': showProgressView }" @click="openStudentProgress">Mein Lernfortschritt</button>
+                        <button class="btn" type="button" :class="{ 'btn--primary': !showProgressView }" @click="closeStudentProgress">Zum Quiz</button>
+                        <button class="btn" type="button" @click="logoutStudent">Abmelden</button>
+                    </div>
+                </div>
+                <div v-else class="quiz-access-login">
+                    <button class="btn" type="button" :class="{ 'btn--primary': accessMode === 'free' }" @click="accessMode = 'free'">
+                        Freies Üben
+                    </button>
+                    <button class="btn" type="button" :class="{ 'btn--primary': accessMode === 'student' }" @click="accessMode = 'student'">
+                        Persönlicher Code
+                    </button>
+                    <div v-if="accessMode === 'student'" class="quiz-code-login">
+                        <input
+                            v-model="studentCode"
+                            type="password"
+                            autocomplete="current-password"
+                            placeholder="Persönlicher Schülercode"
+                            @keyup.enter="loginStudent"
+                        >
+                        <button class="btn btn--primary" type="button" @click="loginStudent">Anmelden</button>
+                    </div>
+                    <div v-if="loginError" class="quiz-access-error">{{ loginError }}</div>
+                </div>
+            </div>
+
+            <section v-if="showProgressView" class="student-progress-panel" aria-label="Mein Lernfortschritt">
+                <div class="student-progress-header">
+                    <div>
+                        <h2>Mein Lernfortschritt</h2>
+                        <p>Meine erteilten Aufgaben und meine Statistik im freien Üben.</p>
+                    </div>
+                    <button class="btn" type="button" @click="closeStudentProgress">Zurück zum Quiz</button>
+                </div>
+
+                <h3>Meine Aufgaben</h3>
+                <div v-if="studentTasks.length === 0" class="student-progress-empty">Noch keine Aufgabe erteilt.</div>
+                <div v-for="task in studentTasks" :key="task.taskType" class="student-progress-task">
+                    <div class="student-progress-task-name">
+                        <strong>{{ typeLabels[task.taskType] || task.taskType }}</strong>
+                        <span>{{ task.dueAt ? 'Termin: ' + formatDate(task.dueAt) : 'Kein Termin' }}</span>
+                    </div>
+                    <div class="student-progress-task-bar">
+                        <div class="student-progress-bar"><div class="student-progress-fill" :style="{ width: task.percent + '%' }"></div></div>
+                        <span>{{ task.correct }} / {{ task.target }} richtig</span>
+                    </div>
+                    <strong class="student-progress-percent" :class="'student-progress-status--' + task.status">{{ task.percent }} %</strong>
+                    <button class="btn btn--primary" type="button" @click="practiceStudentTask(task.taskType)">Jetzt üben</button>
+                </div>
+
+                <div class="student-practice-stats">
+                    <h3>Meine Statistik im freien Üben</h3>
+                    <div v-if="studentPracticeStats.length === 0" class="student-progress-empty">Noch keine Aufgaben erledigt.</div>
+                    <div class="student-progress-stats-grid">
+                        <div v-for="stat in studentPracticeStats" :key="stat.taskType" class="student-progress-stat">
+                            <strong>{{ typeLabels[stat.taskType] || stat.taskType }}</strong>
+                            <span>{{ stat.attempted }} Aufgaben · {{ stat.correct }} richtig</span>
+                            <span>{{ stat.successPercent }} % Trefferquote</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <template v-else>
             <div class="quiz-single-setup-row">
                 <label>
                     Klassenstufe
@@ -102,6 +175,7 @@
                 <button class="btn" type="button" @click="clearTypes">Keine auswählen</button>
                 <button class="btn btn--primary" type="button" @click="startQuiz" :disabled="selectedTypes.length === 0">Quiz starten 🎲</button>
             </div>
+            </template>
         </section>
 
         <!-- ERGEBNIS-ÜBERSICHT -->
@@ -110,7 +184,8 @@
                 <div class="quiz-single-summary-header">
                     <h2>Ergebnisübersicht</h2>
                     <button class="btn" type="button" @click="returnToSetup">Neues Quiz</button>
-                    <button class="btn btn--primary" type="button" @click="saveResultOverview">Speichern</button>
+                    <!--<button class="btn btn--primary" type="button" @click="saveResultOverview">Speichern</button> -->
+                    <!-- Ergebnisübersicht speichern ist für das freie Üben deaktiviert. -->
                 </div>
 
                 <div class="quiz-single-summary-grid">
@@ -280,15 +355,15 @@
     </main>
 </div>
 
-<script type="module" src="./presence.js"></script>
+<script type="module" src="./presence.js?v=20261202-10"></script>
 <script src="../js/utils.js"></script>
 <script src="../js/modules/share-link.js"></script>
 <script src="../generator/task-types.js"></script>
 <script src="../generator/tasks.js"></script>
 <script src="../generator/random-selection-config.js"></script>
-<script src="./grading.js"></script>
+<script src="./grading.js?v=20261202-unit1"></script>
 <script src="./mathKeyInput.js"></script>
-<script src="./quiz-auto.js"></script>
+<script src="./quiz-auto.js?v=20261202-fix15"></script>
 <script src="../js/modules/site-shell.js"></script>
 </body>
 </html>

@@ -1,99 +1,689 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lehrer-Dashboard</title>
-<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<style>
-  body { font-family: system-ui, sans-serif; margin:1rem; background:#f5f5f5; }
-  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:1rem; margin-bottom:1rem; }
-  .card { background:#fff; padding:1rem; border-radius:8px; box-shadow:0 1px 3px rgba(0,0,0,.1); }
-  .card h3 { margin:0; font-size:.9rem; color:#555; }
-  .card .v { font-size:1.8rem; font-weight:700; }
-  table { width:100%; border-collapse:collapse; background:#fff; }
-  th,td { padding:.5rem; border-bottom:1px solid #eee; font-size:.9rem; }
-  .online { color:#2e7d32; } .offline { color:#999; }
-  .wrap { display:grid; grid-template-columns:2fr 1fr; gap:1rem; }
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lehrer-Dashboard</title>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script src="../generator/task-types.js"></script>
+  <link rel="stylesheet" href="../css/base.css">
+  <script>
+    document.documentElement.setAttribute(
+      'data-theme',
+      matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+    );
+  </script>
+  <style>
+    :root { color-scheme:light dark; }
+    body { margin:0; background:#f1f5f9; color:#0f172a; font-family:system-ui,-apple-system,sans-serif; }
+    .wrap { max-width:1200px; margin:0 auto; padding:24px 20px 80px; }
+    header { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:18px; }
+    header h1 { margin:0; font-size:1.55rem; }
+    .panel { background:#fff; border:1px solid #dbe3ec; border-radius:14px; padding:18px; margin-bottom:18px; box-shadow:0 6px 18px rgba(15,23,42,.025); }
+    .login-row,.toolbar,.task-row,.actions { display:flex; flex-wrap:wrap; align-items:end; gap:10px; }
+    .login-row { max-width:620px; }
+    input, select { min-height:42px; border:1px solid #b8c2d1; border-radius:8px; padding:8px 10px; box-sizing:border-box; }
+    button { min-height:42px; border:0; border-radius:8px; padding:8px 14px; font-weight:700; cursor:pointer; }
+    .primary { background:#0284c7; color:#fff; }
+    .secondary { background:#e2e8f0; color:#0f172a; }
+    .danger { background:#dc2626; color:#fff; }
+    .tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+    .tabs button { background:#e2e8f0; color:#334155; }
+    .tabs button.active { background:#0284c7; color:#fff; }
+    .tab-panel { display:none; }
+    .tab-panel.active { display:block; }
+    .table-wrap { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; background:#fff; }
+    th,td { padding:.7rem; border-bottom:1px solid #e2e8f0; text-align:left; }
+    th { background:#f8fafc; font-size:.88rem; }
+    .toolbar select { min-width:220px; }
+    .empty { color:#64748b; }
+    .late { color:#dc2626; font-weight:800; }
+    .complete { color:#15803d; font-weight:800; }
+    .error { color:#b91c1c; font-weight:700; }
+    .online { color:#15803d; font-weight:800; }
+    .offline { color:#64748b; }
+    .task-grid { display:grid; grid-template-columns:minmax(220px,1fr) 110px 210px auto; gap:12px; align-items:end; }
+    .task-grid label, .student-task-grid label { display:grid; gap:6px; font-size:.9rem; font-weight:700; }
+    .task-grid input, .task-grid select, .student-task-grid input { width:100%; box-sizing:border-box; }
+    .task-row, .student-task-row { display:grid; grid-template-columns:minmax(180px,1fr) 100px 190px auto; gap:12px; align-items:end; border-top:1px solid #e2e8f0; padding-top:12px; margin-top:12px; }
+    .task-row label, .student-task-row label { display:grid; gap:6px; font-weight:700; }
+    .checkbox-label { display:flex!important; grid-template-columns:none!important; flex-direction:row; align-items:center; gap:8px!important; }
+    .student-editor { margin-top:18px; }
+    .success { color:#15803d; font-weight:700; }
+    .student-management-grid { display:grid; grid-template-columns:minmax(180px,1fr) minmax(180px,1fr) 110px 120px auto; gap:12px; align-items:end; }
+    .student-management-grid label { display:grid; gap:6px; font-weight:700; }
+    .danger { background:#dc2626; color:#fff; }
+    .metrics { display:flex; flex-wrap:wrap; gap:12px; margin-bottom:12px; }
+    .metric { background:#eff6ff; border-radius:10px; padding:10px 14px; font-weight:800; }
+    .task-actions { display:flex; flex-wrap:wrap; gap:8px; }
+    .task-progress { display:grid; gap:2px; margin:4px 0; }
+    .task-progress strong { font-size:.9rem; }
+    .task-progress span { color:#475569; white-space:nowrap; }
+    .muted { color:#64748b; }
+    .progress-backdrop { position:fixed; inset:0; z-index:1000; background:rgba(15,23,42,.55); display:flex; align-items:center; justify-content:center; padding:20px; }
+    .progress-dialog { width:min(760px,100%); max-height:80vh; overflow:auto; background:#fff; border-radius:14px; padding:18px; box-shadow:0 24px 60px rgba(15,23,42,.28); }
+    .progress-dialog header { margin-bottom:12px; }
+    .progress-bar { height:10px; background:#e2e8f0; border-radius:999px; overflow:hidden; }
+    .progress-fill { height:100%; background:#0284c7; }
+    .card-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
+    .card-grid label,.task-grid label,.student-task-row label { display:grid; gap:6px; font-size:.9rem; font-weight:700; }
+    .metric { background:#eff6ff; border:1px solid #dbeafe; }
+  </style>
+  <link rel="stylesheet" href="./quiz-auto.css?v=20261202-dark2">
 </head>
 <body>
-<div id="app">
-  <h1>Lehrer-Dashboard (global)</h1>
-  <div class="cards">
-    <div class="card"><h3>Online</h3><div class="v">{{onlineCount}}</div></div>
-    <div class="card"><h3>Aktiv</h3><div class="v">{{activeCount}}</div></div>
-    <div class="card"><h3>Richtig gesamt</h3><div class="v">{{totalCorrect}}</div></div>
-    <div class="card"><h3>Aufgaben gesamt</h3><div class="v">{{totalTasks}}</div></div>
-    <div class="card"><h3>Erfolgsquote</h3><div class="v">{{successRate}}%</div></div>
-  </div>
-  <div class="wrap">
-    <div>
-      <h2>Schüler</h2>
-      <table>
-        <thead><tr><th>Name</th><th>Status</th><th>Aktueller Typ</th><th>Richtig</th><th>Gesamt</th><th>Quote</th><th>Letzte Aktivität</th></tr></thead>
+<div id="app" class="wrap">
+  <header>
+    <h1>Lehrer-Dashboard</h1>
+  </header>
+
+  <section v-if="!loggedIn" class="panel">
+    <h2>Anmeldung</h2>
+    <div class="login-row">
+      <input v-model="email" type="email" placeholder="Lehrer-E-Mail">
+      <input v-model="password" type="password" placeholder="Passwort" @keyup.enter="login">
+      <button class="primary" type="button" @click="login">Anmelden</button>
+    </div>
+    <p v-if="error" class="error">{{ error }}</p>
+  </section>
+
+  <section v-else>
+    <div class="actions" style="justify-content:flex-end;margin-bottom:12px">
+      <button class="secondary" type="button" @click="logout">Abmelden</button>
+    </div>
+    <nav class="tabs" aria-label="Dashboard-Bereiche">
+      <button type="button" :class="{active:activeTab==='overview'}" @click="activeTab='overview'">Übersicht</button>
+      <button type="button" :class="{active:activeTab==='tasks'}" @click="activeTab='tasks'">Aufgaben</button>
+      <button type="button" :class="{active:activeTab==='students'}" @click="activeTab='students'">Schüler bearbeiten</button>
+    </nav>
+
+    <div v-if="activeTab==='students'" class="panel">
+      <h2>Schülerdaten bearbeiten</h2>
+      <div class="student-management-grid">
+        <label>Schüler
+          <select v-model="managedStudentId" @change="loadManagedStudent">
+            <option value="">Schüler auswählen</option>
+            <option v-for="student in classStudents" :key="student.studentId" :value="student.studentId">
+              {{ student.profile?.displayName || student.studentId }} ({{ student.studentId }})
+            </option>
+          </select>
+        </label>
+        <label>Name
+          <input type="text" v-model="managedStudent.displayName">
+        </label>
+        <label>Klasse
+          <select v-model="managedStudent.classId">
+            <option v-for="classItem in classes" :key="classItem.classId" :value="classItem.classId">
+              {{ classItem.name || classItem.classId }}
+            </option>
+          </select>
+        </label>
+        <label>Stufe
+          <input type="number" min="1" v-model.number="managedStudent.grade">
+        </label>
+        <label class="checkbox-label">
+          <input type="checkbox" v-model="managedStudent.active">
+          Aktiv
+        </label>
+      </div>
+      <div class="task-row">
+        <button class="primary" type="button" @click="saveManagedStudent">Schüler speichern</button>
+        <span v-if="studentMessage" :class="studentMessageError ? 'error' : 'success'">{{ studentMessage }}</span>
+      </div>
+      <p class="empty">Hinweis: Neue Schüler, Löschungen und Code zurücksetzen erfolgen ausschließlich in der lokalen Admin-Webseite.</p>
+    </div>
+    <div v-if="activeTab==='overview'" class="panel">
+      <h2>Schülerübersicht</h2>
+      <div class="toolbar">
+        <label for="class-select">Klasse</label>
+        <select id="class-select" v-model="selectedClassId" @change="changeOverviewClass">
+          <option value="">Alle freigegebenen Klassen</option>
+          <option v-for="classItem in classes" :key="classItem.classId" :value="classItem.classId">
+            {{ classItem.name || classItem.classId }} ({{ classItem.classId }})
+          </option>
+        </select>
+        <label for="presence-filter">Anwesenheit</label>
+        <select id="presence-filter" v-model="presenceFilter">
+          <option value="all">Alle Schüler</option>
+          <option value="online">Nur online</option>
+          <option value="offline">Nur offline</option>
+        </select>
+        <button type="button" @click="exportRows">CSV exportieren</button>
+        <button type="button" @click="printView">Drucken</button>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Schüler</th><th>Persönlicher Code</th><th>Status</th><th>Aktuelle Aufgabe</th><th>Letzte Aktivität</th><th>Klasse</th></tr></thead>
         <tbody>
-          <tr v-for="s in students" :key="s.uid">
-            <td>{{s.name}}</td>
-            <td :class="s.online?'online':'offline'">{{s.online?'online':'offline'}}</td>
-            <td>{{s.currentTaskType||'-'}}</td>
-            <td>{{s.correctAnswers||0}}</td>
-            <td>{{s.total||0}}</td>
-            <td>{{s.total?Math.round((s.correctAnswers||0)/s.total*100):0}}%</td>
-            <td>{{s.lastActivity?Math.round((Date.now()-s.lastActivity)/1000)+'s':''}}</td>
+          <tr v-if="rows.length === 0">
+            <td colspan="6" class="empty">Keine Schüler gefunden.</td>
+          </tr>
+          <tr v-for="row in visibleRows" :key="row.key">
+            <td>{{ row.name }}</td>
+            <td><code>{{ row.personalCode || '-' }}</code></td>
+            <td :class="row.online ? 'online' : 'offline'">
+              {{ row.online ? 'Online' : 'Offline' }}
+            </td>
+            <td>{{ row.currentTaskTypeLabel || row.currentTaskType || '-' }}</td>
+            <td>{{ row.lastSeen ? formatDate(row.lastSeen) : '-' }}</td>
+            <td>{{ row.classId }}</td>
+          </tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div v-if="activeTab==='tasks'" class="panel">
+      <h2>Aufgaben verwalten</h2>
+      <div class="task-grid">
+        <label>Klasse
+          <select v-model="selectedClassId" @change="loadTaskSettings">
+            <option v-for="classItem in classes" :key="classItem.classId" :value="classItem.classId">
+              {{ classItem.name || classItem.classId }} ({{ classItem.classId }})
+            </option>
+          </select>
+        </label>
+        <label class="checkbox-label">
+          <input type="checkbox" v-model="classTask.enabled">
+          Aktiv
+        </label>
+        <label>Aufgabentyp
+          <select v-model="classTask.taskType" @change="loadSelectedClassTask">
+            <option v-for="type in availableTaskTypes" :key="type.key" :value="type.key">{{ type.label }}</option>
+          </select>
+        </label>
+        <label>Ziel (richtige Lösungen)
+          <input type="number" min="1" v-model.number="classTask.target">
+        </label>
+      </div>
+      <div class="task-row">
+        <label>Abgabedatum
+          <input type="datetime-local" v-model="classTask.dueLocal">
+        </label>
+        <button class="primary" type="button" @click="saveClassTask">Für Klasse speichern</button>
+        <span v-if="settingsMessage" :class="settingsMessageError ? 'error' : 'success'">{{ settingsMessage }}</span>
+      </div>
+      <h3>Erteilte Aufträge dieser Klasse</h3>
+      <table>
+        <thead><tr><th>Aufgabentyp</th><th>Status</th><th>Ziel</th><th>Abgabedatum</th><th>Klassenfortschritt</th><th>Aktionen</th></tr></thead>
+        <tbody>
+          <tr v-if="assignedClassTasks.length === 0">
+            <td colspan="6" class="empty">Für diese Klasse wurden noch keine Aufträge erteilt.</td>
+          </tr>
+          <tr v-for="task in assignedClassTasks" :key="task.taskType">
+            <td>{{ task.label }}</td>
+            <td>{{ task.enabled ? 'Aktiv' : 'Inaktiv' }}</td>
+            <td>{{ task.target }}</td>
+            <td>{{ task.dueAt ? formatDate(task.dueAt) : 'Kein Termin' }}</td>
+            <td>
+              <strong>{{ task.correct }} / {{ task.totalTarget }} richtig</strong>
+              <div class="progress-bar"><div class="progress-fill" :style="{width: task.percent + '%'}"></div></div>
+              <strong>{{ task.percent }} %</strong>
+            </td>
+            <td>
+              <div class="task-actions">
+                <button type="button" class="secondary" @click="openProgress(task.taskType)">Fortschritt</button>
+                <button type="button" @click="editClassTask(task.taskType)">Bearbeiten</button>
+                <button class="danger" type="button" @click="deleteClassTask(task.taskType)">Löschen</button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="student-editor">
+        <h3>Einzelne Schülerüberschreibung</h3>
+        <div class="student-task-row">
+          <label>Schüler
+            <select v-model="studentTask.studentId" @change="loadStudentTask">
+              <option v-for="student in classStudents" :key="student.studentId" :value="student.studentId">
+                {{ student.profile?.displayName || student.studentId }}
+              </option>
+            </select>
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" v-model="studentTask.enabled">
+            Aktiv
+          </label>
+          <label>Ziel
+            <input type="number" min="1" v-model.number="studentTask.target">
+          </label>
+          <label>Termin
+            <input type="datetime-local" v-model="studentTask.dueLocal">
+          </label>
+        </div>
+        <div class="task-row">
+          <button class="primary" type="button" @click="saveStudentTask">Für Schüler speichern</button>
+          <button type="button" @click="clearStudentTask">Überschreibung entfernen</button>
+        </div>
+      </div>
+    </div>
+  </section>
+  <div v-if="progressTask" class="progress-backdrop" @click.self="closeProgress">
+    <div class="progress-dialog" role="dialog" aria-modal="true" :aria-label="'Fortschritt: ' + progressTask.label">
+      <header>
+        <h2>Fortschritt: {{ progressTask.label }}</h2>
+        <button type="button" class="secondary" @click="closeProgress">Schließen</button>
+      </header>
+      <div class="card-grid" style="margin-bottom:16px">
+        <div class="metric">Klasse: {{ progressTask.correct }} / {{ progressTask.totalTarget }} richtig</div>
+        <div class="metric">Gesamtfortschritt: {{ progressTask.percent }} %</div>
+        <div class="metric">{{ progressTask.students.length }} beteiligte Schüler</div>
+      </div>
+      <div v-if="progressTask.students.length === 0" class="empty">Keine Schüler mit diesem Auftrag gefunden.</div>
+      <table v-else>
+        <thead><tr><th>Schüler</th><th>Richtige Aufgaben</th><th>Ziel</th><th>Fortschritt</th></tr></thead>
+        <tbody>
+          <tr v-for="student in progressTask.students" :key="student.studentId">
+            <td>{{ student.name }}</td>
+            <td>{{ student.correct }}</td>
+            <td>{{ student.target }}</td>
+            <td>
+              <div class="progress-bar"><div class="progress-fill" :style="{width: student.percent + '%'}"></div></div>
+              <strong>{{ student.percent }} %</strong>
+            </td>
           </tr>
         </tbody>
       </table>
     </div>
-    <div>
-      <h2>Aufgabentypen</h2>
-      <canvas id="chart"></canvas>
-    </div>
   </div>
 </div>
+<script type="module" src="./presence.js?v=20261202-10"></script>
 <script type="module">
-  import { onPresence, onLeaderboard } from './presence.js';
   const { createApp, ref, computed, onMounted } = Vue;
   createApp({
     setup() {
-      const presence = ref({});
-      const participants = ref({});
-      const activity = ref({});
-      const onlineCount = computed(() => Object.keys(presence.value).length);
-      const activeCount = computed(() => Object.values(activity.value).filter(a=>Date.now()-a.lastActivity<60000).length);
-      const totalCorrect = computed(() => Object.values(participants.value).reduce((a,b)=>a+(b.correctAnswers||0),0));
-      const totalTasks = computed(() => Object.values(participants.value).reduce((a,b)=>a+(b.total||0),0));
-      const successRate = computed(() => totalTasks.value?Math.round(totalCorrect.value/totalTasks.value*100):0);
-      const students = computed(() => Object.entries(participants.value).map(([uid,p])=>({
-        uid, name:p.name, correctAnswers:p.correctAnswers, total:p.total,
-        currentTaskType: (activity.value[uid]||{}).currentTaskType,
-        lastActivity: (activity.value[uid]||{}).lastActivity,
-        online: !!presence.value[uid]
-      })));
-      onMounted(async () => {
-        await (await import('./presence.js')).authReady;
-        const { getDatabase, ref: r, onValue } = await import('https://www.gstatic.com/firebasejs/10.13.2/firebase-database.js');
-        const db = getDatabase((await import('https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js')).getApp());
-        onPresence(v=>presence.value=v);
-        onLeaderboard(list=>{ const m={}; list.forEach?0:0; });
-        onValue(r(db,'sessions/'+(localStorage.getItem('mtg_class')||'global')+'/participants'), s=>{
-          participants.value=s.val()||{};
-          const agg={};
-          Object.values(participants.value).forEach(p=>{
-            Object.entries(p.types||{}).forEach(([t,v])=>{
-              if(!agg[t]) agg[t]={correct:0,wrong:0,total:0};
-              agg[t].correct+=v.correct||0; agg[t].wrong+=v.wrong||0; agg[t].total+=v.total||0;
-            });
-          });
-          const labels=Object.keys(agg); const data=labels.map(l=>agg[l].total?Math.round(agg[l].correct/agg[l].total*100):0);
-          if(window._chart) window._chart.destroy();
-          window._chart=new Chart(document.getElementById('chart'),{type:'bar',data:{labels,datasets:[{label:'Erfolgsquote %',data}]},options:{indexAxis:'y'}});
+      const email=ref(''); const password=ref(''); const error=ref('');
+      const loggedIn=ref(false); const rows=ref([]);
+      const classes=ref([]); const selectedClassId=ref('');
+      const presenceByClass=ref({});
+      let presenceUnsubscribe=null;
+      const classStudents=ref([]);
+      const settingsMessage=ref('');
+      const settingsMessageError=ref(false);
+      const classTaskSettings=ref({});
+      const studentTaskSettingsByStudent=ref({});
+      const availableTaskTypes=ref([]);
+      const classTask=ref({taskType:'brueche_kuerzen',enabled:true,target:10,dueLocal:''});
+      const studentTask=ref({studentId:'',enabled:true,target:10,dueLocal:''});
+      const managedStudentId=ref('');
+      const managedStudent=ref({displayName:'',classId:'',grade:6,active:true});
+      const studentMessage=ref('');
+      const studentMessageError=ref(false);
+      const presenceFilter=ref('all');
+      const activeTab=ref('overview');
+      const progressTask=ref(null);
+
+      const formatDate = value => new Date(value).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
+      const assignedClassTasks=computed(() => Object.entries(classTaskSettings.value).map(([taskType,setting]) => {
+        const students=classStudents.value.map(student => {
+          const override=studentTaskSettingsByStudent.value[student.studentId]?.[taskType] || {};
+          const enabled=override.enabled ?? setting.enabled ?? false;
+          const target=override.target ?? setting.target ?? 0;
+          const assignmentId=override.assignmentId ?? setting.assignmentId ?? `legacy-${taskType}`;
+          const values=student.assignmentProgress?.[assignmentId]?.[taskType] || {};
+          const correct=values.correct || 0;
+          const percent=target > 0 ? Math.min(100, Math.round(correct / target * 100)) : 0;
+          return {
+            studentId:student.studentId,
+            name:student.profile?.displayName || student.studentId,
+            enabled,
+            target,
+            correct,
+            percent
+          };
         });
-        onValue(r(db,'sessions/global/activity'), s=>activity.value=s.val()||{});
-        setInterval(()=>{}, 5000);
+        const participatingStudents=students.filter(student => student.enabled);
+        const correct=participatingStudents.reduce((sum,student) => sum + student.correct,0);
+        const totalTarget=participatingStudents.reduce((sum,student) => sum + student.target,0);
+        const percent=totalTarget > 0
+          ? Math.min(100, Math.round(correct / totalTarget * 100))
+          : 0;
+        return {
+          taskType,
+          label:availableTaskTypes.value.find(type => type.key === taskType)?.label || taskType,
+          enabled:!!setting.enabled,
+          target:setting.target ?? 0,
+          dueAt:setting.dueAt || null,
+          correct,
+          totalTarget,
+          percent,
+          students:participatingStudents
+        };
+      }));
+
+      async function load() {
+        const students = await window.MTGPresence.getClassStudents();
+        const visibleStudents = selectedClassId.value
+          ? students.filter(student => student.classId === selectedClassId.value)
+          : students;
+        rows.value = visibleStudents.map(student => {
+          const presence = presenceByClass.value[student.classId]?.[student.studentId] || null;
+          return {
+            key: `${student.classId}:${student.studentId}`,
+            studentId: student.studentId,
+            name: student.profile?.displayName || student.studentId,
+            personalCode: student.profile?.personalCode || null,
+            online: !!presence?.online,
+            currentTaskType: presence?.currentTaskType || student.activity?.currentTaskType || null,
+            currentTaskTypeLabel: window.MTGTaskTypes?.definitions?.[presence?.currentTaskType || student.activity?.currentTaskType]?.quizLabel
+              || window.MTGTaskTypes?.definitions?.[presence?.currentTaskType || student.activity?.currentTaskType]?.label
+              || null,
+            lastSeen: presence?.lastSeen || student.activity?.lastActivity || null,
+            classId: student.classId
+          };
+        });
+      }
+
+      function startPresenceListener() {
+        if (presenceUnsubscribe) presenceUnsubscribe();
+        if (!selectedClassId.value) {
+          presenceByClass.value={};
+          const classIds=classes.value.map(item=>item.classId);
+          const listeners=classIds.map(classId =>
+            window.MTGPresence.subscribeClassPresence(classId, data => {
+              presenceByClass.value={...presenceByClass.value,[classId]:data};
+              load();
+            })
+          );
+          presenceUnsubscribe=()=>listeners.forEach(listener=>listener());
+          return;
+        }
+        presenceUnsubscribe=window.MTGPresence.subscribeClassPresence(selectedClassId.value, data => {
+          presenceByClass.value={
+            ...presenceByClass.value,
+            [selectedClassId.value]:data
+          };
+          load();
+        });
+      }
+
+      async function changeOverviewClass() {
+        await startPresenceListener();
+        await load();
+        await loadTaskSettings();
+      }
+
+      function toLocalInput(timestamp) {
+        if (!timestamp) return '';
+        const date = new Date(Number(timestamp));
+        const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+        return local.toISOString().slice(0,16);
+      }
+
+      function fromLocalInput(value) {
+        if (!value) return null;
+        return new Date(value).getTime();
+      }
+
+      async function loadClassStudents() {
+        if (!selectedClassId.value) {
+          classStudents.value=[];
+          return;
+        }
+        const students = await window.MTGPresence.getClassStudents();
+        classStudents.value = students.filter(student => student.classId === selectedClassId.value);
+        if (classStudents.value.length && !studentTask.value.studentId) {
+          studentTask.value.studentId = classStudents.value[0].studentId;
+        }
+        await loadStudentTask();
+        if (!managedStudentId.value && classStudents.value.length) {
+          managedStudentId.value=classStudents.value[0].studentId;
+        }
+        await loadManagedStudent();
+      }
+
+      async function loadManagedStudent() {
+        const student=classStudents.value.find(item=>item.studentId===managedStudentId.value);
+        if (!student) {
+          managedStudent.value={displayName:'',classId:selectedClassId.value,grade:6,active:true};
+          return;
+        }
+        managedStudent.value={
+          displayName:student.profile?.displayName || '',
+          classId:student.profile?.classId || selectedClassId.value,
+          grade:student.profile?.grade || 6,
+          active:student.profile?.active !== false
+        };
+      }
+
+      async function saveManagedStudent() {
+        studentMessage.value='';
+        studentMessageError.value=false;
+        if (!managedStudentId.value) {
+          studentMessage.value='Bitte einen Schüler auswählen.';
+          studentMessageError.value=true;
+          return;
+        }
+        try {
+          await window.MTGPresence.updateStudentProfile(
+            managedStudentId.value,
+            managedStudent.value.classId,
+            managedStudent.value
+          );
+          studentMessage.value='Schülerprofil gespeichert.';
+          await load();
+          await loadClassStudents();
+        } catch (err) {
+          studentMessage.value=err.message || 'Schülerprofil konnte nicht gespeichert werden.';
+          studentMessageError.value=true;
+        }
+      }
+
+      async function loadTaskSettings() {
+        settingsMessage.value='';
+        if (!selectedClassId.value) return;
+        const settings = await window.MTGPresence.getClassTaskSettings(selectedClassId.value);
+        classTaskSettings.value=settings;
+        await loadClassStudents();
+        const overrides={}
+        for (const student of classStudents.value) {
+          overrides[student.studentId]=await window.MTGPresence.getStudentTaskSettings(
+            student.studentId,
+            selectedClassId.value
+          );
+        }
+        studentTaskSettingsByStudent.value=overrides;
+        await loadSelectedClassTask();
+      }
+
+      async function loadSelectedClassTask() {
+        const setting = classTaskSettings.value[classTask.value.taskType];
+        if (setting) {
+          classTask.value.enabled=!!setting.enabled;
+          classTask.value.target=setting.target || 10;
+          classTask.value.dueLocal=toLocalInput(setting.dueAt);
+        } else {
+          classTask.value.enabled=false;
+          classTask.value.target=10;
+          classTask.value.dueLocal='';
+        }
+        await loadStudentTask();
+      }
+
+      async function loadStudentTask() {
+        if (!selectedClassId.value || !studentTask.value.studentId) return;
+        const settings = await window.MTGPresence.getStudentTaskSettings(
+          studentTask.value.studentId,
+          selectedClassId.value
+        );
+        const setting=settings[classTask.value.taskType];
+        if (setting) {
+          studentTask.value.enabled=setting.enabled ?? true;
+          studentTask.value.target=setting.target ?? classTask.value.target;
+          studentTask.value.dueLocal=toLocalInput(setting.dueAt);
+        } else {
+          studentTask.value.enabled=classTask.value.enabled;
+          studentTask.value.target=classTask.value.target;
+          studentTask.value.dueLocal=classTask.value.dueLocal;
+        }
+      }
+
+      async function saveClassTask() {
+        settingsMessage.value='';
+        settingsMessageError.value=false;
+        try {
+          await window.MTGPresence.setClassTaskSetting(selectedClassId.value,classTask.value.taskType,{
+            enabled:classTask.value.enabled,
+            target:classTask.value.target,
+            dueAt:fromLocalInput(classTask.value.dueLocal)
+          });
+          await startPresenceListener();
+          await load();
+          await loadTaskSettings();
+          settingsMessage.value='Klassenaufgabe gespeichert.';
+        } catch (err) {
+          settingsMessage.value=err.message || 'Klassenaufgabe konnte nicht gespeichert werden.';
+          settingsMessageError.value=true;
+        }
+      }
+
+      async function editClassTask(taskType) {
+        classTask.value.taskType=taskType;
+        await loadSelectedClassTask();
+      }
+
+      function openProgress(taskType) {
+        progressTask.value=assignedClassTasks.value.find(task => task.taskType===taskType) || null;
+      }
+
+      function closeProgress() {
+        progressTask.value=null;
+      }
+
+      async function deleteClassTask(taskType) {
+        if (!window.confirm('Diesen Auftrag für die Klasse wirklich löschen?')) return;
+        settingsMessage.value='';
+        settingsMessageError.value=false;
+        try {
+          await window.MTGPresence.clearClassTaskSetting(selectedClassId.value,taskType);
+          await loadTaskSettings();
+          await startPresenceListener();
+          await load();
+          settingsMessage.value='Klassenauftrag gelöscht.';
+        } catch (err) {
+          settingsMessage.value=err.message || 'Klassenauftrag konnte nicht gelöscht werden.';
+          settingsMessageError.value=true;
+        }
+      }
+
+      async function saveStudentTask() {
+        settingsMessage.value='';
+        await window.MTGPresence.setStudentTaskSetting(
+          studentTask.value.studentId,
+          selectedClassId.value,
+          classTask.value.taskType,
+          {
+            enabled:studentTask.value.enabled,
+            target:studentTask.value.target,
+            dueAt:fromLocalInput(studentTask.value.dueLocal)
+          }
+        );
+        settingsMessage.value='Schülerüberschreibung gespeichert.';
+        await loadTaskSettings();
+        await load();
+      }
+
+      async function clearStudentTask() {
+        settingsMessage.value='';
+        await window.MTGPresence.clearStudentTaskSetting(
+          studentTask.value.studentId,
+          selectedClassId.value,
+          classTask.value.taskType
+        );
+        settingsMessage.value='Überschreibung entfernt.';
+        await loadStudentTask();
+        await loadTaskSettings();
+        await load();
+      }
+
+      const visibleRows = computed(() => rows.value.filter(row =>
+        presenceFilter.value === 'all'
+          ? true
+          : presenceFilter.value === 'online'
+            ? row.online
+            : !row.online
+      ));
+
+      function exportRows() {
+        const header = ['Schüler','Persönlicher-Code','Status','Aktuelle-Aufgabe','Letzte-Aktivitaet','Klasse'];
+        const body = visibleRows.value.map(row => [
+          row.name,
+          row.personalCode || '',
+          row.online ? 'online' : 'offline',
+          row.currentTaskTypeLabel || row.currentTaskType || '',
+          row.lastSeen ? formatDate(row.lastSeen) : '',
+          row.classId
+        ]);
+        const csv = [header, ...body]
+          .map(row => row.map(value => '"' + String(value).replace(/"/g,'""') + '"').join(';'))
+          .join('\n');
+        const url = URL.createObjectURL(new Blob(['\ufeff' + csv], { type:'text/csv;charset=utf-8' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'schueleruebersicht.csv';
+        link.click();
+        URL.revokeObjectURL(url);
+      }
+
+      function printView() {
+        window.print();
+      }
+
+      async function login() {
+        error.value='';
+        try {
+          await window.MTGPresence.loginTeacher(email.value,password.value);
+          loggedIn.value=true;
+          password.value='';
+          classes.value=await window.MTGPresence.getTeacherClasses();
+          if (!selectedClassId.value && classes.value.length) {
+            selectedClassId.value=classes.value[0].classId;
+          }
+          availableTaskTypes.value=window.MTGTaskTypes
+            ? Object.entries(window.MTGTaskTypes.definitions)
+              .filter(([,definition]) => definition.modes?.includes('quiz'))
+              .map(([key,definition]) => ({ key, label: definition.quizLabel || definition.label }))
+            : [];
+          await startPresenceListener();
+          await load();
+          await loadTaskSettings();
+        } catch (err) { error.value=err.message || 'Anmeldung fehlgeschlagen.'; }
+      }
+      async function logout() {
+        await window.MTGPresence.logout();
+        loggedIn.value=false;
+        rows.value=[];
+        if (presenceUnsubscribe) presenceUnsubscribe();
+      }
+      onMounted(async () => {
+        const session=await window.MTGPresence.authReady;
+        if(session?.claims?.role==='teacher') {
+          loggedIn.value=true;
+          classes.value=await window.MTGPresence.getTeacherClasses();
+          if (!selectedClassId.value && classes.value.length) {
+            selectedClassId.value=classes.value[0].classId;
+          }
+          availableTaskTypes.value=window.MTGTaskTypes
+            ? Object.entries(window.MTGTaskTypes.definitions)
+              .filter(([,definition]) => definition.modes?.includes('quiz'))
+              .map(([key,definition]) => ({ key, label: definition.quizLabel || definition.label }))
+            : [];
+          await startPresenceListener();
+          await load();
+          await loadTaskSettings();
+        }
       });
-      return { onlineCount, activeCount, totalCorrect, totalTasks, successRate, students };
+      return {
+        email,password,error,loggedIn,rows,classes,selectedClassId,
+        classStudents,settingsMessage,availableTaskTypes,classTask,studentTask,
+        settingsMessageError,
+        progressTask,
+        assignedClassTasks,
+        managedStudentId,managedStudent,studentMessage,studentMessageError,
+        presenceFilter,activeTab,visibleRows,
+        formatDate,load,login,logout,loadTaskSettings,loadSelectedClassTask,loadStudentTask,
+        saveClassTask,editClassTask,openProgress,closeProgress,deleteClassTask,saveStudentTask,clearStudentTask,changeOverviewClass,
+        loadManagedStudent,saveManagedStudent,exportRows,printView
+      };
     }
   }).mount('#app');
 </script>

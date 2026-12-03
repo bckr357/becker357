@@ -1,0 +1,9 @@
+[
+  {
+    "studentId": "schueler-002",
+    "displayName": "Testschüler 2",
+    "classId": "test-6a",
+    "grade": 6,
+    "code": "testschueler2"
+  }
+]

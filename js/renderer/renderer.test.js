@@ -67,13 +67,15 @@ const koerperVarianten = [
 ];
 
 for (const [typ, masse] of koerperVarianten) {
-    noInvalidSvg(Solid.zeichneKoerperAlsSvg({
-        figur: 'koerper',
-        typ,
-        masse,
-        gegeben: {},
-        einheit: { laenge: 'cm' }
-    }), typ);
+    for (const darstellung of ['schraegbild', 'netz', 'zweitafelbild']) {
+        noInvalidSvg(Solid.zeichneKoerperAlsSvg({
+            figur: 'koerper',
+            typ,
+            masse,
+            gegeben: {},
+            einheit: { laenge: 'cm' }
+        }, { darstellung }), `${typ}-${darstellung}`);
+    }
 }
 
 const viereckTypen = [

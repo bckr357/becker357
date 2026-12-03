@@ -299,17 +299,28 @@ const sanitizeStyleValue = (styleValue) => {
 
 const IMPORT_ALLOWED_TAGS = new Set([
     'br', 'b', 'strong', 'i', 'em', 'u', 'sup', 'sub', 'span', 'div', 'p',
-    'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th'
+    'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th',
+    // Zahlenstrahl / Grafik-Inhalte, die Aufgaben-Lösungen enthalten können
+    'svg', 'line', 'polygon', 'text', 'path', 'circle', 'rect', 'g', 'defs', 'use', 'marker'
 ]);
 
 // Diese Tags werden samt Inhalt entfernt; alle anderen nicht erlaubten Tags
 // werden "ausgepackt" (Tag weg, bereinigte Kinder bleiben).
 const IMPORT_DROP_TAGS = new Set([
     'script', 'style', 'iframe', 'object', 'embed', 'link', 'meta',
-    'noscript', 'svg', 'math', 'template'
+    'noscript', 'math', 'template'
 ]);
 
-const IMPORT_ALLOWED_ATTRIBUTES = new Set(['class', 'colspan', 'rowspan', 'style', 'title']);
+const IMPORT_ALLOWED_ATTRIBUTES = new Set([
+    'class', 'colspan', 'rowspan', 'style', 'title',
+    // SVG-Präsentationsattribute (Zahlenstrahl etc.). Keine Event-Handler,
+    // kein href/xlink:href (keine javascript:-URIs).
+    'width', 'height', 'viewBox', 'xmlns',
+    'x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r',
+    'stroke', 'stroke-width', 'fill',
+    'points', 'd',
+    'font-size', 'font-weight', 'text-anchor'
+]);
 
 /** Bereinigt importiertes HTML. Benötigt einen DOM (Browser); wirft sonst einen Error. */
 const sanitizeImportedHtml = (input) => {

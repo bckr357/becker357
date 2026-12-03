@@ -67,7 +67,7 @@
     const ZEIGE_SCHLUESSEL = ['seiten', 'winkel', 'ecken', 'werte', 'berechneteWerte', 'bezeichnungen'];
     const OPTIONS_SCHLUESSEL = [
         'ansicht', 'stellen', 'einheit', 'formelsatz', 'zeige', 'hilfslinien', 'spiegeln',
-        'winkelbeschriftung', 'seitenbeschriftung', 'hervorhebung', 'hervorhebungen', 'farben', 'stil', 'loesung'
+        'winkelbeschriftung', 'seitenbeschriftung', 'darstellung', 'hervorhebung', 'hervorhebungen', 'farben', 'stil', 'loesung'
     ];
 
     // Frühere Optionsnamen: Der Fehlertext nennt den neuen Namen.
@@ -230,6 +230,7 @@
             spiegeln,
             winkelbeschriftung,
             seitenbeschriftung: 'parallel',
+            darstellung: 'schraegbild',
             hervorhebung: 'rolle',
             hervorhebungen: {},
             farben: {},
@@ -302,6 +303,13 @@
                 throw fehler(`Die Option „seitenbeschriftung“ muss 'parallel' oder 'waagerecht' sein.`);
             }
             o.seitenbeschriftung = opt.seitenbeschriftung;
+        }
+
+        if (opt.darstellung !== undefined) {
+            if (!['schraegbild', 'netz', 'zweitafelbild'].includes(opt.darstellung)) {
+                throw fehler(`Die Option „darstellung“ muss 'schraegbild', 'netz' oder 'zweitafelbild' sein.`);
+            }
+            o.darstellung = opt.darstellung;
         }
 
         if (opt.hervorhebung !== undefined) {

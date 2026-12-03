@@ -1,32 +1,47 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Leaderboard – Quiz-Auto</title>
-<style>
-  body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
-  table { width: 100%; border-collapse: collapse; }
-  th, td { padding: .5rem; border-bottom: 1px solid #ccc; text-align: left; }
-  .online { color: #2e7d32; font-weight: 600; }
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aktivität – Quiz-Auto</title>
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="./quiz-auto.css?v=20261202-dark2">
+  <script>
+    document.documentElement.setAttribute(
+      'data-theme',
+      matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+    );
+  </script>
+  <style>
+    body { font-family:system-ui,sans-serif; max-width:900px; margin:2rem auto; padding:0 1rem; }
+    table { width:100%; border-collapse:collapse; }
+    th,td { padding:.5rem; border-bottom:1px solid #ccc; text-align:left; }
+  </style>
 </head>
 <body>
-<h1>🏆 Leaderboard</h1>
-<h2>Gerade online</h2>
-<ul id="online"></ul>
-<h2>Rangliste</h2>
-<table><thead><tr><th>Rang</th><th>Name</th><th>Richtig</th></tr></thead><tbody id="board"></tbody></table>
-<script type="module">
-  import { onPresence, onLeaderboard } from './presence.js';
-  onPresence(v => {
-    const ul = document.getElementById('online');
-    ul.innerHTML = Object.values(v).map(x => `<li class="online">${x.name}</li>`).join('') || '<li>niemand</li>';
-  });
-  onLeaderboard(list => {
-    const tb = document.getElementById('board');
-    tb.innerHTML = list.map((x,i) => `<tr><td>${i+1}</td><td>${x.name}</td><td>${x.correct||0}</td></tr>`).join('');
-  });
-</script>
+  <h1>Aktuelle Schüleraktivität</h1>
+  <table>
+    <thead><tr><th>Schüler-ID</th><th>Name und Klasse</th><th>Aufgabentyp</th></tr></thead>
+    <tbody id="board"></tbody>
+  </table>
+  <script type="module" src="./presence.js?v=20261202-fix11"></script>
+  <script type="module">
+    await window.MTGPresence.authReady;
+    window.MTGPresence.onPresence((presence, classId) => {
+      const now = Date.now();
+      const rows = Object.entries(presence).flatMap(([studentId, devices]) => {
+        const activeDevices = Object.values(devices || {}).filter(device =>
+          device?.lastSeen && now - device.lastSeen <= 90000
+        );
+        if (!activeDevices.length) return [];
+        const device = activeDevices.reduce((latest, current) =>
+          (current.lastSeen > (latest?.lastSeen || 0) ? current : latest),
+          null
+        );
+        return [`<tr><td>${studentId}</td><td>${device.name || 'Schüler'} · ${classId}</td><td>${device.currentTaskType || '-'}</td></tr>`];
+      });
+      document.getElementById('board').innerHTML = rows.join('') || '<tr><td colspan="3">Niemand online</td></tr>';
+    });
+  </script>
 </body>
 </html>

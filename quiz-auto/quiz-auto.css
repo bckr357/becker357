@@ -49,6 +49,168 @@
 	display: none;
 }
 
+.quiz-access-panel {
+	margin-bottom: 20px;
+	padding: 14px;
+	border: 1px solid var(--slate-300);
+	border-radius: 16px;
+	background: rgba(248, 250, 252, 0.8);
+}
+
+.quiz-access-login,
+.quiz-access-signed-in,
+.quiz-code-login {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+
+.quiz-access-signed-in {
+	justify-content: space-between;
+}
+
+.quiz-access-signed-in span {
+	color: var(--slate-500);
+}
+
+.quiz-access-actions {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.student-progress-panel {
+	display: grid;
+	gap: 18px;
+}
+
+.student-progress-header {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 16px;
+}
+
+.student-progress-header h2,
+.student-progress-header p {
+	margin: 0;
+}
+
+.student-progress-header p {
+	margin-top: 5px;
+	color: var(--slate-500);
+}
+
+.student-progress-task {
+	display: grid;
+	grid-template-columns: minmax(180px, 1fr) minmax(180px, 1.2fr) 70px auto;
+	align-items: center;
+	gap: 14px;
+	padding: 14px 0;
+	border-top: 1px solid var(--slate-200);
+}
+
+.student-progress-task-name,
+.student-progress-task-bar,
+.student-progress-stat {
+	display: grid;
+	gap: 5px;
+}
+
+.student-progress-task-name span,
+.student-progress-task-bar span,
+.student-progress-stat span {
+	color: var(--slate-500);
+}
+
+.student-progress-bar {
+	height: 10px;
+	overflow: hidden;
+	border-radius: 999px;
+	background: var(--slate-200);
+}
+
+.student-progress-fill {
+	height: 100%;
+	border-radius: 999px;
+	background: #0284c7;
+	transition: width 180ms ease;
+}
+
+.student-progress-percent {
+	text-align: right;
+}
+
+.student-progress-status--late {
+	color: #dc2626;
+}
+
+.student-progress-status--complete {
+	color: #15803d;
+}
+
+.student-progress-empty {
+	color: var(--slate-500);
+}
+
+.student-practice-stats {
+	padding-top: 8px;
+}
+
+.student-progress-stats-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+	gap: 12px;
+}
+
+.student-progress-stat {
+	padding: 14px;
+	border: 1px solid var(--slate-200);
+	border-radius: 12px;
+	background: var(--slate-50);
+}
+
+@media (max-width: 700px) {
+	.quiz-access-signed-in {
+		align-items: flex-start;
+	}
+	.quiz-access-actions {
+		width: 100%;
+		justify-content: flex-start;
+	}
+	.student-progress-header {
+		flex-direction: column;
+	}
+	.student-progress-task {
+		grid-template-columns: 1fr;
+	}
+	.student-progress-percent {
+		text-align: left;
+	}
+}
+
+.quiz-code-login {
+	width: 100%;
+}
+
+.quiz-code-login input {
+	flex: 1 1 220px;
+	min-height: 44px;
+	padding: 8px 12px;
+	border: 1px solid var(--slate-300);
+	border-radius: 12px;
+}
+
+.quiz-access-error {
+	width: 100%;
+	margin-top: 4px;
+	color: #b91c1c;
+	font-weight: 700;
+}
+
 .quiz-single-setup-row {
 	display: flex;
 	justify-content: space-between;
@@ -844,187 +1006,393 @@
 	margin-left: 6px;
 }
 
-:root[data-theme='dark'], @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --slate-700:#e2e8f0; } }
-body:has(:root[data-theme='dark']) { background:#1e293b; color:#e2e8f0; }
+/* ============================================================
+   Gemeinsame Dark-Mode-Farben für alle Quiz-Auto-Seiten
+   ============================================================ */
+ :root[data-theme='dark'] {
+  --qa-bg: #0f172a;
+  --qa-surface: #1e293b;
+  --qa-surface-raised: #334155;
+  --qa-surface-soft: #253449;
+  --qa-border: #475569;
+  --qa-border-soft: #334155;
+  --qa-text: #f1f5f9;
+  --qa-text-muted: #a9b8c9;
+  --qa-primary: #38bdf8;
+  --qa-primary-text: #082f49;
+  --slate-800: #f1f5f9;
+  --slate-700: #e2e8f0;
+  --slate-500: #a9b8c9;
+  --slate-300: #475569;
+  --slate-200: #334155;
+  --slate-100: #253449;
+  --slate-50: #1e293b;
+}
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) body { background-color:#1e293b; color:#e2e8f0; }
+  :root:not([data-theme='light']) {
+    --qa-bg: #0f172a;
+    --qa-surface: #1e293b;
+    --qa-surface-raised: #334155;
+    --qa-surface-soft: #253449;
+    --qa-border: #475569;
+    --qa-border-soft: #334155;
+    --qa-text: #f1f5f9;
+    --qa-text-muted: #a9b8c9;
+    --qa-primary: #38bdf8;
+    --qa-primary-text: #082f49;
+    --slate-800: #f1f5f9;
+    --slate-700: #e2e8f0;
+    --slate-500: #a9b8c9;
+    --slate-300: #475569;
+    --slate-200: #334155;
+    --slate-100: #253449;
+    --slate-50: #1e293b;
+  }
 }
-:root[data-theme='dark'] body { background-color:#1e293b; color:#e2e8f0; }
 
-:root[data-theme='dark'] .quiz-single-card, :root[data-theme='dark'] .quiz-single-setup, :root[data-theme='dark'] .quiz-single-summary-card { background:#1e293b; color:#e2e8f0; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .quiz-single-card, :root:not([data-theme='light']) .quiz-single-setup, :root:not([data-theme='light']) .quiz-single-summary-card { background:#1e293b; color:#e2e8f0; } }
+:root[data-theme='dark'] body,
+:root:not([data-theme='light']) body {
+  background: var(--qa-bg);
+  color: var(--qa-text);
+  color-scheme: dark;
+}
 
-:root[data-theme='dark'] .quiz-single-card,
+:root[data-theme='dark'] .site-header,
+:root:not([data-theme='light']) .site-header {
+  --shell-header-bg: rgba(15, 23, 42, 0.97);
+  --shell-border: #334155;
+  background: var(--shell-header-bg);
+  border-bottom-color: var(--shell-border);
+}
+
+:root[data-theme='dark'] .site-header-brand,
+:root[data-theme='dark'] .site-header-page,
+:root:not([data-theme='light']) .site-header-brand,
+:root:not([data-theme='light']) .site-header-page {
+  color: var(--qa-text);
+}
+
 :root[data-theme='dark'] .quiz-single-setup,
+:root[data-theme='dark'] .quiz-single-card,
 :root[data-theme='dark'] .quiz-single-summary-card,
-:root[data-theme='dark'] .quiz-single-card *:not(.quiz-single-confetti):not(.quiz-single-confetti *),
-:root[data-theme='dark'] .quiz-single-setup *:not(.quiz-single-confetti):not(.quiz-single-confetti *),
-:root[data-theme='dark'] .quiz-single-summary-card *:not(.quiz-single-confetti):not(.quiz-single-confetti *) {
-  background: #1e293b !important;
-  color: #e2e8f0 !important;
+:root:not([data-theme='light']) .quiz-single-setup,
+:root:not([data-theme='light']) .quiz-single-card,
+:root:not([data-theme='light']) .quiz-single-summary-card {
+  background: var(--qa-surface);
+  color: var(--qa-text);
+  border-color: var(--qa-border-soft);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
 }
+
+:root[data-theme='dark'] .quiz-single-title,
+:root[data-theme='dark'] .quiz-single-subtitle,
+:root[data-theme='dark'] .quiz-single-task-text,
+:root[data-theme='dark'] .quiz-single-summary-header h2,
+:root[data-theme='dark'] .quiz-single-summary-metric strong,
+:root:not([data-theme='light']) .quiz-single-title,
+:root:not([data-theme='light']) .quiz-single-subtitle,
+:root:not([data-theme='light']) .quiz-single-task-text,
+:root:not([data-theme='light']) .quiz-single-summary-header h2,
+:root:not([data-theme='light']) .quiz-single-summary-metric strong {
+  color: var(--qa-text);
+}
+
+:root[data-theme='dark'] .quiz-access-panel,
+:root[data-theme='dark'] .student-progress-stat,
+:root[data-theme='dark'] .quiz-single-stats-bar,
+:root[data-theme='dark'] .quiz-single-summary-metric,
+:root:not([data-theme='light']) .quiz-access-panel,
+:root:not([data-theme='light']) .student-progress-stat,
+:root:not([data-theme='light']) .quiz-single-stats-bar,
+:root:not([data-theme='light']) .quiz-single-summary-metric {
+  background: var(--qa-surface-soft);
+  border-color: var(--qa-border);
+  color: var(--qa-text);
+}
+
+:root[data-theme='dark'] .quiz-single-type-chip,
+:root[data-theme='dark'] .quiz-single-setup-row select,
+:root[data-theme='dark'] .quiz-code-login input,
+:root:not([data-theme='light']) .quiz-single-type-chip,
+:root:not([data-theme='light']) .quiz-single-setup-row select,
+:root:not([data-theme='light']) .quiz-code-login input {
+  background: var(--qa-surface-raised);
+  color: var(--qa-text);
+  border-color: var(--qa-border);
+}
+
+:root[data-theme='dark'] .quiz-single-type-chip:hover,
+:root:not([data-theme='light']) .quiz-single-type-chip:hover {
+  background: #3a4f69;
+  border-color: var(--qa-primary);
+}
+
+:root[data-theme='dark'] .quiz-single-type-chip--selected,
+:root[data-theme='dark'] .quiz-single-type-chip:has(input:checked),
+:root:not([data-theme='light']) .quiz-single-type-chip--selected,
+:root:not([data-theme='light']) .quiz-single-type-chip:has(input:checked) {
+  background: #1e4976;
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 1px #38bdf8;
+}
+
+:root[data-theme='dark'] .quiz-single-type-name,
+:root[data-theme='dark'] .quiz-single-setup-row label,
+:root[data-theme='dark'] .quiz-single-animation-toggle,
+:root:not([data-theme='light']) .quiz-single-type-name,
+:root:not([data-theme='light']) .quiz-single-setup-row label,
+:root:not([data-theme='light']) .quiz-single-animation-toggle {
+  color: var(--qa-text);
+}
+
+:root[data-theme='dark'] .btn,
+:root:not([data-theme='light']) .btn {
+  background: var(--qa-surface-raised);
+  color: var(--qa-text);
+  border: 1px solid var(--qa-border);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.22);
+}
+
+:root[data-theme='dark'] .btn:hover:not(:disabled),
+:root:not([data-theme='light']) .btn:hover:not(:disabled) {
+  background: #3f536b;
+  border-color: #38bdf8;
+  box-shadow: 0 12px 22px rgba(0, 0, 0, 0.28);
+}
+
+:root[data-theme='dark'] .btn--primary,
 :root[data-theme='dark'] .quiz-single-check-button,
-:root[data-theme='dark'] .quiz-single-next-button {
-  background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%) !important;
-  color: #fff !important;
+:root[data-theme='dark'] .quiz-single-next-button,
+:root:not([data-theme='light']) .btn--primary,
+:root:not([data-theme='light']) .quiz-single-check-button,
+:root:not([data-theme='light']) .quiz-single-next-button {
+  background: linear-gradient(135deg, #0369a1 0%, #0284c7 100%);
+  color: #fff;
+  border-color: #38bdf8;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .quiz-single-check-button,
-  :root:not([data-theme='light']) .quiz-single-next-button {
-    background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%) !important;
-    color: #fff !important;
-  }
+
+:root[data-theme='dark'] .quiz-single-card--correct,
+:root:not([data-theme='light']) .quiz-single-card--correct {
+  border-color: #22c55e;
+  background: #17352a;
 }
-:root[data-theme='dark'] .btn--primary {
-  background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%) !important;
-  color: #fff !important;
+
+:root[data-theme='dark'] .quiz-single-card--incorrect,
+:root:not([data-theme='light']) .quiz-single-card--incorrect {
+  border-color: #ef4444;
+  background: #422528;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .btn--primary {
-    background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%) !important;
-    color: #fff !important;
-  }
+
+:root[data-theme='dark'] .quiz-single-task-type-tag,
+:root:not([data-theme='light']) .quiz-single-task-type-tag {
+  background: var(--qa-surface-raised);
+  color: var(--qa-text);
+  border: 1px solid var(--qa-border);
+}
+
+:root[data-theme='dark'] .quiz-single-feedback--correct,
+:root[data-theme='dark'] .quiz-single-solution-box,
+:root:not([data-theme='light']) .quiz-single-feedback--correct,
+:root:not([data-theme='light']) .quiz-single-solution-box {
+  background: #17352a;
+  color: #dcfce7;
+  border-color: #22c55e;
+}
+
+:root[data-theme='dark'] .quiz-single-feedback--incorrect,
+:root:not([data-theme='light']) .quiz-single-feedback--incorrect {
+  background: #422528;
+  color: #fee2e2;
+  border-color: #ef4444;
+}
+
+:root[data-theme='dark'] .quiz-single-summary-metric,
+:root[data-theme='dark'] .quiz-single-summary-table-wrap,
+:root[data-theme='dark'] .quiz-single-summary-table th,
+:root[data-theme='dark'] .quiz-single-summary-table td,
+:root:not([data-theme='light']) .quiz-single-summary-metric,
+:root:not([data-theme='light']) .quiz-single-summary-table-wrap,
+:root:not([data-theme='light']) .quiz-single-summary-table th,
+:root:not([data-theme='light']) .quiz-single-summary-table td {
+  border-color: var(--qa-border);
+}
+
+:root[data-theme='dark'] .quiz-single-summary-table,
+:root[data-theme='dark'] .quiz-single-summary-table tbody,
+:root[data-theme='dark'] .quiz-single-summary-table td,
+:root[data-theme='dark'] .quiz-single-summary-table th,
+:root:not([data-theme='light']) .quiz-single-summary-table,
+:root:not([data-theme='light']) .quiz-single-summary-table tbody,
+:root:not([data-theme='light']) .quiz-single-summary-table td,
+:root:not([data-theme='light']) .quiz-single-summary-table th {
+  background: var(--qa-surface);
+  color: var(--qa-text);
+}
+
+:root[data-theme='dark'] .quiz-single-summary-table thead th,
+:root:not([data-theme='light']) .quiz-single-summary-table thead th {
+  background: var(--qa-surface-raised);
+  color: var(--qa-text);
+}
+
+:root[data-theme='dark'] .student-progress-task,
+:root[data-theme='dark'] .student-progress-header p,
+:root[data-theme='dark'] .student-progress-empty,
+:root[data-theme='dark'] .student-progress-task-name span,
+:root[data-theme='dark'] .student-progress-task-bar span,
+:root[data-theme='dark'] .student-progress-stat span,
+:root:not([data-theme='light']) .student-progress-task,
+:root:not([data-theme='light']) .student-progress-header p,
+:root:not([data-theme='light']) .student-progress-empty,
+:root:not([data-theme='light']) .student-progress-task-name span,
+:root:not([data-theme='light']) .student-progress-task-bar span,
+:root:not([data-theme='light']) .student-progress-stat span {
+  border-color: var(--qa-border);
+  color: var(--qa-text-muted);
 }
 @media (max-width: 480px) {
 	.quiz-single-setup-import-group .btn {
 		display: none;
 	}
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .quiz-single-card,
-  :root:not([data-theme='light']) .quiz-single-setup,
-  :root:not([data-theme='light']) .quiz-single-summary-card,
-  :root:not([data-theme='light']) .quiz-single-card *:not(.quiz-single-confetti):not(.quiz-single-confetti *),
-  :root:not([data-theme='light']) .quiz-single-setup *:not(.quiz-single-confetti):not(.quiz-single-confetti *),
-  :root:not([data-theme='light']) .quiz-single-summary-card *:not(.quiz-single-confetti):not(.quiz-single-confetti *) {
-    background: #1e293b !important;
-    color: #e2e8f0 !important;
-  }
-  :root:not([data-theme='light']) .quiz-single-card .quiz-single-feedback--correct,
-  :root:not([data-theme='light']) .quiz-single-card .quiz-single-feedback--incorrect,
-  :root:not([data-theme='light']) .quiz-single-card .quiz-single-solution-box {
-    background: #0f172a !important;
-    color: #e2e8f0 !important;
-  }
-}
 
-/* Dark-mode overrides for the math keypad (kept after the broad quiz-card rule). */
+/* Keypad: klare Oberflächen statt überlagernder heller Hintergründe */
 :root[data-theme='dark'] .math-key-input-field,
-:root[data-theme='dark'] .math-key-input-field {
-  background: #334155 !important;
-  color: #f8fafc !important;
-  border-color: #475569 !important;
-  box-shadow: inset 0 2px 6px rgba(15, 23, 42, 0.35), 0 10px 24px rgba(0, 0, 0, 0.18) !important;
+:root:not([data-theme='light']) .math-key-input-field {
+  background: var(--qa-surface-raised);
+  color: var(--qa-text);
+  border-color: var(--qa-border);
+  box-shadow: inset 0 2px 6px rgba(15, 23, 42, 0.35), 0 10px 24px rgba(0, 0, 0, 0.18);
 }
-:root[data-theme='dark'] .math-key-input-field:focus {
-  background: #334155 !important;
-  border-color: #38bdf8 !important;
-  box-shadow: inset 0 2px 6px rgba(56, 189, 248, 0.08), 0 0 0 4px rgba(56, 189, 248, 0.16) !important;
+:root[data-theme='dark'] .math-key-input-field:focus,
+:root:not([data-theme='light']) .math-key-input-field:focus {
+  background: var(--qa-surface-raised);
+  border-color: #38bdf8;
+  box-shadow: inset 0 2px 6px rgba(56, 189, 248, 0.08), 0 0 0 4px rgba(56, 189, 248, 0.16);
 }
-:root[data-theme='dark'] .math-key-input-field::placeholder {
-  color: #94a3b8 !important;
+:root[data-theme='dark'] .math-key-input-field::placeholder,
+:root:not([data-theme='light']) .math-key-input-field::placeholder {
+  color: var(--qa-text-muted);
 }
-:root[data-theme='dark'] .math-key-input-toggle {
-  background: #334155 !important;
-  color: #e2e8f0 !important;
-  border-color: #475569 !important;
+:root[data-theme='dark'] .math-key-input-toggle,
+:root[data-theme='dark'] .math-key-pad-btn,
+:root:not([data-theme='light']) .math-key-input-toggle,
+:root:not([data-theme='light']) .math-key-pad-btn {
+  background: var(--qa-surface-raised);
+  color: var(--qa-text);
+  border-color: var(--qa-border);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.18);
+}
+:root[data-theme='dark'] .math-key-pad,
+:root:not([data-theme='light']) .math-key-pad {
+  background: var(--qa-bg);
+  border-color: var(--qa-border-soft);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
 }
 :root[data-theme='dark'] .math-key-input-toggle:hover:not(:disabled),
-:root[data-theme='dark'] .math-key-input-toggle[aria-pressed='true'] {
-  background: #1e4976 !important;
-  color: #bfdbfe !important;
-  border-color: #38bdf8 !important;
+:root[data-theme='dark'] .math-key-input-toggle[aria-pressed='true'],
+:root[data-theme='dark'] .math-key-pad-btn:hover:not(:disabled),
+:root:not([data-theme='light']) .math-key-input-toggle:hover:not(:disabled),
+:root:not([data-theme='light']) .math-key-input-toggle[aria-pressed='true'],
+:root:not([data-theme='light']) .math-key-pad-btn:hover:not(:disabled) {
+  background: #3f536b;
+  color: #e0f2fe;
+  border-color: #38bdf8;
 }
-:root[data-theme='dark'] .math-key-pad {
-  background: #0f172a !important;
-  border-color: #334155 !important;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28) !important;
+:root[data-theme='dark'] .math-key-pad-btn--backspace,
+:root:not([data-theme='light']) .math-key-pad-btn--backspace {
+  background: #4a2b30;
+  color: #fecaca;
+  border-color: #7f3d45;
 }
-:root[data-theme='dark'] .math-key-pad-btn {
-  background: #334155 !important;
-  color: #e2e8f0 !important;
-  border: 1px solid #475569 !important;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.18) !important;
+:root[data-theme='dark'] .math-key-pad-btn--navigation,
+:root:not([data-theme='light']) .math-key-pad-btn--navigation {
+  background: #253449;
+  color: #93c5fd;
+  border-color: #3a4f69;
 }
-:root[data-theme='dark'] .math-key-pad-btn:hover:not(:disabled) {
-  background: #3f536b !important;
-  border-color: #38bdf8 !important;
-}
-:root[data-theme='dark'] .math-key-pad-btn--backspace {
-  background: #4a2b30 !important;
-  color: #fca5a5 !important;
-  border-color: #7f3d45 !important;
-}
-:root[data-theme='dark'] .math-key-pad-btn--backspace:hover:not(:disabled) {
-  background: #61343a !important;
-  border-color: #f87171 !important;
-}
-:root[data-theme='dark'] .math-key-pad-btn--navigation {
-  background: #253449 !important;
-  color: #93c5fd !important;
-  border-color: #3a4f69 !important;
-}
-:root[data-theme='dark'] .math-key-pad-btn--navigation:hover:not(:disabled) {
-  background: #30465f !important;
-  border-color: #38bdf8 !important;
-}
-:root[data-theme='dark'] .math-key-pad-btn--digit {
-  background: #1e3a5f !important;
-  color: #7dd3fc !important;
-  border-color: #285b87 !important;
-}
-:root[data-theme='dark'] .math-key-pad-btn--digit:hover:not(:disabled) {
-  background: #26496f !important;
-  border-color: #38bdf8 !important;
-  box-shadow: 0 2px 6px rgba(56, 189, 248, 0.18) !important;
+:root[data-theme='dark'] .math-key-pad-btn--digit,
+:root:not([data-theme='light']) .math-key-pad-btn--digit {
+  background: #1e3a5f;
+  color: #7dd3fc;
+  border-color: #285b87;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) .math-key-input-field {
-    background: #334155 !important; color: #f8fafc !important; border-color: #475569 !important;
-    box-shadow: inset 0 2px 6px rgba(15, 23, 42, 0.35), 0 10px 24px rgba(0, 0, 0, 0.18) !important;
+  :root:not([data-theme='light']) {
+    --qa-bg: #0f172a;
+    --qa-surface: #1e293b;
+    --qa-surface-raised: #334155;
+    --qa-surface-soft: #253449;
+    --qa-border: #475569;
+    --qa-border-soft: #334155;
+    --qa-text: #f1f5f9;
+    --qa-text-muted: #a9b8c9;
   }
-  :root:not([data-theme='light']) .math-key-input-field:focus {
-    background: #334155 !important; border-color: #38bdf8 !important;
-    box-shadow: inset 0 2px 6px rgba(56, 189, 248, 0.08), 0 0 0 4px rgba(56, 189, 248, 0.16) !important;
+
+  :root:not([data-theme='light']) body {
+    background: var(--qa-bg);
+    color: var(--qa-text);
   }
-  :root:not([data-theme='light']) .math-key-input-field::placeholder { color: #94a3b8 !important; }
-  :root:not([data-theme='light']) .math-key-input-toggle {
-    background: #334155 !important; color: #e2e8f0 !important; border-color: #475569 !important;
+
+  :root:not([data-theme='light']) .login,
+  :root:not([data-theme='light']) .tasks,
+  :root:not([data-theme='light']) .panel,
+  :root:not([data-theme='light']) .progress-dialog,
+  :root:not([data-theme='light']) table,
+  :root:not([data-theme='light']) th,
+  :root:not([data-theme='light']) td,
+  :root:not([data-theme='light']) .stat-card,
+  :root:not([data-theme='light']) .metric {
+    background: var(--qa-surface);
+    color: var(--qa-text);
+    border-color: var(--qa-border);
   }
-  :root:not([data-theme='light']) .math-key-input-toggle:hover:not(:disabled),
-  :root:not([data-theme='light']) .math-key-input-toggle[aria-pressed='true'] {
-    background: #1e4976 !important; color: #bfdbfe !important; border-color: #38bdf8 !important;
+
+  :root:not([data-theme='light']) input,
+  :root:not([data-theme='light']) select,
+  :root:not([data-theme='light']) button,
+  :root:not([data-theme='light']) .tabs button,
+  :root:not([data-theme='light']) .secondary,
+  :root:not([data-theme='light']) .bar,
+  :root:not([data-theme='light']) .progress-bar {
+    background: var(--qa-surface-raised);
+    color: var(--qa-text);
+    border-color: var(--qa-border);
   }
-  :root:not([data-theme='light']) .math-key-pad {
-    background: #0f172a !important; border-color: #334155 !important;
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28) !important;
+
+  :root:not([data-theme='light']) .primary,
+  :root:not([data-theme='light']) .tabs button.active {
+    background: #0369a1;
+    color: #fff;
+    border-color: #38bdf8;
   }
-  :root:not([data-theme='light']) .math-key-pad-btn {
-    background: #334155 !important; color: #e2e8f0 !important; border: 1px solid #475569 !important;
-    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.18) !important;
+
+  :root:not([data-theme='light']) .danger {
+    background: #991b1b;
+    color: #fff;
   }
-  :root:not([data-theme='light']) .math-key-pad-btn:hover:not(:disabled) {
-    background: #3f536b !important; border-color: #38bdf8 !important;
+
+  :root:not([data-theme='light']) .due,
+  :root:not([data-theme='light']) .muted,
+  :root:not([data-theme='light']) .empty,
+  :root:not([data-theme='light']) .offline,
+  :root:not([data-theme='light']) .task-progress span {
+    color: var(--qa-text-muted);
   }
-  :root:not([data-theme='light']) .math-key-pad-btn--backspace {
-    background: #4a2b30 !important; color: #fca5a5 !important; border-color: #7f3d45 !important;
+
+  :root:not([data-theme='light']) .task,
+  :root:not([data-theme='light']) .task-row,
+  :root:not([data-theme='light']) .student-task-row,
+  :root:not([data-theme='light']) th,
+  :root:not([data-theme='light']) td {
+    border-color: var(--qa-border);
   }
-  :root:not([data-theme='light']) .math-key-pad-btn--backspace:hover:not(:disabled) {
-    background: #61343a !important; border-color: #f87171 !important;
-  }
-  :root:not([data-theme='light']) .math-key-pad-btn--navigation {
-    background: #253449 !important; color: #93c5fd !important; border-color: #3a4f69 !important;
-  }
-  :root:not([data-theme='light']) .math-key-pad-btn--navigation:hover:not(:disabled) {
-    background: #30465f !important; border-color: #38bdf8 !important;
-  }
-  :root:not([data-theme='light']) .math-key-pad-btn--digit {
-    background: #1e3a5f !important; color: #7dd3fc !important; border-color: #285b87 !important;
-  }
-  :root:not([data-theme='light']) .math-key-pad-btn--digit:hover:not(:disabled) {
-    background: #26496f !important; border-color: #38bdf8 !important;
-    box-shadow: 0 2px 6px rgba(56, 189, 248, 0.18) !important;
+
+  :root:not([data-theme='light']) .fill,
+  :root:not([data-theme='light']) .progress-fill,
+  :root:not([data-theme='light']) .student-progress-fill {
+    background: #38bdf8;
   }
 }

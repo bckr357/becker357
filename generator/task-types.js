@@ -151,7 +151,7 @@ function validateTaskCases(taskCases) {
 	const cases = taskCases instanceof Set ? taskCases : new Set(taskCases);
 	const missing = Object.keys(taskTypeDefinitions).filter(typeId => {
 		const definition = taskTypeDefinitions[typeId];
-		return definition.modes.length > 0 && !cases.has(typeId);
+		return (definition.modes.includes('default') || definition.modes.includes('quiz')) && !cases.has(typeId);
 	});
 	if (missing.length > 0) {
 		throw new Error(`taskTypeDefinitions: keine createTask-Faelle fuer ${missing.join(', ')}`);

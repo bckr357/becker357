@@ -25,5 +25,11 @@ htmlcov/
 !MTG.code-workspace
 temp/
 
+# Firebase admin credentials and local setup secrets
+*firebase*admin*.json
+service-account*.json
+scripts/*.local.json
+node_modules/
+
 # Archived files
 /Archiv/

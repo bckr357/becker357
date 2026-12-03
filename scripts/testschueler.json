@@ -1,0 +1,16 @@
+[
+  {
+    "studentId": "schueler-001",
+    "displayName": "Testschüler",
+    "classId": "test-6a",
+    "grade": 6,
+    "codeEnv": "MTG_TEST_STUDENT_CODE"
+  },
+  {
+    "studentId": "schueler-002",
+    "displayName": "Testschüler 2",
+    "classId": "test-6a",
+    "grade": 6,
+    "code": "testschueler2"
+  }
+]
