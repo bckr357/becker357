@@ -51,7 +51,7 @@
     .checkbox-label { display:flex!important; grid-template-columns:none!important; flex-direction:row; align-items:center; gap:8px!important; }
     .student-editor { margin-top:18px; }
     .success { color:#15803d; font-weight:700; }
-    .student-management-grid { display:grid; grid-template-columns:minmax(180px,1fr) minmax(180px,1fr) 110px 120px auto; gap:12px; align-items:end; }
+    .student-management-grid { display:grid; grid-template-columns:minmax(180px,1fr) minmax(180px,1fr) minmax(180px,1fr) 110px 120px auto; gap:12px; align-items:end; }
     .student-management-grid label { display:grid; gap:6px; font-weight:700; }
     .danger { background:#dc2626; color:#fff; }
     .metrics { display:flex; flex-wrap:wrap; gap:12px; margin-bottom:12px; }
@@ -101,10 +101,18 @@
     <div v-if="activeTab==='students'" class="panel">
       <h2>Schülerdaten bearbeiten</h2>
       <div class="student-management-grid">
+        <label>Klasse filtern
+          <select v-model="studentPageClassId" @change="changeStudentClassFilter">
+            <option value="">Alle Klassen</option>
+            <option v-for="classItem in classes" :key="classItem.classId" :value="classItem.classId">
+              {{ classItem.name || classItem.classId }}
+            </option>
+          </select>
+        </label>
         <label>Schüler
           <select v-model="managedStudentId" @change="loadManagedStudent">
             <option value="">Schüler auswählen</option>
-            <option v-for="student in classStudents" :key="student.studentId" :value="student.studentId">
+            <option v-for="student in studentPageStudents" :key="student.studentId" :value="student.studentId">
               {{ student.profile?.displayName || student.studentId }} ({{ student.studentId }})
             </option>
           </select>
@@ -297,6 +305,8 @@
       const presenceByClass=ref({});
       let presenceUnsubscribe=null;
       const classStudents=ref([]);
+      const allStudents=ref([]);
+      const studentPageClassId=ref('');
       const settingsMessage=ref('');
       const settingsMessageError=ref(false);
       const classTaskSettings=ref({});
@@ -311,6 +321,10 @@
       const presenceFilter=ref('all');
       const activeTab=ref('overview');
       const progressTask=ref(null);
+
+      const studentPageStudents=computed(() => studentPageClassId.value
+        ? allStudents.value.filter(student => student.classId === studentPageClassId.value)
+        : allStudents.value);
 
       const formatDate = value => new Date(value).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
       const assignedClassTasks=computed(() => Object.entries(classTaskSettings.value).map(([taskType,setting]) => {
@@ -352,6 +366,7 @@
 
       async function load() {
         const students = await window.MTGPresence.getClassStudents();
+        allStudents.value=students;
         const visibleStudents = selectedClassId.value
           ? students.filter(student => student.classId === selectedClassId.value)
           : students;
@@ -432,9 +447,9 @@
       }
 
       async function loadManagedStudent() {
-        const student=classStudents.value.find(item=>item.studentId===managedStudentId.value);
+        const student=studentPageStudents.value.find(item=>item.studentId===managedStudentId.value);
         if (!student) {
-          managedStudent.value={displayName:'',classId:selectedClassId.value,grade:6,active:true};
+          managedStudent.value={displayName:'',classId:studentPageClassId.value || selectedClassId.value,grade:6,active:true};
           return;
         }
         managedStudent.value={
@@ -443,6 +458,11 @@
           grade:student.profile?.grade || 6,
           active:student.profile?.active !== false
         };
+      }
+
+      async function changeStudentClassFilter() {
+        managedStudentId.value=studentPageStudents.value[0]?.studentId || '';
+        await loadManagedStudent();
       }
 
       async function saveManagedStudent() {
@@ -625,7 +645,63 @@
       }
 
       function printView() {
-        window.print();
+        const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+          '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#039;'
+        }[char]));
+        const classItem=classes.value.find(item=>item.classId===selectedClassId.value);
+        const title=selectedClassId.value
+          ? `Schülerliste: ${classItem?.name || classItem?.classId || selectedClassId.value}`
+          : 'Schülerliste: Alle freigegebenen Klassen';
+        const rows=visibleRows.value.map(row=>`
+          <article class="student-card">
+            <div class="student-name">${escapeHtml(row.name)}</div>
+            <div class="student-class">${escapeHtml(row.classId)}</div>
+            <div class="student-code">${escapeHtml(row.personalCode || '-')}</div>
+            <div class="student-web">becker357.de</div>
+          </article>`).join('');
+        const printWindow=window.open('', '_blank');
+        if (!printWindow) {
+          error.value='Der Druckdialog wurde vom Browser blockiert.';
+          return;
+        }
+        printWindow.document.write(`<!doctype html>
+          <html lang="de"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
+          <style>
+            @page { size: A4 portrait; margin: 10mm; }
+            body { font-size: 15px; font-family: Arial, sans-serif; color:#111827; margin:0; }
+            h1 { font-size:18px; margin:0 0 12px; }
+            p { margin:0 0 10px; }
+            .student-grid {
+              display:grid;
+              grid-template-columns:repeat(4, minmax(0, 1fr));
+              gap:5mm 2mm;
+              width:100%;
+            }
+            .student-card {
+              min-height:25mm;
+              border:1px solid #94a3b8;
+              border-radius:3mm;
+              padding:5mm;
+              box-sizing:border-box;
+              break-inside:avoid;
+              page-break-inside:avoid;
+              display:flex;
+              flex-direction:column;
+              justify-content:flex-start;
+              align-items:center;
+              text-align:center;
+            }
+            .student-name { font-size:18px; font-weight:400; margin-bottom:2mm; }
+            .student-class { font-size:14px; margin-bottom:2mm; }
+            .student-code { font-family:Consolas, monospace; font-size:16px; font-weight:700; }
+            .student-web { font-size:12px; color:#475569; margin-top:auto; padding-top:1mm; }
+            @media print { button { display:none; } }
+          </style></head><body>
+          <h1>${escapeHtml(title)}</h1>
+          <div class="student-grid">${rows || '<div>Keine Schüler gefunden.</div>'}</div>
+          <button onclick="window.print()">Drucken</button>
+          </body></html>`);
+        printWindow.document.close();
       }
 
       async function login() {
@@ -680,9 +756,10 @@
         assignedClassTasks,
         managedStudentId,managedStudent,studentMessage,studentMessageError,
         presenceFilter,activeTab,visibleRows,
+        allStudents,studentPageClassId,studentPageStudents,
         formatDate,load,login,logout,loadTaskSettings,loadSelectedClassTask,loadStudentTask,
         saveClassTask,editClassTask,openProgress,closeProgress,deleteClassTask,saveStudentTask,clearStudentTask,changeOverviewClass,
-        loadManagedStudent,saveManagedStudent,exportRows,printView
+        loadManagedStudent,changeStudentClassFilter,saveManagedStudent,exportRows,printView
       };
     }
   }).mount('#app');

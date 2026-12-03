@@ -11,6 +11,7 @@
  * Maße:      a b c d (Längen), alpha beta gamma (Grad), h (Raute, Trapez), ha hb (Parallelogramm)
  * Optionen:  einheit { laenge, flaeche, volumen }   (Standard cm / cm² / cm³)
  *            stellen            Nachkommastellen im Lösungsweg (Standard 2)
+ *            zwischenstellen     2 oder 4 Nachkommastellen für Zwischenergebnisse (Standard 4)
  *            mehrdeutigErlaubt  false → Fehler statt zwei Lösungen (Standard false)
  *            alleHoehen         auch nicht benötigte Höhen (h_b) im Lösungsweg (Standard true)
  *
@@ -264,7 +265,7 @@
     const nur = k => mit(k, zahl(m[k]));
     const q2 = k => `${nur(k)}<sup>2</sup>`;
     const fl = x => ber(zahl(x) + einhF);
-    const z4 = x => fmtZahl(x, 4);
+    const z4 = x => fmtZahl(x, opt.zwischenstellen ?? 4);
     const bruch = (z, n) => `<span style="display:inline-block;vertical-align:middle;text-align:center;line-height:1.25"><span style="display:block;padding:0 .25em;border-bottom:1px solid currentColor">${z}</span><span style="display:block;padding:0 .25em">${n}</span></span>`;
     const wurz = x => `√<span style="border-top:1px solid currentColor;padding:0 .15em">${x}</span>`;
     const sym = k => SYMBOL[k];

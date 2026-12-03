@@ -1,0 +1,74 @@
+{
+  "institutions": {
+    "__structureOnly": {
+      "_structureOnly": true,
+      "classes": {
+        "__structureOnly": {
+          "_structureOnly": true,
+          "profile": {
+            "_structureOnly": true
+          },
+          "memberIds": {
+            "__structureOnly": true
+          }
+        }
+      },
+      "students": {
+        "__structureOnly": {
+          "_structureOnly": true,
+          "profile": {
+            "_structureOnly": true
+          },
+          "activity": {
+            "_structureOnly": true
+          },
+          "progress": {
+            "__structureOnly": {
+              "_structureOnly": true
+            }
+          },
+          "practiceStats": {
+            "__structureOnly": {
+              "_structureOnly": true
+            }
+          },
+          "assignmentProgress": {
+            "__structureOnly": {
+              "__structureOnly": {
+                "_structureOnly": true
+              }
+            }
+          },
+          "results": {
+            "__structureOnly": {
+              "_structureOnly": true
+            }
+          }
+        }
+      },
+      "classTaskSettings": {
+        "__structureOnly": {
+          "__structureOnly": {
+            "_structureOnly": true
+          }
+        }
+      },
+      "studentTaskSettings": {
+        "__structureOnly": {
+          "__structureOnly": {
+            "_structureOnly": true
+          }
+        }
+      },
+      "presence": {
+        "__structureOnly": {
+          "__structureOnly": {
+            "__structureOnly": {
+              "_structureOnly": true
+            }
+          }
+        }
+      }
+    }
+  }
+}

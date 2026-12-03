@@ -4,8 +4,6 @@
   "type": "module",
   "scripts": {
     "firebase:rules": "firebase.cmd deploy --only database",
-    "firebase:emulators": "firebase.cmd emulators:start --only auth,database",
-    "admin:seed": "node scripts/seed-test-data.js",
     "admin:student": "node scripts/provision-students.js",
     "admin:teacher": "node scripts/provision-teacher.js",
     "admin:students": "node scripts/manage-students.js",

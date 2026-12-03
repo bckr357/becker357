@@ -37,6 +37,7 @@
   const ALLOWED_OPTION_KEYS = [
     'einheit',
     'stellen',
+    'zwischenstellen',
     'mehrdeutigErlaubt',
     'alleHoehen',
     'given',
@@ -165,6 +166,14 @@
       stellen = o.stellen;
     }
 
+    let zwischenstellen = 4;
+    if (o.zwischenstellen !== undefined) {
+      if (o.zwischenstellen !== 2 && o.zwischenstellen !== 4) {
+        throw new Error('Die Option "zwischenstellen" muss 2 oder 4 sein.');
+      }
+      zwischenstellen = o.zwischenstellen;
+    }
+
     // Boolean-Optionen
     const bool = (name, std) => {
       if (o[name] === undefined) return std;
@@ -175,6 +184,7 @@
     return {
       einheit,
       stellen,
+      zwischenstellen,
       mehrdeutigErlaubt: bool('mehrdeutigErlaubt', false),
       alleHoehen: bool('alleHoehen', true),
       given: bool('given', true),
@@ -186,9 +196,10 @@
   /* ------------------------------------------------------------------ */
   /* Formatter-Kontext (pro Aufruf, kein globaler Zustand)              */
   /* ------------------------------------------------------------------ */
-  function createFormatter(einheit, stellen = 2) {
+  function createFormatter(einheit, stellen = 2, zwischenstellen = 4) {
     const e = einheit || EINHEIT_DEFAULT;
     const st = stellen;
+    const zw = zwischenstellen;
     
     const fZ = (x, s = st) => fmtZahl(x, s);
     const fW = (x, u, s = st) => fmtWert(x, u, s);
@@ -205,6 +216,7 @@
       LE: e.laenge,
       VO: e.volumen,
       fmtZahl: fZ,
+      fmtZwischenZahl: (x) => fmtZahl(x, zw),
       fmtWert: fW,
       fmtLaenge: (x, s = st) => fW(x, e.laenge, s).text,
       fmtFlaeche: (x, s = st) => fW(x, e.flaeche, s).text,
@@ -251,6 +263,120 @@
       if (el.typ !== 'gleichung' || i !== elemente.length - 1) return el;
       return { ...el, zeilen: el.zeilen.map((z, j, arr) => ({ ...z, ergebnis: j === arr.length - 1 })) };
     });
+  }
+
+  function plainText(html) {
+    return String(html == null ? '' : html)
+      .replace(/<[^>]+>/g, '')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&sup[123];/gi, '')
+      .replace(/&minus;/gi, '-')
+      .replace(/&amp;/gi, '&')
+      .replace(/&deg;/gi, '°')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function kurzschluesselAusLinks(links, titel = '') {
+    const exaktRaw = plainText(links || '').replace(/\s+/g, '').trim();
+    if (exaktRaw === 'A') return 'flaecheninhalt';
+    const exakt = exaktRaw.toLowerCase()
+      .replace(/[_²³]/g, '')
+      .replace(/\s+/g, '');
+    const exactMap = {
+      a: 'a', b: 'b', c: 'c', d: 'd', e: 'e', f: 'f', h: 'h',
+      ha: 'ha', hb: 'hb', hc: 'hc', r: 'r', u: 'umfang', v: 'volumen',
+      V: 'volumen',
+      al: 'al', be: 'be', ga: 'ga',
+      alpha: 'alpha', beta: 'beta', gamma: 'gamma', delta: 'delta',
+      ag: 'grundflaeche', am: 'mantelflaeche', ao: 'oberflaecheninhalt',
+      ak: 'grosskreisflaeche', df: 'flaechendiagonale', dr: 'raumdiagonale',
+      a1: 'a1', b1: 'b1', a2: 'a2', b2: 'b2',
+      'α': 'alpha', 'β': 'beta', 'γ': 'gamma', 'δ': 'delta'
+    };
+    if (exactMap[exakt]) return exactMap[exakt];
+
+    const text = plainText(`${links || ''} ${titel}`).toLowerCase()
+      .replace(/[_²³]/g, '')
+      .replace(/\s+/g, '');
+    const paare = [
+      ['oberflaecheninhalt', ['oberflächeninhalt', 'ao', 'a_o']],
+      ['grundflaeche', ['grundfläche', 'grundflaeche', 'ag', 'a_g']],
+      ['mantelflaeche', ['mantelfläche', 'mantelflaeche', 'am', 'a_m']],
+      ['grosskreisflaeche', ['großkreisfläche', 'grosskreisflache', 'ak', 'a_k']],
+      ['grosskreisumfang', ['großkreisumfang', 'grosskreisumfang']],
+      ['flaechendiagonale', ['flächendiagonale', 'flaechendiagonale', 'df', 'd_f']],
+      ['raumdiagonale', ['raumdiagonale', 'dr', 'd_r']],
+      ['flaecheninhalt', ['flächeninhalt', 'flaecheninhalt', 'fläche', 'flaeche', 'a']],
+      ['oberflaecheninhalt', ['a_o', 'ao']],
+      ['volumen', ['volumen', 'v']],
+      ['umfang', ['umfang', 'u']],
+      ['durchmesser', ['durchmesser', 'd']],
+      ['perimeter', ['umfang', 'u']],
+      ['area', ['flächeninhalt', 'flaecheninhalt', 'a']],
+      ['ha', ['ha', 'hₐ', 'h_a']],
+      ['hb', ['hb', 'hᵦ', 'h_b']],
+      ['hc', ['hc', 'h₀', 'h_c']],
+      ['alpha', ['alpha', 'α']],
+      ['beta', ['beta', 'β']],
+      ['gamma', ['gamma', 'γ']],
+      ['delta', ['delta', 'δ']],
+      ['al', ['al', 'alpha', 'α']],
+      ['be', ['be', 'beta', 'β']],
+      ['ga', ['ga', 'gamma', 'γ']],
+      ['a1', ['a1', 'a₁', 'a_1']],
+      ['b1', ['b1', 'b₁', 'b_1']],
+      ['a2', ['a2', 'a₂', 'a_2']],
+      ['b2', ['b2', 'b₂', 'b_2']],
+      ['A1', ['a1', 'a₁', 'a_1']],
+      ['A2', ['a2', 'a₂', 'a_2']],
+      ['e', ['diagonalee', 'e']],
+      ['f', ['diagonalef', 'f']],
+      ['h', ['höhe', 'hoehe', 'h']],
+      ['R', ['außenradius', 'außen radius']],
+      ['r', ['radius', 'r']],
+      ['s', ['seite s', 'mantellinie', 's']],
+      ['a', ['seitea', 'a']],
+      ['b', ['seiteb', 'b']],
+      ['c', ['seitec', 'c']],
+      ['d', ['seited', 'd']]
+    ];
+    for (const [key, namen] of paare) {
+      if (namen.some(name => text === name || text.startsWith(name) || text.includes(name))) return key;
+    }
+    return null;
+  }
+
+  function kurzLoesungAusSchritten(masse = {}, umfang, flaecheninhalt, volumen, oberflaecheninhalt, schritte = []) {
+    const result = {};
+
+    for (const sec of schritte || []) {
+      for (const el of sec.elemente || []) {
+        if (!el || el.typ !== 'gleichung') continue;
+        const zeilen = el.zeilen || [];
+        if (!zeilen.length) continue;
+
+        const ergebnisIndex = zeilen.findIndex(z => z.ergebnis);
+        const index = ergebnisIndex >= 0
+          ? Math.max(0, ergebnisIndex - 1)
+          : Math.max(0, zeilen.length - 2);
+        const z = zeilen[index];
+        const key = kurzschluesselAusLinks(el.links, sec.titel);
+        if (!key) continue;
+
+        result[key] = `${el.links || ''}${z.operator || '='}${z.ausdruck || ''}`;
+      }
+    }
+
+    if (umfang != null) result.umfang = result.umfang || result.u || '';
+    if (flaecheninhalt != null) result.flaecheninhalt = result.flaecheninhalt || result.area || '';
+    if (volumen != null) result.volumen = result.volumen || '';
+    if (oberflaecheninhalt != null) result.oberflaecheninhalt = result.oberflaecheninhalt || '';
+
+    for (const [key, value] of Object.entries(masse || {})) {
+      if (result[key] == null) result[key] = '';
+    }
+    return result;
   }
 
   /* ------------------------------------------------------------------ */
@@ -309,6 +435,7 @@
       oberflaecheninhalt,
       schritte,
       html,
+      kurzLoesungsweg,
       eindeutig = true,
       anzahlLoesungen = 1,
       loesungen = [],
@@ -326,10 +453,15 @@
       masse: { ...masse },
       schritte,
       html,
+      kurzLoesungsweg: {
+        ...kurzLoesungAusSchritten(masse, umfang, flaecheninhalt, volumen, oberflaecheninhalt, schritte),
+        ...(kurzLoesungsweg || {})
+      },
       eindeutig,
       anzahlLoesungen,
       loesungen
     };
+    result.kurzloesungsweg = result.kurzLoesungsweg;
 
     if (umfang !== undefined && umfang !== null) result.umfang = umfang;
     if (flaecheninhalt !== undefined && flaecheninhalt !== null) result.flaecheninhalt = flaecheninhalt;
@@ -408,6 +540,7 @@
     textSchritt,
     abschnitt,
     mitErgebnis,
+    kurzLoesungAusSchritten,
 
     // HTML
     schritteZuHtml,

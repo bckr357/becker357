@@ -55,7 +55,7 @@ muss die Generator-Seite neu geladen werden.
 - Tests: keine speziellen Test-Skripte vorhanden; einfache manuelle Tests im Browser.
 - Beiträge: Fork → Branch → Pull Request.
 
-## Firebase-Testinstallation
+## Firebase-Livebetrieb
 
 Die Firebase-Integration läuft mit der bereits vorhandenen Realtime Database
 `becker357-de`. Für die anfängliche Einrichtung sind keine Firebase Functions
@@ -101,20 +101,18 @@ In derselben PowerShell-Sitzung:
 
 ```powershell
 $env:FIREBASE_SERVICE_ACCOUNT='C:\Sicherer-Pfad\firebase-admin-key.json'
-$env:MTG_TEST_STUDENT_CODE='<lokaler-Testcode>'
 ```
 
-Die Testwerte aus dieser Sitzung sind bewusst nicht Teil des Repositorys.
+Der lokale Umgebungswert wird beim Schließen der PowerShell-Sitzung verworfen.
 
-### 4. Testdaten und Accounts anlegen
+### 4. Live-Accounts anlegen
 
 ```powershell
-npm.cmd run admin:seed
-npm.cmd run admin:student -- scripts/testschueler.json
-npm.cmd run admin:teacher -- m.becker@oskp.lernsax.de '<sicheres-Lehrerpasswort>'
+npm.cmd run admin:teacher -- <lehrer-email> '<sicheres-lehrerpasswort>'
+node scripts/manage-students.js create --id <schueler-id> --name "<anzeigename>" --class <klassen-id> --grade <stufe> --code "<persoenlicher-code>"
 ```
 
-Die Befehlsparameter für das Lehrerpasswort nicht dauerhaft in eine Datei oder ein Skript schreiben.
+Lehrerpasswörter und Schülercodes nicht dauerhaft in Dateien oder Skripte schreiben.
 
 ### Schülerverwaltung
 
@@ -122,8 +120,8 @@ Account-, Code- und Löschaktionen werden ausschließlich lokal mit dem Adminskr
 
 ```powershell
 node scripts/manage-students.js list
-node scripts/manage-students.js create --id schueler-neu --name "Neuer Schüler" --class test-6a --grade 6 --code "sicherer-code"
-node scripts/manage-students.js update --id schueler-neu --name "Geänderter Name" --class test-6a --grade 6 --active true
+node scripts/manage-students.js create --id schueler-neu --name "Neuer Schüler" --class klasse-6a --grade 6 --code "sicherer-code"
+node scripts/manage-students.js update --id schueler-neu --name "Geänderter Name" --class klasse-6a --grade 6 --active true
 node scripts/manage-students.js code --id schueler-neu --code "neuer-sicherer-code"
 node scripts/manage-students.js disable --id schueler-neu --active false
 node scripts/manage-students.js delete --id schueler-neu
@@ -137,8 +135,8 @@ Unterstützte Pflichtspalten:
 
 ```csv
 studentId,displayName,classId,grade,code,active
-schueler-101,"Anna Beispiel",test-6a,6,sicherer-code-101,true
-schueler-102,"Ben Beispiel",test-6a,6,sicherer-code-102,true
+schueler-101,"Anna Beispiel",klasse-6a,6,sicherer-code-101,true
+schueler-102,"Ben Beispiel",klasse-6a,6,sicherer-code-102,true
 ```
 
 Komma- und Semikolon-Trennung werden erkannt. Die Datei kann auch in Excel als UTF-8 gespeichert werden.
@@ -154,18 +152,7 @@ node scripts/import-students-csv.js "C:\Sicherer-Pfad\schueler.csv" --mode=upser
 node scripts/import-students-csv.js "C:\Sicherer-Pfad\schueler.csv" --mode=create
 ```
 
-Die Seed-Daten legen zunächst genau diese Testwerte an:
-
-- Schule: `default-schule`
-- Klasse: `test-6a`
-- Stufe: 6
-- Schüler: `schueler-001`
-- Name: `Testschüler`
-- Aufgabentyp: `brueche_kuerzen`
-- Ziel: 10 richtige Lösungen
-- Termin: 11.12.2026, 23:59:00
-
-### 5. Manuelle Testseite
+### 5. Live-Seiten
 
 Nach dem ersten Login öffnen:
 

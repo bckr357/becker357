@@ -8,7 +8,8 @@
  *             höchstens eine Höhe ha, hb oder hc auf einer gegebenen Seite.
  *             (Kurzformen al, be, ga sowie h_a, h_b, h_c werden ebenfalls akzeptiert.)
  *   optionen  { einheit: { laenge, flaeche, volumen }, stellen, mehrdeutigErlaubt, given }
-*             given: false blendet den „Gegeben“-Block im Lösungsweg aus (Standard: true)
+ *             given: false blendet den „Gegeben“-Block im Lösungsweg aus (Standard: true)
+ *             zwischenstellen: 2 oder 4 Nachkommastellen für Zwischenergebnisse (Standard 4)
  *             einheit.laenge: mm, cm, dm, m, km oder '' (Flächeneinheit wird daraus abgeleitet)
  * 
  * Ergebnis:
@@ -530,11 +531,11 @@
 
   // -------------------------------------------------------------------------
   // Erzeugt den detaillierten Lösungsweg (Steps) für eine gegebene Dreieckslösung
-  // Zwischenergebnisse werden immer mit 4 Nachkommastellen angezeigt.
+  // Zwischenergebnisse verwenden die Option "zwischenstellen" (Standard: 4).
   // -------------------------------------------------------------------------
   function deriveSteps(val, givenKeys, normOpts, fm) {
     const unit = normOpts.einheit.laenge;
-    const midDec = INTERMEDIATE_DECIMALS;
+    const midDec = normOpts.zwischenstellen ?? INTERMEDIATE_DECIMALS;
 
     const known = new Set(givenKeys);
     const steps = [];
@@ -804,8 +805,9 @@
   function buildSchritte(val, givenKeys, normOpts, norm) {
     const unit = normOpts.einheit.laenge;
     const dec = normOpts.stellen;
+    const zwischendec = normOpts.zwischenstellen ?? INTERMEDIATE_DECIMALS;
     const ctx = { given: new Set(givenKeys), plain: false };
-    const zw = k => fmtZahl(val[k], INTERMEDIATE_DECIMALS, ',').replace(',', '{,}');
+    const zw = k => fmtZahl(val[k], zwischendec, ',').replace(',', '{,}');
 
     const rohSchritte = deriveSteps(val, givenKeys, normOpts, {
       L: k => `${MARK_START}S|${k}${MARK_END}`,

@@ -7,7 +7,8 @@
  *   koerper:  'wuerfel' | 'quader' | 'pyramide' | 'kegel' | 'zylinder' | 
  *             'hohlzylinder' | 'kegelstumpf' | 'pyramidenstumpf' | 'prisma' | 'kugel'
  *   masse:    Körpermaße (hängt vom Typ ab, siehe unten)
- *   optionen: { einheit: { laenge, flaeche, volumen }, stellen, grundflaeche (nur Prisma) }
+ *   optionen: { einheit: { laenge, flaeche, volumen }, stellen, zwischenstellen, grundflaeche (nur Prisma) }
+ *             zwischenstellen: 2 oder 4 Nachkommastellen für Zwischenergebnisse (Standard 4)
  * 
  * Eingaben pro Körper (genau EINE Variante vollständig angeben):
  * - Würfel:          { a }  |  { V }
@@ -793,7 +794,12 @@ function createStringFormatter(einheit, stellen) {
       variante = Object.keys(triangleInputs);
 
       const einheitDreieck = ['mm', 'cm', 'dm', 'm', 'km'].includes(einheit.laenge) ? einheit : { laenge: '', flaeche: '', volumen: '' };
-      const dreieck = TriangleSolver.berechneDreieck(triangleInputs, { einheit: einheitDreieck, stellen: 2, mehrdeutigErlaubt: false });
+      const dreieck = TriangleSolver.berechneDreieck(triangleInputs, {
+        einheit: einheitDreieck,
+        stellen: 2,
+        zwischenstellen: optionen.zwischenstellen ?? 4,
+        mehrdeutigErlaubt: false
+      });
       if (!(Number.isFinite(dreieck.flaecheninhalt) && dreieck.flaecheninhalt > 0 && Number.isFinite(dreieck.umfang))) throw new Error('Das Dreieck konnte nicht berechnet werden.');
 
       grundflaecheFlaeche = dreieck.flaecheninhalt;
@@ -945,6 +951,7 @@ function createStringFormatter(einheit, stellen) {
     const extra = {
       einheit: opt.einheit,
       stellen: opt.stellen,
+      zwischenstellen: opt.zwischenstellen,
       given: opt.given,
       mehrdeutigErlaubt: opt.mehrdeutigErlaubt,
       alleHoehen: opt.alleHoehen,
