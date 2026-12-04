@@ -20,7 +20,7 @@
     header { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:18px; }
     header h1 { margin:0; font-size:1.55rem; }
     .panel { background:#fff; border:1px solid #dbe3ec; border-radius:14px; padding:18px; margin-bottom:18px; box-shadow:0 6px 18px rgba(15,23,42,.025); }
-    .login-row,.toolbar,.task-row,.actions { display:flex; flex-wrap:wrap; align-items:end; gap:10px; }
+    .login-row,.toolbar,.task-row,.actions { display:flex; flex-wrap:wrap; align-items:end; gap:10px; padding: 10px 0;}
     .login-row { max-width:620px; }
     input, select { min-height:42px; border:1px solid #b8c2d1; border-radius:8px; padding:8px 10px; box-sizing:border-box; }
     button { min-height:42px; border:0; border-radius:8px; padding:8px 14px; font-weight:700; cursor:pointer; }
@@ -87,6 +87,34 @@
     .student-picker-list .checkbox-label:hover { background:#f1f5f9; }
     .student-picker-list input { width:18px; height:18px; min-height:auto; }
     .metric { background:#eff6ff; border:1px solid #dbeafe; }
+    .leaderboard-layout { display:grid; gap:16px; }
+    .leaderboard-controls { display:flex; flex-wrap:wrap; align-items:end; gap:10px; }
+    .leaderboard-controls label { display:grid; gap:6px; font-weight:700; }
+    .leaderboard-list { display:grid; gap:10px; }
+    .leaderboard-entry { display:grid; grid-template-columns:54px minmax(180px,1fr) 110px 100px 110px; align-items:center; gap:12px; padding:12px 14px; border:1px solid #dbe3ec; border-radius:12px; background:#fff; transition:background-color .35s ease,border-color .35s ease,box-shadow .35s ease; }
+    .leaderboard-entry:first-child { border-color:#f59e0b; background:#fffbeb; }
+    .leaderboard-entry.leaderboard-rising { border-color:#22c55e; box-shadow:0 8px 22px rgba(34,197,94,.18); animation:leaderboard-rank-glow .9s ease-out; }
+    @keyframes leaderboard-rank-glow {
+      0% { background:#dcfce7; transform:translateY(-4px); }
+      55% { background:#f0fdf4; }
+      100% { background:#fff; }
+    }
+    .leaderboard-move,
+    .leaderboard-enter-active,
+    .leaderboard-leave-active { transition:all .65s cubic-bezier(.22,1,.36,1); }
+    .leaderboard-enter-from { opacity:0; transform:translateY(-16px) scale(.985); }
+    .leaderboard-leave-to { opacity:0; transform:translateX(24px); }
+    .leaderboard-leave-active { position:absolute; }
+    .leaderboard-rank { font-size:1.35rem; font-weight:900; text-align:center; }
+    .leaderboard-name { font-weight:800; }
+    .leaderboard-score { font-size:1.15rem; font-weight:900; color:#0369a1; }
+    .leaderboard-metrics { color:#475569; font-size:.9rem; }
+    .leaderboard-rule { background:#f8fafc; border-left:4px solid #0284c7; border-radius:8px; padding:10px 12px; color:#475569; }
+    @media (max-width:760px) {
+      .leaderboard-entry { grid-template-columns:44px minmax(120px,1fr) 90px; }
+      .leaderboard-entry .leaderboard-metrics:nth-last-child(1),
+      .leaderboard-entry .leaderboard-metrics:nth-last-child(2) { display:none; }
+    }
   </style>
   <link rel="stylesheet" href="./quiz-auto.css?v=20261202-dark2">
 </head>
@@ -112,6 +140,7 @@
     </div>
     <nav class="tabs" aria-label="Dashboard-Bereiche">
       <button type="button" :class="{active:activeTab==='overview'}" @click="activeTab='overview'">Übersicht</button>
+      <button type="button" :class="{active:activeTab==='leaderboard'}" @click="openLeaderboard">Leaderboard</button>
       <button type="button" :class="{active:activeTab==='tasks'}" @click="activeTab='tasks'">Aufgaben</button>
       <button type="button" :class="{active:activeTab==='students'}" @click="activeTab='students'">Schüler bearbeiten</button>
     </nav>
@@ -177,7 +206,7 @@
         </select>
         <label class="code-switch">
           <input type="checkbox" v-model="showPersonalCodes">
-          Persönliche Codes anzeigen
+          Codes anzeigen
         </label>
         <button type="button" @click="exportRows">CSV exportieren</button>
         <button type="button" @click="printView">Drucken</button>
@@ -207,6 +236,46 @@
           </tr>
         </tbody>
       </table></div>
+    </div>
+    <div v-if="activeTab==='leaderboard'" class="panel">
+      <header>
+        <h2>Leaderboard</h2>
+        <button type="button" :class="showAllLeaderboard ? 'secondary' : 'primary'" @click="showAllLeaderboard=!showAllLeaderboard">
+          {{ showAllLeaderboard ? 'Eingestellte Anzahl anzeigen' : 'Alle anzeigen' }}
+        </button>
+      </header>
+      <div class="leaderboard-layout">
+        <div class="leaderboard-controls">
+          <label>Klasse
+            <select v-model="selectedClassId" @change="changeLeaderboardClass">
+              <option v-for="classItem in classes" :key="classItem.classId" :value="classItem.classId">
+                {{ classItem.name || classItem.classId }} ({{ classItem.classId }})
+              </option>
+            </select>
+          </label>
+          <label>Tag
+            <input type="date" v-model="leaderboardDate" @change="loadLeaderboard">
+          </label>
+          <label>Anzahl angezeigt
+            <input type="number" min="1" step="1" v-model.number="leaderboardLimit" @change="normalizeLeaderboardLimit">
+          </label>
+        </div>
+        <div class="leaderboard-rule">
+          max. 60 P. für die Zielerreichung pro Auftrag, max. 30 P. für die Quote, max. 10 P. für die längste Serie
+          <!-- Damit sind höchstens 100 Punkte pro erteiltem Auftrag möglich. Gewertet werden nur erteilte Aufträge der ausgewählten Klasse und Ergebnisse, die für deren Zielerreichung zählen. Nur die besten zehn Plätze werden angezeigt. -->
+        </div>
+        <p v-if="leaderboardError" class="error">{{ leaderboardError }}</p>
+        <div v-if="leaderboard.length === 0" class="empty">An diesem Tag gibt es noch keine gewerteten Ergebnisse.</div>
+        <transition-group v-else name="leaderboard" tag="div" class="leaderboard-list" :aria-label="showAllLeaderboard ? 'Alle Teilnehmer des Leaderboards' : 'Ausgewählte Anzahl des Leaderboards'">
+          <div v-for="(entry,index) in visibleLeaderboard" :key="entry.studentId" class="leaderboard-entry" :class="{ 'leaderboard-rising': risingIds.includes(entry.studentId) }">
+            <div class="leaderboard-rank">{{ index + 1 }}.</div>
+            <div class="leaderboard-name">{{ entry.name }}</div>
+            <div class="leaderboard-score">{{ entry.score }} Pkt.</div>
+            <div class="leaderboard-metrics">{{ entry.correct }} / {{ entry.attempted }} richtig</div>
+            <div class="leaderboard-metrics">{{ entry.accuracyPercent }} % · 🔥 {{ entry.longestStreak }}</div>
+          </div>
+        </transition-group>
+      </div>
     </div>
     <div v-if="activeTab==='tasks'" class="panel">
       <h2>Aufgaben verwalten</h2>
@@ -316,9 +385,9 @@
     </div>
   </div>
 </div>
-<script type="module" src="./presence.js?v=20261202-10"></script>
+<script type="module" src="./presence.js?v=20261204-leaderboard"></script>
 <script type="module">
-  const { createApp, ref, computed, onMounted } = Vue;
+  const { createApp, ref, computed, watch, onMounted } = Vue;
   createApp({
     setup() {
       const email=ref(''); const password=ref(''); const error=ref('');
@@ -351,6 +420,34 @@
       const sortDirection=ref('asc');
       const activeTab=ref('overview');
       const progressTask=ref(null);
+      const leaderboard=ref([]);
+      const leaderboardError=ref('');
+      const showAllLeaderboard=ref(false);
+      const leaderboardLimit=ref(10);
+      const risingIds=ref([]);
+      let previousRanks={};
+      const visibleLeaderboard=computed(() => showAllLeaderboard.value
+        ? leaderboard.value
+        : leaderboard.value.slice(0, Math.max(1, Number(leaderboardLimit.value) || 10)));
+      watch(leaderboard, (next, previous) => {
+        const nextRanks=Object.fromEntries(next.map((entry,index) => [entry.studentId,index+1]));
+        const previousRanksFromList=Object.fromEntries(previous.map((entry,index) => [entry.studentId,index+1]));
+        const ranksToCompare=Object.keys(previousRanks).length ? previousRanks : previousRanksFromList;
+        risingIds.value=next
+          .filter(entry => ranksToCompare[entry.studentId] && nextRanks[entry.studentId] < ranksToCompare[entry.studentId])
+          .map(entry => entry.studentId);
+        previousRanks=nextRanks;
+        window.clearTimeout(window.__leaderboardRiseTimer);
+        window.__leaderboardRiseTimer=window.setTimeout(() => {
+          risingIds.value=[];
+        }, 1100);
+      });
+      const today=new Date();
+      const leaderboardDate=ref([
+        today.getFullYear(),
+        String(today.getMonth()+1).padStart(2,'0'),
+        String(today.getDate()).padStart(2,'0')
+      ].join('-'));
 
       const studentPageStudents=computed(() => studentPageClassId.value
         ? allStudents.value.filter(student => student.classId === studentPageClassId.value)
@@ -447,6 +544,36 @@
         await startPresenceListener();
         await load();
         await loadTaskSettings();
+      }
+
+      async function loadLeaderboard() {
+        leaderboardError.value='';
+        if (!selectedClassId.value || !leaderboardDate.value) return;
+        try {
+          leaderboard.value=await window.MTGPresence.getClassLeaderboard(
+            selectedClassId.value,
+            leaderboardDate.value
+          );
+        } catch (err) {
+          leaderboardError.value=err.message || 'Leaderboard konnte nicht geladen werden.';
+        }
+      }
+
+      async function openLeaderboard() {
+        activeTab.value='leaderboard';
+        await loadLeaderboard();
+      }
+
+      function normalizeLeaderboardLimit() {
+        const value=Math.floor(Number(leaderboardLimit.value));
+        leaderboardLimit.value=Number.isFinite(value) && value >= 1 ? value : 10;
+      }
+
+      async function changeLeaderboardClass() {
+        await startPresenceListener();
+        await load();
+        await loadTaskSettings();
+        await loadLeaderboard();
       }
 
       function toLocalInput(timestamp) {
@@ -684,7 +811,7 @@
           <article class="student-card">
             <div class="student-name">${escapeHtml(row.name)}</div>
             <div class="student-class">${escapeHtml(row.classId)}</div>
-            ${showPersonalCodes.value ? `<div class="student-code">${escapeHtml(row.personalCode || '-')}</div>` : ''}
+            <div class="student-code">${escapeHtml(row.personalCode || '-')}</div>
             <div class="student-web">becker357.de</div>
           </article>`).join('');
         const printWindow=window.open('', '_blank');
@@ -702,7 +829,7 @@
             .student-grid {
               display:grid;
               grid-template-columns:repeat(4, minmax(0, 1fr));
-              gap:5mm 2mm;
+              gap:5mm;
               width:100%;
             }
             .student-card {
@@ -758,6 +885,13 @@
         rows.value=[];
         if (presenceUnsubscribe) presenceUnsubscribe();
       }
+      function selectAllTaskRecipients() {
+        taskRecipients.value=classStudents.value.map(student=>student.studentId);
+      }
+
+      function selectNoTaskRecipients() {
+        taskRecipients.value=[];
+      }
       onMounted(async () => {
         const session=await window.MTGPresence.authReady;
         if(session?.claims?.role==='teacher') {
@@ -775,14 +909,6 @@
           await load();
           await loadTaskSettings();
         }
-
-        function selectAllTaskRecipients() {
-          taskRecipients.value=classStudents.value.map(student=>student.studentId);
-        }
-
-        function selectNoTaskRecipients() {
-          taskRecipients.value=[];
-        }
       });
       return {
         email,password,error,loggedIn,rows,classes,selectedClassId,
@@ -793,11 +919,12 @@
         managedStudentId,managedStudent,studentMessage,studentMessageError,
         presenceFilter,showPersonalCodes,sortKey,sortDirection,activeTab,visibleRows,
         allStudents,studentPageClassId,studentPageStudents,
+        leaderboard,leaderboardDate,leaderboardError,showAllLeaderboard,leaderboardLimit,visibleLeaderboard,risingIds,
         formatDate,load,login,logout,loadTaskSettings,loadSelectedClassTask,
         saveClassTask,editClassTask,openProgress,closeProgress,deleteClassTask,
         selectAllTaskRecipients,selectNoTaskRecipients,changeOverviewClass,
         loadManagedStudent,changeStudentClassFilter,saveManagedStudent,exportRows,printView,
-        sortRows,sortIndicator
+        sortRows,sortIndicator,loadLeaderboard,openLeaderboard,normalizeLeaderboardLimit,changeLeaderboardClass
       };
     }
   }).mount('#app');

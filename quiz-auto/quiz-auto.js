@@ -578,6 +578,16 @@ const app = createApp({
 			completionModal.value = null;
 		};
 
+		const clearCompletionModalOnPageHide = () => {
+			closeCompletionModal();
+		};
+
+		const clearCompletionModalOnPageShow = event => {
+			if (event.persisted) {
+				closeCompletionModal();
+			}
+		};
+
 		const openTasksFromCompletionModal = () => {
 			closeCompletionModal();
 			openStudentTasksFromResult();
@@ -630,10 +640,13 @@ const app = createApp({
 		};
 
 		onMounted(() => {
+			closeCompletionModal();
 			if (isDarkMode.value) document.documentElement.setAttribute('data-theme', 'dark');
 			window.addEventListener('keydown', handleGlobalKeydown);
 			window.addEventListener('dragover', handleGlobalJsonDragOver);
 			window.addEventListener('drop', handleGlobalJsonDrop);
+			window.addEventListener('pagehide', clearCompletionModalOnPageHide);
+			window.addEventListener('pageshow', clearCompletionModalOnPageShow);
 			restorePresenceAuth();
 			window.addEventListener('mtg-presence-ready', restorePresenceAuth, { once: true });
 			if (accessMode.value === 'student') {
@@ -645,7 +658,10 @@ const app = createApp({
 			window.removeEventListener('keydown', handleGlobalKeydown);
 			window.removeEventListener('dragover', handleGlobalJsonDragOver);
 			window.removeEventListener('drop', handleGlobalJsonDrop);
+			window.removeEventListener('pagehide', clearCompletionModalOnPageHide);
+			window.removeEventListener('pageshow', clearCompletionModalOnPageShow);
 			window.removeEventListener('mtg-presence-ready', restorePresenceAuth);
+			closeCompletionModal();
 			clearStudentProgress();
 			if (accessMode.value === 'student' && window.MTGPresence) {
 				window.MTGPresence.leavePresence();

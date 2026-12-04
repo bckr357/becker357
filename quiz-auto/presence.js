@@ -587,6 +587,148 @@ export async function getClassStudents() {
   return data;
 }
 
+export async function getClassLeaderboard(classId, dateKey) {
+  const session = getCurrentSession();
+  if (!claimsMatch(session.claims, SCHOOL_ID, classId) || session.claims.role !== "teacher") {
+    throw new Error("Keine Berechtigung für diese Klasse.");
+  }
+
+  const dateMatch = /^\d{4}-\d{2}-\d{2}$/.exec(String(dateKey || ""));
+  if (!dateMatch) throw new Error("Bitte ein gültiges Datum auswählen.");
+
+  const [year, month, day] = dateKey.split("-").map(Number);
+  const dayStart = new Date(year, month - 1, day, 0, 0, 0, 0).getTime();
+  const dayEnd = new Date(year, month - 1, day, 23, 59, 59, 999).getTime();
+
+  const [membersSnap, settingsSnap] = await Promise.all([
+    get(ref(db, `institutions/${SCHOOL_ID}/classes/${classId}/memberIds`)),
+    get(ref(db, `institutions/${SCHOOL_ID}/classTaskSettings/${classId}`))
+  ]);
+  const memberIds = Object.keys(membersSnap.val() || {});
+  const settings = settingsSnap.val() || {};
+
+  const activeSettings = Object.entries(settings).filter(([, setting]) => {
+    if (!setting.enabled) return false;
+    const assignedAt = setting.assignedAt || 0;
+    const effectiveUntil = setting.effectiveUntil || setting.dueAt || null;
+    return dayStart >= assignedAt && (!effectiveUntil || dayStart <= effectiveUntil);
+  });
+
+  const leaderboard = [];
+  for (const studentId of memberIds) {
+    const [profileSnap, resultsSnap] = await Promise.all([
+      get(ref(db, `institutions/${SCHOOL_ID}/students/${studentId}/profile`)),
+      get(ref(db, `institutions/${SCHOOL_ID}/students/${studentId}/results`))
+    ]);
+    const profile = profileSnap.val();
+    if (!profile?.active) continue;
+    if (profile.classId && profile.classId !== classId) continue;
+
+    const recipientSettings = activeSettings.filter(([, setting]) => {
+      const recipientIds = setting.assignedStudentIds;
+      if (recipientIds == null) return true;
+      return Array.isArray(recipientIds)
+        ? recipientIds.includes(studentId)
+        : !!recipientIds[studentId];
+    });
+    if (!recipientSettings.length) continue;
+
+    const settingByAssignment = new Map(
+      recipientSettings.map(([taskType, setting]) => [
+        setting.assignmentId || `legacy-${taskType}`,
+        { taskType, setting }
+      ])
+    );
+    const events = Object.values(resultsSnap.val() || {})
+      .filter(event =>
+        event?.timestamp >= dayStart
+        && event.timestamp <= dayEnd
+        && event.countedForAssignment
+        && settingByAssignment.has(event.assignmentId)
+      )
+      .sort((left, right) => (left.timestamp || 0) - (right.timestamp || 0));
+
+    if (!events.length) continue;
+
+    const assignmentStats = new Map();
+    for (const event of events) {
+      const key = event.assignmentId;
+      if (!assignmentStats.has(key)) {
+        assignmentStats.set(key, { attempted: 0, correct: 0, wrong: 0 });
+      }
+      const values = assignmentStats.get(key);
+      values.attempted++;
+      if (event.correct) values.correct++;
+      else values.wrong++;
+    }
+
+    let assignmentPoints = 0;
+    let totalAttempted = 0;
+    let totalCorrect = 0;
+    for (const [assignmentId, values] of assignmentStats) {
+      const assignment = settingByAssignment.get(assignmentId);
+      if (!assignment) continue;
+      const target = Math.max(1, Number(assignment.setting.target) || 1);
+      const completion = Math.min(1, values.correct / target);
+      const accuracy = values.attempted > 0 ? values.correct / values.attempted : 0;
+
+      let longestAssignmentStreak = 0;
+      let currentAssignmentStreak = 0;
+      for (const event of events) {
+        if (event.assignmentId !== assignmentId) continue;
+        if (event.correct) {
+          currentAssignmentStreak++;
+          longestAssignmentStreak = Math.max(longestAssignmentStreak, currentAssignmentStreak);
+        } else {
+          currentAssignmentStreak = 0;
+        }
+      }
+      const streakBonus = Math.min(10, longestAssignmentStreak);
+
+      assignmentPoints += Math.round(completion * 60 + accuracy * 30 + streakBonus);
+      totalAttempted += values.attempted;
+      totalCorrect += values.correct;
+    }
+    let longestStreak = 0;
+    for (const [assignmentId] of assignmentStats) {
+      let currentAssignmentStreak = 0;
+      let longestAssignmentStreak = 0;
+      for (const event of events) {
+        if (event.assignmentId !== assignmentId) continue;
+        if (event.correct) {
+          currentAssignmentStreak++;
+          longestAssignmentStreak = Math.max(longestAssignmentStreak, currentAssignmentStreak);
+        } else {
+          currentAssignmentStreak = 0;
+        }
+      }
+      longestStreak = Math.max(longestStreak, longestAssignmentStreak);
+    }
+    const score = assignmentPoints;
+    const accuracyPercent = totalAttempted
+      ? Math.round(totalCorrect / totalAttempted * 100)
+      : 0;
+
+    leaderboard.push({
+      studentId,
+      name: profile.displayName || studentId,
+      score,
+      correct: totalCorrect,
+      attempted: totalAttempted,
+      accuracyPercent,
+      longestStreak
+    });
+  }
+
+  return leaderboard
+    .sort((left, right) =>
+      right.score - left.score
+      || right.accuracyPercent - left.accuracyPercent
+      || right.longestStreak - left.longestStreak
+      || left.name.localeCompare(right.name, "de")
+    );
+}
+
 export function subscribeClassPresence(classId, cb) {
   const session = getCurrentSession();
   if (!claimsMatch(session.claims, SCHOOL_ID, classId) || session.claims.role !== "teacher") {
@@ -874,6 +1016,7 @@ if (typeof window !== "undefined") {
     getTeacherClasses,
     setClassTaskSetting,
     clearClassTaskSetting,
+    getClassLeaderboard,
     setStudentTaskSetting,
     clearStudentTaskSetting,
     getStudentDashboardConfig,

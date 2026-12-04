@@ -357,7 +357,7 @@
             </div>
         </section>
     </main>
-    <div v-if="completionModal" class="quiz-completion-backdrop" @click.self="closeCompletionModal">
+    <div v-if="completionModal && quizStarted && currentTask?.checked" class="quiz-completion-backdrop" @click.self="closeCompletionModal">
         <section class="quiz-completion-modal" role="dialog" aria-modal="true" aria-labelledby="completion-title">
             <div class="quiz-completion-icon" aria-hidden="true">🎉</div>
             <h2 id="completion-title">Herzlichen Glückwunsch!</h2>
@@ -381,7 +381,7 @@
 <script src="../generator/random-selection-config.js"></script>
 <script src="./grading.js?v=20261202-unit1"></script>
 <script src="./mathKeyInput.js"></script>
-<script src="./quiz-auto.js?v=20261204-7"></script>
+<script src="./quiz-auto.js?v=20261204-8"></script>
 <script src="../js/modules/site-shell.js"></script>
 </body>
 </html>
