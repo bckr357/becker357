@@ -12,7 +12,7 @@
 
     <link rel="stylesheet" href="../css/base.css">
     <link rel="stylesheet" href="../css/shell.css">
-    <link rel="stylesheet" href="./quiz-auto.css?v=20261202-dark2">
+    <link rel="stylesheet" href="./quiz-auto.css?v=20261204-mobile-progress1">
 
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
     <script>
@@ -44,14 +44,14 @@
     <span class="site-header-page">Quiz</span>
 </header>
 
-<div id="app">
+<div id="app" v-cloak>
     <main class="quiz-single-main">
         <div class="quiz-single-header">
-            <h1 class="quiz-single-title">✅ Quiz mit Auswertung</h1>
-            <p class="quiz-single-subtitle">
+            <h1 class="quiz-single-title">✅ Mathe-Quiz</h1>
+<!--             <p class="quiz-single-subtitle">
                 <span v-if="loggedInProfile">Angemeldet – Ergebnisse aus freiem und persönlichem Üben werden dauerhaft gespeichert.</span>
                 <span v-else>Freies Üben – ohne Anmeldung und ohne gespeicherten Fortschritt.</span>
-            </p>
+            </p> -->
         </div>
 
         <!-- SETUP BEREICH -->
@@ -89,30 +89,37 @@
             </div>
 
             <section v-if="showProgressView" class="student-progress-panel" aria-label="Aufgaben">
-                <div class="student-progress-header">
+<!--                 <div class="student-progress-header">
                     <div>
                         <h2>Aufgaben</h2>
                         <p>Meine erteilten Aufgaben und meine Statistik im freien Üben.</p>
                     </div>
-                </div>
+                </div> -->
 
                 <h3>Meine Aufgaben</h3>
                 <div v-if="studentTasks.length === 0" class="student-progress-empty">Noch keine Aufgabe erteilt.</div>
                 <div v-for="task in studentTasks" :key="task.taskType" class="student-progress-task">
                     <div class="student-progress-task-name">
                         <strong>{{ typeLabels[task.taskType] || task.taskType }}</strong>
-                        <span>{{ task.dueAt ? 'Termin: ' + formatDate(task.dueAt) : 'Kein Termin' }}</span>
+                        <span v-if="task.assignedAt && task.dueAt">Zeitraum: {{ formatTaskDate(task.assignedAt) }} bis {{ formatTaskDate(task.dueAt) }}</span>
+                        <span v-else-if="task.assignedAt">Erteilt am {{ formatTaskDate(task.assignedAt) }}</span>
                     </div>
                     <div class="student-progress-task-bar">
                         <div class="student-progress-bar"><div class="student-progress-fill" :class="{ 'student-progress-fill--complete': task.percent >= 100 }" :style="{ width: task.percent + '%' }"></div></div>
-                        <span>{{ task.correct }} / {{ task.target }} richtig</span>
+                        <span class="student-progress-values-desktop">
+                            {{ task.correct }} / {{ task.target }} richtig |
+                            <strong :class="{ 'student-progress-status--complete': task.percent >= 100 }">{{ task.percent }} %</strong>
+                        </span>
+                        <span class="student-progress-values-mobile">
+                            {{ task.correct }} von {{ task.target }} |
+                            <strong :class="{ 'student-progress-status--complete': task.percent >= 100 }">{{ task.percent }} %</strong>
+                        </span>
                     </div>
-                    <strong class="student-progress-percent" :class="'student-progress-status--' + task.status">{{ task.percent }} %</strong>
                     <button class="btn btn--primary" type="button" @click="practiceStudentTask(task.taskType)">Jetzt üben</button>
                 </div>
 
                 <div class="student-practice-stats">
-                    <h3>Meine Statistik im freien Üben</h3>
+                    <h3>Meine Statistiken</h3>
                     <div v-if="studentPracticeStats.length === 0" class="student-progress-empty">Noch keine Aufgaben erledigt.</div>
                     <div class="student-progress-stats-grid">
                         <div v-for="stat in studentPracticeStats" :key="stat.taskType" class="student-progress-stat">
@@ -139,7 +146,7 @@
                         <span>Animationen</span>
                     </label>
                     <button class="btn" type="button" @click="toggleDarkMode"><span v-if="isDarkMode">&#9728;&#65039;</span><span v-else>&#127769;</span></button>
-                        <button class="btn" type="button" @click="openWorksheetImportDialog">
+                        <button class="btn quiz-single-import-task-button" type="button" @click="openWorksheetImportDialog">
                         Aufgabentypen laden
                     </button>
                 </div>
@@ -374,7 +381,7 @@
     </div>
 </div>
 
-<script type="module" src="./presence.js?v=20261204-6"></script>
+<script type="module" src="./presence.js?v=20261204-11"></script>
 <script src="../js/utils.js"></script>
 <script src="../js/modules/share-link.js"></script>
 <script src="../generator/task-types.js"></script>
@@ -382,7 +389,7 @@
 <script src="../generator/random-selection-config.js"></script>
 <script src="./grading.js?v=20261202-unit1"></script>
 <script src="./mathKeyInput.js"></script>
-<script src="./quiz-auto.js?v=20261204-8"></script>
+<script src="./quiz-auto.js?v=20261204-11"></script>
 <script src="../js/modules/site-shell.js"></script>
 </body>
 </html>

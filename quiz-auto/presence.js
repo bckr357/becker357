@@ -398,7 +398,7 @@ export async function recordResult(taskType, correct, taskId, eventId = null, mo
       if (effective.target <= 0 || value.correct < effective.target) {
         value.completedAt = null;
       }
-      if (!wasCompleted && effective.target > 0 && value.correct >= effective.target) {
+      if (!wasCompleted && effective.target > 0 && value.correct === effective.target) {
         completedAssignment = {
           taskType,
           target: effective.target,
