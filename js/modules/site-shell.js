@@ -157,15 +157,31 @@
             footer.innerHTML = `
                 <div class="site-footer__inner">
                     <button type="button" class="site-footer__toggle" aria-expanded="false" aria-controls="site-footer-content">
-                        Impressum
+                        Impressum und Datenschutz
                     </button>
                     <div id="site-footer-content" class="site-footer__content">
                         <div class="site-footer__grid">
                             <div>
                                 <strong>Verantwortlich für den Inhalt:</strong><br>
                                 Marko Becker<br>
-                                Oberschule "Katharina Peters" Zwönitz<br> 
+                                Oberschule "Katharina Peters" Zwönitz<br>
                                 E-Mail: post@becker357.de
+                            </div>
+                            <div>
+                                <strong>Datenschutz:</strong><br>
+                                Bei einer Anmeldung werden Name, Klasse, Klassenstufe, Schülercode, Anmeldestatus, Aufgabenfortschritt, Übungsergebnisse und der Live-Anwesenheitsstatus zur Bereitstellung der Lernfunktionen verarbeitet. Diese Daten werden in der Firebase-Authentifizierung und der Firebase Realtime Database gespeichert. Verantwortlich für die Datenverarbeitung ist die oben genannte Stelle.
+                            </div>
+                            <div>
+                                <strong>Gespeicherte Browserdaten:</strong><br>
+                                Zur dauerhaften Anmeldung und Sitzungsverwaltung verwendet Firebase technisch notwendige Browserdaten, insbesondere Firebase-Sitzungsdaten und den Eintrag <code>mtg_login_mode</code> im Local Storage. Die Sitzung kann über „Abmelden“ beendet werden; gespeicherte Daten können zusätzlich über die Einstellungen des Browsers gelöscht werden.
+                            </div>
+                            <div>
+                                <strong>Empfänger und Zweck:</strong><br>
+                                Die Daten werden für Anmeldung, Fortschrittsanzeige, Aufgabenverwaltung und Anwesenheit genutzt. Anbieter ist Google Ireland Limited bzw. Google LLC über Google Firebase. Es werden keine Angaben zu Werbe- oder Analysezwecken genutzt.
+                            </div>
+                            <div>
+                                <strong>Ihre Rechte:</strong><br>
+                                Sie können Auskunft, Berichtigung, Löschung oder Einschränkung der Verarbeitung verlangen. Außerdem besteht ein Beschwerderecht bei der zuständigen Datenschutzaufsichtsbehörde. Anfragen richten Sie bitte an post@becker357.de.
                             </div>
                             <div>
                                 <strong>Hinweis:</strong><br>

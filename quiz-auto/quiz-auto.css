@@ -144,6 +144,10 @@
 	transition: width 180ms ease;
 }
 
+.student-progress-fill--complete {
+	background: #16a34a;
+}
+
 .student-progress-percent {
 	text-align: right;
 }
@@ -1458,5 +1462,10 @@
   :root:not([data-theme='light']) .progress-fill,
   :root:not([data-theme='light']) .student-progress-fill {
     background: #38bdf8;
+  }
+
+  :root[data-theme='dark'] .student-progress-fill--complete,
+  :root:not([data-theme='light']) .student-progress-fill--complete {
+    background: #22c55e;
   }
 }

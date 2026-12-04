@@ -563,6 +563,10 @@ const app = createApp({
 			showProgressView.value = false;
 		};
 
+		const toggleStudentView = () => {
+			showProgressView.value = !showProgressView.value;
+		};
+
 		const openStudentTasksFromResult = () => {
 			showResultOverview.value = false;
 			quizStarted.value = false;
@@ -576,11 +580,15 @@ const app = createApp({
 
 		const openTasksFromCompletionModal = () => {
 			closeCompletionModal();
-			showProgressView.value = true;
+			openStudentTasksFromResult();
 		};
 
 		const practiceStudentTask = async (taskType) => {
 			showProgressView.value = false;
+			const studentGrade = loggedInProfile.value?.grade;
+			if (studentGrade !== undefined && studentGrade !== null) {
+				grade.value = studentGrade;
+			}
 			selectedTypes.value = availableTypes.value.includes(taskType) ? [taskType] : [];
 			if (selectedTypes.value.length > 0) {
 				await startQuiz();
@@ -1068,6 +1076,7 @@ ${safePlainJson}
 			logoutStudent,
 			openStudentProgress,
 			closeStudentProgress,
+			toggleStudentView,
 			openStudentTasksFromResult,
 			closeCompletionModal,
 			openTasksFromCompletionModal,

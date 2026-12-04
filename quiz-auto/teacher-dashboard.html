@@ -71,6 +71,7 @@
     .progress-dialog header { margin-bottom:12px; }
     .progress-bar { height:10px; background:#e2e8f0; border-radius:999px; overflow:hidden; }
     .progress-fill { height:100%; background:#0284c7; }
+    .progress-fill.complete { background:#16a34a; }
     .card-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
     .card-grid label,.task-grid label,.student-task-row label { display:grid; gap:6px; font-size:.9rem; font-weight:700; }
     .student-picker { position:relative; max-width:520px; }
@@ -306,7 +307,7 @@
             <td>{{ student.correct }}</td>
             <td>{{ student.target }}</td>
             <td>
-              <div class="progress-bar"><div class="progress-fill" :style="{width: student.percent + '%'}"></div></div>
+              <div class="progress-bar"><div class="progress-fill" :class="{complete: student.percent >= 100}" :style="{width: student.percent + '%'}"></div></div>
               <strong>{{ student.percent }} %</strong>
             </td>
           </tr>
