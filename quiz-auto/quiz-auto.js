@@ -40,6 +40,7 @@ const app = createApp({
 		const studentName = ref('');
 		const accessMode = ref('free');
 		const studentCode = ref('');
+		const studentCodeInput = ref(null);
 		const loginError = ref('');
 		const loggedInProfile = ref(null);
 		const studentTasks = ref([]);
@@ -587,6 +588,13 @@ const app = createApp({
 			}, 500);
 		};
 
+		const activateStudentLogin = async () => {
+			accessMode.value = 'student';
+			await nextTick();
+			studentCodeInput.value?.focus();
+			studentCodeInput.value?.select();
+		};
+
 		onMounted(() => {
 			if (isDarkMode.value) document.documentElement.setAttribute('data-theme', 'dark');
 			window.addEventListener('keydown', handleGlobalKeydown);
@@ -594,6 +602,9 @@ const app = createApp({
 			window.addEventListener('drop', handleGlobalJsonDrop);
 			restorePresenceAuth();
 			window.addEventListener('mtg-presence-ready', restorePresenceAuth, { once: true });
+			if (accessMode.value === 'student') {
+				activateStudentLogin();
+			}
 		});
 
 		onBeforeUnmount(() => {
@@ -1018,12 +1029,14 @@ ${safePlainJson}
 			successRate,
 			accessMode,
 			studentCode,
+			studentCodeInput,
 			loginError,
 			loggedInProfile,
 			showProgressView,
 			studentTasks,
 			studentPracticeStats,
 			formatDate,
+			activateStudentLogin,
 			loginStudent,
 			logoutStudent,
 			openStudentProgress,

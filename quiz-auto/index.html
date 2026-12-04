@@ -60,8 +60,8 @@
                 <div v-if="loggedInProfile" class="quiz-access-signed-in">
                     <strong>Hallo {{ loggedInProfile?.displayName || 'Schüler' }}!</strong>
                     <div class="quiz-access-actions">
-                        <button class="btn" type="button" :class="{ 'btn--primary': showProgressView }" @click="openStudentProgress">Mein Lernfortschritt</button>
-                        <button class="btn" type="button" :class="{ 'btn--primary': !showProgressView }" @click="closeStudentProgress">Zum Quiz</button>
+                        <button class="btn btn--primary" type="button" @click="openStudentProgress">Aufgaben</button>
+                        <button class="btn" type="button" @click="closeStudentProgress">Zum Quiz</button>
                         <button class="btn" type="button" @click="logoutStudent">Abmelden</button>
                     </div>
                 </div>
@@ -69,15 +69,16 @@
                     <button class="btn" type="button" :class="{ 'btn--primary': accessMode === 'free' }" @click="accessMode = 'free'">
                         Freies Üben
                     </button>
-                    <button class="btn" type="button" :class="{ 'btn--primary': accessMode === 'student' }" @click="accessMode = 'student'">
-                        Persönlicher Code
+                    <button class="btn" type="button" :class="{ 'btn--primary': accessMode === 'student' }" @click="activateStudentLogin">
+                        Anmelde-Code
                     </button>
                     <div v-if="accessMode === 'student'" class="quiz-code-login">
                         <input
+                            ref="studentCodeInput"
                             v-model="studentCode"
                             type="password"
                             autocomplete="current-password"
-                            placeholder="Persönlicher Schülercode"
+                            placeholder="Anmelde-Code eingeben"
                             @keyup.enter="loginStudent"
                         >
                         <button class="btn btn--primary" type="button" @click="loginStudent">Anmelden</button>
@@ -86,10 +87,10 @@
                 </div>
             </div>
 
-            <section v-if="showProgressView" class="student-progress-panel" aria-label="Mein Lernfortschritt">
+            <section v-if="showProgressView" class="student-progress-panel" aria-label="Aufgaben">
                 <div class="student-progress-header">
                     <div>
-                        <h2>Mein Lernfortschritt</h2>
+                        <h2>Aufgaben</h2>
                         <p>Meine erteilten Aufgaben und meine Statistik im freien Üben.</p>
                     </div>
                     <button class="btn" type="button" @click="closeStudentProgress">Zurück zum Quiz</button>

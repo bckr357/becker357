@@ -37,6 +37,11 @@
     th,td { padding:.7rem; border-bottom:1px solid #e2e8f0; text-align:left; }
     th { background:#f8fafc; font-size:.88rem; }
     .toolbar select { min-width:220px; }
+    .toolbar .code-switch { display:flex; align-items:center; gap:8px; min-height:42px; font-weight:700; }
+    .toolbar .code-switch input { min-height:auto; width:18px; height:18px; }
+    th.sortable { cursor:pointer; user-select:none; }
+    th.sortable:hover { background:#eff6ff; }
+    .sort-indicator { display:inline-block; min-width:1em; margin-left:.25rem; color:#64748b; }
     .empty { color:#64748b; }
     .late { color:#dc2626; font-weight:800; }
     .complete { color:#15803d; font-weight:800; }
@@ -157,18 +162,29 @@
           <option value="online">Nur online</option>
           <option value="offline">Nur offline</option>
         </select>
+        <label class="code-switch">
+          <input type="checkbox" v-model="showPersonalCodes">
+          Persönliche Codes anzeigen
+        </label>
         <button type="button" @click="exportRows">CSV exportieren</button>
         <button type="button" @click="printView">Drucken</button>
       </div>
       <div class="table-wrap"><table>
-        <thead><tr><th>Schüler</th><th>Persönlicher Code</th><th>Status</th><th>Aktuelle Aufgabe</th><th>Letzte Aktivität</th><th>Klasse</th></tr></thead>
+        <thead><tr>
+          <th class="sortable" role="button" tabindex="0" @click="sortRows('name')" @keyup.enter="sortRows('name')">Schüler<span class="sort-indicator">{{ sortIndicator('name') }}</span></th>
+          <th v-if="showPersonalCodes" class="sortable" role="button" tabindex="0" @click="sortRows('personalCode')" @keyup.enter="sortRows('personalCode')">Persönlicher Code<span class="sort-indicator">{{ sortIndicator('personalCode') }}</span></th>
+          <th class="sortable" role="button" tabindex="0" @click="sortRows('online')" @keyup.enter="sortRows('online')">Status<span class="sort-indicator">{{ sortIndicator('online') }}</span></th>
+          <th class="sortable" role="button" tabindex="0" @click="sortRows('currentTaskTypeLabel')" @keyup.enter="sortRows('currentTaskTypeLabel')">Aktuelle Aufgabe<span class="sort-indicator">{{ sortIndicator('currentTaskTypeLabel') }}</span></th>
+          <th class="sortable" role="button" tabindex="0" @click="sortRows('lastSeen')" @keyup.enter="sortRows('lastSeen')">Letzte Aktivität<span class="sort-indicator">{{ sortIndicator('lastSeen') }}</span></th>
+          <th class="sortable" role="button" tabindex="0" @click="sortRows('classId')" @keyup.enter="sortRows('classId')">Klasse<span class="sort-indicator">{{ sortIndicator('classId') }}</span></th>
+        </tr></thead>
         <tbody>
           <tr v-if="rows.length === 0">
-            <td colspan="6" class="empty">Keine Schüler gefunden.</td>
+            <td :colspan="showPersonalCodes ? 6 : 5" class="empty">Keine Schüler gefunden.</td>
           </tr>
           <tr v-for="row in visibleRows" :key="row.key">
             <td>{{ row.name }}</td>
-            <td><code>{{ row.personalCode || '-' }}</code></td>
+            <td v-if="showPersonalCodes"><code>{{ row.personalCode || '-' }}</code></td>
             <td :class="row.online ? 'online' : 'offline'">
               {{ row.online ? 'Online' : 'Offline' }}
             </td>
@@ -319,6 +335,9 @@
       const studentMessage=ref('');
       const studentMessageError=ref(false);
       const presenceFilter=ref('all');
+      const showPersonalCodes=ref(false);
+      const sortKey=ref('name');
+      const sortDirection=ref('asc');
       const activeTab=ref('overview');
       const progressTask=ref(null);
 
@@ -615,24 +634,63 @@
         await load();
       }
 
-      const visibleRows = computed(() => rows.value.filter(row =>
-        presenceFilter.value === 'all'
-          ? true
-          : presenceFilter.value === 'online'
-            ? row.online
-            : !row.online
-      ));
+      const visibleRows = computed(() => {
+        const filtered = rows.value.filter(row =>
+          presenceFilter.value === 'all'
+            ? true
+            : presenceFilter.value === 'online'
+              ? row.online
+              : !row.online
+        );
+        const direction = sortDirection.value === 'asc' ? 1 : -1;
+        return [...filtered].sort((a, b) => {
+          let left = a[sortKey.value];
+          let right = b[sortKey.value];
+          if (sortKey.value === 'lastSeen') {
+            left = left ? new Date(left).getTime() : 0;
+            right = right ? new Date(right).getTime() : 0;
+          } else if (typeof left === 'boolean' || typeof right === 'boolean') {
+            left = left ? 1 : 0;
+            right = right ? 1 : 0;
+          } else {
+            left = String(left || '').toLocaleLowerCase('de-DE');
+            right = String(right || '').toLocaleLowerCase('de-DE');
+          }
+          if (left < right) return -1 * direction;
+          if (left > right) return 1 * direction;
+          return 0;
+        });
+      });
+
+      function sortRows(key) {
+        if (sortKey.value === key) {
+          sortDirection.value = sortDirection.value === 'asc' ? 'desc' : 'asc';
+        } else {
+          sortKey.value = key;
+          sortDirection.value = 'asc';
+        }
+      }
+
+      function sortIndicator(key) {
+        if (sortKey.value !== key) return '';
+        return sortDirection.value === 'asc' ? '▲' : '▼';
+      }
 
       function exportRows() {
-        const header = ['Schüler','Persönlicher-Code','Status','Aktuelle-Aufgabe','Letzte-Aktivitaet','Klasse'];
-        const body = visibleRows.value.map(row => [
+        const header = showPersonalCodes.value
+          ? ['Schüler','Persönlicher-Code','Status','Aktuelle-Aufgabe','Letzte-Aktivitaet','Klasse']
+          : ['Schüler','Status','Aktuelle-Aufgabe','Letzte-Aktivitaet','Klasse'];
+        const body = visibleRows.value.map(row => {
+          const values = [
           row.name,
-          row.personalCode || '',
+          ...(showPersonalCodes.value ? [row.personalCode || ''] : []),
           row.online ? 'online' : 'offline',
           row.currentTaskTypeLabel || row.currentTaskType || '',
           row.lastSeen ? formatDate(row.lastSeen) : '',
           row.classId
-        ]);
+          ];
+          return values;
+        });
         const csv = [header, ...body]
           .map(row => row.map(value => '"' + String(value).replace(/"/g,'""') + '"').join(';'))
           .join('\n');
@@ -656,7 +714,7 @@
           <article class="student-card">
             <div class="student-name">${escapeHtml(row.name)}</div>
             <div class="student-class">${escapeHtml(row.classId)}</div>
-            <div class="student-code">${escapeHtml(row.personalCode || '-')}</div>
+            ${showPersonalCodes.value ? `<div class="student-code">${escapeHtml(row.personalCode || '-')}</div>` : ''}
             <div class="student-web">becker357.de</div>
           </article>`).join('');
         const printWindow=window.open('', '_blank');
@@ -755,11 +813,12 @@
         progressTask,
         assignedClassTasks,
         managedStudentId,managedStudent,studentMessage,studentMessageError,
-        presenceFilter,activeTab,visibleRows,
+        presenceFilter,showPersonalCodes,sortKey,sortDirection,activeTab,visibleRows,
         allStudents,studentPageClassId,studentPageStudents,
         formatDate,load,login,logout,loadTaskSettings,loadSelectedClassTask,loadStudentTask,
         saveClassTask,editClassTask,openProgress,closeProgress,deleteClassTask,saveStudentTask,clearStudentTask,changeOverviewClass,
-        loadManagedStudent,changeStudentClassFilter,saveManagedStudent,exportRows,printView
+        loadManagedStudent,changeStudentClassFilter,saveManagedStudent,exportRows,printView,
+        sortRows,sortIndicator
       };
     }
   }).mount('#app');
