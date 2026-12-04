@@ -60,13 +60,19 @@
         "classTaskSettings": {
           "$classId": {
             ".read": "auth != null && auth.token.schoolId == $schoolId && ((auth.token.role == 'student' && auth.token.classId == $classId) || (auth.token.role == 'teacher' && (auth.token.allClasses == true || auth.token.classIds[$classId] == true)))",
-            ".write": "auth != null && auth.token.role == 'teacher' && auth.token.schoolId == $schoolId && (auth.token.allClasses == true || auth.token.classIds[$classId] == true)"
+            ".write": "auth != null && auth.token.role == 'teacher' && auth.token.schoolId == $schoolId && (auth.token.allClasses == true || auth.token.classIds[$classId] == true)",
+            "$taskType": {
+              ".validate": "($classId.matches(/[Gg][Ss]/) && $taskType.matches(/^(einmaleins_[2-9]|einmaleins_10|geteilt_durch_[2-9]|geteilt_durch_10|addition_bis_(10|20|50|100|1000)|subtraktion_bis_(10|20|50|100|1000)|kleines_1x1_(multiplikation|division|komplett)|addition_subtraktion_bis_(20|100|1000))$/)) || (!$classId.matches(/[Gg][Ss]/) && !$taskType.matches(/^(einmaleins_[2-9]|einmaleins_10|geteilt_durch_[2-9]|geteilt_durch_10|addition_bis_(10|20|50|100|1000)|subtraktion_bis_(10|20|50|100|1000)|kleines_1x1_(multiplikation|division|komplett)|addition_subtraktion_bis_(20|100|1000))$/))"
+            }
           }
         },
         "studentTaskSettings": {
           "$studentId": {
             ".read": "auth != null && auth.token.schoolId == $schoolId && ((auth.token.role == 'student' && auth.token.studentId == $studentId) || auth.token.role == 'teacher')",
-            ".write": "auth != null && auth.token.role == 'teacher' && auth.token.schoolId == $schoolId && (auth.token.allClasses == true || auth.token.classIds[root.child('institutions').child($schoolId).child('students').child($studentId).child('profile').child('classId').val()] == true)"
+            ".write": "auth != null && auth.token.role == 'teacher' && auth.token.schoolId == $schoolId && (auth.token.allClasses == true || auth.token.classIds[root.child('institutions').child($schoolId).child('students').child($studentId).child('profile').child('classId').val()] == true)",
+            "$taskType": {
+              ".validate": "(root.child('institutions').child($schoolId).child('students').child($studentId).child('profile').child('classId').val().matches(/[Gg][Ss]/) && $taskType.matches(/^(einmaleins_[2-9]|einmaleins_10|geteilt_durch_[2-9]|geteilt_durch_10|addition_bis_(10|20|50|100|1000)|subtraktion_bis_(10|20|50|100|1000)|kleines_1x1_(multiplikation|division|komplett)|addition_subtraktion_bis_(20|100|1000))$/)) || (!root.child('institutions').child($schoolId).child('students').child($studentId).child('profile').child('classId').val().matches(/[Gg][Ss]/) && !$taskType.matches(/^(einmaleins_[2-9]|einmaleins_10|geteilt_durch_[2-9]|geteilt_durch_10|addition_bis_(10|20|50|100|1000)|subtraktion_bis_(10|20|50|100|1000)|kleines_1x1_(multiplikation|division|komplett)|addition_subtraktion_bis_(20|100|1000))$/))"
+            }
           }
         },
         "presence": {

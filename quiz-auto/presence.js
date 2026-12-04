@@ -40,6 +40,20 @@ const persistenceReady = setPersistence(
 });
 
 const SCHOOL_ID = "default-schule";
+
+function isGrundschuleClassId(classId) {
+  return String(classId || "").toUpperCase().includes("GS");
+}
+
+function validateClassTaskType(classId, taskType) {
+  const definition = window.MTGTaskTypes?.definitions?.[taskType];
+  if (!definition) return;
+  const isGrundschuleTask = definition.from === "grundschule";
+  if (isGrundschuleTask === isGrundschuleClassId(classId)) return;
+  throw new Error(isGrundschuleTask
+    ? "Grundschulaufgaben dürfen nur Klassen mit GS in der Klassen-ID erteilt werden."
+    : "Für eine GS-Klasse können nur Grundschulaufgaben erteilt werden.");
+}
 const CODE_DOMAIN = "default-schule.local";
 let currentProfile = null;
 let currentClaims = null;
@@ -115,7 +129,21 @@ export async function loginWithCode(code) {
   const normalized = normalizeCode(code);
   if (!normalized) throw new Error("Bitte einen persönlichen Code eingeben.");
   await setPersistence(auth, browserLocalPersistence);
-  const credential = await signInWithEmailAndPassword(auth, codeEmail(normalized), normalized);
+  let credential;
+  try {
+    credential = await signInWithEmailAndPassword(auth, codeEmail(normalized), normalized);
+  } catch (error) {
+    if (
+      error?.code === "auth/invalid-credential" ||
+      error?.code === "auth/invalid-login-credentials" ||
+      error?.code === "auth/user-not-found" ||
+      error?.code === "auth/wrong-password" ||
+      String(error?.message || "").includes("auth/invalid-credential")
+    ) {
+      throw new Error("Falscher Code");
+    }
+    throw error;
+  }
   const token = await credential.user.getIdTokenResult(true);
   const claims = token.claims || {};
   if (!claimsMatch(claims, SCHOOL_ID) || claims.role !== "student") {
@@ -845,6 +873,7 @@ export async function setClassTaskSetting(classId, taskType, setting) {
   if (!claimsMatch(session.claims, SCHOOL_ID, classId) || session.claims.role !== "teacher") {
     throw new Error("Keine Berechtigung für diese Klasse.");
   }
+  validateClassTaskType(classId, taskType);
   const now = Date.now();
   const dueAt = setting.dueAt ? Number(setting.dueAt) : null;
   const classProfileSnap = await get(ref(db, `institutions/${SCHOOL_ID}/classes/${classId}/profile`));
@@ -932,6 +961,7 @@ export async function setStudentTaskSetting(studentId, classId, taskType, settin
   if (!claimsMatch(session.claims, SCHOOL_ID, classId) || session.claims.role !== "teacher") {
     throw new Error("Keine Berechtigung für diese Klasse.");
   }
+  validateClassTaskType(classId, taskType);
   const classSnap = await get(ref(db, `institutions/${SCHOOL_ID}/classTaskSettings/${classId}/${taskType}`));
   const classSetting = classSnap.val() || {};
   const dueAt = setting.dueAt ? Number(setting.dueAt) : null;

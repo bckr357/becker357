@@ -338,6 +338,7 @@
             <div class="quiz-single-controls">
                 <button class="btn" type="button" @click="toggleDarkMode"><span v-if="isDarkMode">&#9728;&#65039;</span><span v-else>&#127769;</span></button>
                 <button class="btn" type="button" @click="exitQuiz">Quiz beenden</button>
+                <button v-if="loggedInProfile" class="btn btn--primary" type="button" @click="openStudentTasksFromResult">Meine Aufgaben</button>
                 <button
                     class="btn"
                     type="button"

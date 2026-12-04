@@ -135,6 +135,7 @@
 
 	const normalizeExpressionText = (value) => String(value ?? '')
 		.trim()
+		.replace(/([A-Za-z])\1/g, '$1^2')
 		.replace(/,/g, '.')
 		.replace(/−/g, '-')
 		.replace(/–/g, '-')
