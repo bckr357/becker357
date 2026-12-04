@@ -5,8 +5,7 @@ import {
   signOut,
   onAuthStateChanged,
   setPersistence,
-  browserLocalPersistence,
-  inMemoryPersistence
+  browserLocalPersistence
 } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js";
 import {
   getDatabase,
@@ -33,11 +32,9 @@ const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 const db = getDatabase(app);
 const auth = getAuth(app);
 const LOGIN_MODE_KEY = "mtg_login_mode";
-const shouldRestoreLogin = localStorage.getItem(LOGIN_MODE_KEY) === "student"
-  || localStorage.getItem(LOGIN_MODE_KEY) === "teacher";
 const persistenceReady = setPersistence(
   auth,
-  shouldRestoreLogin ? browserLocalPersistence : inMemoryPersistence
+  browserLocalPersistence
 ).catch((error) => {
   console.error("Firebase-Persistenz konnte nicht aktiviert werden", error);
 });
@@ -161,7 +158,7 @@ export async function logout() {
 
   let signOutError = null;
   try {
-    await setPersistence(auth, inMemoryPersistence);
+    await setPersistence(auth, browserLocalPersistence);
     await signOut(auth);
   } catch (error) {
     signOutError = error;
@@ -290,11 +287,7 @@ export async function recordResult(taskType, correct, taskId, eventId = null, mo
     minimumGrade: studentSettings.minimumGrade ?? classSettings.minimumGrade ?? null
   };
 
-  let minimumGrade = effective.minimumGrade;
-  if (minimumGrade == null) {
-    const classProfileSnap = await get(ref(db, `institutions/${SCHOOL_ID}/classes/${classId}/profile`));
-    minimumGrade = classProfileSnap.val()?.grade ?? null;
-  }
+  const minimumGrade = effective.minimumGrade;
   const numericWorkedGrade = workedGrade === "GS" ? 0 : Number(workedGrade);
   const numericMinimumGrade = minimumGrade === "GS" ? 0 : Number(minimumGrade);
   const gradeMatchesAssignment = !Number.isFinite(numericMinimumGrade)
@@ -801,4 +794,5 @@ if (typeof window !== "undefined") {
     leavePresence,
     updateStudentProfile
   };
+  window.dispatchEvent(new CustomEvent("mtg-presence-ready"));
 }

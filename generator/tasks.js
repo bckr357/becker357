@@ -2507,9 +2507,9 @@ case 'einheiten': {
 		const decisionDigit = rd > 0.8 ? d1 : rd > 0.4 ? d2 : d3;
 		const decisionPlace = rd > 0.8 ? 'Zehntel' : rd > 0.4 ? 'Hundertstel' : 'Tausendstel';
 		const roundingAction = decisionDigit >= 5 ? 'aufrunden' : 'abrunden';
-		textDisplay = `Runde auf ${target}: \\( \\quad ${comma(v1.toFixed(3))} \\approx \\) ${blank(2)}`;
+		textDisplay = `Runde auf ${target}: \\( \\quad ${v1.toFixed(3).replace('.', ',')} \\approx \\) ${blank(2)}`;
 		s = `\\[
-			${comma(v1.toFixed(3))} \\approx ${comma(result.toFixed(digits))}
+			${v1.toFixed(3).replace('.', ',')} \\approx ${result.toFixed(digits).replace('.', ',')}
 			\\quad(\\text{${decisionDigit} ${decisionPlace}}
 			\\;\\rightarrow\\; \\text{${roundingAction}})
 		\\]`;
@@ -2563,7 +2563,7 @@ case 'einheiten': {
 				estimateResult = baseA * baseB;
 
 				taskExpr = `${fmtNum(taskA)} \\cdot ${fmtNum(taskB)}`;
-				roundedExpr = `${fmtNum(baseA)} \\cdot ${fmtNum(baseB)}`;
+				roundedExpr = `${baseA} \\cdot ${baseB}`;
 			} else {
 				const baseDivisor = allowedDivisors[randInt(0, allowedDivisors.length - 1)];
 				const quotientDigit = randInt(2, 9);
@@ -2576,7 +2576,7 @@ case 'einheiten': {
 				estimateResult = baseDividend / baseDivisor;
 
 				taskExpr = `${fmtNum(taskDividend)} : ${fmtNum(taskDivisor)}`;
-				roundedExpr = `${fmtNum(baseDividend)} : ${fmtNum(baseDivisor)}`;
+				roundedExpr = `${baseDividend} : ${baseDivisor}`;
 			}
 
 			textDisplay = `Überschlage (mit LW): <br>\\( ${taskExpr} \\)`;
@@ -3932,50 +3932,50 @@ case 'einheiten': {
 		const isLinear = randInt(0, 1) === 0;
 		const m = rnd(-8, 8) / 2;
 		const b = rnd(-5, 5);
-		const fmtFunctionNumber = value => comma(value);
+
 		let funcStr;
 		let calcF;
 		if (isLinear) {
 			calcF = x => m * x + b;
-			const mStr = m === 1 ? '' : (m === -1 ? '-' : fmtFunctionNumber(m));
-			const bStr = b > 0 ? ` + ${fmtFunctionNumber(b)}` : (b < 0 ? ` - ${fmtFunctionNumber(Math.abs(b))}` : '');
+			const mStr = m === 1 ? '' : (m === -1 ? '-' : comma(m));
+			const bStr = b > 0 ? ` + ${comma(b)}` : (b < 0 ? ` - ${comma(Math.abs(b))}` : '');
 			funcStr = `f(x) = ${mStr}x${bStr}`;
 		} else {
 			const quadType = randInt(0, 1);
 			if (quadType === 0) {
 				calcF = x => x * x + b;
-				const bStr = b > 0 ? ` + ${fmtFunctionNumber(b)}` : (b < 0 ? ` - ${fmtFunctionNumber(Math.abs(b))}` : '');
+				const bStr = b > 0 ? ` + ${comma(b)}` : (b < 0 ? ` - ${comma(Math.abs(b))}` : '');
 				funcStr = `f(x) = x^2${bStr}`;
 			} else {
 				const a = randInt(2, 4) * (randInt(0, 1) === 0 ? 1 : -1);
 				calcF = x => a * x * x;
-				funcStr = `f(x) = ${fmtFunctionNumber(a)}x^2`;
+				funcStr = `f(x) = ${comma(a)}x^2`;
 			}
 		}
 		switch (subType) {
 			case 0: {
 				const xVal = randInt(-4, 4);
 				const rhs = funcStr.replace('f(x) = ', '');
-				textDisplay = `Berechne bei der Funktion \\( ${funcStr} \\) den Funktionswert zum Argument \\( ${fmtFunctionNumber(xVal)} \\).`;
-				s = `\\( f(${fmtFunctionNumber(xVal)}) = ${rhs.replace(/x/g, `(${fmtFunctionNumber(xVal)})`)} = ${fmtFunctionNumber(calcF(xVal))} \\)`;
+				textDisplay = `Berechne bei der Funktion \\( ${funcStr} \\) den Funktionswert zum Argument \\( ${comma(xVal)} \\).`;
+				s = `\\( f(${comma(xVal)}) = ${rhs.replace(/x/g, `(${comma(xVal)})`)} = ${comma(calcF(xVal))} \\)`;
 				break;
 			}
 			case 1: {
 				const px = randInt(-4, 4);
 				const py = calcF(px);
 				const rhs = funcStr.replace('f(x) = ', '');
-				textDisplay = `\\( P(\\;${fmtFunctionNumber(px)} \\;|\\; y\\;) \\) liegt auf \\( ${funcStr} \\).<br>Bestimme \\( y \\).`;
-				s = `\\( y = f(${fmtFunctionNumber(px)}) = ${rhs.replace(/x/g, `(${fmtFunctionNumber(px)})`)} = ${fmtFunctionNumber(py)} \\)`;
+				textDisplay = `\\( P(\\;${comma(px)} \\;|\\; y\\;) \\) liegt auf \\( ${funcStr} \\).<br>Bestimme \\( y \\).`;
+				s = `\\( y = f(${comma(px)}) = ${rhs.replace(/x/g, `(${comma(px)})`)} = ${comma(py)} \\)`;
 				break;
 			}
 			default: {
 				const xValues = [-2, -1, 0, 1, 2];
 				const buildValueTable = (isFilled, isCentered = true) => {
 					const xRow = xValues.map((x, idx) =>
-						`<td style="padding:6px 10px; text-align:center; min-width:40px; border-bottom:1px solid #333; ${idx < xValues.length - 1 ? 'border-right:1px solid #333;' : ''}">${fmtFunctionNumber(x)}</td>`
+						`<td style="padding:6px 10px; text-align:center; min-width:40px; border-bottom:1px solid #333; ${idx < xValues.length - 1 ? 'border-right:1px solid #333;' : ''}">${comma(x)}</td>`
 					).join('');
 					const yRow = xValues.map(x => {
-						const value = isFilled ? `${fmtFunctionNumber(calcF(x))}` : '&nbsp;';
+						const value = isFilled ? `${comma(calcF(x))}` : '&nbsp;';
 						return `<td style="padding:6px 10px; text-align:center; min-width:34px; ${x < xValues[xValues.length - 1] ? 'border-right:1px solid #333;' : ''}">${value}</td>`;
 					}).join('');
 					return `<table style="border-collapse:separate; border-spacing:0; margin:${isCentered ? '8px auto 0 auto' : '8px 0 0 0'};">`
@@ -3985,7 +3985,7 @@ case 'einheiten': {
 				};
 				textDisplay = `Fülle die Wertetabelle für \\( ${funcStr} \\) aus.<br>${buildValueTable(false)}`;
 				textPrint = `Fülle die Wertetabelle für \\( ${funcStr} \\) aus.<br>${buildValueTable(false, false)}`;
-				s = `${buildValueTable(true)}<br>Kontrolle: Trage z. B. die Punkte \\( P(-1|${fmtFunctionNumber(calcF(-1))}) \\), \\( Q(0|${fmtFunctionNumber(calcF(0))}) \\) und \\( R(1|${fmtFunctionNumber(calcF(1))}) \\) in das Koordinatensystem ein.`;
+				s = `${buildValueTable(true)}<br>Kontrolle: Trage z. B. die Punkte \\( P(-1|${comma(calcF(-1))}) \\), \\( Q(0|${comma(calcF(0))}) \\) und \\( R(1|${comma(calcF(1))}) \\) in das Koordinatensystem ein.`;
 				break;
 			}
 		}

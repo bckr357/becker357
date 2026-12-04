@@ -560,34 +560,47 @@ const app = createApp({
 			}
 		};
 
+		const applyAuthSession = (session) => {
+			if (loggingOut) return;
+			if (session?.claims?.role === 'student') {
+				accessMode.value = 'student';
+				loggedInProfile.value = session.profile;
+				studentName.value = session.profile?.displayName || 'Schüler';
+				if (session.profile?.grade) grade.value = session.profile.grade;
+				subscribeToStudentProgress();
+			} else {
+				accessMode.value = 'free';
+				loggedInProfile.value = null;
+				studentName.value = '';
+				clearStudentProgress();
+			}
+		};
+
+		const restorePresenceAuth = async () => {
+			if (!window.MTGPresence) return;
+			applyAuthSession(window.MTGPresence.getCurrentSession());
+			const restoredSession = await window.MTGPresence.authReady;
+			applyAuthSession(restoredSession);
+			window.MTGPresence.onAuthChanged?.(applyAuthSession);
+			window.setTimeout(() => {
+				applyAuthSession(window.MTGPresence.getCurrentSession());
+			}, 500);
+		};
+
 		onMounted(() => {
 			if (isDarkMode.value) document.documentElement.setAttribute('data-theme', 'dark');
 			window.addEventListener('keydown', handleGlobalKeydown);
 			window.addEventListener('dragover', handleGlobalJsonDragOver);
 			window.addEventListener('drop', handleGlobalJsonDrop);
-			if (window.MTGPresence) {
-				window.MTGPresence.onAuthChanged?.((session) => {
-					if (loggingOut) return;
-					if (session?.claims?.role === 'student') {
-						accessMode.value = 'student';
-						loggedInProfile.value = session.profile;
-						studentName.value = session.profile?.displayName || 'Schüler';
-						if (session.profile?.grade) grade.value = session.profile.grade;
-						subscribeToStudentProgress();
-					} else {
-						accessMode.value = 'free';
-						loggedInProfile.value = null;
-						studentName.value = '';
-						clearStudentProgress();
-					}
-				});
-			}
+			restorePresenceAuth();
+			window.addEventListener('mtg-presence-ready', restorePresenceAuth, { once: true });
 		});
 
 		onBeforeUnmount(() => {
 			window.removeEventListener('keydown', handleGlobalKeydown);
 			window.removeEventListener('dragover', handleGlobalJsonDragOver);
 			window.removeEventListener('drop', handleGlobalJsonDrop);
+			window.removeEventListener('mtg-presence-ready', restorePresenceAuth);
 			clearStudentProgress();
 			if (accessMode.value === 'student' && window.MTGPresence) {
 				window.MTGPresence.leavePresence();
