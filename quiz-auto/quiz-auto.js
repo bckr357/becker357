@@ -576,6 +576,9 @@ const app = createApp({
 
 		const openTasksFromCompletionModal = () => {
 			closeCompletionModal();
+			showResultOverview.value = false;
+			quizStarted.value = false;
+			resultOverview.value = null;
 			showProgressView.value = true;
 		};
 
