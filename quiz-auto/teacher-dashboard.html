@@ -73,6 +73,18 @@
     .progress-fill { height:100%; background:#0284c7; }
     .card-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
     .card-grid label,.task-grid label,.student-task-row label { display:grid; gap:6px; font-size:.9rem; font-weight:700; }
+    .student-picker { position:relative; max-width:520px; }
+    .student-picker summary { list-style:none; min-height:42px; display:flex; align-items:center; justify-content:space-between; box-sizing:border-box; border:1px solid #b8c2d1; border-radius:8px; padding:8px 10px; background:#fff; cursor:pointer; font-weight:700; }
+    .student-picker summary::-webkit-details-marker { display:none; }
+    .student-picker summary::after { content:"▾"; color:#64748b; margin-left:12px; }
+    .student-picker[open] summary::after { content:"▴"; }
+    .student-picker-panel { position:absolute; z-index:20; width:100%; margin-top:6px; box-sizing:border-box; max-height:280px; overflow:auto; border:1px solid #dbe3ec; border-radius:10px; background:#fff; box-shadow:0 12px 30px rgba(15,23,42,.14); padding:10px; }
+    .student-picker-actions { display:flex; gap:8px; margin-bottom:8px; }
+    .student-picker-actions button { min-height:34px; padding:6px 10px; }
+    .student-picker-list { display:grid; gap:4px; }
+    .student-picker-list .checkbox-label { min-height:38px; padding:5px 8px; border-radius:7px; }
+    .student-picker-list .checkbox-label:hover { background:#f1f5f9; }
+    .student-picker-list input { width:18px; height:18px; min-height:auto; }
     .metric { background:#eff6ff; border:1px solid #dbeafe; }
   </style>
   <link rel="stylesheet" href="./quiz-auto.css?v=20261202-dark2">
@@ -222,9 +234,28 @@
         <label>Abgabedatum
           <input type="datetime-local" v-model="classTask.dueLocal">
         </label>
-        <button class="primary" type="button" @click="saveClassTask">Für Klasse speichern</button>
+        <button class="primary" type="button" @click="saveClassTask">Für ausgewählte Schüler speichern</button>
         <span v-if="settingsMessage" :class="settingsMessageError ? 'error' : 'success'">{{ settingsMessage }}</span>
       </div>
+      <div class="student-editor">
+        <h3>Schüler auswählen</h3>
+        <details class="student-picker">
+          <summary>{{ taskRecipientLabel }}</summary>
+          <div class="student-picker-panel">
+            <div class="student-picker-actions">
+              <button type="button" class="secondary" @click="selectAllTaskRecipients">Alle auswählen</button>
+              <button type="button" @click="selectNoTaskRecipients">Keine auswählen</button>
+            </div>
+            <div class="student-picker-list">
+              <label v-for="student in classStudents" :key="student.studentId" class="checkbox-label">
+                <input type="checkbox" :value="student.studentId" v-model="taskRecipients">
+                {{ student.profile?.displayName || student.studentId }}
+              </label>
+            </div>
+          </div>
+        </details>
+      </div>
+
       <h3>Erteilte Aufträge dieser Klasse</h3>
       <table>
         <thead><tr><th>Aufgabentyp</th><th>Status</th><th>Ziel</th><th>Abgabedatum</th><th>Klassenfortschritt</th><th>Aktionen</th></tr></thead>
@@ -253,32 +284,6 @@
         </tbody>
       </table>
 
-      <div class="student-editor">
-        <h3>Einzelne Schülerüberschreibung</h3>
-        <div class="student-task-row">
-          <label>Schüler
-            <select v-model="studentTask.studentId" @change="loadStudentTask">
-              <option v-for="student in classStudents" :key="student.studentId" :value="student.studentId">
-                {{ student.profile?.displayName || student.studentId }}
-              </option>
-            </select>
-          </label>
-          <label class="checkbox-label">
-            <input type="checkbox" v-model="studentTask.enabled">
-            Aktiv
-          </label>
-          <label>Ziel
-            <input type="number" min="1" v-model.number="studentTask.target">
-          </label>
-          <label>Termin
-            <input type="datetime-local" v-model="studentTask.dueLocal">
-          </label>
-        </div>
-        <div class="task-row">
-          <button class="primary" type="button" @click="saveStudentTask">Für Schüler speichern</button>
-          <button type="button" @click="clearStudentTask">Überschreibung entfernen</button>
-        </div>
-      </div>
     </div>
   </section>
   <div v-if="progressTask" class="progress-backdrop" @click.self="closeProgress">
@@ -326,10 +331,15 @@
       const settingsMessage=ref('');
       const settingsMessageError=ref(false);
       const classTaskSettings=ref({});
-      const studentTaskSettingsByStudent=ref({});
       const availableTaskTypes=ref([]);
       const classTask=ref({taskType:'brueche_kuerzen',enabled:true,target:10,dueLocal:''});
-      const studentTask=ref({studentId:'',enabled:true,target:10,dueLocal:''});
+      const taskRecipients=ref([]);
+      const taskRecipientLabel=computed(() => {
+        const count=taskRecipients.value.length;
+        if (!count) return 'Keine Schüler ausgewählt';
+        if (count===classStudents.value.length) return `Alle ${count} Schüler ausgewählt`;
+        return `${count} Schüler ausgewählt`;
+      });
       const managedStudentId=ref('');
       const managedStudent=ref({displayName:'',classId:'',grade:6,active:true});
       const studentMessage=ref('');
@@ -347,11 +357,13 @@
 
       const formatDate = value => new Date(value).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
       const assignedClassTasks=computed(() => Object.entries(classTaskSettings.value).map(([taskType,setting]) => {
-        const students=classStudents.value.map(student => {
-          const override=studentTaskSettingsByStudent.value[student.studentId]?.[taskType] || {};
-          const enabled=override.enabled ?? setting.enabled ?? false;
-          const target=override.target ?? setting.target ?? 0;
-          const assignmentId=override.assignmentId ?? setting.assignmentId ?? `legacy-${taskType}`;
+        const recipientIds=setting.assignedStudentIds;
+        const students=classStudents.value.filter(student => recipientIds == null
+          || (Array.isArray(recipientIds) ? recipientIds.includes(student.studentId) : !!recipientIds[student.studentId])
+        ).map(student => {
+          const enabled=setting.enabled ?? false;
+          const target=setting.target ?? 0;
+          const assignmentId=setting.assignmentId ?? `legacy-${taskType}`;
           const values=student.assignmentProgress?.[assignmentId]?.[taskType] || {};
           const correct=values.correct || 0;
           const percent=target > 0 ? Math.min(100, Math.round(correct / target * 100)) : 0;
@@ -451,14 +463,12 @@
       async function loadClassStudents() {
         if (!selectedClassId.value) {
           classStudents.value=[];
+          taskRecipients.value=[];
           return;
         }
         const students = await window.MTGPresence.getClassStudents();
         classStudents.value = students.filter(student => student.classId === selectedClassId.value);
-        if (classStudents.value.length && !studentTask.value.studentId) {
-          studentTask.value.studentId = classStudents.value[0].studentId;
-        }
-        await loadStudentTask();
+        taskRecipients.value = classStudents.value.map(student => student.studentId);
         if (!managedStudentId.value && classStudents.value.length) {
           managedStudentId.value=classStudents.value[0].studentId;
         }
@@ -513,14 +523,6 @@
         const settings = await window.MTGPresence.getClassTaskSettings(selectedClassId.value);
         classTaskSettings.value=settings;
         await loadClassStudents();
-        const overrides={}
-        for (const student of classStudents.value) {
-          overrides[student.studentId]=await window.MTGPresence.getStudentTaskSettings(
-            student.studentId,
-            selectedClassId.value
-          );
-        }
-        studentTaskSettingsByStudent.value=overrides;
         await loadSelectedClassTask();
       }
 
@@ -530,40 +532,37 @@
           classTask.value.enabled=!!setting.enabled;
           classTask.value.target=setting.target || 10;
           classTask.value.dueLocal=toLocalInput(setting.dueAt);
+          if (Array.isArray(setting.assignedStudentIds)) {
+            taskRecipients.value=setting.assignedStudentIds.filter(studentId =>
+              classStudents.value.some(student=>student.studentId===studentId)
+            );
+          } else if (setting.assignedStudentIds && typeof setting.assignedStudentIds === 'object') {
+            taskRecipients.value=classStudents.value
+              .filter(student=>setting.assignedStudentIds[student.studentId])
+              .map(student=>student.studentId);
+          }
         } else {
           classTask.value.enabled=false;
           classTask.value.target=10;
           classTask.value.dueLocal='';
-        }
-        await loadStudentTask();
-      }
-
-      async function loadStudentTask() {
-        if (!selectedClassId.value || !studentTask.value.studentId) return;
-        const settings = await window.MTGPresence.getStudentTaskSettings(
-          studentTask.value.studentId,
-          selectedClassId.value
-        );
-        const setting=settings[classTask.value.taskType];
-        if (setting) {
-          studentTask.value.enabled=setting.enabled ?? true;
-          studentTask.value.target=setting.target ?? classTask.value.target;
-          studentTask.value.dueLocal=toLocalInput(setting.dueAt);
-        } else {
-          studentTask.value.enabled=classTask.value.enabled;
-          studentTask.value.target=classTask.value.target;
-          studentTask.value.dueLocal=classTask.value.dueLocal;
+          taskRecipients.value=classStudents.value.map(student=>student.studentId);
         }
       }
 
       async function saveClassTask() {
         settingsMessage.value='';
         settingsMessageError.value=false;
+        if (!taskRecipients.value.length) {
+          settingsMessage.value='Bitte mindestens einen Schüler auswählen.';
+          settingsMessageError.value=true;
+          return;
+        }
         try {
           await window.MTGPresence.setClassTaskSetting(selectedClassId.value,classTask.value.taskType,{
             enabled:classTask.value.enabled,
             target:classTask.value.target,
-            dueAt:fromLocalInput(classTask.value.dueLocal)
+            dueAt:fromLocalInput(classTask.value.dueLocal),
+            studentIds:taskRecipients.value
           });
           await startPresenceListener();
           await load();
@@ -602,36 +601,6 @@
           settingsMessage.value=err.message || 'Klassenauftrag konnte nicht gelöscht werden.';
           settingsMessageError.value=true;
         }
-      }
-
-      async function saveStudentTask() {
-        settingsMessage.value='';
-        await window.MTGPresence.setStudentTaskSetting(
-          studentTask.value.studentId,
-          selectedClassId.value,
-          classTask.value.taskType,
-          {
-            enabled:studentTask.value.enabled,
-            target:studentTask.value.target,
-            dueAt:fromLocalInput(studentTask.value.dueLocal)
-          }
-        );
-        settingsMessage.value='Schülerüberschreibung gespeichert.';
-        await loadTaskSettings();
-        await load();
-      }
-
-      async function clearStudentTask() {
-        settingsMessage.value='';
-        await window.MTGPresence.clearStudentTaskSetting(
-          studentTask.value.studentId,
-          selectedClassId.value,
-          classTask.value.taskType
-        );
-        settingsMessage.value='Überschreibung entfernt.';
-        await loadStudentTask();
-        await loadTaskSettings();
-        await load();
       }
 
       const visibleRows = computed(() => {
@@ -805,18 +774,27 @@
           await load();
           await loadTaskSettings();
         }
+
+        function selectAllTaskRecipients() {
+          taskRecipients.value=classStudents.value.map(student=>student.studentId);
+        }
+
+        function selectNoTaskRecipients() {
+          taskRecipients.value=[];
+        }
       });
       return {
         email,password,error,loggedIn,rows,classes,selectedClassId,
-        classStudents,settingsMessage,availableTaskTypes,classTask,studentTask,
+        classStudents,taskRecipients,taskRecipientLabel,settingsMessage,availableTaskTypes,classTask,
         settingsMessageError,
         progressTask,
         assignedClassTasks,
         managedStudentId,managedStudent,studentMessage,studentMessageError,
         presenceFilter,showPersonalCodes,sortKey,sortDirection,activeTab,visibleRows,
         allStudents,studentPageClassId,studentPageStudents,
-        formatDate,load,login,logout,loadTaskSettings,loadSelectedClassTask,loadStudentTask,
-        saveClassTask,editClassTask,openProgress,closeProgress,deleteClassTask,saveStudentTask,clearStudentTask,changeOverviewClass,
+        formatDate,load,login,logout,loadTaskSettings,loadSelectedClassTask,
+        saveClassTask,editClassTask,openProgress,closeProgress,deleteClassTask,
+        selectAllTaskRecipients,selectNoTaskRecipients,changeOverviewClass,
         loadManagedStudent,changeStudentClassFilter,saveManagedStudent,exportRows,printView,
         sortRows,sortIndicator
       };

@@ -278,14 +278,19 @@ export async function recordResult(taskType, correct, taskId, eventId = null, mo
   const [studentSnap, classSnap] = await Promise.all([get(settingsRef), get(classSettingsRef)]);
   const studentSettings = studentSnap.val() || {};
   const classSettings = classSnap.val() || {};
+  const assignedStudentIds = classSettings.assignedStudentIds;
+  const recipientCheck = assignedStudentIds == null
+    || (Array.isArray(assignedStudentIds)
+      ? assignedStudentIds.includes(studentId)
+      : !!assignedStudentIds[studentId]);
   const effective = {
-    enabled: studentSettings.enabled ?? classSettings.enabled ?? false,
-    target: studentSettings.target ?? classSettings.target ?? 0,
-    dueAt: studentSettings.dueAt ?? classSettings.dueAt ?? null,
-    assignedAt: classSettings.assignedAt ?? studentSettings.assignedAt ?? null,
-    effectiveUntil: studentSettings.effectiveUntil ?? classSettings.effectiveUntil ?? classSettings.dueAt ?? null,
-    assignmentId: classSettings.assignmentId ?? studentSettings.assignmentId ?? `legacy-${taskType}`,
-    minimumGrade: studentSettings.minimumGrade ?? classSettings.minimumGrade ?? null
+    enabled: recipientCheck && (classSettings.enabled ?? false),
+    target: classSettings.target ?? 0,
+    dueAt: classSettings.dueAt ?? null,
+    assignedAt: classSettings.assignedAt ?? null,
+    effectiveUntil: classSettings.effectiveUntil ?? classSettings.dueAt ?? null,
+    assignmentId: classSettings.assignmentId ?? `legacy-${taskType}`,
+    minimumGrade: classSettings.minimumGrade ?? null
   };
 
   const minimumGrade = effective.minimumGrade;
@@ -429,13 +434,19 @@ export async function getStudentDashboard() {
 
   return Object.entries(classSettings).map(([taskType, classSetting]) => {
     const override = overrides[taskType] || {};
+    const assignedStudentIds = classSetting.assignedStudentIds;
+    const recipientCheck = assignedStudentIds == null
+      || (Array.isArray(assignedStudentIds)
+        ? assignedStudentIds.includes(studentId)
+        : !!assignedStudentIds[studentId]);
+    if (!recipientCheck) return null;
     const setting = {
-      enabled: override.enabled ?? classSetting.enabled ?? false,
-      target: override.target ?? classSetting.target ?? 0,
-      dueAt: override.dueAt ?? classSetting.dueAt ?? null,
-      assignedAt: classSetting.assignedAt ?? override.assignedAt ?? null,
-      effectiveUntil: override.effectiveUntil ?? classSetting.effectiveUntil ?? classSetting.dueAt ?? null,
-      assignmentId: classSetting.assignmentId ?? override.assignmentId ?? `legacy-${taskType}`
+      enabled: classSetting.enabled ?? false,
+      target: classSetting.target ?? 0,
+      dueAt: classSetting.dueAt ?? null,
+      assignedAt: classSetting.assignedAt ?? null,
+      effectiveUntil: classSetting.effectiveUntil ?? classSetting.dueAt ?? null,
+      assignmentId: classSetting.assignmentId ?? `legacy-${taskType}`
     };
     if (!setting.enabled) return null;
     const values = assignmentProgress[setting.assignmentId]?.[taskType] || {};
@@ -669,20 +680,21 @@ export async function getStudentDashboardConfig(studentId, classId, taskType) {
   if (!claimsMatch(session.claims, SCHOOL_ID, classId) || session.claims.role !== "teacher") {
     throw new Error("Keine Berechtigung für diese Klasse.");
   }
-  const [studentSnap, classSnap] = await Promise.all([
-    get(ref(db, `institutions/${SCHOOL_ID}/studentTaskSettings/${studentId}/${taskType}`)),
-    get(ref(db, `institutions/${SCHOOL_ID}/classTaskSettings/${classId}/${taskType}`))
-  ]);
-  const studentSetting = studentSnap.val() || {};
+  const classSnap = await get(ref(db, `institutions/${SCHOOL_ID}/classTaskSettings/${classId}/${taskType}`));
   const classSetting = classSnap.val() || {};
+  const assignedStudentIds = classSetting.assignedStudentIds;
+  const recipientCheck = assignedStudentIds == null
+    || (Array.isArray(assignedStudentIds)
+      ? assignedStudentIds.includes(studentId)
+      : !!assignedStudentIds[studentId]);
   return {
-    enabled: studentSetting.enabled ?? classSetting.enabled ?? false,
-    target: studentSetting.target ?? classSetting.target ?? 0,
-    dueAt: studentSetting.dueAt ?? classSetting.dueAt ?? null,
-    assignedAt: classSetting.assignedAt ?? studentSetting.assignedAt ?? null,
-    effectiveUntil: studentSetting.effectiveUntil ?? classSetting.effectiveUntil ?? classSetting.dueAt ?? null,
-    assignmentId: classSetting.assignmentId ?? studentSetting.assignmentId ?? `legacy-${taskType}`,
-    minimumGrade: studentSetting.minimumGrade ?? classSetting.minimumGrade ?? null
+    enabled: recipientCheck && (classSetting.enabled ?? false),
+    target: classSetting.target ?? 0,
+    dueAt: classSetting.dueAt ?? null,
+    assignedAt: classSetting.assignedAt ?? null,
+    effectiveUntil: classSetting.effectiveUntil ?? classSetting.dueAt ?? null,
+    assignmentId: classSetting.assignmentId ?? `legacy-${taskType}`,
+    minimumGrade: classSetting.minimumGrade ?? null
   };
 }
 
@@ -695,6 +707,9 @@ export async function setClassTaskSetting(classId, taskType, setting) {
   const dueAt = setting.dueAt ? Number(setting.dueAt) : null;
   const classProfileSnap = await get(ref(db, `institutions/${SCHOOL_ID}/classes/${classId}/profile`));
   const minimumGrade = Number(classProfileSnap.val()?.grade) || null;
+  const recipientIds = Array.isArray(setting.studentIds)
+    ? [...new Set(setting.studentIds.map(String))]
+    : null;
   await set(ref(db, `institutions/${SCHOOL_ID}/classTaskSettings/${classId}/${taskType}`), {
     enabled: !!setting.enabled,
     target: Math.max(0, Number(setting.target) || 0),
@@ -702,8 +717,14 @@ export async function setClassTaskSetting(classId, taskType, setting) {
     assignedAt: now,
     effectiveUntil: dueAt,
     assignmentId: crypto.randomUUID(),
-    minimumGrade
+    minimumGrade,
+    assignedStudentIds: recipientIds
   });
+  const membersSnap = await get(ref(db, `institutions/${SCHOOL_ID}/classes/${classId}/memberIds`));
+  const memberIds = Object.keys(membersSnap.val() || {});
+  await Promise.all(memberIds.map(studentId =>
+    remove(ref(db, `institutions/${SCHOOL_ID}/studentTaskSettings/${studentId}/${taskType}`))
+  ));
   const savedSnap = await get(ref(db, `institutions/${SCHOOL_ID}/classTaskSettings/${classId}/${taskType}`));
   const saved = savedSnap.val();
   if (!saved?.assignmentId || saved.target !== Math.max(0, Number(setting.target) || 0) || saved.enabled !== !!setting.enabled || saved.minimumGrade !== minimumGrade) {

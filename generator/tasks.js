@@ -3105,7 +3105,7 @@ case 'einheiten': {
 				step,
 				finalRes,
 				resStrQuiz: `${step} = ${finalRes}`,
-				resStrNonQuiz: `\\begin{aligned} ${taskStr} &= ${step} \\\\ &= ${finalRes} \\end{aligned}`,
+				resStrNonQuiz: `${taskStr} = ${step} \\\\ = ${finalRes}`,
 				textDisplay: `Löse die Klammer auf: <br>\\( ${taskStr} \\)`,
 				textPrint: `Löse die Klammer auf: \\(\\quad ${taskStr} = \\)`
 			};
@@ -3295,7 +3295,7 @@ case 'einheiten': {
 				resParts.push(`${sStr}${Math.abs(constTerm)}`);
 			}
 			const combinedStr = resParts.length === 0 ? '0' : resParts.join(' ').trim();
-			const resStr = `\\begin{aligned} ${taskStr} &= ${expandedStr} \\\\ &= ${combinedStr} \\end{aligned}`;
+			const resStr = `${taskStr} = ${expandedStr} \\\\ = ${combinedStr}`;
 
 			return {
 				taskStr,
@@ -3354,8 +3354,8 @@ case 'einheiten': {
 		}
 
 		s = isQuizMode
-			? `\\[ ${taskStr} = ${resStr} \\]`
-			: `\\[ ${mode === 1 || mode === 3 ? resStr : `${taskStr} = ${resStr}`} \\]`;
+			? `\\[ ${taskStr} \\\\= ${resStr} \\]`
+			: `\\[ ${mode === 1 || mode === 3 ? resStr : `${taskStr} \\\\= ${resStr}`} \\]`;
 
 		break;
 	}
