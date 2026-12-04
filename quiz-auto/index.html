@@ -60,8 +60,8 @@
                 <div v-if="loggedInProfile" class="quiz-access-signed-in">
                     <strong>Hallo {{ loggedInProfile?.displayName || 'Schüler' }}!</strong>
                     <div class="quiz-access-actions">
-                        <button class="btn btn--primary" type="button" @click="openStudentProgress">Aufgaben</button>
-                        <button class="btn" type="button" @click="closeStudentProgress">Zum Quiz</button>
+                        <button class="btn btn--primary" type="button" @click="openStudentProgress">Meine Aufgaben</button>
+                        <button class="btn" type="button" @click="closeStudentProgress">Freies Üben</button>
                         <button class="btn" type="button" @click="logoutStudent">Abmelden</button>
                     </div>
                 </div>
@@ -183,7 +183,10 @@
             <div class="quiz-single-summary-card">
                 <div class="quiz-single-summary-header">
                     <h2>Ergebnisübersicht</h2>
-                    <button class="btn" type="button" @click="returnToSetup">Neues Quiz</button>
+                    <div class="quiz-summary-header-actions">
+                        <button class="btn" type="button" @click="returnToSetup">Neues Quiz</button>
+                        <button v-if="loggedInProfile" class="btn btn--primary" type="button" @click="openStudentTasksFromResult">Meine Aufgaben</button>
+                    </div>
                     <!--<button class="btn btn--primary" type="button" @click="saveResultOverview">Speichern</button> -->
                     <!-- Ergebnisübersicht speichern ist für das freie Üben deaktiviert. -->
                 </div>
@@ -242,6 +245,7 @@
 
                 <div class="quiz-single-summary-actions">
                     <button class="btn" type="button" @click="returnToSetup">Neues Quiz</button>
+                    <button v-if="loggedInProfile" class="btn btn--primary" type="button" @click="openStudentTasksFromResult">Meine Aufgaben</button>
                 </div>
             </div>
         </section>
@@ -353,9 +357,23 @@
             </div>
         </section>
     </main>
+    <div v-if="completionModal" class="quiz-completion-backdrop" @click.self="closeCompletionModal">
+        <section class="quiz-completion-modal" role="dialog" aria-modal="true" aria-labelledby="completion-title">
+            <div class="quiz-completion-icon" aria-hidden="true">🎉</div>
+            <h2 id="completion-title">Herzlichen Glückwunsch!</h2>
+            <p>
+                Du hast die Aufgabe
+                <strong>{{ completionModal.taskLabel }}</strong>
+                zu <strong>100 %</strong> erledigt!
+            </p>
+            <button class="btn btn--primary" type="button" @click="openTasksFromCompletionModal">
+                Zurück zu meinen Aufgaben
+            </button>
+        </section>
+    </div>
 </div>
 
-<script type="module" src="./presence.js?v=20261204-4"></script>
+<script type="module" src="./presence.js?v=20261204-6"></script>
 <script src="../js/utils.js"></script>
 <script src="../js/modules/share-link.js"></script>
 <script src="../generator/task-types.js"></script>
@@ -363,7 +381,7 @@
 <script src="../generator/random-selection-config.js"></script>
 <script src="./grading.js?v=20261202-unit1"></script>
 <script src="./mathKeyInput.js"></script>
-<script src="./quiz-auto.js?v=20261204-5"></script>
+<script src="./quiz-auto.js?v=20261204-6"></script>
 <script src="../js/modules/site-shell.js"></script>
 </body>
 </html>

@@ -45,6 +45,7 @@ const app = createApp({
 		const loggedInProfile = ref(null);
 		const studentTasks = ref([]);
 		const studentPracticeStats = ref([]);
+		const completionModal = ref(null);
 		let loggingOut = false;
 		let studentDashboardUnsubscribe = null;
 		let studentPracticeUnsubscribe = null;
@@ -375,10 +376,19 @@ const app = createApp({
 			task.correct = quizAutoGrading.isCorrect(task.answer, task.userInput);
 
 			if (window.MTGPresence?.getCurrentSession()?.claims?.studentId) {
-				window.MTGPresence.recordResult(task.type, task.correct, task.resultId, null, accessMode.value, grade.value).catch(error => {
+				try {
+					const result = await window.MTGPresence.recordResult(task.type, task.correct, task.resultId, null, accessMode.value, grade.value);
+					if (result?.completedAssignment) {
+						completionModal.value = {
+							taskType: result.completedAssignment.taskType,
+							taskLabel: quizTypeLabels[result.completedAssignment.taskType] || result.completedAssignment.taskType,
+							target: result.completedAssignment.target
+						};
+					}
+				} catch (error) {
 					console.error(error);
 					loginError.value = error.message || 'Fortschritt konnte nicht gespeichert werden.';
-				});
+				}
 			}
 
 			stats.totalChecked++;
@@ -551,6 +561,22 @@ const app = createApp({
 
 		const closeStudentProgress = () => {
 			showProgressView.value = false;
+		};
+
+		const openStudentTasksFromResult = () => {
+			showResultOverview.value = false;
+			quizStarted.value = false;
+			resultOverview.value = null;
+			openStudentProgress();
+		};
+
+		const closeCompletionModal = () => {
+			completionModal.value = null;
+		};
+
+		const openTasksFromCompletionModal = () => {
+			closeCompletionModal();
+			showProgressView.value = true;
 		};
 
 		const practiceStudentTask = async (taskType) => {
@@ -1035,12 +1061,16 @@ ${safePlainJson}
 			showProgressView,
 			studentTasks,
 			studentPracticeStats,
+			completionModal,
 			formatDate,
 			activateStudentLogin,
 			loginStudent,
 			logoutStudent,
 			openStudentProgress,
 			closeStudentProgress,
+			openStudentTasksFromResult,
+			closeCompletionModal,
+			openTasksFromCompletionModal,
 			practiceStudentTask,
 			selectRandomTypes,
 			selectAllTypes,

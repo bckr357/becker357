@@ -272,6 +272,7 @@ export async function recordResult(taskType, correct, taskId, eventId = null, mo
   const { studentId, classId } = session.claims;
   const now = Date.now();
   const id = eventId || `r_${now}_${crypto.randomUUID()}`;
+  let completedAssignment = null;
   const settingsRef = ref(db, `institutions/${SCHOOL_ID}/studentTaskSettings/${studentId}/${taskType}`);
   const classSettingsRef = ref(db, `institutions/${SCHOOL_ID}/classTaskSettings/${classId}/${taskType}`);
   const [studentSnap, classSnap] = await Promise.all([get(settingsRef), get(classSettingsRef)]);
@@ -350,6 +351,7 @@ export async function recordResult(taskType, correct, taskId, eventId = null, mo
         lastSeen: now,
         completedAt: null
       };
+      const wasCompleted = !!value.completedAt;
       value.attempted = (value.attempted || 0) + 1;
       value.lastSeen = now;
       if (correct) {
@@ -362,6 +364,13 @@ export async function recordResult(taskType, correct, taskId, eventId = null, mo
       }
       if (effective.target <= 0 || value.correct < effective.target) {
         value.completedAt = null;
+      }
+      if (!wasCompleted && effective.target > 0 && value.correct >= effective.target) {
+        completedAssignment = {
+          taskType,
+          target: effective.target,
+          correct: value.correct
+        };
       }
       return value;
     });
@@ -398,7 +407,10 @@ export async function recordResult(taskType, correct, taskId, eventId = null, mo
     }
 
   await recordActivity(taskType, taskId);
-  return id;
+  return {
+    id,
+    completedAssignment
+  };
 }
 
 export async function getStudentDashboard() {
