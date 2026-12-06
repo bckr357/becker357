@@ -340,6 +340,7 @@ window.MathJax = {
           <label class="ck"><input type="checkbox" id="showValues" checked> <code>werte</code> – Zahlenwerte anzeigen</label>
           <label class="ck"><input type="checkbox" id="calcValues" checked> <code>berechneteWerte</code> – berechnete Werte mit Zahl</label>
           <label class="ck"><input type="checkbox" id="unknownLabels" checked> <code>bezeichnungen</code> – nicht gegebene Bezeichnungen</label>
+          <label class="ck"><input type="checkbox" id="offsetOn"> <code>zeichnungsversatz</code> – Winkel ±5–10° / Seitenlängen ±0,5–1 zeichnen</label>
           <label class="ck"><input type="checkbox" id="useMathJax" checked> <code>formelsatz</code> – MathJax 4 (STIX-2)</label>
           <label class="row"><code>seitenbeschriftung</code> – Seiten
             <select id="sideOrient">
@@ -384,6 +385,26 @@ window.MathJax = {
               <option value="4" selected>4 Nachkommastellen</option>
             </select>
           </label>
+        </div>
+      </details>
+
+      <details class="card" open>
+        <summary>Einzelne Beschriftungen (<code>beschriftungen</code>)</summary>
+        <div class="ctl">
+          <div class="grid3">
+            <label class="ck"><input type="checkbox" id="labelA" checked> Ecke A</label>
+            <label class="ck"><input type="checkbox" id="labelB" checked> Ecke B</label>
+            <label class="ck"><input type="checkbox" id="labelC" checked> Ecke C</label>
+            <label class="ck"><input type="checkbox" id="labelASeite" checked> Seite a</label>
+            <label class="ck"><input type="checkbox" id="labelBSeite" checked> Seite b</label>
+            <label class="ck"><input type="checkbox" id="labelCSeite" checked> Seite c</label>
+            <label class="ck"><input type="checkbox" id="labelAlpha" checked> Winkel α</label>
+            <label class="ck"><input type="checkbox" id="labelBeta" checked> Winkel β</label>
+            <label class="ck"><input type="checkbox" id="labelGamma" checked> Winkel γ</label>
+            <label class="ck"><input type="checkbox" id="labelHa" checked> Höhe h<sub>a</sub></label>
+            <label class="ck"><input type="checkbox" id="labelHb" checked> Höhe h<sub>b</sub></label>
+            <label class="ck"><input type="checkbox" id="labelHc" checked> Höhe h<sub>c</sub></label>
+          </div>
         </div>
       </details>
 
@@ -522,6 +543,7 @@ const PRESETS = {
 
 let currentResult = null;
 let currentSolIndex = 0;
+let offsetSeed = 1;
 
 function initHighlightControls() {
   const box = $('#hlControls');
@@ -689,6 +711,21 @@ function buildRenderOptions() {
       berechneteWerte: $('#calcValues').checked,
       bezeichnungen: $('#unknownLabels').checked
     },
+    beschriftungen: {
+      A: $('#labelA').checked,
+      B: $('#labelB').checked,
+      C: $('#labelC').checked,
+      a: $('#labelASeite').checked,
+      b: $('#labelBSeite').checked,
+      c: $('#labelCSeite').checked,
+      alpha: $('#labelAlpha').checked,
+      beta: $('#labelBeta').checked,
+      gamma: $('#labelGamma').checked,
+      ha: $('#labelHa').checked,
+      hb: $('#labelHb').checked,
+      hc: $('#labelHc').checked
+    },
+    zeichnungsversatz: { aktiv: $('#offsetOn').checked, seed: offsetSeed },
     hilfslinien: {
       ha: $('#haOn').checked,
       hb: $('#hbOn').checked,
@@ -822,6 +859,11 @@ $('#copySvg').onclick = async () => {
 ].forEach(sel => {
   $(sel).addEventListener('change', renderCurrent);
   $(sel).addEventListener('input', renderCurrent);
+});
+
+$('#offsetOn').addEventListener('change', () => {
+  if ($('#offsetOn').checked) offsetSeed = (Math.random() * 2147483647) >>> 0;
+  renderCurrent();
 });
 
 initHighlightControls();

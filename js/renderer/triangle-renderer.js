@@ -2,8 +2,8 @@
  * triangle-renderer.js – MTG Dreieck-Renderer (Format: RENDERER-FORMAT.md)
  *
  * Zeichnet das Ergebnis von MTGTriangleSolver.berechneDreieck(…). Der Renderer rechnet nichts nach:
- * Gelesen werden `figur` (= 'dreieck'), `masse`, `gegeben` und `einheit`. Die Ecken liegen gegen den Uhrzeigersinn:
- * A = (0|0), B = (c|0), C ergibt sich aus a, b, c.
+ * Gelesen werden `figur` (= 'dreieck'), `typ`, `masse`, `gegeben`, `einheit`, `rundung.stellen` und – bei mehreren
+ * Lösungen – `loesungen`. Die Ecken liegen gegen den Uhrzeigersinn: A = (0|0), B = (c|0), C ergibt sich aus a, b, c.
  *
  *   zeichneDreieck(ziel, ergebnis, optionen)   → Promise<SVGElement>
  *   zeichneDreieckAlsSvg(ergebnis, optionen)   → SVG-String (synchron, ohne DOM, Klartext-Beschriftung)
@@ -11,6 +11,7 @@
  * Optionen: siehe RENDERER-FORMAT.md, Abschnitt „Optionen“ (gemeinsames Schema aller Renderer).
  * Dreieck-spezifisch:
  *   hilfslinien / spiegeln     ha, hb, hc      Höhen auf die Seiten a, b, c
+ *                              (Standard null = automatisch: eine gegebene Höhe wird gezeichnet; true/false erzwingt)
  *   winkelbeschriftung         alpha, beta, gamma
  *   hervorhebungen             a b c alpha beta gamma ha hb hc figur
  *
@@ -35,12 +36,20 @@
         { schluessel: 'hc', art: 'hoehe', ecke: 2, von: 0, bis: 1, seite: -1 }
     ];
 
+    // Der Solver kann durch Rundung (z. B. „alles auf 2 Stellen“) beinahe entartete Dreiecke liefern, bei denen a + b = c gilt.
+    // Solche Dreiecke werden als sehr flaches Dreieck gezeichnet; nur eine deutliche Verletzung der
+    // Dreiecksungleichung (mehr als 1 % der längsten Seite) gilt als Fehler. Die Toleranz ist relativ, damit auch sehr kleine Maße gehen.
     function punkte(m) {
         const { a, b, c } = m;
+        const laengste = Math.max(a, b, c);
+        const toleranz = 0.01 * laengste;
+        if (a + b < c - toleranz || a + c < b - toleranz || b + c < a - toleranz) {
+            throw new Error('Mit diesen Seitenlängen ist kein gültiges Dreieck möglich (Dreiecksungleichung verletzt).');
+        }
         const x = (b * b + c * c - a * a) / (2 * c);
         const y2 = b * b - x * x;
-        if (y2 <= 1e-9) throw new Error('Mit diesen Seitenlängen ist kein gültiges Dreieck möglich.');
-        return [[0, 0], [c, 0], [x, Math.sqrt(y2)]];
+        const mindesthoehe = 0.01 * laengste;
+        return [[0, 0], [c, 0], [x, Math.sqrt(Math.max(y2, mindesthoehe * mindesthoehe))]];
     }
 
     return Basis.erzeugeRenderer({

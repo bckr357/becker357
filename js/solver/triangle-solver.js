@@ -1,997 +1,391 @@
-/**
- * MTGTriangleSolver – Dreiecksberechnungen mit ausführlichem Lösungsweg.
- * 
- * Nutzt MTGSolverBase für gemeinsame Utilities (Formatierung, Schritte, HTML, Optionen).
- * 
- * Einstieg: berechneDreieck(masse, optionen)
- *   masse     Mindestens 3 Bestimmungsstücke: Seiten a, b, c; Winkel alpha, beta, gamma (Grad);
- *             höchstens eine Höhe ha, hb oder hc auf einer gegebenen Seite.
- *             (Kurzformen al, be, ga sowie h_a, h_b, h_c werden ebenfalls akzeptiert.)
- *   optionen  { einheit: { laenge, flaeche, volumen }, stellen, mehrdeutigErlaubt, given }
- *             given: false blendet den „Gegeben“-Block im Lösungsweg aus (Standard: true)
- *             zwischenstellen: 2 oder 4 Nachkommastellen für Zwischenergebnisse (Standard 4)
- *             einheit.laenge: mm, cm, dm, m, km oder '' (Flächeneinheit wird daraus abgeleitet)
- * 
- * Ergebnis:
- *   { typ, bezeichnung, einheit, gegeben, masse, umfang, flaecheninhalt, schritte, html,
- *     eindeutig, anzahlLoesungen, loesungen }
- *   schritte   Lösungsweg als Abschnitte { titel, elemente } (Elemente: Text oder Gleichung)
- *   html       fertig dargestellter Lösungsweg (CSS-Klassen: kg, ks, kh, res)
- *   loesungen  alle Lösungen im selben Format (mehrere nur bei mehrdeutigem SsW-Fall und
- *              mehrdeutigErlaubt: true; sonst wird ein Fehler geworfen)
- * 
- * Bereitgestellt über window.MTGTriangleSolver bzw. globalThis.MTGTriangleSolver und module.exports.
+/*!
+ * triangle-solver.js – MTG Dreieck-Solver (Format: SOLVER-FORMAT.md)
+ *
+ *   berechneDreieck(masse, optionen) → Ergebnis
+ *
+ * Maße:     Seiten a, b, c; Winkel alpha, beta, gamma (Grad; Kurzformen al, be, ga, α, β, γ gehen auch);
+ *           höchstens eine Höhe ha, hb oder hc auf einer gegebenen Seite. Mindestens 3 Angaben.
+ * Interne Optionen für Teildreiecke in anderen Solvern: symbole ({ a: 'b', alpha: 'α<sub>1</sub>', … }), kurzFuer ([Größen]),
+ *           zwischenergebnis (true: Umfang/Fläche zählen als Zwischenergebnis).
+ * Optionen: einheit, stellen, zwischenstellen, rundung ('exakt' | 'durchgehend' | 'zwischen'),
+ *           given, inlineStil, mehrdeutigErlaubt (Standard true: alle Lösungen, z. B. SsW).
+ * Ergebnis: { figur, typ, dreieck, bezeichnung, einheit, rundung, gegeben, masse, umfang, flaecheninhalt,
+ *             hinweise, schritte, kurzschritte, html, kurzHtml, kurzLoesungsweg,
+ *             eindeutig, anzahlLoesungen, loesungen }
+ *
+ * Voraussetzung: solver-base.js (MTGSolverBase) ist geladen.
  */
-
 (function (root, factory) {
   const exported = factory();
   root.MTGTriangleSolver = exported;
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = exported;
-  }
-}(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this), function () {
+  if (typeof module === 'object' && module && module.exports) module.exports = exported;
+})(typeof globalThis !== 'undefined' ? globalThis : typeof window !== 'undefined' ? window : this, function () {
   'use strict';
 
-  // -------------------------------------------------------------------------
-  // Basis-Utilities laden
-  // -------------------------------------------------------------------------
-  const Base = (typeof globalThis !== 'undefined' ? globalThis : window).MTGSolverBase;
-  if (!Base) {
-    throw new Error('MTGSolverBase nicht gefunden. Bitte solver-base.js vor triangle-solver.js laden.');
-  }
-
-  const {
-    DEG_TO_RAD,
-    RAD_TO_DEG,
-    ALLOWED_UNITS,
-    INTERMEDIATE_DECIMALS,
-    EINHEIT_DEFAULT,
-    CSS_GEGEBEN,
-    CSS_BERECHNET,
-    CSS_HILFS,
-    CSS_ERGEBNIS,
-    bereinige,
-    gerundet,
-    fmtZahl,
-    fmtWert,
-    hatWert,
-    pruefePositiv,
-    normalizeOptions,
-    createFormatter,
-    eq,
-    textSchritt,
-    abschnitt,
-    mitErgebnis,
-    schritteZuHtml,
-    buildResult,
-    buildSolutionSet
-  } = Base;
+  const Base = (typeof globalThis !== 'undefined' && globalThis.MTGSolverBase)
+    || (typeof require === 'function' ? require('./solver-base.js') : null);
+  if (!Base) throw new Error('MTGSolverBase nicht gefunden. Bitte solver-base.js vor triangle-solver.js laden.');
+  const { DEG_TO_RAD: DEG, RAD_TO_DEG: RAD, SYMBOLE: SYM, fmtZahl, normalisiereMasse, normalizeOptions, neuerRechenweg, buildSolutionSet, schritteZuHtml } = Base;
 
   const FIGUR = 'dreieck';
   const BEZEICHNUNG = 'Dreieck';
-  const KANONISCH = { al: 'alpha', be: 'beta', ga: 'gamma' };
-
+  const SK = ['a', 'b', 'c'];
+  const AK = ['alpha', 'beta', 'gamma'];
+  const HK = ['ha', 'hb', 'hc'];
+  const FELDER = [...SK, ...AK, ...HK];
   const LABELS = {
-    a: 'Seite a',
-    b: 'Seite b',
-    c: 'Seite c',
-    al: 'Winkel α',
-    alpha: 'Winkel α',
-    be: 'Winkel β',
-    beta: 'Winkel β',
-    ga: 'Winkel γ',
-    gamma: 'Winkel γ',
-    ha: 'Höhe h_a',
-    hb: 'Höhe h_b',
-    hc: 'Höhe h_c',
-    area: 'Flächeninhalt A',
-    A: 'Flächeninhalt A',
-    perimeter: 'Umfang u',
-    u: 'Umfang u'
+    a: 'Seite a', b: 'Seite b', c: 'Seite c', alpha: 'Winkel α', beta: 'Winkel β', gamma: 'Winkel γ',
+    ha: 'Höhe h_a', hb: 'Höhe h_b', hc: 'Höhe h_c'
   };
-
-  // Zuordnung: Höhe -> [ [Seite, gegenüberliegender Winkel zur Höhe im Teildreieck], ... ]
-  // Denn h_a = b * sin(gamma) = c * sin(beta)
-  const HP = {
-    ha: [['b', 'ga'], ['c', 'be']],
-    hb: [['a', 'ga'], ['c', 'al']],
-    hc: [['a', 'be'], ['b', 'al']]
-  };
+  // Höhe → [ [andere Seite, anliegender Winkel], … ]  (h_a = b · sin γ = c · sin β)
+  const HP = { ha: [['b', 'gamma'], ['c', 'beta']], hb: [['a', 'gamma'], ['c', 'alpha']], hc: [['a', 'beta'], ['b', 'alpha']] };
   const HS = { ha: 'a', hb: 'b', hc: 'c' };
-  const OPP_ANGLE = { a: 'al', b: 'be', c: 'ga' };
+  const OPP = { a: 'alpha', b: 'beta', c: 'gamma' };
 
-  // -------------------------------------------------------------------------
-  // Dreieck-spezifische Eingabe-Normalisierung (bleibt hier, da spezifisch)
-  // -------------------------------------------------------------------------
-  function normalizeInputs(inputs) {
-    const norm = {};
-    if (!inputs || typeof inputs !== 'object') return norm;
-
-    for (const [rawKey, rawVal] of Object.entries(inputs)) {
-      if (rawVal == null || rawVal === '') continue;
-
-      const k = rawKey.trim().toLowerCase();
-      let targetKey = null;
-
-      if (['α', 'al', 'alpha'].includes(k)) targetKey = 'al';
-      else if (['β', 'be', 'beta'].includes(k)) targetKey = 'be';
-      else if (['γ', 'ga', 'gamma'].includes(k)) targetKey = 'ga';
-      else if (['h_a', 'ha'].includes(k)) targetKey = 'ha';
-      else if (['h_b', 'hb'].includes(k)) targetKey = 'hb';
-      else if (['h_c', 'hc'].includes(k)) targetKey = 'hc';
-      else if (['a', 'b', 'c'].includes(k)) targetKey = k;
-      else {
-        throw new Error(`Unbekanntes Eingabefeld "${rawKey}". Erlaubt sind Seiten (a, b, c), Winkel (α, β, γ) und Höhen (h_a, h_b, h_c).`);
-      }
-
-      let val;
-      if (typeof rawVal === 'string') {
-        const sanitized = rawVal
-          .trim()
-          .replace(',', '.')
-          .replace(/(°|mm|cm|dm|km|m)$/i, '')
-          .trim();
-        val = Number(sanitized);
-      } else {
-        val = Number(rawVal);
-      }
-
-      if (!isFinite(val)) {
-        throw new Error(`Ungültiger Zahlenwert für "${LABELS[targetKey] || rawKey}".`);
-      }
-      if (val <= 0) {
-        throw new Error(`Der Wert für "${LABELS[targetKey] || rawKey}" muss größer als 0 sein.`);
-      }
-
-      if (norm[targetKey] != null && Math.abs(norm[targetKey] - val) > 1e-9) {
-        throw new Error(`Widersprüchliche Mehrfachangabe für ${LABELS[targetKey]}.`);
-      }
-      norm[targetKey] = val;
+  const TYPEN = {
+    dreieck: {
+      bezeichnung: BEZEICHNUNG, felder: FELDER, pflicht: null, alternativ: null, labels: LABELS,
+      hinweis: 'Mindestens drei Angaben (SSS, SWS, WSW, WWS, SsW oder eine Höhe auf einer gegebenen Seite).',
+      beispiel: { a: 3, b: 4, c: 5 },
+      beispiele: [
+        { name: 'SSS', masse: { a: 3, b: 4, c: 5 } },
+        { name: 'SWS', masse: { a: 5, b: 6, gamma: 50 } },
+        { name: 'WSW', masse: { c: 7, alpha: 40, beta: 65 } },
+        { name: 'SsW (zwei Lösungen)', masse: { a: 5, b: 6, alpha: 50 } },
+        { name: 'Seite, Höhe, Seite', masse: { a: 6, ha: 4, b: 5 } }
+      ]
     }
+  };
 
-    for (const ak of ['al', 'be', 'ga']) {
-      if (norm[ak] != null && (norm[ak] <= 0 || norm[ak] >= 180)) {
-        throw new Error(`${LABELS[ak]} muss zwischen 0° und 180° liegen.`);
-      }
-    }
-
-    return norm;
-  }
-
-  // -------------------------------------------------------------------------
-  // Prüfung der Höhen-Regeln (Unterrichtspraxis)
-  // -------------------------------------------------------------------------
-  function validateHeightRules(norm) {
-    const givenHeights = ['ha', 'hb', 'hc'].filter(h => norm[h] != null);
-
-    if (givenHeights.length > 1) {
-      throw new Error('Es darf maximal eine Höhe gegeben sein.');
-    }
-
-    if (givenHeights.length === 1) {
-      const hx = givenHeights[0];
-      const baseSide = HS[hx];
-      const oppAngle = OPP_ANGLE[baseSide];
-
-      if (norm[baseSide] == null) {
-        throw new Error(`Die ${LABELS[hx]} steht auf ${LABELS[baseSide]}. Diese Seite muss ebenfalls gegeben sein.`);
-      }
-
-      if (norm[oppAngle] != null) {
-        throw new Error(
-          `Die Kombination aus ${LABELS[hx]}, ${LABELS[baseSide]} und dem gegenüberliegenden ${LABELS[oppAngle]} wird nicht unterstützt.`
-        );
+  /* ---------------- Exakter Kern: Eindeutigkeit und Mehrdeutigkeit ---------------- */
+  function pruefeHoehen(norm) {
+    const hoehen = HK.filter(h => norm[h] != null);
+    if (hoehen.length > 1) throw new Error('Es darf maximal eine Höhe gegeben sein.');
+    if (hoehen.length === 1) {
+      const hx = hoehen[0];
+      const seite = HS[hx];
+      if (norm[seite] == null) throw new Error(`Die ${LABELS[hx]} steht auf ${LABELS[seite]}. Diese Seite muss ebenfalls gegeben sein.`);
+      if (norm[OPP[seite]] != null) {
+        throw new Error(`Die Kombination aus ${LABELS[hx]}, ${LABELS[seite]} und dem gegenüberliegenden ${LABELS[OPP[seite]]} wird nicht unterstützt.`);
       }
     }
   }
 
-  // -------------------------------------------------------------------------
-  // Höhenbeziehung auflösen (genau 1 Höhe auf einer gegebenen Seite)
-  // -------------------------------------------------------------------------
-  function expandHeight(v) {
-    const hx = ['ha', 'hb', 'hc'].find(h => v[h] != null);
-    if (!hx) return { states: [v], error: null };
-
-    const states = [];
-    let lastError = null;
-
+  function loeseHoehe(v) {
+    const hx = HK.find(h => v[h] != null);
+    if (!hx) return { zustaende: [v], fehler: null };
+    const zustaende = [];
+    let fehler = null;
     for (const [S, A] of HP[hx]) {
-      // Fall 1: Andere Seite S bekannt -> Winkel A über sin(A) = h_x / S (z. B. h_a, a, b)
       if (v[S] != null && v[A] == null) {
-        const q = v[hx] / v[S];
-        if (q > 1 + 1e-9) {
-          lastError = new Error(`Mit diesen Angaben gibt es kein Dreieck (${LABELS[hx]} ist größer als ${LABELS[S]}).`);
-          continue;
-        }
-        const a1 = Math.asin(Math.min(1, q)) * RAD_TO_DEG;
-        states.push({ ...v, [A]: a1 });
-        if (q < 1 - 1e-9) {
-          states.push({ ...v, [A]: 180 - a1 });
-        }
-        return { states, error: null };
+        const qq = v[hx] / v[S];
+        if (qq > 1 + 1e-9) { fehler = new Error(`Mit diesen Angaben gibt es kein Dreieck (${LABELS[hx]} ist größer als ${LABELS[S]}).`); continue; }
+        const w = Math.asin(Math.min(1, qq)) * RAD;
+        zustaende.push({ ...v, [A]: w });
+        if (qq < 1 - 1e-9) zustaende.push({ ...v, [A]: 180 - w });
+        return { zustaende, fehler: null };
       }
-
-      // Fall 2: Anliegender Winkel A bekannt -> Seite S über S = h_x / sin(A) (z. B. h_a, a, β)
       if (v[A] != null && v[S] == null) {
-        const sinA = Math.sin(v[A] * DEG_TO_RAD);
-        states.push({ ...v, [S]: v[hx] / sinA });
-        return { states, error: null };
+        zustaende.push({ ...v, [S]: v[hx] / Math.sin(v[A] * DEG) });
+        return { zustaende, fehler: null };
       }
     }
-
-    return { states: [v], error: lastError };
+    return { zustaende: [v], fehler };
   }
 
-  // -------------------------------------------------------------------------
-  // Hauptsolver für Kern-Dreiecksgrößen (Seiten & Winkel)
-  // -------------------------------------------------------------------------
-  function solveCoreTriangle(v) {
-    const sides = [v.a, v.b, v.c];
-    const angles = [v.al, v.be, v.ga];
-
-    let numAngles = angles.filter(x => x != null).length;
-
-    if (numAngles === 2) {
-      const missingIdx = angles.findIndex(x => x == null);
-      const sumKnown = angles.reduce((s, x) => s + (x ?? 0), 0);
-      angles[missingIdx] = 180 - sumKnown;
-      if (angles[missingIdx] <= 1e-4) {
-        throw new Error('Die Winkelsumme der gegebenen Winkel ist bereits größer oder gleich 180°.');
-      }
-    } else if (numAngles === 3) {
-      const sum = angles[0] + angles[1] + angles[2];
-      if (Math.abs(sum - 180) > 0.05) {
-        throw new Error(`Die Winkelsumme beträgt ${fmtZahl(sum, 2)}°, muss aber 180° ergeben.`);
-      }
+  function loeseKern(v) {
+    const seiten = SK.map(k => v[k]);
+    const winkel = AK.map(k => v[k]);
+    let nW = winkel.filter(x => x != null).length;
+    if (nW === 2) {
+      const fehlt = winkel.findIndex(x => x == null);
+      winkel[fehlt] = 180 - winkel.reduce((s, x) => s + (x ?? 0), 0);
+      if (winkel[fehlt] <= 1e-4) throw new Error('Die Winkelsumme der gegebenen Winkel ist bereits größer oder gleich 180°.');
+    } else if (nW === 3) {
+      const summe = winkel[0] + winkel[1] + winkel[2];
+      if (Math.abs(summe - 180) > 0.05) throw new Error(`Die Winkelsumme beträgt ${fmtZahl(summe, 2)}°, muss aber 180° ergeben.`);
     }
+    nW = winkel.filter(x => x != null).length;
+    const nS = seiten.filter(x => x != null).length;
+    const kandidaten = [];
 
-    numAngles = angles.filter(x => x != null).length;
-    const numSides = sides.filter(x => x != null).length;
-
-    if (sides.some(x => x != null && x <= 0) || angles.some(x => x != null && (x <= 0 || x >= 180))) {
-      throw new Error('Seiten müssen > 0 sein und Winkel zwischen 0° und 180° liegen.');
-    }
-
-    const candidateSidesList = [];
-
-    if (numAngles === 3) {
-      if (numSides === 0) {
-        throw new Error('Drei Winkel (WWW) allein legen die Größe des Dreiecks nicht eindeutig fest – bitte mindestens eine Seite angeben.');
-      }
-      const knownIdx = sides.findIndex(x => x != null);
-      const scaleFactor = sides[knownIdx] / Math.sin(angles[knownIdx] * DEG_TO_RAD);
-      candidateSidesList.push(angles.map(ang => scaleFactor * Math.sin(ang * DEG_TO_RAD)));
-    } else if (numSides === 3) {
-      // SSS - Prüfe Dreiecksungleichung
-      const [sa, sb, sc] = sides;
+    if (nW === 3) {
+      if (nS === 0) throw new Error('Drei Winkel (WWW) allein legen die Größe des Dreiecks nicht eindeutig fest – bitte mindestens eine Seite angeben.');
+      const i = seiten.findIndex(x => x != null);
+      const faktor = seiten[i] / Math.sin(winkel[i] * DEG);
+      kandidaten.push(winkel.map(w => faktor * Math.sin(w * DEG)));
+    } else if (nS === 3) {
+      const [sa, sb, sc] = seiten;
       if (sa + sb <= sc + 1e-9 || sa + sc <= sb + 1e-9 || sb + sc <= sa + 1e-9) {
         throw new Error('Die Dreiecksungleichung ist verletzt (die Summe zweier Seiten muss größer als die dritte Seite sein).');
       }
-      candidateSidesList.push([...sides]);
-    } else if (numSides === 2 && numAngles === 1) {
-      const missingSideIdx = sides.findIndex(x => x == null);
-      const knownAngleIdx = angles.findIndex(x => x != null);
-
-      if (knownAngleIdx === missingSideIdx) {
-        // SWS - Eingeschlossener Winkel
-        const [p, q] = [0, 1, 2].filter(j => j !== missingSideIdx).map(j => sides[j]);
-        const sideRes = [...sides];
-        const gammaRad = angles[knownAngleIdx] * DEG_TO_RAD;
-        const cSq = p * p + q * q - 2 * p * q * Math.cos(gammaRad);
-        if (cSq <= 1e-9) {
-          throw new Error('Mit diesen Angaben kann kein gültiges Dreieck berechnet werden.');
-        }
-        sideRes[missingSideIdx] = Math.sqrt(cSq);
-        candidateSidesList.push(sideRes);
-      } else {
-        // SsW - Gegenüberliegender Winkel
-        const otherSideIdx = [0, 1, 2].find(j => j !== missingSideIdx && j !== knownAngleIdx);
-        const sinVal = (sides[otherSideIdx] * Math.sin(angles[knownAngleIdx] * DEG_TO_RAD)) / sides[knownAngleIdx];
-
-        if (sinVal > 1 + 1e-9) {
-          throw new Error('Mit diesen Angaben gibt es kein Dreieck (Sinuswert überschreitet 1).');
-        }
-
-        const beta1 = Math.asin(Math.min(1, sinVal)) * RAD_TO_DEG;
-        const candidateBetas = [beta1];
-        if (sinVal < 1 - 1e-9) {
-          candidateBetas.push(180 - beta1);
-        }
-
-        for (const betaCandidate of candidateBetas) {
-          const remainingAngle = 180 - angles[knownAngleIdx] - betaCandidate;
-          if (remainingAngle <= 1e-6) continue;
-
-          const candidateAngles = [...angles];
-          candidateAngles[otherSideIdx] = betaCandidate;
-          candidateAngles[missingSideIdx] = remainingAngle;
-
-          const scale = sides[knownAngleIdx] / Math.sin(angles[knownAngleIdx] * DEG_TO_RAD);
-          const calculatedSides = candidateAngles.map(ang => scale * Math.sin(ang * DEG_TO_RAD));
-          candidateSidesList.push(calculatedSides);
+      kandidaten.push([...seiten]);
+    } else if (nS === 2 && nW === 1) {
+      const fehltS = seiten.findIndex(x => x == null);
+      const wI = winkel.findIndex(x => x != null);
+      if (wI === fehltS) { // SWS
+        const [p, qq] = [0, 1, 2].filter(j => j !== fehltS).map(j => seiten[j]);
+        const c2 = p * p + qq * qq - 2 * p * qq * Math.cos(winkel[wI] * DEG);
+        if (c2 <= 1e-9) throw new Error('Mit diesen Angaben kann kein gültiges Dreieck berechnet werden.');
+        const res = [...seiten];
+        res[fehltS] = Math.sqrt(c2);
+        kandidaten.push(res);
+      } else { // SsW
+        const andere = [0, 1, 2].find(j => j !== fehltS && j !== wI);
+        const sinW = (seiten[andere] * Math.sin(winkel[wI] * DEG)) / seiten[wI];
+        if (sinW > 1 + 1e-9) throw new Error('Mit diesen Angaben gibt es kein Dreieck (Sinuswert überschreitet 1).');
+        const w1 = Math.asin(Math.min(1, sinW)) * RAD;
+        const optionen = [w1];
+        if (sinW < 1 - 1e-9) optionen.push(180 - w1);
+        for (const w of optionen) {
+          const rest = 180 - winkel[wI] - w;
+          if (rest <= 1e-6) continue;
+          const wk = [...winkel];
+          wk[andere] = w;
+          wk[fehltS] = rest;
+          const faktor = seiten[wI] / Math.sin(winkel[wI] * DEG);
+          kandidaten.push(wk.map(x => faktor * Math.sin(x * DEG)));
         }
       }
-    } else if (numSides === 1 && numAngles >= 2) {
-      // WSW / WWS
-      const sideIdx = sides.findIndex(x => x != null);
-      const scale = sides[sideIdx] / Math.sin(angles[sideIdx] * DEG_TO_RAD);
-      const calculatedSides = angles.map(ang => scale * Math.sin(ang * DEG_TO_RAD));
-      candidateSidesList.push(calculatedSides);
+    } else if (nS === 1 && nW >= 2) { // WSW / WWS
+      const i = seiten.findIndex(x => x != null);
+      const faktor = seiten[i] / Math.sin(winkel[i] * DEG);
+      kandidaten.push(winkel.map(w => faktor * Math.sin(w * DEG)));
     } else {
       throw new Error('Unzureichende oder nicht eindeutige Angaben. Bitte mindestens 3 Bestimmungsstücke (z. B. SSS, SWS, WSW, WWS, SsW oder mit passender Höhe) angeben.');
     }
 
-    const results = [];
-    for (const candidateSides of candidateSidesList) {
-      const [a, b, c] = candidateSides;
+    const res = [];
+    for (const [a, b, c] of kandidaten) {
       if (a <= 1e-9 || b <= 1e-9 || c <= 1e-9) continue;
       if (a + b <= c + 1e-9 || a + c <= b + 1e-9 || b + c <= a + 1e-9) continue;
-
-      const cosA = (b * b + c * c - a * a) / (2 * b * c);
-      const cosB = (a * a + c * c - b * b) / (2 * a * c);
-      const cosC = (a * a + b * b - c * c) / (2 * a * b);
-
-      if (Math.abs(cosA) > 1 + 1e-6 || Math.abs(cosB) > 1 + 1e-6 || Math.abs(cosC) > 1 + 1e-6) {
-        continue;
-      }
-
-      const al = Math.acos(Math.max(-1, Math.min(1, cosA))) * RAD_TO_DEG;
-      const be = Math.acos(Math.max(-1, Math.min(1, cosB))) * RAD_TO_DEG;
-      const ga = Math.acos(Math.max(-1, Math.min(1, cosC))) * RAD_TO_DEG;
-
-      const ha = b * Math.sin(ga * DEG_TO_RAD);
-      const hb = a * Math.sin(ga * DEG_TO_RAD);
-      const hc = b * Math.sin(al * DEG_TO_RAD);
-      const perimeter = a + b + c;
-      const area = 0.5 * c * hc;
-
-      results.push({
-        a, b, c,
-        al, be, ga,
-        ha, hb, hc,
-        perimeter, u: perimeter,
-        area, A: area
+      const w = x => Math.acos(Math.max(-1, Math.min(1, x))) * RAD;
+      const alpha = w((b * b + c * c - a * a) / (2 * b * c));
+      const beta = w((a * a + c * c - b * b) / (2 * a * c));
+      const gamma = w((a * a + b * b - c * c) / (2 * a * b));
+      res.push({
+        a, b, c, alpha, beta, gamma,
+        ha: b * Math.sin(gamma * DEG), hb: a * Math.sin(gamma * DEG), hc: b * Math.sin(alpha * DEG)
       });
     }
-
-    if (!results.length) {
-      throw new Error('Kein gültiges Dreieck mit diesen Parametern möglich.');
-    }
-
-    return results;
+    if (!res.length) throw new Error('Kein gültiges Dreieck mit diesen Parametern möglich.');
+    return res;
   }
 
-  // -------------------------------------------------------------------------
-  // Prüft, ob eine fertige Lösung zu allen ursprünglich eingegebenen Werten passt
-  // -------------------------------------------------------------------------
-  function matchesInputs(sol, normInputs) {
-    for (const [k, targetVal] of Object.entries(normInputs)) {
-      const actualVal = sol[k];
-      if (actualVal == null) return false;
-      const tol = ['al', 'be', 'ga'].includes(k) ? 0.05 : Math.max(1e-4, Math.abs(targetVal) * 1e-4);
-      if (Math.abs(actualVal - targetVal) > tol) {
-        return false;
-      }
+  function passtZuEingabe(sol, norm) {
+    for (const [k, ziel] of Object.entries(norm)) {
+      if (sol[k] == null) return false;
+      const tol = AK.includes(k) ? 0.05 : Math.max(1e-4, Math.abs(ziel) * 1e-4);
+      if (Math.abs(sol[k] - ziel) > tol) return false;
     }
     return true;
   }
 
-  // -------------------------------------------------------------------------
-  // Dedupliziert kongruente/identische Lösungen
-  // -------------------------------------------------------------------------
-  function deduplicateSolutions(solutions) {
-    const unique = [];
-    for (const sol of solutions) {
-      const isDup = unique.some(u =>
-        Math.abs(u.a - sol.a) < 1e-4 &&
-        Math.abs(u.b - sol.b) < 1e-4 &&
-        Math.abs(u.c - sol.c) < 1e-4
-      );
-      if (!isDup) unique.push(sol);
+  function ohneDuplikate(loesungen) {
+    const out = [];
+    for (const s of loesungen) {
+      if (!out.some(u => Math.abs(u.a - s.a) < 1e-4 && Math.abs(u.b - s.b) < 1e-4 && Math.abs(u.c - s.c) < 1e-4)) out.push(s);
     }
-    return unique;
+    return out;
   }
 
-  // -------------------------------------------------------------------------
-  // LaTeX-zu-HTML Konvertierung (spezifisch für Triangle-Solver)
-  // -------------------------------------------------------------------------
-  const SYM_HTML = {
-    a: 'a', b: 'b', c: 'c',
-    al: 'α', be: 'β', ga: 'γ', alpha: 'α', beta: 'β', gamma: 'γ',
-    ha: 'h<sub>a</sub>', hb: 'h<sub>b</sub>', hc: 'h<sub>c</sub>',
-    perimeter: 'u', area: 'A'
-  };
-  const FN_NAMES = ['sin', 'cos', 'tan', 'arcsin', 'arccos', 'arctan'];
-  const MARK_START = '\uE000';
-  const MARK_END = '\uE001';
-
-  function plainText(html) {
-    return html.replace(/<[^>]+>/g, '');
-  }
-
-  function needsWrap(html, isDenominator) {
-    const s = plainText(html);
-    let depth = 0;
-    for (let i = 0; i < s.length; i++) {
-      const ch = s[i];
-      if (ch === '(') depth++;
-      else if (ch === ')') depth--;
-      else if (depth === 0) {
-        if ((ch === '+' || ch === '−') && i > 0) return true;
-        if (isDenominator && (ch === '·' || ch === ':')) return true;
-      }
+  function loese(norm, opt) {
+    if (Object.keys(norm).length < 3) throw new Error('Bitte mindestens 3 Bestimmungsstücke (Seiten, Winkel oder eine Höhe) angeben.');
+    pruefeHoehen(norm);
+    const { zustaende, fehler } = loeseHoehe(norm);
+    if (fehler && zustaende.length === 1 && zustaende[0] === norm) throw fehler;
+    let alle = [];
+    let letzter = fehler;
+    for (const z of zustaende) {
+      try { alle.push(...loeseKern(z)); } catch (err) { letzter = err; }
     }
-    return false;
-  }
-
-  function readGroup(s, start) {
-    let depth = 0;
-    for (let j = start; j < s.length; j++) {
-      if (s.startsWith('{,}', j)) { j += 2; continue; }
-      if (s[j] === '{') depth++;
-      else if (s[j] === '}') {
-        depth--;
-        if (depth === 0) return [s.slice(start + 1, j), j + 1];
-      }
+    alle = ohneDuplikate(alle.filter(s => passtZuEingabe(s, norm)));
+    if (!alle.length) throw letzter || new Error('Mit diesen Angaben existiert kein gültiges Dreieck (Widerspruch in den Daten).');
+    if (alle.length > 1 && !opt.mehrdeutigErlaubt) {
+      throw new Error(`Das Dreieck ist mit diesen Angaben nicht eindeutig bestimmt (es existieren ${alle.length} mögliche Lösungen, z. B. SsW-Fall).`);
     }
-    throw new Error('Interner Fehler: Klammerung in der Formeldarstellung unvollständig.');
+    return alle;
   }
 
-  function splitTop(s, sep) {
-    const parts = [];
-    let depth = 0;
-    let last = 0;
-    for (let i = 0; i < s.length; i++) {
-      if (s.startsWith('{,}', i)) { i += 2; continue; }
-      if (s[i] === '{') depth++;
-      else if (s[i] === '}') depth--;
-      else if (depth === 0 && s[i] === sep) {
-        parts.push(s.slice(last, i).trim());
-        last = i + 1;
-      }
-    }
-    parts.push(s.slice(last).trim());
-    return parts;
-  }
+  /* ---------------- Rechenweg ---------------- */
+  const sn = d => Math.sin(d * DEG);
+  const cs = d => Math.cos(d * DEG);
+  const titelVon = (k, S) => (SK.includes(k) ? 'Seite ' : AK.includes(k) ? 'Winkel ' : 'Höhe ') + S(k);
+  const artVon = k => (AK.includes(k) ? 'winkel' : 'laenge');
+  const stumpf = { text: '180° − ', f: w => 180 - w };
 
-  function renderMarker(body, ctx) {
-    const [typ, key, text] = body.split('|');
-    const klasse = ctx.given.has(key) ? CSS_GEGEBEN : CSS_BERECHNET;
-    const roh = typ === 'S' ? (SYM_HTML[key] || key) : text;
-    const inhalt = roh.replace(/\{,\}/g, ',');
-    return ctx.plain ? inhalt : `<span class="${klasse}">${inhalt}</span>`;
-  }
+  function kandidaten(known, sol, rw, S) {
+    const out = [];
+    const hat = k => known.has(k);
+    const rechterIdx = AK.findIndex(k => Math.abs(sol[k] - 90) < 1e-5);
+    const rechtwinklig = rechterIdx >= 0 && hat(AK[rechterIdx]);
 
-  function texToHtml(tex, ctx) {
-    let out = '';
-    let i = 0;
-    while (i < tex.length) {
-      const ch = tex[i];
-      if (ch === MARK_START) {
-        const j = tex.indexOf(MARK_END, i);
-        out += renderMarker(tex.slice(i + 1, j), ctx);
-        i = j + 1;
-      } else if (tex.startsWith('{,}', i)) {
-        out += ',';
-        i += 3;
-      } else if (ch === '\\') {
-        const m = /^\\([A-Za-z]+|.)/.exec(tex.slice(i));
-        const cmd = m[1];
-        i += m[0].length;
-        if (cmd === 'frac') {
-          const [zaehler, i1] = readGroup(tex, i);
-          const [nenner, i2] = readGroup(tex, i1);
-          i = i2;
-          const n = texToHtml(zaehler, ctx);
-          const d = texToHtml(nenner, ctx);
-          if (plainText(n) === '1' && plainText(d) === '2') out += '½';
-          else out += `${needsWrap(n, false) ? `(${n})` : n} : ${needsWrap(d, true) ? `(${d})` : d}`;
-        } else if (cmd === 'sqrt') {
-          const [inner, i1] = readGroup(tex, i);
-          i = i1;
-          out += `√(${texToHtml(inner, ctx)})`;
-        } else if (cmd === 'text') {
-          const [inner, i1] = readGroup(tex, i);
-          i = i1;
-          out += inner;
-        } else if (cmd === 'cdot') out += '·';
-        else if (cmd === 'approx') out += '≈';
-        else if (cmd === 'circ') out += '°';
-        else if (cmd === ',') out += ' ';
-        else if (FN_NAMES.includes(cmd)) out += cmd;
-        else throw new Error(`Interner Fehler: unbekannter Formelbefehl \\${cmd}.`);
-      } else if (ch === '^') {
-        i++;
-        if (tex[i] === '2') { out += '²'; i++; }
-        else if (tex.startsWith('\\circ', i)) { out += '°'; i += 5; }
-        else throw new Error('Interner Fehler: unbekannter Exponent in der Formeldarstellung.');
-      } else {
-        out += ch;
-        i++;
-      }
-    }
-    return out
-      .replace(/ {2,}/g, ' ')
-      .replace(/ - /g, ' − ')
-      .replace(/(^|[(=\s])-(?=\d)/g, '$1−');
-  }
-
-  function explanationToHtml(text, ctx) {
-    return text
-      .split('$')
-      .map((seg, idx) => (idx % 2 === 1 ? texToHtml(seg, { ...ctx, plain: true }) : seg))
-      .join('');
-  }
-
-  function valueWithUnit(key, value, unit, dec) {
-    if (['al', 'be', 'ga', 'alpha', 'beta', 'gamma'].includes(key)) return `${fmtZahl(value, dec, ',')}°`;
-    if (key === 'area') return `${fmtZahl(value, dec, ',')}${unit ? ` ${unit}²` : ''}`;
-    return `${fmtZahl(value, dec, ',')}${unit ? ` ${unit}` : ''}`;
-  }
-
-  // -------------------------------------------------------------------------
-  // Erzeugt den detaillierten Lösungsweg (Steps) für eine gegebene Dreieckslösung
-  // Zwischenergebnisse verwenden die Option "zwischenstellen" (Standard: 4).
-  // -------------------------------------------------------------------------
-  function deriveSteps(val, givenKeys, normOpts, fm) {
-    const unit = normOpts.einheit.laenge;
-    const midDec = normOpts.zwischenstellen ?? INTERMEDIATE_DECIMALS;
-
-    const known = new Set(givenKeys);
-    const steps = [];
-
-    const SK = ['a', 'b', 'c'];
-    const AK = ['al', 'be', 'ga'];
-    const HK = ['ha', 'hb', 'hc'];
-
-    const { L, sv, av } = fm;
-
-    // 1. Iteratives Ableiten aller Seiten, Winkel und Höhen
-    for (let round = 0; round < 16; round++) {
-      const allBaseSolved = [...SK, ...AK, ...HK].every(k => known.has(k));
-      if (allBaseSolved) break;
-
-      const candidates = [];
-      const rightAngleIdx = AK.findIndex(k => Math.abs(val[k] - 90) < 1e-5);
-      const isRightAngledKnown = rightAngleIdx >= 0 && known.has(AK[rightAngleIdx]);
-
-      // A) Höhen-Beziehungen prüfen
-      for (const hx of HK) {
-        const sx = HS[hx];
-
-        // A1: Flächeninvarianz zum Berechnen der restlichen Höhen am Ende
-        for (const hy of HK) {
-          if (hy === hx) continue;
-          const sy = HS[hy];
-          if (known.has(hx) && known.has(sx) && known.has(sy) && !known.has(hy)) {
-            candidates.push({
-              key: hy,
-              prio: 2,
-              formula: `${L(hy)} = \\frac{${L(sx)} \\cdot ${L(hx)}}{${L(sy)}}`,
-              substituted: `${L(hy)} = \\frac{${sv(sx)} \\cdot ${sv(hx)}}{${sv(sy)}}`,
-              explanation: `Berechnung der Höhe $${L(hy)}$ über die Flächengleichheit ($${L(sx)} \\cdot ${L(hx)} = ${L(sy)} \\cdot ${L(hy)}$).`
-            });
-          }
-        }
-
-        // A2: Rechtwinkliges Teildreieck: h_x = S * sin(A)
-        for (const [S, A] of HP[hx]) {
-          if (known.has(hx) && known.has(A) && !known.has(S)) {
-            candidates.push({
-              key: S,
-              prio: 0,
-              formula: `${L(S)} = \\frac{${L(hx)}}{\\sin(${L(A)})}`,
-              substituted: `${L(S)} = \\frac{${sv(hx)}}{\\sin(${av(A)})}`,
-              explanation: `Berechnung der Seite $${L(S)}$ im rechtwinkligen Teildreieck über $\\sin(${L(A)}) = \\frac{${L(hx)}}{${L(S)}}$.`
-            });
-          }
-          if (known.has(hx) && known.has(S) && !known.has(A)) {
-            const qStr = fmtZahl(val[hx] / val[S], midDec, ',').replace(',', '{,}');
-            const isObtuse = val[A] > 90.0001;
-            candidates.push({
-              key: A,
-              prio: 1,
-              formula: `\\sin(${L(A)}) = \\frac{${L(hx)}}{${L(S)}}`,
-              substituted: `\\sin(${L(A)}) = \\frac{${sv(hx)}}{${sv(S)}} = ${qStr} \\implies ${L(A)} = ${isObtuse ? '180^\\circ - ' : ''}\\arcsin(${qStr})`,
-              explanation: isObtuse
-                ? `Berechnung des Winkels $${L(A)}$ im rechtwinkligen Teildreieck über $\\sin(${L(A)}) = \\frac{${L(hx)}}{${L(S)}}$. Da das Dreieck hier stumpfwinklig ist, wird der Nebenwinkel $180^\\circ - \\arcsin(${qStr})$ verwendet.`
-                : `Berechnung des Winkels $${L(A)}$ im rechtwinkligen Teildreieck über $\\sin(${L(A)}) = \\frac{${L(hx)}}{${L(S)}}$.`
-            });
-          }
-          if (known.has(S) && known.has(A) && !known.has(hx)) {
-            candidates.push({
-              key: hx,
-              prio: 3,
-              formula: `${L(hx)} = ${L(S)} \\cdot \\sin(${L(A)})`,
-              substituted: `${L(hx)} = ${sv(S)} \\cdot \\sin(${av(A)})`,
-              explanation: `Berechnung der Höhe $${L(hx)}$ über das rechtwinklige Teildreieck ($${L(hx)} = ${L(S)} \\cdot \\sin(${L(A)})$).`
-            });
-          }
-        }
-      }
-
-      // B) Winkel & Seiten berechnen
-      for (let i = 0; i < 3; i++) {
-        const k = AK[i];
-        const o1 = AK[(i + 1) % 3];
-        const o2 = AK[(i + 2) % 3];
-
-        if (!known.has(k)) {
-          // Winkelsumme
-          if (known.has(o1) && known.has(o2)) {
-            candidates.push({
-              key: k,
-              prio: 0,
-              formula: `${L(k)} = 180^\\circ - ${L(o1)} - ${L(o2)}`,
-              substituted: `${L(k)} = 180^\\circ - ${av(o1)} - ${av(o2)}`,
-              explanation: `Berechnung des Winkels $${L(k)}$ über die Innenwinkelsumme im Dreieck ($180^\\circ$).`
-            });
-            continue;
-          }
-
-          // Rechtwinkliges Dreieck (Sin, Cos, Tan)
-          if (isRightAngledKnown && i !== rightAngleIdx) {
-            const hyp = SK[rightAngleIdx];
-            const opp = SK[i];
-            const adj = SK[3 - rightAngleIdx - i];
-
-            if (known.has(opp) && known.has(hyp)) {
-              const ratioStr = fmtZahl(val[opp] / val[hyp], midDec, ',').replace(',', '{,}');
-              candidates.push({
-                key: k,
-                prio: 1,
-                formula: `\\sin(${L(k)}) = \\frac{${L(opp)}}{${L(hyp)}}`,
-                substituted: `\\sin(${L(k)}) = \\frac{${sv(opp)}}{${sv(hyp)}} = ${ratioStr} \\implies ${L(k)} = \\arcsin(${ratioStr})`,
-                explanation: `Berechnung des Winkels $${L(k)}$ mit dem Sinus im rechtwinkligen Dreieck.`
-              });
-            } else if (known.has(adj) && known.has(hyp)) {
-              const ratioStr = fmtZahl(val[adj] / val[hyp], midDec, ',').replace(',', '{,}');
-              candidates.push({
-                key: k,
-                prio: 1,
-                formula: `\\cos(${L(k)}) = \\frac{${L(adj)}}{${L(hyp)}}`,
-                substituted: `\\cos(${L(k)}) = \\frac{${sv(adj)}}{${sv(hyp)}} = ${ratioStr} \\implies ${L(k)} = \\arccos(${ratioStr})`,
-                explanation: `Berechnung des Winkels $${L(k)}$ mit dem Kosinus im rechtwinkligen Dreieck.`
-              });
-            } else if (known.has(opp) && known.has(adj)) {
-              const ratioStr = fmtZahl(val[opp] / val[adj], midDec, ',').replace(',', '{,}');
-              candidates.push({
-                key: k,
-                prio: 1,
-                formula: `\\tan(${L(k)}) = \\frac{${L(opp)}}{${L(adj)}}`,
-                substituted: `\\tan(${L(k)}) = \\frac{${sv(opp)}}{${sv(adj)}} = ${ratioStr} \\implies ${L(k)} = \\arctan(${ratioStr})`,
-                explanation: `Berechnung des Winkels $${L(k)}$ mit dem Tangens im rechtwinkligen Dreieck.`
-              });
-            }
-          }
-
-          // Sinussatz für Winkel
-          if (known.has(SK[i])) {
-            for (let j = 0; j < 3; j++) {
-              if (j !== i && known.has(SK[j]) && known.has(AK[j])) {
-                const sinVal = Math.sin(val[k] * DEG_TO_RAD);
-                const qStr = fmtZahl(sinVal, midDec, ',').replace(',', '{,}');
-                const isObtuse = val[k] > 90.0001;
-                candidates.push({
-                  key: k,
-                  prio: 2,
-                  formula: `\\sin(${L(k)}) = \\frac{${L(SK[i])} \\cdot \\sin(${L(AK[j])})}{${L(SK[j])}}`,
-                  substituted: `\\sin(${L(k)}) = \\frac{${sv(SK[i])} \\cdot \\sin(${av(AK[j])})}{${sv(SK[j])}} = ${qStr} \\implies ${L(k)} = ${isObtuse ? '180^\\circ - ' : ''}\\arcsin(${qStr})`,
-                  explanation: isObtuse
-                    ? `Berechnung des Winkels $${L(k)}$ mithilfe des Sinussatzes. Da der Winkel stumpf ($> 90^\\circ$) ist, gilt die Nebenwinkelbeziehung $${L(k)} = 180^\\circ - \\arcsin(${qStr})$.`
-                    : `Berechnung des Winkels $${L(k)}$ mithilfe des Sinussatzes.`
-                });
-                break;
-              }
-            }
-          }
-
-          // Kosinussatz für Winkel (3 Seiten bekannt)
-          if (SK.every(x => known.has(x))) {
-            const s1 = SK[i];
-            const s2 = SK[(i + 1) % 3];
-            const s3 = SK[(i + 2) % 3];
-            const cosVal = Math.cos(val[k] * DEG_TO_RAD);
-            const qStr = fmtZahl(cosVal, midDec, ',').replace(',', '{,}');
-            candidates.push({
-              key: k,
-              prio: 2,
-              formula: `\\cos(${L(k)}) = \\frac{${L(s2)}^2 + ${L(s3)}^2 - ${L(s1)}^2}{2 \\cdot ${L(s2)} \\cdot ${L(s3)}}`,
-              substituted: `\\cos(${L(k)}) = \\frac{(${sv(s2)})^2 + (${sv(s3)})^2 - (${sv(s1)})^2}{2 \\cdot ${sv(s2)} \\cdot ${sv(s3)}} = ${qStr} \\implies ${L(k)} = \\arccos(${qStr})`,
-              explanation: `Berechnung des Winkels $${L(k)}$ mithilfe des Kosinussatzes.`
-            });
-          }
-        }
-
-        // Seite berechnen
-        const skKey = SK[i];
-        if (!known.has(skKey)) {
-          // Pythagoras im rechtwinkligen Dreieck
-          if (isRightAngledKnown) {
-            const hyp = SK[rightAngleIdx];
-            if (skKey === hyp) {
-              const [c1, c2] = [0, 1, 2].filter(j => j !== rightAngleIdx).map(j => SK[j]);
-              if (known.has(c1) && known.has(c2)) {
-                candidates.push({
-                  key: skKey,
-                  prio: 0,
-                  formula: `${L(skKey)} = \\sqrt{${L(c1)}^2 + ${L(c2)}^2}`,
-                  substituted: `${L(skKey)} = \\sqrt{(${sv(c1)})^2 + (${sv(c2)})^2}`,
-                  explanation: `Berechnung der Hypotenuse $${L(skKey)}$ mit dem Satz des Pythagoras.`
-                });
-              }
-            } else {
-              const cOther = SK[3 - rightAngleIdx - i];
-              if (known.has(hyp) && known.has(cOther)) {
-                candidates.push({
-                  key: skKey,
-                  prio: 0,
-                  formula: `${L(skKey)} = \\sqrt{${L(hyp)}^2 - ${L(cOther)}^2}`,
-                  substituted: `${L(skKey)} = \\sqrt{(${sv(hyp)})^2 - (${sv(cOther)})^2}`,
-                  explanation: `Berechnung der Kathete $${L(skKey)}$ mit dem Satz des Pythagoras.`
-                });
-              }
-            }
-          }
-
-          // Sinussatz für Seite
-          if (known.has(AK[i])) {
-            for (let j = 0; j < 3; j++) {
-              if (j !== i && known.has(SK[j]) && known.has(AK[j])) {
-                candidates.push({
-                  key: skKey,
-                  prio: 1,
-                  formula: `${L(skKey)} = \\frac{${L(SK[j])} \\cdot \\sin(${L(AK[i])})}{\\sin(${L(AK[j])})}`,
-                  substituted: `${L(skKey)} = \\frac{${sv(SK[j])} \\cdot \\sin(${av(AK[i])})}{\\sin(${av(AK[j])})}`,
-                  explanation: `Berechnung der Seite $${L(skKey)}$ mithilfe des Sinussatzes.`
-                });
-                break;
-              }
-            }
-          }
-
-          // Kosinussatz für Seite
-          const s2 = SK[(i + 1) % 3];
-          const s3 = SK[(i + 2) % 3];
-          if (known.has(s2) && known.has(s3) && known.has(AK[i])) {
-            candidates.push({
-              key: skKey,
-              prio: 1,
-              formula: `${L(skKey)} = \\sqrt{${L(s2)}^2 + ${L(s3)}^2 - 2 \\cdot ${L(s2)} \\cdot ${L(s3)} \\cdot \\cos(${L(AK[i])})}`,
-              substituted: `${L(skKey)} = \\sqrt{(${sv(s2)})^2 + (${sv(s3)})^2 - 2 \\cdot ${sv(s2)} \\cdot ${sv(s3)} \\cdot \\cos(${av(AK[i])})}`,
-              explanation: `Berechnung der Seite $${L(skKey)}$ mithilfe des Kosinussatzes.`
-            });
-          }
-        }
-      }
-
-      if (!candidates.length) break;
-
-      candidates.sort((a, b) => a.prio - b.prio);
-      const best = candidates[0];
-
-      known.add(best.key);
-      steps.push(best);
-    }
-
-    // 2. Umfang (perimeter / u) – Zwischenwerte mit 4 Nachkommastellen
-    steps.push({
-      key: 'perimeter',
-      prio: 5,
-      formula: `${L('perimeter')} = ${L('a')} + ${L('b')} + ${L('c')}`,
-      substituted: `${L('perimeter')} = ${sv('a')} + ${sv('b')} + ${sv('c')}`,
-      explanation: `Der Umfang $${L('perimeter')}$ ist die Summe aller drei Seitenlängen.`
+    const seite = (key, prio, text, formel, fn) => out.push({ key, prio, run: () => rw.def(key, { abschnitt: titelVon(key, S), sym: S(key), art: 'laenge', text, formel, fn }) });
+    const winkelAus = (key, prio, fkt, text, formel, qf) => out.push({
+      key, prio,
+      run: () => rw.defWinkel(key, { abschnitt: titelVon(key, S), sym: S(key), fkt, text, formel, q: qf, umrechnung: fkt === 'sin' && sol[key] > 90.0001 ? stumpf : undefined })
     });
 
-    // 3. Flächeninhalt (area / A) – bevorzugt mit einer ursprünglich gegebenen Höhe oder c * hc
-    let areaBase = 'c', areaHeight = 'hc';
-    if (givenKeys.includes('ha')) { areaBase = 'a'; areaHeight = 'ha'; }
-    else if (givenKeys.includes('hb')) { areaBase = 'b'; areaHeight = 'hb'; }
-
-    steps.push({
-      key: 'area',
-      prio: 6,
-      formula: `${L('area')} = \\frac{1}{2} \\cdot ${L(areaBase)} \\cdot ${L(areaHeight)}`,
-      substituted: `${L('area')} = \\frac{1}{2} \\cdot ${sv(areaBase)} \\cdot ${sv(areaHeight)}`,
-      explanation: `Der Flächeninhalt $${L('area')}$ wird mit der Grundseite $${L(areaBase)}$ und der zugehörigen Höhe $${L(areaHeight)}$ berechnet.`
-    });
-
-    return steps;
-  }
-
-  // -------------------------------------------------------------------------
-  // Wandelt Rohschritte in das finale Schritt-Format (Abschnitte) um
-  // -------------------------------------------------------------------------
-  function buildSchritte(val, givenKeys, normOpts, norm) {
-    const unit = normOpts.einheit.laenge;
-    const dec = normOpts.stellen;
-    const zwischendec = normOpts.zwischenstellen ?? INTERMEDIATE_DECIMALS;
-    const ctx = { given: new Set(givenKeys), plain: false };
-    const zw = k => fmtZahl(val[k], zwischendec, ',').replace(',', '{,}');
-
-    const rohSchritte = deriveSteps(val, givenKeys, normOpts, {
-      L: k => `${MARK_START}S|${k}${MARK_END}`,
-      sv: k => `${MARK_START}V|${k}|${zw(k)}${unit ? ` ${unit}` : ''}${MARK_END}`,
-      av: k => `${MARK_START}V|${k}|${zw(k)}°${MARK_END}`
-    });
-
-    const conv = s => texToHtml(s, ctx);
-    const zeile = (operator, ausdruck) => ({ operator, ausdruck, ergebnis: false });
-
-    const schritte = rohSchritte.map(step => {
-      const key = step.key;
-      const rawValue = val[key];
-      const approx = Math.abs(Number(rawValue.toFixed(dec)) - rawValue) > 1e-9;
-      const ergebnisZeile = zeile(approx ? '≈' : '=', valueWithUnit(key, rawValue, unit, dec));
-
-      const [linksF, ...rechtsF] = splitTop(step.formula, '=');
-      const rhsSymbolisch = conv(rechtsF.join('='));
-      const elemente = [{ typ: 'text', text: explanationToHtml(step.explanation, ctx) }];
-
-      if (step.substituted.includes('\\implies')) {
-        // Trigonometrische Gleichung: erst Wert des Verhältnisses, dann Winkel
-        const [vorher, nachher] = step.substituted.split('\\implies');
-        const [, rhsEingesetzt, verhaeltnis] = splitTop(vorher, '=');
-        const [winkelSymbol, winkelAusdruck] = splitTop(nachher, '=');
-        elemente.push({
-          typ: 'gleichung',
-          links: conv(linksF),
-          zeilen: [zeile('=', rhsSymbolisch), zeile('=', conv(rhsEingesetzt)), zeile('=', conv(verhaeltnis))]
-        });
-        elemente.push({
-          typ: 'gleichung',
-          links: conv(winkelSymbol),
-          zeilen: [zeile('=', conv(winkelAusdruck)), ergebnisZeile]
-        });
-      } else {
-        const [, ...rechtsS] = splitTop(step.substituted, '=');
-        elemente.push({
-          typ: 'gleichung',
-          links: conv(linksF),
-          zeilen: [zeile('=', rhsSymbolisch), zeile('=', conv(rechtsS.join('='))), ergebnisZeile]
-        });
+    // A) Höhen
+    for (const hx of HK) {
+      const sx = HS[hx];
+      for (const hy of HK) {
+        const sy = HS[hy];
+        if (hy !== hx && hat(hx) && hat(sx) && hat(sy) && !hat(hy)) {
+          out.push({ key: hy, prio: 2, run: () => rw.def(hy, {
+            abschnitt: titelVon(hy, S), sym: S(hy), art: 'laenge',
+            text: `Berechnung der Höhe ${S(hy)} über die Flächengleichheit (${S(sx)} · ${S(hx)} = ${S(sy)} · ${S(hy)}).`,
+            formel: `({${sx}} · {${hx}}) : {${sy}}`, fn: v => v[sx] * v[hx] / v[sy]
+          }) });
+        }
       }
-      return { key, label: LABELS[key] || key, elemente };
-    });
-
-    // Ein Abschnitt je gesuchter Größe (wie im Solid Solver: Titel nennt das Formelzeichen)
-    const abschnitte = [];
-    const herleitung = schritte.filter(s => s.key !== 'perimeter' && s.key !== 'area');
-    if (herleitung.length) {
-      abschnitte.push(abschnitt('Fehlende Seiten, Winkel und Höhen', herleitung.flatMap(s => s.elemente)));
-    }
-    abschnitte.push(abschnitt('Umfang u', mitErgebnis(schritte.find(s => s.key === 'perimeter').elemente)));
-    abschnitte.push(abschnitt('Flächeninhalt A', mitErgebnis(schritte.find(s => s.key === 'area').elemente)));
-
-    return {
-      schritte,
-      abschnitte,
-      html: schritteZuHtml(FIGUR, BEZEICHNUNG, gegebenKanonisch(norm), abschnitte, { einheit: normOpts.einheit, stellen: dec, given: normOpts.given })
-    };
-  }
-
-  // -------------------------------------------------------------------------
-  // Hilfsfunktionen für Kanonisierung
-  // -------------------------------------------------------------------------
-  function gegebenKanonisch(norm) {
-    return Object.fromEntries(Object.entries(norm).map(([k, v]) => [KANONISCH[k] ?? k, v]));
-  }
-
-  function masseKanonisch(sol) {
-    return Object.fromEntries(Object.entries({
-      a: sol.a,
-      b: sol.b,
-      c: sol.c,
-      alpha: sol.al,
-      beta: sol.be,
-      gamma: sol.ga,
-      ha: sol.ha,
-      hb: sol.hb,
-      hc: sol.hc
-    }).filter(([, value]) => value != null));
-  }
-
-  // -------------------------------------------------------------------------
-  // Gemeinsamer Rechenkern: Eingaben prüfen, Dreieck(e) lösen, Eindeutigkeit prüfen
-  // -------------------------------------------------------------------------
-  function loeseIntern(inputs, options = {}) {
-    const normOpts = options;
-    const norm = normalizeInputs(inputs);
-    const givenKeys = Object.keys(norm);
-
-    if (givenKeys.length < 3) {
-      throw new Error('Bitte mindestens 3 Bestimmungsstücke (Seiten, Winkel oder eine Höhe) angeben.');
-    }
-
-    // Strikte Prüfung der Höhen-Einschränkungen
-    validateHeightRules(norm);
-
-    // Höhen-Beziehung auflösen (falls 1 Höhe gegeben)
-    const { states: expandedStates, error: heightError } = expandHeight(norm);
-
-    // Konnte die Höhe nicht aufgelöst werden, ist deren Fehlermeldung die aussagekräftigste
-    if (heightError && expandedStates.length === 1 && expandedStates[0] === norm) {
-      throw heightError;
-    }
-
-    // Für jeden expandierten Zustand das Kerndreieck lösen
-    let allSolutions = [];
-    let lastError = heightError;
-
-    for (const state of expandedStates) {
-      try {
-        const coreResults = solveCoreTriangle(state);
-        allSolutions.push(...coreResults);
-      } catch (err) {
-        lastError = err;
+      for (const [Sd, A] of HP[hx]) {
+        if (hat(hx) && hat(A) && !hat(Sd)) {
+          seite(Sd, 0, `Berechnung der Seite ${S(Sd)} im rechtwinkligen Teildreieck über sin(${S(A)}) = ${S(hx)} : ${S(Sd)}.`,
+            `{${hx}} : sin({${A}})`, v => v[hx] / sn(v[A]));
+        }
+        if (hat(hx) && hat(Sd) && !hat(A)) {
+          winkelAus(A, 1, 'sin',
+            `Berechnung des Winkels ${S(A)} im rechtwinkligen Teildreieck über sin(${S(A)}) = ${S(hx)} : ${S(Sd)}.${sol[A] > 90.0001 ? ' Das Dreieck ist hier stumpfwinklig, deshalb wird der Nebenwinkel 180° − sin⁻¹(…) verwendet.' : ''}`,
+            `{${hx}} : {${Sd}}`, v => v[hx] / v[Sd]);
+        }
+        if (hat(Sd) && hat(A) && !hat(hx)) {
+          out.push({ key: hx, prio: 3, run: () => rw.def(hx, {
+            abschnitt: titelVon(hx, S), sym: S(hx), art: 'laenge',
+            text: `Berechnung der Höhe ${S(hx)} über das rechtwinklige Teildreieck (${S(hx)} = ${S(Sd)} · sin(${S(A)})).`,
+            formel: `{${Sd}} · sin({${A}})`, fn: v => v[Sd] * sn(v[A])
+          }) });
+        }
       }
     }
 
-    // Gegen alle ursprünglich eingegebenen Werte validieren & Duplikate entfernen
-    allSolutions = deduplicateSolutions(allSolutions.filter(sol => matchesInputs(sol, norm)));
-
-    if (allSolutions.length === 0) {
-      throw lastError || new Error('Mit diesen Angaben existiert kein gültiges Dreieck (Widerspruch in den Daten).');
+    // B) Winkel und Seiten
+    for (let i = 0; i < 3; i++) {
+      const k = AK[i], o1 = AK[(i + 1) % 3], o2 = AK[(i + 2) % 3];
+      if (!hat(k)) {
+        if (hat(o1) && hat(o2)) {
+          out.push({ key: k, prio: 0, run: () => rw.def(k, {
+            abschnitt: titelVon(k, S), sym: S(k), art: 'winkel',
+            text: `Berechnung des Winkels ${S(k)} über die Innenwinkelsumme im Dreieck (180°).`,
+            formel: `180° − {${o1}} − {${o2}}`, fn: v => 180 - v[o1] - v[o2]
+          }) });
+          continue;
+        }
+        if (rechtwinklig && i !== rechterIdx) {
+          const hyp = SK[rechterIdx], opp = SK[i], adj = SK[3 - rechterIdx - i];
+          if (hat(opp) && hat(hyp)) winkelAus(k, 1, 'sin', `Berechnung des Winkels ${S(k)} mit dem Sinus im rechtwinkligen Dreieck.`, `{${opp}} : {${hyp}}`, v => v[opp] / v[hyp]);
+          else if (hat(adj) && hat(hyp)) winkelAus(k, 1, 'cos', `Berechnung des Winkels ${S(k)} mit dem Kosinus im rechtwinkligen Dreieck.`, `{${adj}} : {${hyp}}`, v => v[adj] / v[hyp]);
+          else if (hat(opp) && hat(adj)) winkelAus(k, 1, 'tan', `Berechnung des Winkels ${S(k)} mit dem Tangens im rechtwinkligen Dreieck.`, `{${opp}} : {${adj}}`, v => v[opp] / v[adj]);
+        }
+        if (hat(SK[i])) {
+          for (let j = 0; j < 3; j++) {
+            if (j !== i && hat(SK[j]) && hat(AK[j])) {
+              const si = SK[i], sj = SK[j], aj = AK[j];
+              winkelAus(k, 2, 'sin',
+                `Berechnung des Winkels ${S(k)} mithilfe des Sinussatzes.${sol[k] > 90.0001 ? ' Da der Winkel stumpf (> 90°) ist, gilt die Nebenwinkelbeziehung 180° − sin⁻¹(…).' : ''}`,
+                `({${si}} · sin({${aj}})) : {${sj}}`, v => v[si] * sn(v[aj]) / v[sj]);
+              break;
+            }
+          }
+        }
+        if (SK.every(hat)) {
+          const s1 = SK[i], s2 = SK[(i + 1) % 3], s3 = SK[(i + 2) % 3];
+          winkelAus(k, 2, 'cos', `Berechnung des Winkels ${S(k)} mithilfe des Kosinussatzes.`,
+            `({${s2}^2} + {${s3}^2} − {${s1}^2}) : (2 · {${s2}} · {${s3}})`,
+            v => (v[s2] ** 2 + v[s3] ** 2 - v[s1] ** 2) / (2 * v[s2] * v[s3]));
+        }
+      }
+      const sk = SK[i];
+      if (!hat(sk)) {
+        if (rechtwinklig) {
+          const hyp = SK[rechterIdx];
+          if (sk === hyp) {
+            const [c1, c2] = [0, 1, 2].filter(j => j !== rechterIdx).map(j => SK[j]);
+            if (hat(c1) && hat(c2)) seite(sk, 0, `Berechnung der Hypotenuse ${S(sk)} mit dem Satz des Pythagoras.`, `√({${c1}^2} + {${c2}^2})`, v => Math.sqrt(v[c1] ** 2 + v[c2] ** 2));
+          } else {
+            const andere = SK[3 - rechterIdx - i];
+            if (hat(hyp) && hat(andere)) seite(sk, 0, `Berechnung der Kathete ${S(sk)} mit dem Satz des Pythagoras.`, `√({${hyp}^2} − {${andere}^2})`, v => Math.sqrt(v[hyp] ** 2 - v[andere] ** 2));
+          }
+        }
+        if (hat(AK[i])) {
+          for (let j = 0; j < 3; j++) {
+            if (j !== i && hat(SK[j]) && hat(AK[j])) {
+              const sj = SK[j], ai = AK[i], aj = AK[j];
+              seite(sk, 1, `Berechnung der Seite ${S(sk)} mithilfe des Sinussatzes.`, `({${sj}} · sin({${ai}})) : sin({${aj}})`, v => v[sj] * sn(v[ai]) / sn(v[aj]));
+              break;
+            }
+          }
+        }
+        const s2 = SK[(i + 1) % 3], s3 = SK[(i + 2) % 3], ai = AK[i];
+        if (hat(s2) && hat(s3) && hat(ai)) {
+          seite(sk, 1, `Berechnung der Seite ${S(sk)} mithilfe des Kosinussatzes.`,
+            `√({${s2}^2} + {${s3}^2} − 2 · {${s2}} · {${s3}} · cos({${ai}}))`,
+            v => Math.sqrt(v[s2] ** 2 + v[s3] ** 2 - 2 * v[s2] * v[s3] * cs(v[ai])));
+        }
+      }
     }
-
-    const isUnique = allSolutions.length === 1;
-
-    if (!isUnique && !normOpts.mehrdeutigErlaubt) {
-      throw new Error(
-        `Das Dreieck ist mit diesen Angaben nicht eindeutig bestimmt (es existieren ${allSolutions.length} mögliche Lösungen, z. B. SsW-Fall).`
-      );
-    }
-
-    return { normOpts, norm, givenKeys, allSolutions, isUnique };
+    return out;
   }
 
-  // -------------------------------------------------------------------------
-  // Öffentliche Hauptfunktion im einheitlichen Solver-Format: berechneDreieck(masse, optionen)
-  // -------------------------------------------------------------------------
+  function baueRechenweg(sol, norm, opt) {
+    const rw = neuerRechenweg(opt);
+    const eigene = opt.symbole || {};
+    // Höhen heißen nach ihrer Grundseite (h_<Seitenname>), alles andere nach Tabelle bzw. Standard
+    const S = k => eigene[k] ?? (HK.includes(k) && eigene[HS[k]] ? `h<sub>${Base.plain(eigene[HS[k]])}</sub>` : SYM[k]);
+    for (const [k, w] of Object.entries(norm)) rw.gegeben(k, w, { art: artVon(k), sym: S(k) });
+    const known = new Set(Object.keys(norm));
+    for (let runde = 0; runde < 16; runde++) {
+      if (FELDER.every(k => known.has(k))) break;
+      const kand = kandidaten(known, sol, rw, S);
+      if (!kand.length) break;
+      kand.sort((x, y) => x.prio - y.prio);
+      kand[0].run();
+      known.add(kand[0].key);
+    }
+    if (!FELDER.every(k => known.has(k))) throw new Error('Mit diesen Angaben lässt sich das Dreieck nicht vollständig berechnen.');
+
+    rw.def('umfang', {
+      abschnitt: `Umfang ${S('umfang')}`, art: 'laenge', ziel: !opt.zwischenergebnis, sym: S('umfang'),
+      text: `Der Umfang ${S('umfang')} ist die Summe aller drei Seitenlängen.`,
+      formel: '{a} + {b} + {c}', fn: v => v.a + v.b + v.c
+    });
+
+    // Flächenformel mit dem kürzesten Rechenweg (wenige abzuleitende Größen)
+    const optionen = [
+      ...[['a', 'ha'], ['b', 'hb'], ['c', 'hc']].map(([g, h]) => ({
+        keys: [g, h], formel: `½ · {${g}} · {${h}}`, fn: v => 0.5 * v[g] * v[h],
+        text: `Der Flächeninhalt A wird mit der Grundseite ${S(g)} und der zugehörigen Höhe ${S(h)} berechnet.`
+      })),
+      ...[['a', 'b', 'gamma'], ['b', 'c', 'alpha'], ['a', 'c', 'beta']].map(([x, y, w]) => ({
+        keys: [x, y, w], formel: `½ · {${x}} · {${y}} · sin({${w}})`, fn: v => 0.5 * v[x] * v[y] * sn(v[w]),
+        text: `Der Flächeninhalt ${S('flaecheninhalt')} folgt aus den Seiten ${S(x)} und ${S(y)} und dem eingeschlossenen Winkel ${S(w)}.`
+      }))
+    ];
+    optionen.sort((p, q) => rw.kosten(p.keys) - rw.kosten(q.keys));
+    const best = optionen[0];
+    rw.def('flaecheninhalt', {
+      abschnitt: `Flächeninhalt ${S('flaecheninhalt')}`, art: 'flaeche', ziel: !opt.zwischenergebnis, sym: S('flaecheninhalt'),
+      text: best.text.replace('Der Flächeninhalt A ', `Der Flächeninhalt ${S('flaecheninhalt')} `), formel: best.formel, fn: best.fn
+    });
+    return rw;
+  }
+
+  /* ---------------- Einstieg ---------------- */
   function berechneDreieck(masse, optionen = {}) {
-    if (!masse || typeof masse !== 'object') {
-      throw new Error('Die Dreiecksmaße müssen als Objekt mit positiven Zahlen übergeben werden.');
-    }
-    if (!optionen || typeof optionen !== 'object') {
-      throw new Error('Die Optionen müssen als Objekt übergeben werden.');
-    }
-    const normOptInput = normalizeOptions(optionen);
-    const einheit = normOptInput.einheit;
-    const { normOpts, norm, givenKeys, allSolutions } = loeseIntern(masse, normOptInput);
-
-    const gegeben = gegebenKanonisch(norm);
-    const loesungen = allSolutions.map(sol => {
-      const { abschnitte, html } = buildSchritte(sol, givenKeys, normOpts, norm);
-      return buildResult({
-        figur: FIGUR,
-        typ: FIGUR,
-        bezeichnung: BEZEICHNUNG,
-        einheit,
-        gegeben,
-        masse: masseKanonisch(sol),
-        umfang: sol.perimeter,
-        flaecheninhalt: sol.area,
-        schritte: abschnitte,
-        html
-      });
-    });
-
+    const opt = normalizeOptions(optionen, { erlaubt: ['symbole', 'kurzFuer', 'zwischenergebnis'] });
+    const norm = normalisiereMasse(masse, { bezeichnung: BEZEICHNUNG, felder: FELDER, labels: LABELS });
+    const loesungen = loese(norm, opt).map(sol => baueRechenweg(sol, norm, opt).ergebnis({
+      figur: FIGUR, typ: FIGUR, bezeichnung: BEZEICHNUNG, ziele: ['umfang', 'flaecheninhalt'], kurzZiele: opt.kurzFuer
+    }));
     return buildSolutionSet(loesungen);
-  }
-
-  function berechne(masse, optionen = {}) {
-    return berechneDreieck(masse, optionen);
   }
 
   return {
     berechneDreieck,
-    berechne,
+    berechne: berechneDreieck,
     schritteZuHtml,
-    normalizeInputs,
-    normalizeOptions,
-    buildSchritte,
-    ALLOWED_UNITS,
-    EINHEIT_DEFAULT,
+    typen: TYPEN,
+    felder: FELDER,
     LABELS
   };
-}));
+});

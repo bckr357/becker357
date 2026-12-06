@@ -1,1005 +1,550 @@
-/**
- * MTGSolidSolver – Berechnungen für geometrische Körper mit ausführlichem Lösungsweg.
- * 
- * Nutzt MTGSolverBase für gemeinsame Utilities (Formatierung, Schritte, HTML, Optionen).
- * 
- * Einstieg: berechneKoerper(koerper, masse, optionen)
- *   koerper:  'wuerfel' | 'quader' | 'pyramide' | 'kegel' | 'zylinder' | 
- *             'hohlzylinder' | 'kegelstumpf' | 'pyramidenstumpf' | 'prisma' | 'kugel'
- *   masse:    Körpermaße (hängt vom Typ ab, siehe unten)
- *   optionen: { einheit: { laenge, flaeche, volumen }, stellen, zwischenstellen, grundflaeche (nur Prisma) }
- *             zwischenstellen: 2 oder 4 Nachkommastellen für Zwischenergebnisse (Standard 4)
- * 
- * Eingaben pro Körper (genau EINE Variante vollständig angeben):
- * - Würfel:          { a }  |  { V }
- * - Quader:          { a, b, c }  |  { a, b, V }
- * - Pyramide:        { a, b, h }  |  { a, b, ha }  |  { a, b, hb }  |  { a, b, s }  |  { a, b, V }
- * - Kreiskegel:      { r, h }  |  { r, s }  |  { r, V }
- * - Kreiszylinder:   { r, h }  |  { r, V }
- * - Hohlzylinder:    { r, R, h }
- * - Kreiskegelstumpf: { r, R, h }
- * - Pyramidenstumpf: { a1, b1, a2, b2, h } | { a1, a2, h } | { A1, A2, h }
- * - Prisma:          { h, ...grundflaeche }  mit grundflaeche: 'pa'|'tr'|'ra'|'al'
- * - Kugel:           { r }
- * 
- * Ergebnis:
- *   { typ, bezeichnung, einheit, gegeben, masse, volumen, oberflaecheninhalt, schritte, html }
- * 
- * Bereitgestellt über window.MTGSolidSolver bzw. globalThis.MTGSolidSolver und module.exports.
+/*!
+ * solid-solver.js – MTG Körper-Solver (Format: SOLVER-FORMAT.md)
+ *
+ *   berechneKoerper(koerper, masse, optionen) → Ergebnis
+ *
+ * Körper:   wuerfel | quader | pyramide | kegel | zylinder | hohlzylinder | kegelstumpf | pyramidenstumpf | prisma | kugel
+ * Optionen: einheit, stellen, zwischenstellen, rundung ('exakt' | 'durchgehend' | 'zwischen'), given, inlineStil,
+ *           mehrdeutigErlaubt (Standard true: alle Lösungen, relevant beim Prisma mit mehrdeutiger Grundfläche),
+ *           einheit.dichte ('g/cm³' | 'kg/dm³' | 'kg/m³' | 't/m³'; Standard je nach Längeneinheit)
+ *           diagonale (nur Prisma mit Grundfläche 'allgemein': 'AC' | 'BD' | 'auto')
+ *           grundflaeche (nur Prisma: 'dreieck' | Viereck-Typ, siehe quadrilateral-solver.js)
+ *
+ * Optional bei jedem Körper: masse.dichte (ρ) → zusätzlich Ergebnis `koerpermasse` (Masse m = ρ · V), Stoffliste in `stoffe`.
+ * Eingaben pro Körper (genau EINE Variante vollständig angeben, siehe `typen[…].varianten`):
+ *   Würfel { a } | { V }                        Quader { a, b, c } | { a, b, V }
+ *   Pyramide { a, b, h | ha | hb | s | V }      Kreiskegel { r, h } | { r, s } | { r, V }
+ *   Kreiszylinder { r, h } | { r, V }           Hohlzylinder { r, R, h }     Kreiskegelstumpf { r, R, h }
+ *   Pyramidenstumpf { a1, a2, h } | { a1, b1, a2, b2, h } | { A1, A2, h }     Kugel { r }
+ *   Prisma { h, …Maße der Grundfläche }  – die Grundfläche wird vom Dreieck- bzw. Viereck-Solver berechnet.
+ *          Die Höhe der Grundfläche (Raute, Trapez) heißt hier hG, weil h die Prismenhöhe ist.
+ *
+ * Ergebnis: { figur, typ, koerper, bezeichnung, einheit, rundung, gegeben, masse, volumen, oberflaecheninhalt,
+ *             hinweise, schritte, kurzschritte, html, kurzHtml, kurzLoesungsweg, eindeutig, anzahlLoesungen, loesungen }
+ *
+ * Voraussetzung: solver-base.js; für das Prisma zusätzlich triangle-solver.js und quadrilateral-solver.js.
  */
-
 (function (root, factory) {
   const exported = factory();
   root.MTGSolidSolver = exported;
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = exported;
-  }
-}(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this), function () {
+  if (typeof module === 'object' && module && module.exports) module.exports = exported;
+})(typeof globalThis !== 'undefined' ? globalThis : typeof window !== 'undefined' ? window : this, function () {
   'use strict';
 
-  // -------------------------------------------------------------------------
-  // Basis-Utilities laden
-  // -------------------------------------------------------------------------
-  const Base = (typeof globalThis !== 'undefined' ? globalThis : window).MTGSolverBase;
-  if (!Base) {
-    throw new Error('MTGSolverBase nicht gefunden. Bitte solver-base.js vor solid-solver.js laden.');
-  }
+  const Base = (typeof globalThis !== 'undefined' && globalThis.MTGSolverBase)
+    || (typeof require === 'function' ? require('./solver-base.js') : null);
+  if (!Base) throw new Error('MTGSolverBase nicht gefunden. Bitte solver-base.js vor solid-solver.js laden.');
+  const { normalisiereMasse, normalizeOptions, validateVariants, neuerRechenweg, buildSolutionSet, schritteZuHtml, istObjekt, pruefePositiv } = Base;
 
-  const {
-    DEG_TO_RAD,
-    RAD_TO_DEG,
-    EINHEIT_DEFAULT,
-    CSS_GEGEBEN,
-    CSS_BERECHNET,
-    CSS_HILFS,
-    CSS_ERGEBNIS,
-    bereinige,
-    gerundet,
-    fmtZahl,
-    fmtWert,
-    hatWert,
-    pruefePositiv,
-    istObjekt,
-    normalizeOptions,
-    createFormatter,
-    eq,
-    textSchritt,
-    abschnitt,
-    mitErgebnis,
-    schritteZuHtml,
-    buildResult,
-    validateVariants
-  } = Base;
-
-  // Referenz zur zentralen Formatbibliothek (utils.js)
-  const formatUtils = (typeof globalThis !== 'undefined' ? globalThis.formatUtils : null)
-    || (typeof window !== 'undefined' ? window.formatUtils : null)
-    || null;
-
-  // -------------------------------------------------------------------------
-  // Körper-spezifische Konstanten & Helfer
-  // -------------------------------------------------------------------------
-  const GRUNDFLAECHEN_NAMEN = {
-    al: 'Allgemeines Dreieck',
-    pa: 'Parallelogramm',
-    tr: 'Gleichschenkliges Trapez',
-    ra: 'Raute'
+  // Verschachtelte Solver erst beim Aufruf auflösen (Ladereihenfolge egal).
+  const hole = (name, datei) => {
+    const g = typeof globalThis !== 'undefined' ? globalThis : {};
+    if (g[name]) return g[name];
+    if (typeof require === 'function') { try { require(datei); } catch (e) { /* unten Fehlermeldung */ } }
+    if (!g[name]) throw new Error(`${name} nicht gefunden. Bitte ${datei.replace('./', '')} vor solid-solver.js laden.`);
+    return g[name];
   };
 
-// Symbol-Funktion für linke Seite von Gleichungen (nur Symbol, keine Formatierung)
-  function sym(key) {
-    const symMap = {
-      a: 'a', b: 'b', c: 'c', d: 'd', h: 'h',
-      r: 'r', R: 'R',
-      a1: 'a₁', b1: 'b₁', a2: 'a₂', b2: 'b₂',
-      ha: 'hₐ', hb: 'hᵦ', hs: 'hₛ',
-      'h<sub>a</sub>': 'hₐ', 'h<sub>b</sub>': 'hᵦ',
-      'h<sub>b</sub>': 'hᵦ',
-      s: 's', V: 'V',
-      'A<sub>G</sub>': 'A<sub>G</sub>', 'A<sub>M</sub>': 'A<sub>M</sub>', 'A<sub>O</sub>': 'A<sub>O</sub>',
-      'A<sub>o</sub>': 'A<sub>o</sub>', 'A<sub>u</sub>': 'A<sub>u</sub>',
-      'A<sub>R</sub>': 'A<sub>R</sub>', 'A<sub>A</sub>': 'A<sub>A</sub>', 'A<sub_I</sub>': 'A<sub_I</sub>',
-      'A<sub_1</sub>': 'A<sub_1</sub>', 'A<sub_2</sub>': 'A<sub_2</sub>',
-      'u<sub_A</sub>': 'u<sub_A</sub>', 'u<sub_I</sub>': 'u<sub_I</sub>',
-      'A<sub_MA</sub>': 'A<sub_MA</sub>', 'A<sub_MI</sub>': 'A<sub_MI</sub>',
-      'A<sub_K</sub>': 'A<sub_K</sub>',
-      d: 'd', u: 'u', e: 'e', f: 'f', α: 'α', β: 'β', γ: 'γ',
-      'd<sub_F</sub>': 'd<sub_F</sub>', 'd<sub_R</sub>': 'd<sub_R</sub>',
-      'h<sub_a</sub>': 'h<sub_a</sub>', 'h<sub_b</sub>': 'h<sub_b</sub>',
-      'h<sub_b</sub>': 'h<sub_b</sub>',
-      'U': 'U',
-      'a<sub_1</sub>': 'a<sub_1</sub>', 'b<sub_1</sub>': 'b<sub_1</sub>',
-      'a<sub_2</sub>': 'a<sub_2</sub>', 'b<sub_2</sub>': 'b<sub_2</sub>'
-    };
-    return symMap[key] || key;
-  }
-
-// Hilfsfunktion: Erzeugt Formatierer für Formeln (gibt Strings zurück, keine Objekte)
-function createStringFormatter(einheit, stellen) {
-  const fmt = formatUtils ? formatUtils.createFormatter({ einheit, stellen }) : createFormatter(einheit, stellen);
-  return {
-    g: (x) => fmt.gVal(x),
-    s: (x) => fmt.sVal(x),
-    h: (x) => fmt.hVal(x),
-    v: (x) => fmt.vVal(x),
-    fmtLaenge: (x) => fmt.fmtLaenge(x),
-    fmtFlaeche: (x) => fmt.fmtFlaeche(x),
-    fmtVolumen: (x) => fmt.fmtVolumen(x),
-    fmtWert: (x, u) => fmt.fmtWert(x, u).text,
-    FL: fmt.FL,
-    LE: fmt.LE,
-    VO: fmt.VO
+  const S = {
+    grundflaeche: 'A<sub>G</sub>', mantelflaeche: 'A<sub>M</sub>', oberflaecheninhalt: 'A<sub>O</sub>', volumen: 'V',
+    durchmesser: 'd', umfangGrundkreis: 'u', flaechendiagonale: 'd<sub>F</sub>', raumdiagonale: 'd<sub>R</sub>',
+    mantellinie: 's', seitenkante: 's', sektorwinkelGrad: 'α', ringflaeche: 'A<sub>R</sub>',
+    grundflaecheAussen: 'A<sub>A</sub>', grundflaecheInnen: 'A<sub>I</sub>', umfangGrundkreisAussen: 'u<sub>A</sub>', umfangGrundkreisInnen: 'u<sub>I</sub>',
+    mantelflaecheAussen: 'A<sub>MA</sub>', mantelflaecheInnen: 'A<sub>MI</sub>',
+    grundflaecheOben: 'A<sub>2</sub>', grundflaecheUnten: 'A<sub>1</sub>', geometrischesMittel: '√(A<sub>1</sub> · A<sub>2</sub>)',
+    grosskreisUmfang: 'u', grosskreisFlaeche: 'A<sub>K</sub>', umfangGrundflaeche: 'u'
   };
-}
+  const ART = {
+    grundflaeche: 'flaeche', mantelflaeche: 'flaeche', oberflaecheninhalt: 'flaeche', volumen: 'volumen', ringflaeche: 'flaeche',
+    flaechendiagonale: 'laenge', sektorwinkelGrad: 'winkel', grundflaecheAussen: 'flaeche', grundflaecheInnen: 'flaeche',
+    mantelflaecheAussen: 'flaeche', mantelflaecheInnen: 'flaeche', grundflaecheOben: 'flaeche', grundflaecheUnten: 'flaeche',
+    geometrischesMittel: 'flaeche', grosskreisFlaeche: 'flaeche'
+  };
+  const dfn = rw => (key, spec) => rw.def(key, { sym: S[key], art: ART[key] || 'laenge', ...spec });
+  const AO = 'Oberflächeninhalt A<sub>O</sub>';
+  const ZIELE = ['volumen', 'oberflaecheninhalt'];
 
   const KOERPER_META = {
-    wuerfel: { name: 'Würfel', genitiv: 'des Würfels', felder: ['a', 'V'], pflicht: null, alternativ: ['a', 'V'], hinweis: 'Entweder Kantenlänge a oder Volumen V.', beispiel: { a: 3 } },
-    quader: { name: 'Quader', genitiv: 'des Quaders', felder: ['a', 'b', 'c', 'V'], pflicht: ['a', 'b'], alternativ: ['c', 'V'], hinweis: 'Entweder alle drei Kanten oder a, b und das Volumen.', beispiel: { a: 2, b: 3, c: 4 } },
-    pyramide: { name: 'Pyramide', genitiv: 'der Pyramide', felder: ['a', 'b', 'h', 'ha', 'hb', 's', 'V'], pflicht: ['a', 'b'], alternativ: ['h', 'ha', 'hb', 's', 'V'], hinweis: 'Grundkanten a, b und eine passende Höhen- oder Volumenangabe.', beispiel: { a: 4, b: 6, h: 5 } },
-    kegel: { name: 'Kreiskegel', genitiv: 'des Kreiskegels', felder: ['r', 'h', 's', 'V'], pflicht: ['r'], alternativ: ['h', 's', 'V'], hinweis: 'Radius r und eine zweite geeignete Angabe.', beispiel: { r: 3, h: 4 } },
-    zylinder: { name: 'Kreiszylinder', genitiv: 'des Kreiszylinders', felder: ['r', 'h', 'V'], pflicht: ['r'], alternativ: ['h', 'V'], hinweis: 'Radius r und entweder Höhe h oder Volumen V.', beispiel: { r: 3, h: 4 } },
-    hohlzylinder: { name: 'Hohlzylinder', genitiv: 'des Hohlzylinders', felder: ['r', 'R', 'h'], pflicht: ['r', 'R', 'h'], alternativ: null, hinweis: 'Innenradius r, Außenradius R und Höhe h.', beispiel: { r: 2, R: 3, h: 4 } },
-    kegelstumpf: { name: 'Kreiskegelstumpf', genitiv: 'des Kreiskegelstumpfes', felder: ['r', 'R', 'h'], pflicht: ['r', 'R', 'h'], alternativ: null, hinweis: 'Oberer Radius r, unterer Radius R und Höhe h.', beispiel: { r: 2, R: 4, h: 3 } },
-    pyramidenstumpf: { name: 'Pyramidenstumpf', genitiv: 'des Pyramidenstumpfes', felder: ['a1', 'b1', 'a2', 'b2', 'A1', 'A2', 'h'], pflicht: ['h'], alternativ: ['a1', 'a2', 'A1', 'A2'], hinweis: 'Seiten der beiden Rechteckgrundflächen oder Grundflächen A1 und A2.', beispiel: { a1: 6, b1: 4, a2: 3, b2: 2, h: 4 } },
-    prisma: { name: 'Prisma', genitiv: 'des Prismas', felder: ['h', 'grundflaeche'], pflicht: ['h', 'grundflaeche'], alternativ: null, hinweis: 'Prismenhöhe h und eine Grundfläche auswählen.', beispiel: { h: 5 } },
-    kugel: { name: 'Kugel', genitiv: 'der Kugel', felder: ['r'], pflicht: ['r'], alternativ: null, hinweis: 'Radius r genügt.', beispiel: { r: 3 } }
+    wuerfel: {
+      bezeichnung: 'Würfel', felder: ['a', 'V'], varianten: [['a'], ['V']], hinweis: 'Entweder Kantenlänge a oder Volumen V.', beispiel: { a: 3 },
+      labels: { a: 'Kantenlänge a' }
+    },
+    quader: {
+      bezeichnung: 'Quader', felder: ['a', 'b', 'c', 'V'], varianten: [['a', 'b', 'c'], ['a', 'b', 'V']],
+      hinweis: 'Entweder alle drei Kanten oder a, b und das Volumen.', beispiel: { a: 2, b: 3, c: 4 },
+      labels: { a: 'Kante a', b: 'Kante b', c: 'Kante c' }
+    },
+    pyramide: {
+      bezeichnung: 'Pyramide', felder: ['a', 'b', 'h', 'ha', 'hb', 's', 'V'],
+      varianten: [['a', 'b', 'h'], ['a', 'b', 'ha'], ['a', 'b', 'hb'], ['a', 'b', 's'], ['a', 'b', 'V']],
+      hinweis: 'Rechteckige Grundfläche a × b und eine passende Höhen- oder Volumenangabe.', beispiel: { a: 4, b: 6, h: 5 },
+      labels: { a: 'Grundkante a', b: 'Grundkante b', h: 'Körperhöhe h', ha: 'Seitenhöhe h_a (über a)', hb: 'Seitenhöhe h_b (über b)', s: 'Seitenkante s' }
+    },
+    kegel: {
+      bezeichnung: 'Kreiskegel', felder: ['r', 'h', 's', 'V'], varianten: [['r', 'h'], ['r', 's'], ['r', 'V']],
+      hinweis: 'Radius r und eine zweite geeignete Angabe.', beispiel: { r: 3, h: 4 }, labels: { s: 'Mantellinie s' }
+    },
+    zylinder: {
+      bezeichnung: 'Kreiszylinder', felder: ['r', 'h', 'V'], varianten: [['r', 'h'], ['r', 'V']],
+      hinweis: 'Radius r und entweder Höhe h oder Volumen V.', beispiel: { r: 3, h: 4 }
+    },
+    hohlzylinder: {
+      bezeichnung: 'Hohlzylinder', felder: ['r', 'R', 'h'], varianten: [['r', 'R', 'h']],
+      hinweis: 'Innenradius r, Außenradius R und Höhe h.', beispiel: { r: 2, R: 3, h: 4 }, labels: { r: 'Innenradius r', R: 'Außenradius R' }
+    },
+    kegelstumpf: {
+      bezeichnung: 'Kreiskegelstumpf', felder: ['r', 'R', 'h'], varianten: [['r', 'R', 'h']],
+      hinweis: 'Oberer Radius r, unterer Radius R (größer als r) und Höhe h.', beispiel: { r: 2, R: 4, h: 3 },
+      labels: { r: 'Oberer Radius r', R: 'Unterer Radius R' }
+    },
+    pyramidenstumpf: {
+      bezeichnung: 'Pyramidenstumpf', felder: ['a1', 'b1', 'a2', 'b2', 'A1', 'A2', 'h'],
+      varianten: [['a1', 'a2', 'h'], ['a1', 'b1', 'a2', 'b2', 'h'], ['A1', 'A2', 'h']],
+      hinweis: 'Seiten der beiden ähnlichen Rechteck-Grundflächen (ohne b₁, b₂: quadratisch) oder nur die Grundflächen A₁ und A₂ (dann ohne Oberfläche).',
+      beispiel: { a1: 6, b1: 4, a2: 3, b2: 2, h: 4 },
+      labels: { a1: 'Untere Seite a₁', b1: 'Untere Seite b₁', a2: 'Obere Seite a₂', b2: 'Obere Seite b₂', A1: 'Untere Grundfläche A₁', A2: 'Obere Grundfläche A₂' }
+    },
+    prisma: {
+      bezeichnung: 'Prisma', felder: ['h', 'grundflaeche'], varianten: null,
+      hinweis: 'Prismenhöhe h und eine Grundfläche (Dreieck oder Viereck) mit ihren Maßen.', beispiel: { h: 5, a: 3, b: 4, c: 5 },
+      labels: { h: 'Prismenhöhe h', hG: 'Höhe h_G der Grundfläche' }, grundflaecheStandard: 'dreieck'
+    },
+    kugel: { bezeichnung: 'Kugel', felder: ['r'], varianten: [['r']], hinweis: 'Radius r genügt.', beispiel: { r: 3 } }
   };
 
-  const R = DEG_TO_RAD;
-  const rad = (g) => g * R;
-  const grad = (r) => r * RAD_TO_DEG;
+  // Dichten in g/cm³ (= kg/dm³ = t/m³), übliche Richtwerte bei etwa 20 °C
+  const STOFFE = [
+    ['Aluminium', 2.70], ['Beton', 2.4], ['Blei', 11.34], ['Diamant', 3.51], ['Eis', 0.92], ['Eisen', 7.87], ['Fichtenholz', 0.45],
+    ['Glas', 2.5], ['Gold', 19.32], ['Granit', 2.7], ['Gummi', 1.2], ['Kork', 0.24], ['Kupfer', 8.96], ['Messing', 8.4],
+    ['Nickel', 8.90], ['Eichenholz', 0.7], ['Platin', 21.45], ['Plexiglas', 1.19], ['PVC', 1.4], ['Quecksilber', 13.55],
+    ['Sand (trocken)', 1.6], ['Silber', 10.49], ['Stahl', 7.85], ['Styropor', 0.03], ['Titan', 4.51], ['Wasser', 1.0],
+    ['Ziegel', 1.8], ['Zink', 7.14], ['Zinn', 7.29]
+  ].map(([name, dichte]) => ({ name, dichte }));
 
-  function gegebenAus(masse, variante) {
-    return Object.fromEntries(variante.map((k) => [k, masse[k]]));
-  }
-
-  function pruefeWinkel(name, w, max = 180) {
-    if (!(w > 0 && w < max)) {
-      throw new Error(`Ungültiger Wert für "${name}": Der Winkel muss zwischen 0° und ${max}° liegen.`);
+  /** Masse m = ρ · V; rechnet das Volumen bei Bedarf in die Volumeneinheit der Dichte um. */
+  function ergaenzeMasse(rw, opt, dichte) {
+    const e = opt.einheit;
+    rw.gegeben('dichte', dichte, { art: 'dichte', sym: 'ρ' });
+    const von = Base.LAENGE_IN_M[e.laenge], nach = Base.LAENGE_IN_M[e.dichteVolumen.replace('³', '')];
+    const faktor = von && nach ? (von / nach) ** 3 : 1;
+    let vol = 'volumen';
+    if (Math.abs(faktor - 1) > 1e-12) {
+      rw.def('volumenD', {
+        abschnitt: 'Masse m', art: 'volumenD', sym: 'V', hilfs: true,
+        text: `Die Dichte ist in ${e.dichte} angegeben, deshalb wird das Volumen in ${e.dichteVolumen} umgerechnet.`,
+        formel: `{volumen} · ${Base.fmtZahl(faktor, 12)}`, fn: v => v.volumen * faktor
+      });
+      vol = 'volumenD';
     }
-  }
-
-// -------------------------------------------------------------------------
-  // 1. Würfel
-  // -------------------------------------------------------------------------
-  function berechneWuerfel(masse, optionen) {
-    const { einheit, FL, LE, VO, stellen, fmtLaenge, fmtFlaeche, fmtVolumen, gVal, sVal, hVal, vVal } = 
-      createFormatter(optionen.einheit, optionen.stellen);
-    const f = createStringFormatter(optionen.einheit, optionen.stellen);
-    const variante = validateVariants(masse, [['a'], ['V']], 'Würfel');
-    const ausVolumen = variante.includes('V');
-    const a = ausVolumen ? Math.cbrt(masse.V) : masse.a;
-
-    const herleitung = ausVolumen
-      ? [abschnitt('Kantenlänge a aus dem Volumen', [
-          eq(f.h(a), [`∛${f.v(masse.V)}`, `∛(${f.v(masse.V)})`, f.fmtLaenge(a)])
-        ])]
-      : [];
-
-    const grundflaecheFlaeche = a * a;
-    const mantelflaeche = 4 * a * a;
-    const oberflaecheninhalt = 6 * a * a;
-    const volumen = ausVolumen ? masse.V : a ** 3;
-    const flaechendiagonale = a * Math.SQRT2;
-    const raumdiagonale = a * Math.sqrt(3);
-
-    const schritte = [
-      ...herleitung,
-      abschnitt('Weitere Maße des Würfels', [
-        textSchritt('Grundfläche, Mantelfläche und Diagonalen aus der Kantenlänge a'),
-        eq(f.g('A<sub>G</sub>'), [f.g('a²'), `(${f.g(a)})²`, f.fmtFlaeche(grundflaecheFlaeche)]),
-        eq(f.s('A<sub>M</sub>'), [`4 · ${f.g('a²')}`, `4 · (${f.g(a)})²`, f.fmtFlaeche(mantelflaeche)]),
-        eq(sym('d<sub>F</sub>'), [`${f.g(a)} · √2`, `${f.g(a)} · √2`, f.fmtLaenge(flaechendiagonale)]),
-        eq(sym('d<sub>R</sub>'), [`${f.g(a)} · √3`, `${f.g(a)} · √3`, f.fmtLaenge(raumdiagonale)])
-      ]),
-      abschnitt('Volumen V', [
-        eq(sym('V'), [f.g('a³'), `(${f.g(a)})³`, `${f.g(a)} · ${f.g(a)} · ${f.g(a)}`, f.fmtVolumen(volumen)], true)
-      ]),
-      abschnitt('Oberflächeninhalt A<sub>O</sub>', [
-        textSchritt('Der Würfel wird von 6 gleich großen Quadraten begrenzt.'),
-        eq(sym('A<sub>O</sub>'), [`6 · ${f.g('a²')}`, `6 · (${f.g(a)})²`, `6 · ${f.fmtWert(grundflaecheFlaeche, f.FL)}`, f.fmtFlaeche(oberflaecheninhalt)], true)
-      ])
-    ];
-
-    return buildResult({
-      figur: 'koerper',
-      typ: 'wuerfel',
-      bezeichnung: KOERPER_META.wuerfel.name,
-      einheit: optionen.einheit,
-      gegeben: gegebenAus(masse, variante),
-      masse: { a, grundflaeche: grundflaecheFlaeche, mantelflaeche, flaechendiagonale, raumdiagonale },
-      volumen,
-      oberflaecheninhalt,
-      schritte,
-      html: schritteZuHtml('wuerfel', KOERPER_META.wuerfel.name, gegebenAus(masse, variante), schritte, { einheit: optionen.einheit, stellen: optionen.stellen, given: optionen.given })
+    rw.def('koerpermasse', {
+      abschnitt: 'Masse m', art: 'masse', sym: 'm', ziel: true, text: 'Aus der Dichte ρ = m : V folgt m = ρ · V.',
+      formel: `{dichte} · {${vol}}`,
+      pruefe: v => (v[vol] <= 0 ? 'Das Volumen ist bei der gewählten Rundung 0 und damit auch die Masse. Wähle eine kleinere Längeneinheit (z. B. dm statt m) oder mehr Nachkommastellen.' : null),
+      fn: v => v.dichte * v[vol]
     });
   }
 
-  // -------------------------------------------------------------------------
-  // 2. Quader
-  // -------------------------------------------------------------------------
-  function berechneQuader(masse, optionen) {
-    const { einheit, FL, LE, VO, stellen, fmtLaenge, fmtFlaeche, fmtVolumen, gVal, sVal, hVal, vVal } = 
-      createFormatter(optionen.einheit, optionen.stellen);
-    const variante = validateVariants(masse, [['a', 'b', 'c'], ['a', 'b', 'V']], 'Quader');
-    const ausVolumen = variante.includes('V');
-    const { a, b } = masse;
-    const c = ausVolumen ? masse.V / (a * b) : masse.c;
-
-    const herleitung = ausVolumen
-      ? [abschnitt('Kantenlänge c aus dem Volumen', [
-          textSchritt('Grundfläche'),
-          eq(gVal('A<sub>G</sub>'), [`${gVal('a')} · ${gVal('b')}`, `${gVal(a)} · ${gVal(b)}`, fmtFlaeche(a * b)]),
-          textSchritt('Aus V = A<sub>G</sub> · c folgt'),
-          eq(hVal('c'), [`${gVal('V')} : ${gVal('A<sub>G</sub>')}`, `${vVal(masse.V)} : ${fmtFlaeche(a * b)}`, fmtLaenge(c)])
-        ])]
-      : [];
-
-    const grundflaecheFlaeche = a * b;
-    const umfangGrundflaeche = 2 * (a + b);
-    const mantelflaeche = umfangGrundflaeche * c;
-    const oberflaecheninhalt = 2 * (a * b + a * c + b * c);
-    const volumen = ausVolumen ? masse.V : a * b * c;
-    const raumdiagonale = Math.hypot(a, b, c);
-
-    const schritte = [
-      ...herleitung,
-      abschnitt('Weitere Maße des Quaders', [
-        textSchritt('Grundfläche, Umfang der Grundfläche, Mantelfläche und Raumdiagonale'),
-        eq(gVal('A<sub>G</sub>'), [`${gVal('a')} · ${gVal('b')}`, `${gVal(a)} · ${gVal(b)}`, fmtFlaeche(grundflaecheFlaeche)]),
-        eq(sVal('A<sub>M</sub>'), [`2 · (${gVal('a')} + ${gVal('b')}) · ${hVal('c')}`, `2 · (${gVal(a)} + ${gVal(b)}) · ${gVal(c)}`, fmtFlaeche(mantelflaeche)]),
-        eq('d', [`√(${gVal('a²')} + ${gVal('b²')} + ${hVal('c²')})`, `√(${fmtZahl(a * a)} ${FL} + ${fmtZahl(b * b)} ${FL} + ${fmtZahl(c * c)} ${FL})`, fmtLaenge(raumdiagonale)])
-      ]),
-      abschnitt('Volumen V', [
-        eq('V', [`${gVal('a')} · ${gVal('b')} · ${hVal('c')}`, `${gVal(a)} · ${gVal(b)} · ${gVal(c)}`, fmtVolumen(volumen)], true)
-      ]),
-      abschnitt('Oberflächeninhalt A<sub>O</sub>', [
-        textSchritt('Der Quader hat drei Paare gleich großer Rechtecke.'),
-        eq('A<sub>O</sub>', [
-          `2 · (${gVal('a')}·${gVal('b')} + ${gVal('a')}·${hVal('c')} + ${gVal('b')}·${hVal('c')})`,
-          `2 · (${gVal(a)}·${gVal(b)} + ${gVal(a)}·${gVal(c)} + ${gVal(b)}·${gVal(c)})`,
-          `2 · (${fmtZahl(a * b)} ${FL} + ${fmtZahl(a * c)} ${FL} + ${fmtZahl(b * c)} ${FL})`,
-          `2 · ${fmtZahl(a * b + a * c + b * c)} ${FL}`,
-          fmtFlaeche(oberflaecheninhalt)
-        ], true)
-      ])
-    ];
-
-    return buildResult({
-      figur: 'koerper',
-      typ: 'quader',
-      bezeichnung: KOERPER_META.quader.name,
-      einheit: optionen.einheit,
-      gegeben: gegebenAus(masse, variante),
-      masse: { a, b, c, grundflaeche: grundflaecheFlaeche, umfangGrundflaeche, mantelflaeche, raumdiagonale },
-      volumen,
-      oberflaecheninhalt,
-      schritte,
-      html: schritteZuHtml('quader', KOERPER_META.quader.name, gegebenAus(masse, variante), schritte, { einheit: optionen.einheit, stellen: optionen.stellen, given: optionen.given })
-    });
+  const GRUNDFLAECHE_ALT = { al: 'dreieck', pa: 'parallelogramm', tr: 'gleichschenkliges-trapez', ra: 'raute' };
+  function grundflaechenNamen() {
+    const Q = hole('MTGQuadrilateralSolver', './quadrilateral-solver.js');
+    return { dreieck: 'Dreieck', ...Object.fromEntries(Object.entries(Q.typen).map(([k, t]) => [k, t.bezeichnung])) };
   }
 
-  // -------------------------------------------------------------------------
-  // 3. Pyramide (rechteckige Grundfläche a × b, Höhe h)
-  // -------------------------------------------------------------------------
-  function berechnePyramide(masse, optionen) {
-    const { einheit, FL, LE, VO, stellen, fmtLaenge, fmtFlaeche, fmtVolumen, gVal, sVal, hVal, vVal } = 
-      createFormatter(optionen.einheit, optionen.stellen);
-    const variante = validateVariants(masse, [
-      ['a', 'b', 'h'],
-      ['a', 'b', 'ha'],
-      ['a', 'b', 'hb'],
-      ['a', 'b', 's'],
-      ['a', 'b', 'V']
-    ], 'Pyramide');
-    const { a, b } = masse;
-    const ausVolumen = variante.includes('V');
-    let h;
-    let herleitung = [];
+  const gegebenAus = (masse, variante) => Object.fromEntries(variante.map(k => [k, masse[k]]));
 
-    if (variante.includes('h')) {
-      h = masse.h;
-    } else if (variante.includes('ha')) {
-      if (masse.ha <= b / 2) throw new Error('Die Seitenhöhe ha muss größer sein als b/2.');
-      h = Math.sqrt(masse.ha * masse.ha - (b * b) / 4);
-      herleitung = [abschnitt('Höhe h aus der Seitenhöhe h<sub>a</sub>', [
-        textSchritt('Satz des Pythagoras im Dreieck aus h, b/2 und h<sub>a</sub>'),
-        eq(hVal('h'), [`√(${sVal('h<sub>a</sub>²')} − (${gVal('b')}/2)²)`, `√((${sVal(masse.ha)})² − (${gVal(b / 2)})²)`, `√(${fmtZahl(masse.ha * masse.ha)} ${FL} − ${fmtZahl((b * b) / 4)} ${FL})`, fmtLaenge(h)])
-      ])];
+  /* ---------------- Körper ---------------- */
+  function wuerfel(masse, opt, meta) {
+    const rw = neuerRechenweg(opt), D = dfn(rw);
+    const variante = validateVariants(masse, meta.varianten, meta.bezeichnung);
+    if (variante.includes('V')) {
+      rw.gegeben('volumen', masse.V, { art: 'volumen', sym: 'V', eingabe: 'V', ziel: true });
+      D('a', { abschnitt: 'Kantenlänge a aus dem Volumen', sym: 'a', formel: '∛({volumen})', fn: v => Math.cbrt(v.volumen) });
+    } else rw.gegeben('a', masse.a);
+    const W = 'Weitere Maße des Würfels';
+    D('grundflaeche', { abschnitt: W, text: 'Grundfläche, Mantelfläche und Diagonalen aus der Kantenlänge a', formel: '{a^2}', fn: v => v.a ** 2 });
+    D('mantelflaeche', { abschnitt: W, formel: '4 · {a^2}', fn: v => 4 * v.a ** 2 });
+    D('flaechendiagonale', { abschnitt: W, formel: '{a} · √2', fn: v => v.a * Math.SQRT2 });
+    D('raumdiagonale', { abschnitt: W, formel: '{a} · √3', fn: v => v.a * Math.sqrt(3) });
+    if (!rw.hat('volumen')) D('volumen', { abschnitt: 'Volumen V', ziel: true, formel: '{a^3}', zwischen: (v, f) => [`${f.l(v.a)} · ${f.l(v.a)} · ${f.l(v.a)}`], fn: v => v.a ** 3 });
+    D('oberflaecheninhalt', {
+      abschnitt: AO, ziel: true, text: 'Der Würfel wird von 6 gleich großen Quadraten begrenzt.',
+      formel: '6 · {a^2}', zwischen: (v, f) => [`6 · ${f.fl(v.a ** 2)}`], fn: v => 6 * v.a ** 2
+    });
+    return rw;
+  }
+
+  function quader(masse, opt, meta) {
+    const rw = neuerRechenweg(opt), D = dfn(rw);
+    const variante = validateVariants(masse, meta.varianten, meta.bezeichnung);
+    rw.gegeben('a', masse.a); rw.gegeben('b', masse.b);
+    if (variante.includes('V')) {
+      rw.gegeben('volumen', masse.V, { art: 'volumen', sym: 'V', eingabe: 'V', ziel: true });
+      D('grundflaeche', { abschnitt: 'Kantenlänge c aus dem Volumen', text: 'Grundfläche', formel: '{a} · {b}', fn: v => v.a * v.b });
+      D('c', { abschnitt: 'Kantenlänge c aus dem Volumen', sym: 'c', text: 'Aus V = A<sub>G</sub> · c folgt', formel: '{volumen} : {grundflaeche}', fn: v => v.volumen / v.grundflaeche });
+    } else rw.gegeben('c', masse.c);
+    const W = 'Weitere Maße des Quaders';
+    if (!rw.hat('grundflaeche')) D('grundflaeche', { abschnitt: W, text: 'Grundfläche, Mantelfläche und Raumdiagonale', formel: '{a} · {b}', fn: v => v.a * v.b });
+    D('umfangGrundflaeche', { abschnitt: W, formel: '2 · ({a} + {b})', fn: v => 2 * (v.a + v.b) });
+    D('mantelflaeche', { abschnitt: W, formel: '{umfangGrundflaeche} · {c}', fn: v => v.umfangGrundflaeche * v.c });
+    D('raumdiagonale', {
+      abschnitt: W, formel: '√({a^2} + {b^2} + {c^2})',
+      zwischen: (v, f) => [`√(${f.fl(v.a ** 2)} + ${f.fl(v.b ** 2)} + ${f.fl(v.c ** 2)})`], fn: v => Math.sqrt(v.a ** 2 + v.b ** 2 + v.c ** 2)
+    });
+    if (!rw.hat('volumen')) D('volumen', { abschnitt: 'Volumen V', ziel: true, formel: '{a} · {b} · {c}', fn: v => v.a * v.b * v.c });
+    D('oberflaecheninhalt', {
+      abschnitt: AO, ziel: true, text: 'Der Quader hat drei Paare gleich großer Rechtecke.',
+      formel: '2 · ({a} · {b} + {a} · {c} + {b} · {c})',
+      zwischen: (v, f) => [`2 · (${f.fl(v.a * v.b)} + ${f.fl(v.a * v.c)} + ${f.fl(v.b * v.c)})`, `2 · ${f.fl(v.a * v.b + v.a * v.c + v.b * v.c)}`],
+      fn: v => 2 * (v.a * v.b + v.a * v.c + v.b * v.c)
+    });
+    return rw;
+  }
+
+  function pyramide(masse, opt, meta) {
+    const rw = neuerRechenweg(opt), D = dfn(rw);
+    const variante = validateVariants(masse, meta.varianten, meta.bezeichnung);
+    rw.gegeben('a', masse.a); rw.gegeben('b', masse.b);
+    if (variante.includes('h')) rw.gegeben('h', masse.h);
+    else if (variante.includes('ha')) {
+      rw.gegeben('ha', masse.ha);
+      D('h', {
+        abschnitt: 'Höhe h aus der Seitenhöhe h<sub>a</sub>', text: 'Satz des Pythagoras im Dreieck aus h, b/2 und h<sub>a</sub>',
+        pruefe: v => (v.ha <= v.b / 2 ? 'Die Seitenhöhe ha muss größer sein als b/2.' : null),
+        formel: '√({ha^2} − ({b} : 2)²)', zwischen: (v, f) => [`√(${f.fl(v.ha ** 2)} − ${f.fl((v.b / 2) ** 2)})`], fn: v => Math.sqrt(v.ha ** 2 - (v.b / 2) ** 2)
+      });
     } else if (variante.includes('hb')) {
-      if (masse.hb <= a / 2) throw new Error('Die Seitenhöhe hb muss größer sein als a/2.');
-      h = Math.sqrt(masse.hb * masse.hb - (a * a) / 4);
-      herleitung = [abschnitt('Höhe h aus der Seitenhöhe h<sub>b</sub>', [
-        textSchritt('Satz des Pythagoras im Dreieck aus h, a/2 und h<sub>b</sub>'),
-        eq(hVal('h'), [`√(${sVal('h<sub>b</sub>²')} − (${gVal('a')}/2)²)`, `√((${sVal(masse.hb)})² − (${gVal(a / 2)})²)`, `√(${fmtZahl(masse.hb * masse.hb)} ${FL} − ${fmtZahl((a * a) / 4)} ${FL})`, fmtLaenge(h)])
-      ])];
+      rw.gegeben('hb', masse.hb);
+      D('h', {
+        abschnitt: 'Höhe h aus der Seitenhöhe h<sub>b</sub>', text: 'Satz des Pythagoras im Dreieck aus h, a/2 und h<sub>b</sub>',
+        pruefe: v => (v.hb <= v.a / 2 ? 'Die Seitenhöhe hb muss größer sein als a/2.' : null),
+        formel: '√({hb^2} − ({a} : 2)²)', zwischen: (v, f) => [`√(${f.fl(v.hb ** 2)} − ${f.fl((v.a / 2) ** 2)})`], fn: v => Math.sqrt(v.hb ** 2 - (v.a / 2) ** 2)
+      });
     } else if (variante.includes('s')) {
-      if (masse.s <= Math.hypot(a, b) / 2) throw new Error('Die Seitenkante s muss größer sein als die halbe Diagonale der Grundfläche.');
-      h = Math.sqrt(masse.s * masse.s - (a * a + b * b) / 4);
-      herleitung = [abschnitt('Höhe h aus der Seitenkante s', [
-        textSchritt('Satz des Pythagoras im Dreieck aus h, halber Grundflächendiagonale und s'),
-        eq(hVal('h'), [`√(${sVal('s²')} − (${gVal('a')}/2)² − (${gVal('b')}/2)²)`, `√((${sVal(masse.s)})² − (${gVal(a / 2)})² − (${gVal(b / 2)})²)`, `√(${fmtZahl(masse.s * masse.s)} ${FL} − ${fmtZahl((a * a) / 4)} ${FL} − ${fmtZahl((b * b) / 4)} ${FL})`, fmtLaenge(h)])
-      ])];
+      rw.gegeben('seitenkante', masse.s, { eingabe: 's', sym: 's' });
+      D('h', {
+        abschnitt: 'Höhe h aus der Seitenkante s', text: 'Satz des Pythagoras im Dreieck aus h, halber Grundflächendiagonale und s',
+        pruefe: v => (v.seitenkante <= Math.hypot(v.a, v.b) / 2 ? 'Die Seitenkante s muss größer sein als die halbe Diagonale der Grundfläche.' : null),
+        formel: '√({seitenkante^2} − ({a} : 2)² − ({b} : 2)²)',
+        zwischen: (v, f) => [`√(${f.fl(v.seitenkante ** 2)} − ${f.fl((v.a / 2) ** 2)} − ${f.fl((v.b / 2) ** 2)})`],
+        fn: v => Math.sqrt(v.seitenkante ** 2 - (v.a / 2) ** 2 - (v.b / 2) ** 2)
+      });
     } else {
-      h = (3 * masse.V) / (a * b);
-      herleitung = [abschnitt('Höhe h aus dem Volumen', [
-        textSchritt('Grundfläche (Rechteck)'),
-        eq(gVal('A<sub>G</sub>'), [`${gVal('a')} · ${gVal('b')}`, `${gVal(a)} · ${gVal(b)}`, fmtFlaeche(a * b)]),
-        textSchritt('Aus V = ⅓ · A<sub>G</sub> · h folgt'),
-        eq(hVal('h'), [`3 · ${gVal('V')} : ${gVal('A<sub>G</sub>')}`, `3 · ${vVal(masse.V)} : ${fmtFlaeche(a * b)}`, fmtLaenge(h)])
-      ])];
+      rw.gegeben('volumen', masse.V, { art: 'volumen', sym: 'V', eingabe: 'V', ziel: true });
+      D('grundflaeche', { abschnitt: 'Höhe h aus dem Volumen', text: 'Grundfläche (Rechteck)', formel: '{a} · {b}', fn: v => v.a * v.b });
+      D('h', { abschnitt: 'Höhe h aus dem Volumen', sym: 'h', text: 'Aus V = ⅓ · A<sub>G</sub> · h folgt', formel: '3 · {volumen} : {grundflaeche}', fn: v => 3 * v.volumen / v.grundflaeche });
     }
-
-    const grundflaecheFlaeche = a * b;
-    const ha = Math.hypot(h, b / 2);
-    const hb = Math.hypot(h, a / 2);
-    const seitenkante = Math.hypot(h, Math.hypot(a, b) / 2);
-    const mantelflaeche = a * ha + b * hb;
-    const oberflaecheninhalt = grundflaecheFlaeche + mantelflaeche;
-    const volumen = ausVolumen ? masse.V : (grundflaecheFlaeche * h) / 3;
-
-    const schritte = [
-      ...herleitung,
-      abschnitt('Volumen V', [
-        textSchritt('Grundfläche (Rechteck)'),
-        eq(gVal('A<sub>G</sub>'), [`${gVal('a')} · ${gVal('b')}`, `${gVal(a)} · ${gVal(b)}`, fmtFlaeche(grundflaecheFlaeche)]),
-        textSchritt('Volumen der Pyramide'),
-        eq('V', [`⅓ · ${gVal('A<sub>G</sub>')} · ${hVal('h')}`, `⅓ · ${fmtZahl(grundflaecheFlaeche)} ${FL} · ${hVal(h)}`, fmtVolumen(volumen)], true)
-      ]),
-      abschnitt('Seitenhöhen, Seitenkanten und Oberflächeninhalt A<sub>O</sub>', [
-        textSchritt('Höhe der Seitenflächen über der Kante a'),
-        eq(sVal('h<sub>a</sub>'), [`√(${hVal('h²')} + (${gVal('b')}/2)²)`, `√((${hVal(h)})² + (${gVal(b / 2)})²)`, `√(${fmtZahl(h * h)} ${FL} + ${fmtZahl((b * b) / 4)} ${FL})`, fmtLaenge(ha)]),
-        textSchritt('Höhe der Seitenflächen über der Kante b'),
-        eq(sVal('h<sub>b</sub>'), [`√(${hVal('h²')} + (${gVal('a')}/2)²)`, `√((${hVal(h)})² + (${gVal(a / 2)})²)`, `√(${fmtZahl(h * h)} ${FL} + ${fmtZahl((a * a) / 4)} ${FL})`, fmtLaenge(hb)]),
-        textSchritt('Seitenkante s'),
-        eq(sVal('s'), [`√(${hVal('h²')} + (${gVal('a')}/2)² + (${gVal('b')}/2)²)`, `√((${hVal(h)})² + (${gVal(a / 2)})² + (${gVal(b / 2)})²)`, fmtLaenge(seitenkante)]),
-        textSchritt('Mantel: zwei Paare gleicher Dreiecke'),
-        eq(sVal('A<sub>M</sub>'), [`2 · ½ · ${gVal('a')} · ${sVal('h<sub>a</sub>')} + 2 · ½ · ${gVal('b')} · ${sVal('h<sub>b</sub>')}`, `${gVal('a')} · ${sVal('h<sub>a</sub>')} + ${gVal('b')} · ${sVal('h<sub>b</sub>')}`, `${gVal(a)} · ${sVal(ha)} + ${gVal(b)} · ${sVal(hb)}`, fmtFlaeche(mantelflaeche)]),
-        textSchritt('Oberflächeninhalt'),
-        eq('A<sub>O</sub>', [`${gVal('A<sub>G</sub>')} + ${sVal('A<sub>M</sub>')}`, `${fmtZahl(grundflaecheFlaeche)} ${FL} + ${fmtZahl(mantelflaeche)} ${FL}`, fmtFlaeche(oberflaecheninhalt)], true)
-      ])
-    ];
-
-    return buildResult({
-      figur: 'koerper',
-      typ: 'pyramide',
-      bezeichnung: KOERPER_META.pyramide.name,
-      einheit: optionen.einheit,
-      gegeben: gegebenAus(masse, variante),
-      masse: { a, b, h, grundflaeche: grundflaecheFlaeche, ha, hb, seitenkante, mantelflaeche },
-      volumen,
-      oberflaecheninhalt,
-      schritte,
-      html: schritteZuHtml('pyramide', KOERPER_META.pyramide.name, gegebenAus(masse, variante), schritte, { einheit: optionen.einheit, stellen: optionen.stellen, given: optionen.given })
-    });
-  }
-
-  // -------------------------------------------------------------------------
-  // 4. Kreiskegel
-  // -------------------------------------------------------------------------
-  function berechneKegel(masse, optionen) {
-    const { einheit, FL, LE, VO, stellen, fmtLaenge, fmtFlaeche, fmtVolumen, gVal, sVal, hVal, vVal } = 
-      createFormatter(optionen.einheit, optionen.stellen);
-    const variante = validateVariants(masse, [['r', 'h'], ['r', 's'], ['r', 'V']], 'Kreiskegel');
-    const { r } = masse;
-    const ausVolumen = variante.includes('V');
-    let h;
-    let herleitung = [];
-
-    if (variante.includes('h')) {
-      h = masse.h;
-    } else if (variante.includes('s')) {
-      if (masse.s <= r) throw new Error('Die Mantellinie s muss größer sein als der Radius r.');
-      h = Math.sqrt(masse.s * masse.s - r * r);
-      herleitung = [abschnitt('Höhe h aus der Mantellinie s', [
-        textSchritt('Satz des Pythagoras im Achsenschnitt (r, h, s)'),
-        eq(hVal('h'), [`√(${sVal('s²')} − ${gVal('r²')})`, `√((${sVal(masse.s)})² − (${gVal(r)})²)`, `√(${fmtZahl(masse.s * masse.s)} ${FL} − ${fmtZahl(r * r)} ${FL})`, fmtLaenge(h)])
-      ])];
-    } else {
-      h = (3 * masse.V) / (Math.PI * r * r);
-      herleitung = [abschnitt('Höhe h aus dem Volumen', [
-        textSchritt('Grundfläche'),
-        eq(gVal('A<sub>G</sub>'), [`π · ${gVal('r²')}`, `π · (${gVal(r)})²`, fmtFlaeche(Math.PI * r * r)]),
-        textSchritt('Aus V = ⅓ · A<sub>G</sub> · h folgt'),
-        eq(hVal('h'), [`3 · ${gVal('V')} : ${gVal('A<sub>G</sub>')}`, `3 · ${vVal(masse.V)} : ${fmtFlaeche(Math.PI * r * r)}`, fmtLaenge(h)])
-      ])];
+    if (!rw.hat('grundflaeche') || !rw.hat('volumen')) {
+      if (!rw.hat('grundflaeche')) D('grundflaeche', { abschnitt: 'Volumen V', text: 'Grundfläche (Rechteck)', formel: '{a} · {b}', fn: v => v.a * v.b });
+      if (!rw.hat('volumen')) D('volumen', { abschnitt: 'Volumen V', ziel: true, text: 'Volumen der Pyramide', formel: '⅓ · {grundflaeche} · {h}', fn: v => v.grundflaeche * v.h / 3 });
     }
-
-    const durchmesser = 2 * r;
-    const umfangGrundkreis = 2 * Math.PI * r;
-    const mantellinie = Math.hypot(r, h);
-    const sektorwinkelGrad = (360 * r) / mantellinie;
-    const grundflaecheFlaeche = Math.PI * r * r;
-    const mantelflaeche = Math.PI * r * mantellinie;
-    const oberflaecheninhalt = grundflaecheFlaeche + mantelflaeche;
-    const volumen = ausVolumen ? masse.V : (grundflaecheFlaeche * h) / 3;
-
-    const schritte = [
-      ...herleitung,
-      abschnitt('Volumen V', [
-        eq('V', [`⅓ · π · ${gVal('r²')} · ${hVal('h')}`, `⅓ · π · (${gVal(r)})² · ${hVal(h)}`, `⅓ · π · ${fmtZahl(r * r)} ${FL} · ${hVal(h)}`, fmtVolumen(volumen)], true)
-      ]),
-      abschnitt('Mantellinie, weitere Maße und Oberflächeninhalt A<sub>O</sub>', [
-        textSchritt('Mantellinie s'),
-        eq(sVal('s'), [`√(${gVal('r²')} + ${hVal('h²')})`, `√((${gVal(r)})² + (${hVal(h)})²)`, `√(${fmtZahl(r * r)} ${FL} + ${fmtZahl(h * h)} ${FL})`, fmtLaenge(mantellinie)]),
-        textSchritt('Durchmesser, Grundkreisumfang und Mittelpunktswinkel des Netzes'),
-        eq(gVal('d'), [`2 · ${gVal('r')}`, `2 · ${gVal(r)}`, fmtLaenge(durchmesser)]),
-        eq(gVal('u'), [`2 · π · ${gVal('r')}`, `2 · π · ${gVal(r)}`, fmtLaenge(umfangGrundkreis)]),
-        eq(sVal('α'), [`360° · ${gVal('r')} : ${sVal('s')}`, `360° · ${fmtZahl(r)} : ${fmtZahl(mantellinie)}`, fmtWert(sektorwinkelGrad, '°')]),
-        textSchritt('Grundfläche'),
-        eq(gVal('A<sub>G</sub>'), [`π · ${gVal('r²')}`, `π · (${gVal(r)})²`, fmtFlaeche(grundflaecheFlaeche)]),
-        textSchritt('Mantelfläche'),
-        eq(sVal('A<sub>M</sub>'), [`π · ${gVal('r')} · ${sVal('s')}`, `π · ${gVal(r)} · ${sVal(mantellinie)}`, fmtFlaeche(mantelflaeche)]),
-        textSchritt('Oberflächeninhalt'),
-        eq('A<sub>O</sub>', [`${gVal('A<sub>G</sub>')} + ${sVal('A<sub>M</sub>')}`, `${fmtZahl(grundflaecheFlaeche)} ${FL} + ${fmtZahl(mantelflaeche)} ${FL}`, fmtFlaeche(oberflaecheninhalt)], true)
-      ])
-    ];
-
-    return buildResult({
-      figur: 'koerper',
-      typ: 'kegel',
-      bezeichnung: KOERPER_META.kegel.name,
-      einheit: optionen.einheit,
-      gegeben: gegebenAus(masse, variante),
-      masse: { r, h, durchmesser, umfangGrundkreis, mantellinie, sektorwinkelGrad, grundflaeche: grundflaecheFlaeche, mantelflaeche },
-      volumen,
-      oberflaecheninhalt,
-      schritte,
-      html: schritteZuHtml('kegel', KOERPER_META.kegel.name, gegebenAus(masse, variante), schritte, { einheit: optionen.einheit, stellen: optionen.stellen, given: optionen.given })
-    });
-  }
-
-  // -------------------------------------------------------------------------
-  // 5. Kreiszylinder
-  // -------------------------------------------------------------------------
-  function berechneZylinder(masse, optionen) {
-    const { einheit, FL, LE, VO, stellen, fmtLaenge, fmtFlaeche, fmtVolumen, gVal, sVal, hVal, vVal } = 
-      createFormatter(optionen.einheit, optionen.stellen);
-    const variante = validateVariants(masse, [['r', 'h'], ['r', 'V']], 'Kreiszylinder');
-    const { r } = masse;
-    const ausVolumen = variante.includes('V');
-    const h = ausVolumen ? masse.V / (Math.PI * r * r) : masse.h;
-
-    const herleitung = ausVolumen
-      ? [abschnitt('Höhe h aus dem Volumen', [
-          textSchritt('Grundfläche'),
-          eq(gVal('A<sub>G</sub>'), [`π · ${gVal('r²')}`, `π · (${gVal(r)})²`, fmtFlaeche(Math.PI * r * r)]),
-          textSchritt('Aus V = A<sub>G</sub> · h folgt'),
-          eq(hVal('h'), [`${gVal('V')} : ${gVal('A<sub>G</sub>')}`, `${vVal(masse.V)} : ${fmtFlaeche(Math.PI * r * r)}`, fmtLaenge(h)])
-        ])]
-      : [];
-
-    const durchmesser = 2 * r;
-    const umfangGrundkreis = 2 * Math.PI * r;
-    const grundflaecheFlaeche = Math.PI * r * r;
-    const mantelflaeche = 2 * Math.PI * r * h;
-    const oberflaecheninhalt = 2 * grundflaecheFlaeche + mantelflaeche;
-    const volumen = ausVolumen ? masse.V : grundflaecheFlaeche * h;
-
-    const schritte = [
-      ...herleitung,
-      abschnitt('Volumen V', [
-        eq('V', [`π · ${gVal('r²')} · ${hVal('h')}`, `π · (${gVal(r)})² · ${hVal(h)}`, `π · ${fmtZahl(r * r)} ${FL} · ${hVal(h)}`, fmtVolumen(volumen)], true)
-      ]),
-      abschnitt('Weitere Maße und Oberflächeninhalt A<sub>O</sub>', [
-        textSchritt('Durchmesser und Grundkreisumfang'),
-        eq(gVal('d'), [`2 · ${gVal('r')}`, `2 · ${gVal(r)}`, fmtLaenge(durchmesser)]),
-        eq(gVal('u'), [`2 · π · ${gVal('r')}`, `2 · π · ${gVal(r)}`, fmtLaenge(umfangGrundkreis)]),
-        textSchritt('Grund- und Deckfläche (zwei gleiche Kreise)'),
-        eq(gVal('A<sub>G</sub>'), [`π · ${gVal('r²')}`, `π · (${gVal(r)})²`, fmtFlaeche(grundflaecheFlaeche)]),
-        textSchritt('Mantelfläche (Rechteck mit Umfang 2πr und Höhe h)'),
-        eq(sVal('A<sub>M</sub>'), [`2 · π · ${gVal('r')} · ${hVal('h')}`, `2 · π · ${gVal(r)} · ${hVal(h)}`, fmtFlaeche(mantelflaeche)]),
-        textSchritt('Oberflächeninhalt'),
-        eq('A<sub>O</sub>', [`2 · ${gVal('A<sub>G</sub>')} + ${sVal('A<sub>M</sub>')}`, `2 · ${fmtZahl(grundflaecheFlaeche)} ${FL} + ${fmtZahl(mantelflaeche)} ${FL}`, fmtFlaeche(oberflaecheninhalt)], true)
-      ])
-    ];
-
-    return buildResult({
-      figur: 'koerper',
-      typ: 'zylinder',
-      bezeichnung: KOERPER_META.zylinder.name,
-      einheit: optionen.einheit,
-      gegeben: gegebenAus(masse, variante),
-      masse: { r, h, durchmesser, umfangGrundkreis, grundflaeche: grundflaecheFlaeche, mantelflaeche },
-      volumen,
-      oberflaecheninhalt,
-      schritte,
-      html: schritteZuHtml('zylinder', KOERPER_META.zylinder.name, gegebenAus(masse, variante), schritte, { einheit: optionen.einheit, stellen: optionen.stellen, given: optionen.given })
-    });
-  }
-
-  // -------------------------------------------------------------------------
-  // 6. Hohlzylinder
-  // -------------------------------------------------------------------------
-  function berechneHohlzylinder(masse, optionen) {
-    const { einheit, FL, LE, VO, stellen, fmtLaenge, fmtFlaeche, fmtVolumen, gVal, sVal, hVal, vVal } = 
-      createFormatter(optionen.einheit, optionen.stellen);
-    const { r, R, h } = masse;
-    pruefePositiv({ r, R, h });
-    if (R <= r) throw new Error('Beim Hohlzylinder muss der Außenradius R größer sein als der Innenradius r.');
-
-    const durchmesser = 2 * R;
-    const umfangGrundkreisAussen = 2 * Math.PI * R;
-    const umfangGrundkreisInnen = 2 * Math.PI * r;
-    const grundflaecheAussen = Math.PI * R * R;
-    const grundflaecheInnen = Math.PI * r * r;
-    const ringflaeche = grundflaecheAussen - grundflaecheInnen;
-    const mantelflaecheAussen = 2 * Math.PI * R * h;
-    const mantelflaecheInnen = 2 * Math.PI * r * h;
-    const mantelflaeche = mantelflaecheAussen + mantelflaecheInnen;
-    const oberflaecheninhalt = 2 * ringflaeche + mantelflaeche;
-    const volumen = ringflaeche * h;
-
-    const schritte = [
-      abschnitt('Volumen V', [
-        textSchritt('Grundfläche des Ringes (Außenkreis minus Innenkreis)'),
-        eq(gVal('A<sub>R</sub>'), [
-          `${gVal('A<sub>A</sub>')} − ${gVal('A<sub>I</sub>')}`,
-          `π · ${gVal('R²')} − π · ${gVal('r²')}`,
-          `π · (${gVal(R)})² − π · (${gVal(r)})²`,
-          `π · ${fmtZahl(R * R)} ${FL} − π · ${fmtZahl(r * r)} ${FL}`,
-          fmtFlaeche(ringflaeche)
-        ]),
-        textSchritt('Volumen des Hohlzylinders'),
-        eq('V', [`${gVal('A<sub>R</sub>')} · ${hVal('h')}`, `${fmtWert(ringflaeche, FL, 4)} · ${hVal(h)}`, fmtVolumen(volumen)], true)
-      ]),
-      abschnitt('Weitere Maße und Oberflächeninhalt A<sub>O</sub>', [
-        textSchritt('Durchmesser, Umfänge der Grundkreise'),
-        eq(gVal('d'), [`2 · ${gVal('R')}`, `2 · ${gVal(R)}`, fmtLaenge(durchmesser)]),
-        eq(gVal('u<sub>A</sub>'), [`2 · π · ${gVal('R')}`, `2 · π · ${gVal(R)}`, fmtLaenge(umfangGrundkreisAussen)]),
-        eq(gVal('u<sub>I</sub>'), [`2 · π · ${gVal('r')}`, `2 · π · ${gVal(r)}`, fmtLaenge(umfangGrundkreisInnen)]),
-        textSchritt('Außen- und Innenmantelfläche'),
-        eq(sVal('A<sub>MA</sub>'), [`2 · π · ${gVal('R')} · ${hVal('h')}`, `2 · π · ${gVal(R)} · ${gVal(h)}`, fmtFlaeche(mantelflaecheAussen)]),
-        eq(sVal('A<sub>MI</sub>'), [`2 · π · ${gVal('r')} · ${hVal('h')}`, `2 · π · ${gVal(r)} · ${gVal(h)}`, fmtFlaeche(mantelflaecheInnen)]),
-        textSchritt('Oberflächeninhalt'),
-        eq('A<sub>O</sub>', [
-          `2 · ${gVal('A<sub>R</sub>')} + ${sVal('A<sub>MA</sub>')} + ${sVal('A<sub>MI</sub>')}`,
-          `2 · ${fmtZahl(ringflaeche)} ${FL} + ${fmtZahl(mantelflaecheAussen)} ${FL} + ${fmtZahl(mantelflaecheInnen)} ${FL}`,
-          fmtFlaeche(oberflaecheninhalt)
-        ], true)
-      ])
-    ];
-
-    return buildResult({
-      figur: 'koerper',
-      typ: 'hohlzylinder',
-      bezeichnung: KOERPER_META.hohlzylinder.name,
-      einheit: optionen.einheit,
-      gegeben: { r, R, h },
-      masse: { r, R, h, durchmesser, umfangGrundkreisAussen, umfangGrundkreisInnen, grundflaecheAussen, grundflaecheInnen, ringflaeche, mantelflaecheAussen, mantelflaecheInnen, mantelflaeche },
-      volumen,
-      oberflaecheninhalt,
-      schritte,
-      html: schritteZuHtml('hohlzylinder', KOERPER_META.hohlzylinder.name, { r, R, h }, schritte, { einheit: optionen.einheit, stellen: optionen.stellen, given: optionen.given })
-    });
-  }
-
-  // -------------------------------------------------------------------------
-  // 7. Kreiskegelstumpf
-  // -------------------------------------------------------------------------
-  function berechneKegelstumpf(masse, optionen) {
-    const { einheit, FL, LE, VO, stellen, fmtLaenge, fmtFlaeche, fmtVolumen, gVal, sVal, hVal, vVal } = 
-      createFormatter(optionen.einheit, optionen.stellen);
-    const { r, R, h } = masse;
-    pruefePositiv({ r, R, h });
-    if (R <= r) throw new Error('Beim Kreiskegelstumpf muss der untere Radius R größer sein als der obere Radius r.');
-
-    const grundflaecheOben = Math.PI * r * r;
-    const grundflaecheUnten = Math.PI * R * R;
-    const mantellinie = Math.hypot(R - r, h);
-    const mantelflaeche = Math.PI * (r + R) * mantellinie;
-    const oberflaecheninhalt = grundflaecheOben + grundflaecheUnten + mantelflaeche;
-    const volumen = (Math.PI * h / 3) * (R * R + R * r + r * r);
-
-    const schritte = [
-      abschnitt('Volumen V', [
-        textSchritt('Grundflächen'),
-        eq(gVal('A<sub>o</sub>'), [`π · ${gVal('r²')}`, `π · (${gVal(r)})²`, fmtFlaeche(grundflaecheOben)]),
-        eq(gVal('A<sub>u</sub>'), [`π · ${gVal('R²')}`, `π · (${gVal(R)})²`, fmtFlaeche(grundflaecheUnten)]),
-        textSchritt('Mantellinie s'),
-        eq(sVal('s'), [`√((${gVal('R')} − ${gVal('r')})² + ${hVal('h²')})`, `√((${gVal(R - r)})² + (${gVal(h)})²)`, `√(${fmtZahl((R - r) ** 2)} ${FL} + ${fmtZahl(h * h)} ${FL})`, fmtLaenge(mantellinie)]),
-        textSchritt('Volumen des Kegelstumpfes'),
-        eq('V', [`⅓ · π · ${hVal('h')} · (${gVal('R²')} + ${gVal('R')}·${gVal('r')} + ${gVal('r²')})`, `⅓ · π · ${hVal(h)} · (${fmtZahl(R * R)} ${FL} + ${fmtZahl(R * r)} ${FL} + ${fmtZahl(r * r)} ${FL})`, fmtVolumen(volumen)], true)
-      ]),
-      abschnitt('Mantelfläche und Oberflächeninhalt A<sub>O</sub>', [
-        textSchritt('Mantelfläche (Ableitung aus dem Kegelstumpf-Mantel)'),
-        eq(sVal('A<sub>M</sub>'), [`π · (${gVal('r')} + ${gVal('R')}) · ${sVal('s')}`, `π · (${gVal(r)} + ${gVal(R)}) · ${sVal(mantellinie)}`, fmtFlaeche(mantelflaeche)]),
-        textSchritt('Oberflächeninhalt'),
-        eq('A<sub>O</sub>', [`${gVal('A<sub>o</sub>')} + ${gVal('A<sub>u</sub>')} + ${sVal('A<sub>M</sub>')}`, `${fmtZahl(grundflaecheOben)} ${FL} + ${fmtZahl(grundflaecheUnten)} ${FL} + ${fmtZahl(mantelflaeche)} ${FL}`, fmtFlaeche(oberflaecheninhalt)], true)
-      ])
-    ];
-
-    return buildResult({
-      figur: 'koerper',
-      typ: 'kegelstumpf',
-      bezeichnung: KOERPER_META.kegelstumpf.name,
-      einheit: optionen.einheit,
-      gegeben: { r, R, h },
-      masse: { r, R, h, grundflaecheOben, grundflaecheUnten, mantellinie, mantelflaeche },
-      volumen,
-      oberflaecheninhalt,
-      schritte,
-      html: schritteZuHtml('kegelstumpf', KOERPER_META.kegelstumpf.name, { r, R, h }, schritte, { einheit: optionen.einheit, stellen: optionen.stellen, given: optionen.given })
-    });
-  }
-
-  // -------------------------------------------------------------------------
-  // 8. Pyramidenstumpf
-  // -------------------------------------------------------------------------
-  function berechnePyramidenstumpf(masse, optionen) {
-    const { einheit, FL, LE, VO, stellen, fmtLaenge, fmtFlaeche, fmtVolumen, gVal, sVal, hVal, vVal } = 
-      createFormatter(optionen.einheit, optionen.stellen);
-    const { A1, A2, h, a1, b1, a2, b2 } = masse;
-    const hatSeiten = a1 !== undefined || a2 !== undefined;
-
-    if (!hatSeiten) {
-      pruefePositiv({ A1, A2, h });
-      if (A2 >= A1) throw new Error('Beim Pyramidenstumpf muss die obere Grundfläche A2 kleiner sein als die untere Grundfläche A1.');
-      const mittel = Math.sqrt(A1 * A2);
-      const volumen = (h / 3) * (A1 + mittel + A2);
-      const schritte = [
-        abschnitt('Volumen V', [
-          textSchritt('Geometrisches Mittel der Grundflächen'),
-          eq('√(A<sub>1</sub> · A<sub>2</sub>)', [`√(${fmtZahl(A1)} ${FL} · ${fmtZahl(A2)} ${FL})`, fmtFlaeche(mittel)]),
-          textSchritt('Volumen des Pyramidenstumpfes'),
-          eq('V', [`⅓ · ${hVal('h')} · (A<sub>1</sub> + √(A<sub>1</sub> · A<sub_2</sub>) + A<sub>2</sub>)`, `⅓ · ${hVal(h)} · (${fmtZahl(A1)} ${FL} + ${fmtFlaeche(mittel, 4)} + ${fmtZahl(A2)} ${FL})`, fmtVolumen(volumen)], true)
-        ])
-      ];
-      return buildResult({
-        figur: 'koerper',
-        typ: 'pyramidenstumpf',
-        bezeichnung: KOERPER_META.pyramidenstumpf.name,
-        einheit: optionen.einheit,
-        gegeben: { h },
-        masse: { A1, A2, h, geometrischesMittel: mittel },
-        volumen,
-        oberflaecheninhalt: null,
-        schritte,
-        html: schritteZuHtml('pyramidenstumpf', KOERPER_META.pyramidenstumpf.name, { h }, schritte, { einheit: optionen.einheit, stellen: optionen.stellen, given: optionen.given })
+    const M = 'Seitenhöhen, Seitenkanten und Oberflächeninhalt A<sub>O</sub>';
+    if (!rw.hat('ha')) {
+      D('ha', {
+        abschnitt: M, text: 'Höhe der Seitenflächen über der Kante a', formel: '√({h^2} + ({b} : 2)²)',
+        zwischen: (v, f) => [`√(${f.fl(v.h ** 2)} + ${f.fl((v.b / 2) ** 2)})`], fn: v => Math.hypot(v.h, v.b / 2)
       });
     }
-
-    const _b1 = b1 ?? a1;
-    const _b2 = b2 ?? a2;
-    pruefePositiv({ a1, b1: _b1, a2, b2: _b2, h });
-    if (a2 >= a1 || _b2 >= _b1) throw new Error('Beim Pyramidenstumpf muss die obere Grundfläche kleiner sein als die untere (a2 < a1 und b2 < b1).');
-    if (Math.abs(a2 * _b1 - a1 * _b2) > 1e-9 * a1 * _b1) throw new Error('Die obere Grundfläche muss zur unteren ähnlich sein (a2 : a1 = b2 : b1).');
-
-    const A1g = a1 * _b1;
-    const A2g = a2 * _b2;
-    const mittel = Math.sqrt(A1g * A2g);
-    const volumen = (h / 3) * (A1g + mittel + A2g);
-    const hsa = Math.hypot(h, (_b1 - _b2) / 2);
-    const hsb = Math.hypot(h, (a1 - a2) / 2);
-    const seitenkante = Math.hypot(h, Math.hypot(a1 - a2, _b1 - _b2) / 2);
-    const mantelflaeche = (a1 + a2) * hsa + (_b1 + _b2) * hsb;
-    const oberflaecheninhalt = A1g + A2g + mantelflaeche;
-    const U = FL;
-
-    const schritte = [
-      abschnitt('Volumen V', [
-        textSchritt('Untere und obere Grundfläche (Rechtecke)'),
-        eq(gVal('A<sub>1</sub>'), [`${gVal('a<sub>1</sub>')} · ${gVal('b<sub_1</sub>')}`, `${gVal(a1)} · ${gVal(_b1)}`, fmtFlaeche(A1g)]),
-        eq(gVal('A<sub_2</sub>'), [`${gVal('a<sub_2</sub>')} · ${gVal('b<sub_2</sub>')}`, `${gVal(a2)} · ${gVal(_b2)}`, fmtFlaeche(A2g)]),
-        textSchritt('Volumen des Pyramidenstumpfes'),
-        eq('V', [
-          `⅓ · ${hVal('h')} · (A<sub_1</sub> + √(A<sub_1</sub> · A<sub_2</sub>) + A<sub_2</sub>)`,
-          `⅓ · ${hVal(h)} · (${fmtZahl(A1g)} ${U} + √(${fmtZahl(A1g)} ${U} · ${fmtZahl(A2g)} ${U}) + ${fmtZahl(A2g)} ${U})`,
-          `⅓ · ${hVal(h)} · (${fmtZahl(A1g)} ${U} + ${fmtFlaeche(mittel, 4)} + ${fmtZahl(A2g)} ${U})`,
-          fmtVolumen(volumen)
-        ], true)
-      ]),
-      abschnitt('Seitenhöhen, Seitenkante und Oberflächeninhalt A<sub>O</sub>', [
-        textSchritt('Höhe der Trapeze über den Kanten a (h<sub>a</sub>) und b (h<sub>b</sub>)'),
-        eq(sVal('h<sub>a</sub>'), [`√(${hVal('h²')} + ((${gVal('b<sub_1</sub>')} − ${gVal('b<sub_2</sub>')})/2)²)`, `√((${hVal(h)})² + (${gVal((_b1 - _b2) / 2)})²)`, fmtLaenge(hsa)]),
-        eq(sVal('h<sub_b</sub>'), [`√(${hVal('h²')} + ((${gVal('a<sub_1</sub>')} − ${gVal('a<sub_2</sub>')})/2)²)`, `√((${hVal(h)})² + (${gVal((a1 - a2) / 2)})²)`, fmtLaenge(hsb)]),
-        textSchritt('Seitenkante s'),
-        eq(sVal('s'), [`√(${hVal('h²')} + ((${gVal('a<sub_1</sub>')} − ${gVal('a<sub_2</sub>')})/2)² + ((${gVal('b<sub_1</sub>')} − ${gVal('b<sub_2</sub>')})/2)²)`, fmtLaenge(seitenkante)]),
-        textSchritt('Mantel: zwei Paare gleicher Trapeze'),
-        eq(sVal('A<sub>M</sub>'), [`(${gVal('a<sub_1</sub>')} + ${gVal('a<sub_2</sub>')}) · ${sVal('h<sub>a</sub>')} + (${gVal('b<sub_1</sub>')} + ${gVal('b<sub_2</sub>')}) · ${sVal('h<sub_b</sub>')}`, `(${gVal(a1)} + ${gVal(a2)}) · ${sVal(hsa)} + (${gVal(_b1)} + ${gVal(_b2)}) · ${sVal(hsb)}`, fmtFlaeche(mantelflaeche)]),
-        textSchritt('Oberflächeninhalt'),
-        eq('A<sub>O</sub>', [`${gVal('A<sub_1</sub>')} + ${gVal('A<sub_2</sub>')} + ${sVal('A<sub>M</sub>')}`, `${fmtZahl(A1g)} ${U} + ${fmtZahl(A2g)} ${U} + ${fmtZahl(mantelflaeche)} ${U}`, fmtFlaeche(oberflaecheninhalt)], true)
-      ])
-    ];
-
-    return buildResult({
-      figur: 'koerper',
-      typ: 'pyramidenstumpf',
-      bezeichnung: KOERPER_META.pyramidenstumpf.name,
-      einheit: optionen.einheit,
-      gegeben: { a1, b1: _b1, a2, b2: _b2, h },
-      masse: { a1, b1: _b1, a2, b2: _b2, h, grundflaecheUnten: A1g, grundflaecheOben: A2g, hsa, hsb, seitenkante, mantelflaeche },
-      volumen,
-      oberflaecheninhalt,
-      schritte,
-      html: schritteZuHtml('pyramidenstumpf', KOERPER_META.pyramidenstumpf.name, { a1, b1: _b1, a2, b2: _b2, h }, schritte, { einheit: optionen.einheit, stellen: optionen.stellen, given: optionen.given })
-    });
-  }
-
-  // -------------------------------------------------------------------------
-  // 9. Prisma
-  // -------------------------------------------------------------------------
-  function berechnePrisma(grundflaeche, masse, optionen) {
-    const { einheit, FL, LE, VO, stellen, fmtLaenge, fmtFlaeche, fmtVolumen, gVal, sVal, hVal, vVal } = 
-      createFormatter(optionen.einheit, optionen.stellen);
-    if (!GRUNDFLAECHEN_NAMEN[grundflaeche]) throw new Error(`Unbekannte Grundfläche für Prisma: "${grundflaeche}".`);
-    if (!masse || typeof masse !== 'object') throw new Error('Für das Prisma werden positive Maße als Objekt erwartet.');
-    pruefePositiv({ h: masse.h });
-    const h = masse.h;
-
-    let variante;
-    let grundText;
-    let grundflaecheFlaeche;
-    let umfangGrundflaeche;
-    let weitereMasse;
-    const grundSchritte = [];
-    let formelGrund;
-    let formelUmfang;
-    const D = '°';
-
-    if (grundflaeche === 'pa') {
-      variante = validateVariants(masse, [['a', 'b', 'ha'], ['a', 'b', 'alpha']], 'Dreieckiges Prisma');
-      const { a, b } = masse;
-      let ha, alpha;
-      if (variante.includes('ha')) {
-        ha = masse.ha;
-        if (ha > b * (1 + 1e-12)) throw new Error('Beim Parallelogramm darf die Höhe ha nicht größer sein als die Seite b.');
-        alpha = grad(Math.asin(Math.min(1, ha / b)));
-        grundSchritte.push(textSchritt('Spitzer Winkel α zwischen den Seiten a und b'), eq(sVal('α'), [`sin⁻¹(${gVal('h<sub>a</sub>')} : ${gVal('b')})`, `sin⁻¹(${gVal(ha)} : ${gVal(b)})`, fmtWert(alpha, D)]));
-      } else {
-        alpha = masse.alpha;
-        pruefeWinkel('alpha', alpha);
-        ha = b * Math.sin(rad(alpha));
-        grundSchritte.push(textSchritt('Höhe h<sub>a</sub> aus Seite b und Winkel α'), eq(gVal('h<sub>a</sub>'), [`${gVal('b')} · sin(${sVal('α')})`, `${gVal(b)} · sin(${fmtZahl(alpha)}${D})`, fmtLaenge(ha)]));
-      }
-      const beta = 180 - alpha;
-      grundSchritte.push(textSchritt('Gegenwinkel β'), eq(sVal('β'), [`180${D} − ${sVal('α')}`, `180${D} − ${fmtZahl(alpha)}${D}`, fmtWert(beta, D)]));
-      grundText = 'Parallelogramm';
-      grundflaecheFlaeche = a * ha;
-      umfangGrundflaeche = 2 * (a + b);
-      formelGrund = [`${gVal('a')} · ${gVal('h<sub>a</sub>')}`, `${gVal(a)} · ${gVal(ha)}`, fmtFlaeche(grundflaecheFlaeche)];
-      formelUmfang = [`2 · (${gVal('a')} + ${gVal('b')})`, `2 · (${gVal(a)} + ${gVal(b)})`, fmtLaenge(umfangGrundflaeche)];
-      weitereMasse = { a, b, ha, alpha, beta };
-    } else if (grundflaeche === 'tr') {
-      variante = validateVariants(masse, [['a', 'c', 'ha'], ['a', 'c', 'alpha']], 'Trapezförmiges Prisma');
-      const { a, c } = masse;
-      if (a <= c) throw new Error('Beim gleichschenkligen Trapez muss a die längere (untere) Grundseite sein: a > c.');
-      const halbDiff = (a - c) / 2;
-      let ha, alpha;
-      if (variante.includes('ha')) {
-        ha = masse.ha;
-        alpha = grad(Math.atan2(ha, halbDiff));
-        grundSchritte.push(textSchritt('Basiswinkel α an der Grundseite a'), eq(sVal('α'), [`tan⁻¹(${gVal('h<sub>a</sub>')} : ((${gVal('a')} − ${gVal('c')})/2))`, `tan⁻¹(${gVal(ha)} : ${gVal(halbDiff)})`, fmtWert(alpha, D)]));
-      } else {
-        alpha = masse.alpha;
-        pruefeWinkel('alpha', alpha, 90);
-        ha = halbDiff * Math.tan(rad(alpha));
-        grundSchritte.push(textSchritt('Höhe h<sub>a</sub> aus dem Basiswinkel α'), eq(gVal('h<sub>a</sub>'), [`((${gVal('a')} − ${gVal('c')})/2) · tan(${sVal('α')})`, `${gVal(halbDiff)} · tan(${fmtZahl(alpha)}${D})`, fmtLaenge(ha)]));
-      }
-      const d = Math.hypot(halbDiff, ha);
-      const beta = 180 - alpha;
-      grundSchritte.push(textSchritt('Schenkel d'), eq(sVal('d'), [`√(((${gVal('a')} − ${gVal('c')})/2)² + ${gVal('h<sub_a</sub>²')})`, `√((${gVal(halbDiff)})² + (${gVal(ha)})²)`, fmtLaenge(d)]), textSchritt('Winkel β an der Grundseite c'), eq(sVal('β'), [`180${D} − ${sVal('α')}`, `180${D} − ${fmtZahl(alpha)}${D}`, fmtWert(beta, D)]));
-      grundText = 'Gleichschenkliges Trapez';
-      grundflaecheFlaeche = ((a + c) / 2) * ha;
-      umfangGrundflaeche = a + c + 2 * d;
-      formelGrund = [`½ · (${gVal('a')} + ${gVal('c')}) · ${gVal('h<sub_a</sub>')}`, `½ · (${gVal(a)} + ${gVal(c)}) · ${gVal(ha)}`, fmtFlaeche(grundflaecheFlaeche)];
-      formelUmfang = [`${gVal('a')} + ${gVal('c')} + 2 · ${sVal('d')}`, `${gVal(a)} + ${gVal(c)} + 2 · ${sVal(d)}`, fmtLaenge(umfangGrundflaeche)];
-      weitereMasse = { a, c, ha, d, alpha, beta };
-    } else if (grundflaeche === 'al') {
-      const TriangleSolver = globalThis.MTGTriangleSolver;
-      if (!TriangleSolver) throw new Error('Der TriangleSolver (triangle-solver.js) ist nicht verfügbar. Bitte laden Sie triangle-solver.js vor solid-solver.js.');
-      const DREIECK_KEYS = ['a', 'b', 'c', 'al', 'be', 'ga', 'alpha', 'beta', 'gamma', 'ha', 'hb', 'hc'];
-      const triangleInputs = {};
-      for (const key of DREIECK_KEYS) if (hatWert(masse[key])) triangleInputs[key] = masse[key];
-      variante = Object.keys(triangleInputs);
-
-      const einheitDreieck = ['mm', 'cm', 'dm', 'm', 'km'].includes(einheit.laenge) ? einheit : { laenge: '', flaeche: '', volumen: '' };
-      const dreieck = TriangleSolver.berechneDreieck(triangleInputs, {
-        einheit: einheitDreieck,
-        stellen: 2,
-        zwischenstellen: optionen.zwischenstellen ?? 4,
-        mehrdeutigErlaubt: false
+    if (!rw.hat('hb')) {
+      D('hb', {
+        abschnitt: M, text: 'Höhe der Seitenflächen über der Kante b', formel: '√({h^2} + ({a} : 2)²)',
+        zwischen: (v, f) => [`√(${f.fl(v.h ** 2)} + ${f.fl((v.a / 2) ** 2)})`], fn: v => Math.hypot(v.h, v.a / 2)
       });
-      if (!(Number.isFinite(dreieck.flaecheninhalt) && dreieck.flaecheninhalt > 0 && Number.isFinite(dreieck.umfang))) throw new Error('Das Dreieck konnte nicht berechnet werden.');
+    }
+    if (!rw.hat('seitenkante')) D('seitenkante', { abschnitt: M, text: 'Seitenkante s', formel: '√({h^2} + ({a} : 2)² + ({b} : 2)²)', fn: v => Math.sqrt(v.h ** 2 + (v.a / 2) ** 2 + (v.b / 2) ** 2) });
+    D('mantelflaeche', { abschnitt: M, text: 'Mantel: zwei Paare gleicher Dreiecke', formel: '{a} · {ha} + {b} · {hb}', fn: v => v.a * v.ha + v.b * v.hb });
+    D('oberflaecheninhalt', { abschnitt: M, ziel: true, text: 'Oberflächeninhalt', formel: '{grundflaeche} + {mantelflaeche}', fn: v => v.grundflaeche + v.mantelflaeche });
+    return rw;
+  }
 
-      grundflaecheFlaeche = dreieck.flaecheninhalt;
-      umfangGrundflaeche = dreieck.umfang;
-
-      for (const sec of dreieck.schritte) {
-        if (sec.titel === 'Umfang u') continue;
-        for (const el of sec.elemente) {
-          grundSchritte.push(el.typ === 'gleichung' ? { ...el, zeilen: el.zeilen.map(z => ({ ...z, ergebnis: false })) } : el);
-        }
-      }
-
-      grundText = 'Allgemeines Dreieck';
-      formelGrund = [fmtFlaeche(grundflaecheFlaeche)];
-      formelUmfang = [fmtLaenge(umfangGrundflaeche)];
-      const { a: da, b: db, c: dc } = dreieck.masse;
-      if ([da, db, dc].every(Number.isFinite)) {
-        formelUmfang = [`${gVal('a')} + ${gVal('b')} + ${gVal('c')}`, `${gVal(da)} + ${gVal(db)} + ${gVal(dc)}`, fmtLaenge(umfangGrundflaeche)];
-      }
-      weitereMasse = { ...dreieck.masse };
+  function kegel(masse, opt, meta) {
+    const rw = neuerRechenweg(opt), D = dfn(rw);
+    const variante = validateVariants(masse, meta.varianten, meta.bezeichnung);
+    rw.gegeben('r', masse.r);
+    if (variante.includes('h')) rw.gegeben('h', masse.h);
+    else if (variante.includes('s')) {
+      rw.gegeben('mantellinie', masse.s, { eingabe: 's', sym: 's' });
+      D('h', {
+        abschnitt: 'Höhe h aus der Mantellinie s', text: 'Satz des Pythagoras im Achsenschnitt (r, h, s)',
+        pruefe: v => (v.mantellinie <= v.r ? 'Die Mantellinie s muss größer sein als der Radius r.' : null),
+        formel: '√({mantellinie^2} − {r^2})', zwischen: (v, f) => [`√(${f.fl(v.mantellinie ** 2)} − ${f.fl(v.r ** 2)})`], fn: v => Math.sqrt(v.mantellinie ** 2 - v.r ** 2)
+      });
     } else {
-      // 'ra' Raute
-      variante = validateVariants(masse, [['e', 'f'], ['a', 'alpha']], 'Rautenförmiges Prisma');
-      let e, f, a, alpha;
-      if (variante.includes('e')) {
-        e = masse.e; f = masse.f;
-        a = Math.hypot(e / 2, f / 2);
-        alpha = 2 * grad(Math.atan2(f, e));
-        grundSchritte.push(textSchritt('Seitenlänge a'), eq(gVal('a'), [`√((${gVal('e')}/2)² + (${gVal('f')}/2)²)`, `√((${gVal(e / 2)})² + (${gVal(f / 2)})²)`, fmtLaenge(a)]), textSchritt('Winkel α (wird von der Diagonale e halbiert)'), eq(sVal('α'), [`2 · tan⁻¹(${gVal('f')} : ${gVal('e')})`, `2 · tan⁻¹(${gVal(f)} : ${gVal(e)})`, fmtWert(alpha, D)]));
-      } else {
-        a = masse.a; alpha = masse.alpha;
-        pruefeWinkel('alpha', alpha);
-        e = 2 * a * Math.cos(rad(alpha / 2));
-        f = 2 * a * Math.sin(rad(alpha / 2));
-        grundSchritte.push(textSchritt('Diagonalen e (halbiert den Winkel α) und f'), eq(gVal('e'), [`2 · ${gVal('a')} · cos(${sVal('α')}/2)`, `2 · ${gVal(a)} · cos(${fmtZahl(alpha / 2)}${D})`, fmtLaenge(e)]), eq(gVal('f'), [`2 · ${gVal('a')} · sin(${sVal('α')}/2)`, `2 · ${gVal(a)} · sin(${fmtZahl(alpha / 2)}${D})`, fmtLaenge(f)]));
-      }
-      const beta = 180 - alpha;
-      grundSchritte.push(textSchritt('Gegenwinkel β'), eq(sVal('β'), [`180${D} − ${sVal('α')}`, `180${D} − ${fmtZahl(alpha)}${D}`, fmtWert(beta, D)]));
-      grundText = 'Raute';
-      grundflaecheFlaeche = (e * f) / 2;
-      umfangGrundflaeche = 4 * a;
-      formelGrund = [`½ · ${gVal('e')} · ${gVal('f')}`, `½ · ${gVal(e)} · ${gVal(f)}`, fmtFlaeche(grundflaecheFlaeche)];
-      formelUmfang = [`4 · ${gVal('a')}`, `4 · ${gVal(a)}`, fmtLaenge(umfangGrundflaeche)];
-      weitereMasse = { a, e, f, alpha, beta };
+      rw.gegeben('volumen', masse.V, { art: 'volumen', sym: 'V', eingabe: 'V', ziel: true });
+      D('grundflaeche', { abschnitt: 'Höhe h aus dem Volumen', text: 'Grundfläche', formel: 'π · {r^2}', fn: v => Math.PI * v.r ** 2 });
+      D('h', { abschnitt: 'Höhe h aus dem Volumen', sym: 'h', text: 'Aus V = ⅓ · A<sub>G</sub> · h folgt', formel: '3 · {volumen} : {grundflaeche}', fn: v => 3 * v.volumen / v.grundflaeche });
     }
-
-    const mantelflaeche = umfangGrundflaeche * h;
-    const oberflaecheninhalt = 2 * grundflaecheFlaeche + mantelflaeche;
-    const volumen = grundflaecheFlaeche * h;
-
-    const schritte = [
-      abschnitt(`Grundfläche A<sub>G</sub> (${grundText})`, [...grundSchritte, eq(gVal('A<sub>G</sub>'), formelGrund)]),
-      abschnitt('Volumen V', [eq('V', [`${gVal('A<sub>G</sub>')} · ${hVal('h')}`, `${fmtZahl(grundflaecheFlaeche)} ${FL} · ${hVal(h)}`, fmtVolumen(volumen)], true)]),
-      abschnitt('Oberflächeninhalt A<sub>O</sub>', [
-        textSchritt('Umfang der Grundfläche'),
-        eq(gVal('U'), formelUmfang),
-        textSchritt('Mantelfläche (Rechtecke nebeneinander)'),
-        eq(sVal('A<sub>M</sub>'), [`${gVal('U')} · ${hVal('h')}`, `${fmtZahl(umfangGrundflaeche)} ${LE} · ${hVal(h)}`, fmtFlaeche(mantelflaeche)]),
-        textSchritt('Oberflächeninhalt'),
-        eq('A<sub>O</sub>', [`2 · ${gVal('A<sub_G</sub>')} + ${sVal('A<sub_M</sub>')}`, `2 · ${fmtZahl(grundflaecheFlaeche)} ${FL} + ${fmtZahl(mantelflaeche)} ${FL}`, fmtFlaeche(oberflaecheninhalt)], true)
-      ])
-    ];
-
-    return buildResult({
-      figur: 'koerper',
-      typ: 'prisma',
-      bezeichnung: KOERPER_META.prisma.name,
-      einheit: optionen.einheit,
-      gegeben: { ...gegebenAus(masse, variante), h },
-      masse: { ...weitereMasse, h, grundflaeche: grundflaecheFlaeche, umfangGrundflaeche, mantelflaeche },
-      volumen,
-      oberflaecheninhalt,
-      schritte,
-      html: schritteZuHtml('prisma', KOERPER_META.prisma.name, { ...gegebenAus(masse, variante), h }, schritte, { grundflaeche, einheit: optionen.einheit, stellen: optionen.stellen, given: optionen.given })
-    });
+    if (!rw.hat('volumen')) {
+      D('volumen', { abschnitt: 'Volumen V', ziel: true, formel: '⅓ · π · {r^2} · {h}', zwischen: (v, f) => [`⅓ · π · ${f.fl(v.r ** 2)} · ${f.l(v.h)}`], fn: v => Math.PI * v.r ** 2 * v.h / 3 });
+    }
+    const M = 'Mantellinie, weitere Maße und Oberflächeninhalt A<sub>O</sub>';
+    if (!rw.hat('mantellinie')) {
+      D('mantellinie', { abschnitt: M, text: 'Mantellinie s', formel: '√({r^2} + {h^2})', zwischen: (v, f) => [`√(${f.fl(v.r ** 2)} + ${f.fl(v.h ** 2)})`], fn: v => Math.hypot(v.r, v.h) });
+    }
+    D('durchmesser', { abschnitt: M, text: 'Durchmesser, Grundkreisumfang und Mittelpunktswinkel des Netzes', formel: '2 · {r}', fn: v => 2 * v.r });
+    D('umfangGrundkreis', { abschnitt: M, formel: '2 · π · {r}', fn: v => 2 * Math.PI * v.r });
+    D('sektorwinkelGrad', { abschnitt: M, formel: '360° · {r} : {mantellinie}', fn: v => 360 * v.r / v.mantellinie });
+    if (!rw.hat('grundflaeche')) D('grundflaeche', { abschnitt: M, text: 'Grundfläche', formel: 'π · {r^2}', fn: v => Math.PI * v.r ** 2 });
+    D('mantelflaeche', { abschnitt: M, text: 'Mantelfläche', formel: 'π · {r} · {mantellinie}', fn: v => Math.PI * v.r * v.mantellinie });
+    D('oberflaecheninhalt', { abschnitt: M, ziel: true, text: 'Oberflächeninhalt', formel: '{grundflaeche} + {mantelflaeche}', fn: v => v.grundflaeche + v.mantelflaeche });
+    return rw;
   }
 
-  // -------------------------------------------------------------------------
-  // 10. Kugel
-  // -------------------------------------------------------------------------
-  function berechneKugel(masse, optionen) {
-    const { einheit, FL, LE, VO, stellen, fmtLaenge, fmtFlaeche, fmtVolumen, gVal, sVal, hVal, vVal } = 
-      createFormatter(optionen.einheit, optionen.stellen);
-    const { r } = masse;
-    pruefePositiv({ r });
-
-    const durchmesser = 2 * r;
-    const grosskreisUmfang = 2 * Math.PI * r;
-    const grosskreisFlaeche = Math.PI * r * r;
-    const volumen = (4 / 3) * Math.PI * r ** 3;
-    const oberflaecheninhalt = 4 * Math.PI * r * r;
-
-    const schritte = [
-      abschnitt('Weitere Maße der Kugel', [
-        textSchritt('Durchmesser, Großkreisumfang und Großkreisfläche'),
-        eq(gVal('d'), [`2 · ${gVal('r')}`, `2 · ${gVal(r)}`, fmtLaenge(durchmesser)]),
-        eq(gVal('u'), [`2 · π · ${gVal('r')}`, `2 · π · ${gVal(r)}`, fmtLaenge(grosskreisUmfang)]),
-        eq(gVal('A<sub>K</sub>'), [`π · ${gVal('r²')}`, `π · (${gVal(r)})²`, fmtFlaeche(grosskreisFlaeche)])
-      ]),
-      abschnitt('Volumen V', [
-        eq('V', [`(4/3) · π · ${gVal('r³')}`, `(4/3) · π · (${gVal(r)})³`, `(4/3) · π · ${fmtZahl(r ** 3)} ${VO}`, fmtVolumen(volumen)], true)
-      ]),
-      abschnitt('Oberflächeninhalt A<sub>O</sub>', [
-        eq('A<sub>O</sub>', [`4 · π · ${gVal('r²')}`, `4 · π · (${gVal(r)})²`, `4 · π · ${fmtZahl(r * r)} ${FL}`, fmtFlaeche(oberflaecheninhalt)], true)
-      ])
-    ];
-
-    return buildResult({
-      figur: 'koerper',
-      typ: 'kugel',
-      bezeichnung: KOERPER_META.kugel.name,
-      einheit: optionen.einheit,
-      gegeben: { r },
-      masse: { r, durchmesser, grosskreisUmfang, grosskreisFlaeche },
-      volumen,
-      oberflaecheninhalt,
-      schritte,
-      html: schritteZuHtml('kugel', KOERPER_META.kugel.name, { r }, schritte, { einheit: optionen.einheit, stellen: optionen.stellen, given: optionen.given })
-    });
+  function zylinder(masse, opt, meta) {
+    const rw = neuerRechenweg(opt), D = dfn(rw);
+    const variante = validateVariants(masse, meta.varianten, meta.bezeichnung);
+    rw.gegeben('r', masse.r);
+    if (variante.includes('h')) rw.gegeben('h', masse.h);
+    else {
+      rw.gegeben('volumen', masse.V, { art: 'volumen', sym: 'V', eingabe: 'V', ziel: true });
+      D('grundflaeche', { abschnitt: 'Höhe h aus dem Volumen', text: 'Grundfläche', formel: 'π · {r^2}', fn: v => Math.PI * v.r ** 2 });
+      D('h', { abschnitt: 'Höhe h aus dem Volumen', sym: 'h', text: 'Aus V = A<sub>G</sub> · h folgt', formel: '{volumen} : {grundflaeche}', fn: v => v.volumen / v.grundflaeche });
+    }
+    if (!rw.hat('volumen')) {
+      D('volumen', { abschnitt: 'Volumen V', ziel: true, formel: 'π · {r^2} · {h}', zwischen: (v, f) => [`π · ${f.fl(v.r ** 2)} · ${f.l(v.h)}`], fn: v => Math.PI * v.r ** 2 * v.h });
+    }
+    const M = 'Weitere Maße und Oberflächeninhalt A<sub>O</sub>';
+    D('durchmesser', { abschnitt: M, text: 'Durchmesser und Grundkreisumfang', formel: '2 · {r}', fn: v => 2 * v.r });
+    D('umfangGrundkreis', { abschnitt: M, formel: '2 · π · {r}', fn: v => 2 * Math.PI * v.r });
+    if (!rw.hat('grundflaeche')) D('grundflaeche', { abschnitt: M, text: 'Grund- und Deckfläche (zwei gleiche Kreise)', formel: 'π · {r^2}', fn: v => Math.PI * v.r ** 2 });
+    D('mantelflaeche', { abschnitt: M, text: 'Mantelfläche (Rechteck mit Umfang 2πr und Höhe h)', formel: '2 · π · {r} · {h}', fn: v => 2 * Math.PI * v.r * v.h });
+    D('oberflaecheninhalt', { abschnitt: M, ziel: true, text: 'Oberflächeninhalt', formel: '2 · {grundflaeche} + {mantelflaeche}', fn: v => 2 * v.grundflaeche + v.mantelflaeche });
+    return rw;
   }
 
-  // -------------------------------------------------------------------------
-  // Zentrale Einstiegsfunktionen
-  // -------------------------------------------------------------------------
-  function berechneKoerper(koerper, masse, optionen = {}) {
-    if (!masse || typeof masse !== 'object') throw new Error('Die Körpermaße müssen als Objekt mit positiven Zahlen übergeben werden.');
-    if (!optionen || typeof optionen !== 'object') throw new Error('Die Körperoptionen müssen als Objekt übergeben werden.');
+  function hohlzylinder(masse, opt, meta) {
+    const rw = neuerRechenweg(opt), D = dfn(rw);
+    validateVariants(masse, meta.varianten, meta.bezeichnung);
+    if (masse.R <= masse.r) throw new Error('Beim Hohlzylinder muss der Außenradius R größer sein als der Innenradius r.');
+    ['r', 'R', 'h'].forEach(k => rw.gegeben(k, masse[k]));
+    const V = 'Volumen V';
+    D('grundflaecheAussen', { abschnitt: V, text: 'Grundfläche des Ringes (Außenkreis minus Innenkreis)', formel: 'π · {R^2}', fn: v => Math.PI * v.R ** 2 });
+    D('grundflaecheInnen', { abschnitt: V, formel: 'π · {r^2}', fn: v => Math.PI * v.r ** 2 });
+    D('ringflaeche', { abschnitt: V, formel: '{grundflaecheAussen} − {grundflaecheInnen}', fn: v => v.grundflaecheAussen - v.grundflaecheInnen });
+    D('volumen', { abschnitt: V, ziel: true, text: 'Volumen des Hohlzylinders', formel: '{ringflaeche} · {h}', fn: v => v.ringflaeche * v.h });
+    const M = 'Weitere Maße und Oberflächeninhalt A<sub>O</sub>';
+    D('durchmesser', { abschnitt: M, text: 'Durchmesser, Umfänge der Grundkreise', formel: '2 · {R}', fn: v => 2 * v.R });
+    D('umfangGrundkreisAussen', { abschnitt: M, formel: '2 · π · {R}', fn: v => 2 * Math.PI * v.R });
+    D('umfangGrundkreisInnen', { abschnitt: M, formel: '2 · π · {r}', fn: v => 2 * Math.PI * v.r });
+    D('mantelflaecheAussen', { abschnitt: M, text: 'Außen- und Innenmantelfläche', formel: '2 · π · {R} · {h}', fn: v => 2 * Math.PI * v.R * v.h });
+    D('mantelflaecheInnen', { abschnitt: M, formel: '2 · π · {r} · {h}', fn: v => 2 * Math.PI * v.r * v.h });
+    D('mantelflaeche', { abschnitt: M, formel: '{mantelflaecheAussen} + {mantelflaecheInnen}', fn: v => v.mantelflaecheAussen + v.mantelflaecheInnen });
+    D('oberflaecheninhalt', { abschnitt: M, ziel: true, text: 'Oberflächeninhalt', formel: '2 · {ringflaeche} + {mantelflaeche}', fn: v => 2 * v.ringflaeche + v.mantelflaeche });
+    return rw;
+  }
 
-    const opt = normalizeOptions(optionen);
-    if (!KOERPER_META[koerper]) throw new Error(`Unbekannter Körper: "${koerper}".`);
-    const allowed = new Set(KOERPER_META[koerper].felder);
-    if (koerper === 'prisma') {
-      const gf = opt.grundflaeche ?? masse.grundflaeche;
-      if (gf) {
-        const gfKeys = {
-          pa: ['a', 'b', 'ha', 'alpha', 'h'],
-          tr: ['a', 'c', 'ha', 'alpha', 'h'],
-          ra: ['e', 'f', 'a', 'alpha', 'h'],
-          al: ['a', 'b', 'c', 'al', 'be', 'ga', 'alpha', 'beta', 'gamma', 'ha', 'hb', 'hc', 'h']
-        }[gf];
-        if (gfKeys) gfKeys.forEach(k => allowed.add(k));
-      }
+  function kegelstumpf(masse, opt, meta) {
+    const rw = neuerRechenweg(opt), D = dfn(rw);
+    validateVariants(masse, meta.varianten, meta.bezeichnung);
+    if (masse.R <= masse.r) throw new Error('Beim Kreiskegelstumpf muss der untere Radius R größer sein als der obere Radius r.');
+    ['r', 'R', 'h'].forEach(k => rw.gegeben(k, masse[k]));
+    const V = 'Volumen V';
+    D('grundflaecheOben', { abschnitt: V, text: 'Grundflächen', formel: 'π · {r^2}', fn: v => Math.PI * v.r ** 2, sym: 'A<sub>o</sub>' });
+    D('grundflaecheUnten', { abschnitt: V, formel: 'π · {R^2}', fn: v => Math.PI * v.R ** 2, sym: 'A<sub>u</sub>' });
+    D('volumen', {
+      abschnitt: V, ziel: true, text: 'Volumen des Kegelstumpfes', formel: '⅓ · π · {h} · ({R^2} + {R} · {r} + {r^2})',
+      zwischen: (v, f) => [`⅓ · π · ${f.l(v.h)} · (${f.fl(v.R ** 2)} + ${f.fl(v.R * v.r)} + ${f.fl(v.r ** 2)})`],
+      fn: v => Math.PI * v.h / 3 * (v.R ** 2 + v.R * v.r + v.r ** 2)
+    });
+    const M = 'Mantellinie, Mantelfläche und Oberflächeninhalt A<sub>O</sub>';
+    D('mantellinie', {
+      abschnitt: M, text: 'Mantellinie s', formel: '√(({R} − {r})² + {h^2})',
+      zwischen: (v, f) => [`√(${f.fl((v.R - v.r) ** 2)} + ${f.fl(v.h ** 2)})`], fn: v => Math.hypot(v.R - v.r, v.h)
+    });
+    D('mantelflaeche', { abschnitt: M, text: 'Mantelfläche', formel: 'π · ({r} + {R}) · {mantellinie}', fn: v => Math.PI * (v.r + v.R) * v.mantellinie });
+    D('oberflaecheninhalt', { abschnitt: M, ziel: true, text: 'Oberflächeninhalt', formel: '{grundflaecheOben} + {grundflaecheUnten} + {mantelflaeche}', fn: v => v.grundflaecheOben + v.grundflaecheUnten + v.mantelflaeche });
+    return rw;
+  }
+
+  function pyramidenstumpf(masse, opt, meta) {
+    const rw = neuerRechenweg(opt), D = dfn(rw);
+    const variante = validateVariants(masse, meta.varianten, meta.bezeichnung);
+    const name = meta.bezeichnung;
+    const V = 'Volumen V';
+    if (Base.hatWert(masse.b1) !== Base.hatWert(masse.b2)) {
+      throw new Error(`Für "${name}" müssen b1 und b2 zusammen angegeben werden (oder beide weggelassen, dann gelten quadratische Grundflächen).`);
     }
-    for (const key of Object.keys(masse)) {
-      if (!allowed.has(key) && key !== 'grundflaeche') {
-        throw new Error(`Unbekannte Angabe "${key}" für "${KOERPER_META[koerper].name}". Erlaubt sind: ${[...allowed].join(', ')}.`);
+    if (variante.includes('A1')) {
+      if (masse.A2 >= masse.A1) throw new Error('Beim Pyramidenstumpf muss die obere Grundfläche A2 kleiner sein als die untere Grundfläche A1.');
+      rw.gegeben('grundflaecheUnten', masse.A1, { eingabe: 'A1', sym: 'A<sub>1</sub>', art: 'flaeche' });
+      rw.gegeben('grundflaecheOben', masse.A2, { eingabe: 'A2', sym: 'A<sub>2</sub>', art: 'flaeche' });
+      rw.gegeben('h', masse.h);
+    } else {
+      const { a1, a2 } = masse;
+      const b1 = masse.b1 ?? a1, b2 = masse.b2 ?? a2;
+      if (a2 >= a1 || b2 >= b1) throw new Error('Beim Pyramidenstumpf muss die obere Grundfläche kleiner sein als die untere (a2 < a1 und b2 < b1).');
+      if (Math.abs(a2 * b1 - a1 * b2) > 1e-9 * a1 * b1) throw new Error('Die obere Grundfläche muss zur unteren ähnlich sein (a2 : a1 = b2 : b1).');
+      ['a1', 'a2', 'h'].forEach(k => rw.gegeben(k, masse[k]));
+      if (Base.hatWert(masse.b1)) { rw.gegeben('b1', masse.b1); rw.gegeben('b2', masse.b2); }
+      else {
+        D('b1', { abschnitt: V, text: 'Quadratische Grundflächen: b₁ = a₁ und b₂ = a₂', formel: '{a1}', ohneEinges: true, fn: v => v.a1 });
+        D('b2', { abschnitt: V, formel: '{a2}', ohneEinges: true, fn: v => v.a2 });
       }
+      D('grundflaecheUnten', { abschnitt: V, text: 'Untere und obere Grundfläche (Rechtecke)', formel: '{a1} · {b1}', fn: v => v.a1 * v.b1 });
+      D('grundflaecheOben', { abschnitt: V, formel: '{a2} · {b2}', fn: v => v.a2 * v.b2 });
     }
-    const extra = {
-      einheit: opt.einheit,
-      stellen: opt.stellen,
-      zwischenstellen: opt.zwischenstellen,
-      given: opt.given,
-      mehrdeutigErlaubt: opt.mehrdeutigErlaubt,
-      alleHoehen: opt.alleHoehen,
-      inlineStil: opt.inlineStil,
-      grundflaeche: opt.grundflaeche
+    D('geometrischesMittel', { abschnitt: V, text: 'Geometrisches Mittel der Grundflächen', formel: '√({grundflaecheUnten} · {grundflaecheOben})', fn: v => Math.sqrt(v.grundflaecheUnten * v.grundflaecheOben) });
+    D('volumen', {
+      abschnitt: V, ziel: true, text: 'Volumen des Pyramidenstumpfes', formel: '⅓ · {h} · ({grundflaecheUnten} + {geometrischesMittel} + {grundflaecheOben})',
+      fn: v => v.h / 3 * (v.grundflaecheUnten + v.geometrischesMittel + v.grundflaecheOben)
+    });
+    if (variante.includes('A1')) return { rw, ziele: ['volumen'], hinweise: ['Aus den Grundflächen A₁ und A₂ allein lässt sich der Oberflächeninhalt nicht berechnen.'] };
+    const M = 'Seitenhöhen, Seitenkante und Oberflächeninhalt A<sub>O</sub>';
+    D('ha', {
+      abschnitt: M, text: 'Höhe der Trapeze über den Kanten a (h<sub>a</sub>) und b (h<sub>b</sub>)', formel: '√({h^2} + (({b1} − {b2}) : 2)²)',
+      fn: v => Math.hypot(v.h, (v.b1 - v.b2) / 2)
+    });
+    D('hb', { abschnitt: M, formel: '√({h^2} + (({a1} − {a2}) : 2)²)', fn: v => Math.hypot(v.h, (v.a1 - v.a2) / 2) });
+    D('seitenkante', {
+      abschnitt: M, text: 'Seitenkante s', formel: '√({h^2} + (({a1} − {a2}) : 2)² + (({b1} − {b2}) : 2)²)',
+      fn: v => Math.sqrt(v.h ** 2 + ((v.a1 - v.a2) / 2) ** 2 + ((v.b1 - v.b2) / 2) ** 2)
+    });
+    D('mantelflaeche', { abschnitt: M, text: 'Mantel: zwei Paare gleicher Trapeze', formel: '({a1} + {a2}) · {ha} + ({b1} + {b2}) · {hb}', fn: v => (v.a1 + v.a2) * v.ha + (v.b1 + v.b2) * v.hb });
+    D('oberflaecheninhalt', { abschnitt: M, ziel: true, text: 'Oberflächeninhalt', formel: '{grundflaecheUnten} + {grundflaecheOben} + {mantelflaeche}', fn: v => v.grundflaecheUnten + v.grundflaecheOben + v.mantelflaeche });
+    return rw;
+  }
+
+  function kugel(masse, opt, meta) {
+    const rw = neuerRechenweg(opt), D = dfn(rw);
+    validateVariants(masse, meta.varianten, meta.bezeichnung);
+    rw.gegeben('r', masse.r);
+    const W = 'Weitere Maße der Kugel';
+    D('durchmesser', { abschnitt: W, text: 'Durchmesser, Großkreisumfang und Großkreisfläche', formel: '2 · {r}', fn: v => 2 * v.r });
+    D('grosskreisUmfang', { abschnitt: W, formel: '2 · π · {r}', fn: v => 2 * Math.PI * v.r });
+    D('grosskreisFlaeche', { abschnitt: W, formel: 'π · {r^2}', fn: v => Math.PI * v.r ** 2 });
+    D('volumen', { abschnitt: 'Volumen V', ziel: true, formel: '(4/3) · π · {r^3}', zwischen: (v, f) => [`(4/3) · π · ${f.vo(v.r ** 3)}`], fn: v => 4 / 3 * Math.PI * v.r ** 3 });
+    D('oberflaecheninhalt', { abschnitt: AO, ziel: true, formel: '4 · π · {r^2}', zwischen: (v, f) => [`4 · π · ${f.fl(v.r ** 2)}`], fn: v => 4 * Math.PI * v.r ** 2 });
+    return rw;
+  }
+
+  /* ---------------- Prisma: Grundfläche kommt vom Dreieck-/Viereck-Solver ---------------- */
+  function prisma(masse, opt, meta) {
+    const Q = hole('MTGQuadrilateralSolver', './quadrilateral-solver.js');
+    const namen = grundflaechenNamen();
+    const roh = opt.grundflaeche ?? masse.grundflaeche;
+    if (!roh) throw new Error(`Bitte eine Grundfläche für das Prisma wählen: ${Object.keys(namen).join(', ')}.`);
+    const gf = GRUNDFLAECHE_ALT[roh] ?? roh;
+    if (!Object.hasOwn(namen, gf)) throw new Error(`Unbekannte Grundfläche für Prisma: "${roh}". Möglich sind: ${Object.keys(namen).join(', ')}.`);
+    if (opt.grundflaeche !== undefined && masse.grundflaeche !== undefined && (GRUNDFLAECHE_ALT[masse.grundflaeche] ?? masse.grundflaeche) !== gf) {
+      throw new Error('Die Grundfläche ist widersprüchlich angegeben (Option und Maße).');
+    }
+
+    const Tri = gf === 'dreieck' ? hole('MTGTriangleSolver', './triangle-solver.js') : null;
+    const basisFelder = gf === 'dreieck' ? Tri.felder : Q.typen[gf].felder;
+    const felder = ['h', ...(basisFelder.includes('h') ? ['hG'] : []), ...basisFelder.filter(k => k !== 'h')];
+    const { grundflaeche: _ignoriert, ...zahlen } = masse;
+    const v = normalisiereMasse(zahlen, { bezeichnung: `Prisma mit ${namen[gf]} als Grundfläche`, felder, labels: meta.labels });
+    if (v.h === undefined) throw new Error('Bitte die Prismenhöhe h angeben.');
+    pruefePositiv({ h: v.h });
+    const { h, ...rest } = v;
+    const basis = {};
+    for (const [k, w] of Object.entries(rest)) basis[k === 'hG' ? 'h' : k] = w;
+
+    const subOpt = {
+      einheit: { laenge: opt.einheit.laenge, flaeche: opt.einheit.flaeche, volumen: opt.einheit.volumen, dichte: opt.einheit.dichte }, stellen: opt.stellen, zwischenstellen: opt.zwischenstellen, rundung: opt.rundung,
+      mehrdeutigErlaubt: opt.mehrdeutigErlaubt
     };
-
-    switch (koerper) {
-      case 'wuerfel': return berechneWuerfel(masse, extra);
-      case 'quader': return berechneQuader(masse, extra);
-      case 'pyramide': return berechnePyramide(masse, extra);
-      case 'kegel': return berechneKegel(masse, extra);
-      case 'zylinder': return berechneZylinder(masse, extra);
-      case 'hohlzylinder': return berechneHohlzylinder(masse, extra);
-      case 'kegelstumpf': return berechneKegelstumpf(masse, extra);
-      case 'pyramidenstumpf': return berechnePyramidenstumpf(masse, extra);
-      case 'prisma': {
-        const gf = opt.grundflaeche ?? masse.grundflaeche;
-        if (!gf) throw new Error(`Bitte eine Grundfläche für das Prisma wählen: ${Object.keys(GRUNDFLAECHEN_NAMEN).join(', ')}.`);
-        return berechnePrisma(gf, masse, extra);
-      }
-      case 'kugel': return berechneKugel(masse, extra);
-      default: throw new Error(`Unbekannter Körper: "${koerper}".`);
+    if (opt.diagonale !== undefined) {
+      if (gf !== 'allgemein') throw new Error('Die Option "diagonale" gilt nur für ein allgemeines Viereck als Grundfläche.');
+      subOpt.diagonale = opt.diagonale;
     }
+    const sub = gf === 'dreieck' ? Tri.berechneDreieck(basis, subOpt) : Q.berechneViereck(gf, basis, subOpt);
+
+    return sub.loesungen.map(s => {
+      const rw = neuerRechenweg(opt), D = dfn(rw);
+      rw.gegeben('h', h, { eingabe: 'h' });
+      const ohneHervorhebung = sek => sek.map(sec => ({
+        titel: `Grundfläche (${s.bezeichnung}): ${sec.titel}`,
+        elemente: sec.elemente.map(el => (el.typ === 'gleichung' ? { ...el, zeilen: el.zeilen.map(z => ({ ...z, ergebnis: false })) } : el))
+      }));
+      const kurzTextGrundflaeche = {
+        grundflaeche: s.kurzLoesungsweg?.flaecheninhalt || '–',
+        umfangGrundflaeche: s.kurzLoesungsweg?.umfang || '–'
+      };
+      for (const [k, w] of Object.entries(s.masse)) {
+        if (typeof w !== 'number') continue;
+        const key = gf !== 'dreieck' && k === 'h' ? 'hG' : k;
+        kurzTextGrundflaeche[key] = Object.prototype.hasOwnProperty.call(s.gegeben, k) ? 'gegeben' : (s.kurzLoesungsweg?.[k] || '–');
+      }
+      rw.block({
+        werte: {
+          grundflaeche: { wert: s.flaecheninhalt, art: 'flaeche', sym: 'A<sub>G</sub>' },
+          umfangGrundflaeche: { wert: s.umfang, art: 'laenge', sym: 'u' }
+        },
+        sektionen: ohneHervorhebung(s.schritte), kurzSektionen: ohneHervorhebung(s.kurzschritte),
+        kurzText: kurzTextGrundflaeche
+      });
+      D('volumen', { abschnitt: 'Volumen V', ziel: true, text: 'Volumen des Prismas', formel: '{grundflaeche} · {h}', fn: x => x.grundflaeche * x.h });
+      D('mantelflaeche', { abschnitt: AO, text: 'Mantelfläche (Rechtecke nebeneinander)', formel: '{umfangGrundflaeche} · {h}', fn: x => x.umfangGrundflaeche * x.h });
+      D('oberflaecheninhalt', { abschnitt: AO, ziel: true, text: 'Oberflächeninhalt', formel: '2 · {grundflaeche} + {mantelflaeche}', fn: x => 2 * x.grundflaeche + x.mantelflaeche });
+
+      const gegeben = { h };
+      const info = {};
+      for (const [k, w] of Object.entries(s.gegeben)) {
+        const key = gf !== 'dreieck' && k === 'h' ? 'hG' : k;
+        gegeben[key] = w;
+        if (key === 'hG') info.hG = { sym: 'h<sub>G</sub>', art: 'laenge' };
+      }
+      const masseZusatz = {};
+      for (const [k, w] of Object.entries(s.masse)) masseZusatz[gf !== 'dreieck' && k === 'h' ? 'hG' : k] = w;
+      return { rw, ziele: ZIELE, gegeben, gegebenInfo: info, masseZusatz, extra: { grundflaechenart: gf, grundflaechenBezeichnung: s.bezeichnung, grundflaechenMasse: s.masse } };
+    });
   }
 
-  // Einheits-Alias für Konsistenz mit anderen Solvern
-  function berechne(typ, masse, optionen = {}) {
-    return berechneKoerper(typ, masse, optionen);
+  const KOERPER = { wuerfel, quader, pyramide, kegel, zylinder, hohlzylinder, kegelstumpf, pyramidenstumpf, kugel };
+
+  /* ---------------- Einstieg ---------------- */
+  function berechneKoerper(koerper, masse, optionen = {}) {
+    if (!istObjekt(masse)) throw new Error('Die Körpermaße müssen als Objekt mit positiven Zahlen übergeben werden.');
+    if (typeof koerper !== 'string' || !Object.hasOwn(KOERPER_META, koerper)) {
+      throw new Error(`Unbekannter Körper: "${koerper}". Möglich sind: ${Object.keys(KOERPER_META).join(', ')}.`);
+    }
+    const opt = normalizeOptions(optionen, { erlaubt: ['grundflaeche', 'diagonale'] });
+    if (koerper !== 'prisma' && (opt.grundflaeche !== undefined || opt.diagonale !== undefined)) throw new Error('Die Optionen "grundflaeche" und "diagonale" gelten nur für das Prisma.');
+    const meta = KOERPER_META[koerper];
+    let dichte;
+    if (Base.hatWert(masse.dichte) && masse.dichte !== '') {
+      dichte = Base.zahlAus(masse.dichte, 'Dichte ρ');
+      if (dichte <= 0) throw new Error('Die Dichte ρ muss größer als 0 sein.');
+    }
+    masse = Object.fromEntries(Object.entries(masse).filter(([k]) => k !== 'dichte'));
+
+    let rohListe;
+    if (koerper === 'prisma') {
+      rohListe = prisma(masse, opt, meta);
+    } else {
+      const v = normalisiereMasse(masse, { bezeichnung: meta.bezeichnung, felder: meta.felder, labels: meta.labels });
+      const r = KOERPER[koerper](v, opt, meta);
+      rohListe = [r.rw ? r : { rw: r, ziele: ZIELE }];
+    }
+    const loesungen = rohListe.map(r => {
+      let ziele = r.ziele || ZIELE;
+      if (dichte !== undefined) {
+        ergaenzeMasse(r.rw, opt, dichte);
+        ziele = [...ziele, 'koerpermasse'];
+        if (r.gegeben) r.gegeben = { ...r.gegeben, dichte };
+        if (r.gegebenInfo) r.gegebenInfo = { ...r.gegebenInfo, dichte: { sym: 'ρ', art: 'dichte' } };
+        else if (r.gegeben) r.gegebenInfo = { dichte: { sym: 'ρ', art: 'dichte' } };
+      }
+      return r.rw.ergebnis({
+      figur: 'koerper', typ: koerper, bezeichnung: meta.bezeichnung, ziele,
+      gegeben: r.gegeben, gegebenInfo: r.gegebenInfo, masseZusatz: r.masseZusatz, hinweise: r.hinweise, extra: r.extra
+      });
+    });
+    return buildSolutionSet(loesungen);
   }
 
   const api = {
     berechneKoerper,
-    berechne,
-    berechneWuerfel: (m, o) => berechneKoerper('wuerfel', m, o),
-    berechneQuader: (m, o) => berechneKoerper('quader', m, o),
-    berechnePyramide: (m, o) => berechneKoerper('pyramide', m, o),
-    berechneKegel: (m, o) => berechneKoerper('kegel', m, o),
-    berechneZylinder: (m, o) => berechneKoerper('zylinder', m, o),
-    berechneHohlzylinder: (m, o) => berechneKoerper('hohlzylinder', m, o),
-    berechneKegelstumpf: (m, o) => berechneKoerper('kegelstumpf', m, o),
-    berechnePyramidenstumpf: (m, o) => berechneKoerper('pyramidenstumpf', m, o),
-    berechnePrisma: (gf, m, o) => berechneKoerper('prisma', m, { ...(o || {}), grundflaeche: gf }),
-    berechneKugel: (m, o) => berechneKoerper('kugel', m, o),
+    berechne: berechneKoerper,
     schritteZuHtml,
     typen: KOERPER_META,
-    grundflaechenNamen: GRUNDFLAECHEN_NAMEN
+    stoffe: STOFFE,
+    get grundflaechenNamen() { return grundflaechenNamen(); }
   };
-
+  for (const k of Object.keys(KOERPER)) {
+    const name = 'berechne' + k[0].toUpperCase() + k.slice(1);
+    api[name] = (m, o) => berechneKoerper(k, m, o);
+  }
+  api.berechnePrisma = (gf, m, o) => berechneKoerper('prisma', m, { ...(o || {}), grundflaeche: gf });
   return api;
-}));
+});

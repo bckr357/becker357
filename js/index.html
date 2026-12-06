@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MTG Geometrie-Solver</title>
+<style>
+:root{--bg:#f4f6fb;--surf:#fff;--txt:#1b2333;--mut:#667189;--line:#dde3ee;--acc:#2f5bea;--accs:#e8eeff;--ok:#0f7b4d;--err:#b42318;--errbg:#fdecea;
+--kg:#1d4ed8;--ks:#b91c1c;--kh:#15803d;--resbg:#fff6d6;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10141d;--surf:#181e2b;--txt:#e6eaf3;--mut:#93a0b8;--line:#2a3347;--acc:#7b9cff;--accs:#1f2a4a;--ok:#4cc38a;--err:#ff8a7d;--errbg:#3a1d1b;--kg:#7fb0ff;--ks:#ff8f8f;--kh:#6fdc9a;--resbg:#3a3418;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10141d;--surf:#181e2b;--txt:#e6eaf3;--mut:#93a0b8;--line:#2a3347;--acc:#7b9cff;--accs:#1f2a4a;--ok:#4cc38a;--err:#ff8a7d;--errbg:#3a1d1b;--kg:#7fb0ff;--ks:#ff8f8f;--kh:#6fdc9a;--resbg:#3a3418;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+.wrap{max-width:1600px;width:100%;margin:0 auto;padding:16px}
+h1{font-size:1.35rem;margin:.2em 0 .1em}.sub{color:var(--mut);margin:0 0 14px;font-size:.92rem}
+.grid{display:grid;grid-template-columns:minmax(300px,500px) 1fr;gap:16px;align-items:start}
+@media (max-width:820px){.grid{grid-template-columns:1fr}}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.seg{display:flex;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px;margin-bottom:12px}
+.seg button{flex:1;border:0;background:none;color:var(--mut);font:inherit;padding:7px 8px;border-radius:8px;cursor:pointer}
+.seg button.on{background:var(--acc);color:#fff}
+label.l{display:block;font-size:.8rem;color:var(--mut);margin:10px 0 3px}
+select,input[type=text]{width:100%;font:inherit;color:var(--txt);background:var(--surf);border:1px solid var(--line);border-radius:9px;padding:8px 10px}
+select:focus,input:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
+.fields label{font-size:.82rem;color:var(--mut);margin-top:8px}
+.hoehe-karten-symbol sub{vertical-align:sub;font-size:70%;line-height:0}
+.og label.hoehe-karte{flex-direction:row;align-items:center;justify-content:flex-start;gap:8px}
+.og label.hoehe-karte select{flex:1;min-width:100px}
+.inp{display:flex;align-items:center;gap:6px}.inp span{color:var(--mut);font-size:.85rem;min-width:2.2em}
+.hint{font-size:.82rem;color:var(--mut);margin:8px 0 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{border:1px solid var(--line);background:var(--accs);color:var(--txt);border-radius:999px;padding:3px 10px;font:inherit;font-size:.8rem;cursor:pointer}
+.rd{display:grid;gap:6px;margin-top:6px}
+.rd label{display:flex;gap:8px;align-items:flex-start;font-size:.88rem;cursor:pointer;line-height:1.35}
+.rd input{margin-top:3px}
+.go{width:100%;margin-top:14px;border:0;background:var(--acc);color:#fff;font:inherit;font-weight:600;padding:10px;border-radius:10px;cursor:pointer}
+.msg{border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:.92rem}
+.msg.err{background:var(--errbg);color:var(--err)}.msg.soft{background:var(--accs);color:var(--mut)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.kpi{background:var(--accs);border-radius:12px;padding:10px 12px}.kpi small{display:block;color:var(--mut)}.kpi b{font-size:1.25rem}
+.overview{width:100%;border-collapse:collapse;margin:.4em 0 12px;font-size:.92rem}
+.overview th,.overview td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+.overview th{background:var(--accs);color:var(--mut);font-size:.82rem}
+.overview td:nth-child(2){white-space:nowrap}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.top .seg{margin:0;min-width:210px}
+.lw{font-size:1.05rem;margin:.2em 0 .4em}.st{margin:.3em 0}.sec{margin:.9em 0;padding-top:.5em;border-top:1px solid var(--line)}
+.sec h3{font-size:.95rem;margin:0 0 .3em}
+.eq{border-collapse:collapse;margin:.3em 0;font-size:.95rem}.eq td{padding:1px 4px;vertical-align:top}.eq td.l{text-align:right;white-space:nowrap}
+.res{font-weight:700;background:var(--resbg);padding:0 .3em;border-radius:4px}
+.kg{color:var(--kg)}.ks{color:var(--ks)}.kh{color:var(--kh)}
+.leg{font-size:.8rem;color:var(--mut);margin-top:10px}.leg .kg,.leg .ks,.leg .kh{font-weight:600}
+.empty{color:var(--mut);text-align:center;padding:40px 10px}
+.sk{margin-bottom:16px}
+.sk h2{font-size:1rem;margin:0 0 8px}
+#skizze{border:1px solid var(--line);border-radius:10px;background:var(--surf);padding:4px}
+.sk .bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.sk .btn{border:1px solid var(--line);background:var(--accs);color:var(--txt);border-radius:9px;padding:5px 12px;font:inherit;font-size:.85rem;cursor:pointer}
+details.opt{border:1px solid var(--line);border-radius:10px;margin-top:8px;background:var(--bg)}
+details.opt>summary{cursor:pointer;padding:7px 12px;font-weight:600;font-size:.92rem}
+details.opt details.opt{margin:6px 10px;background:var(--surf)}
+details.opt .in{padding:2px 12px 10px}
+.og{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:4px 12px}
+.og label,.orow{font-size:.85rem;display:flex;align-items:center;gap:6px;color:var(--txt)}
+.og label.v{flex-direction:column;align-items:stretch;gap:2px;color:var(--mut)}
+.og input[type=number],.og select{width:100%;padding:5px 8px;font:inherit;font-size:.85rem;color:var(--txt);background:var(--surf);border:1px solid var(--line);border-radius:8px}
+.orow{display:grid;grid-template-columns:5.5em auto 3em 8.5em auto;gap:8px;padding:3px 0;align-items:center}
+.orow select{padding:3px 6px;font:inherit;font-size:.82rem;background:var(--surf);color:var(--txt);border:1px solid var(--line);border-radius:7px}
+.orow input[type=color]{width:2.6em;height:1.8em;padding:0;border:1px solid var(--line);border-radius:6px;background:none}
+.fl{display:flex;gap:10px;align-items:center;padding:3px 0;font-size:.85rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>MTG Geometrie-Solver</h1>
+<p class="sub">Dreieck, Viereck und Körper berechnen – mit ausführlichem Lösungsweg, Kurzlösungsweg und allen Lösungen.</p>
+<div class="grid">
+<div class="card">
+  <div class="seg" id="dom" role="tablist"></div>
+  <div id="typW"><label class="l" for="typ">Figur</label><select id="typ"></select></div>
+  <div id="gfW" hidden><label class="l" for="gf">Grundfläche des Prismas</label><select id="gf"></select></div>
+  <div id="diW" hidden><label class="l" for="dia">Das Viereck teilen an der Diagonale</label>
+    <select id="dia"><option value="auto">Automatisch (A–C oder B–D, was zu den Angaben passt)</option><option value="AC">A–C (e) → Dreiecke ABC und ACD</option><option value="BD">B–D (f) → Dreiecke ABD und BCD</option></select>
+    <p class="hint">Die Diagonale soll im Viereck liegen. Bei einem überstumpfen Winkel (konkav): die Diagonale, die von dieser Ecke ausgeht.</p></div>
+  <div id="varW" hidden><label class="l" for="var">Gegebene Größen</label><select id="var"></select></div>
+  <div class="fields" id="fields"></div>
+  <p class="hint" id="hint"></p>
+  <div class="chips" id="bsp"></div>
+  <div id="dW" hidden>
+    <label class="l" for="stoff">Dichte (optional, ergibt die Masse)</label>
+    <select id="stoff"><option value="">Eigener Wert / keine Dichte</option></select>
+    <div class="inp" style="margin-top:6px"><input type="text" inputmode="decimal" autocomplete="off" id="rho" placeholder="Dichte ρ"><select id="du" style="width:auto"><option>g/cm³</option><option>kg/dm³</option><option>kg/m³</option><option>t/m³</option></select></div>
+  </div>
+  <label class="l">Runden</label>
+  <div class="rd" id="rd">
+    <label><input type="radio" name="rd" value="zwischen" checked><span><b>Zwischenergebnisse 4 Stellen, Endergebnis 2 Stellen</b> – gerundet angezeigt und damit weitergerechnet</span></label>
+    <label><input type="radio" name="rd" value="durchgehend"><span><b>Alles auf 2 Stellen runden</b> und mit den gerundeten Werten rechnen</span></label>
+    <label><input type="radio" name="rd" value="exakt"><span><b>Exakt rechnen</b>, nur die Anzeige auf 2 Stellen runden</span></label>
+  </div>
+  <label class="l" for="unit">Längeneinheit</label>
+  <select id="unit"><option>mm</option><option selected>cm</option><option>dm</option><option>m</option><option>km</option><option value="">ohne Einheit</option></select>
+  <button class="go" id="go" type="button">Berechnen</button>
+</div>
+<div>
+  <div class="card sk" id="skW" hidden>
+    <h2>Skizze</h2>
+    <div id="skFehler" class="msg err" hidden></div>
+    <div id="skizze" aria-live="polite"></div>
+    <div class="bar"><button type="button" class="btn" id="skSvg">SVG speichern</button><button type="button" class="btn" id="skReset">Optionen zurücksetzen</button></div>
+    <details class="opt" id="skOpt"><summary>Optionen der Skizze</summary><div class="in" id="skPanel"></div></details>
+  </div>
+  <div id="out"><div class="card empty">Wähle eine Figur, gib die bekannten Größen ein oder setze ein Beispiel ein.</div></div>
+</div>
+</div>
+</div>
+<script src="solver/solver-base.js"></script>
+<script src="solver/triangle-solver.js"></script>
+<script src="solver/quadrilateral-solver.js"></script>
+<script src="solver/solid-solver.js"></script>
+<script src="renderer/renderer-base.js"></script>
+<script src="renderer/triangle-renderer.js"></script>
+<script>window.MathJax={tex:{inlineMath:[['\\(','\\)']]},svg:{fontCache:'none'}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+<script>
+(function(){
+'use strict';
+const $=s=>document.querySelector(s), Base=MTGSolverBase, Tri=MTGTriangleSolver, Quad=MTGQuadrilateralSolver, Solid=MTGSolidSolver;
+const DOM={
+  dreieck:{name:'Dreieck',typen:()=>Tri.typen,rechne:(t,m,o)=>Tri.berechneDreieck(m,o)},
+  viereck:{name:'Viereck',typen:()=>Quad.typen,rechne:(t,m,o)=>Quad.berechneViereck(t,m,o)},
+  koerper:{name:'Körper',typen:()=>Solid.typen,rechne:(t,m,o)=>Solid.berechneKoerper(t,m,o)}
+};
+const st={dom:'dreieck',typ:'dreieck',gf:'dreieck',vi:0,werte:{},lsg:0,ansicht:'html',res:null,rho:'',du:'g/cm³',stoff:'',dia:'auto'};
+let tm;
+const DF={'g/cm³':1,'kg/dm³':1,'kg/m³':1000,'t/m³':1};
+try{Object.assign(st,JSON.parse(localStorage.getItem('mtg-solver')||'{}'),{res:null,lsg:0})}catch(e){}
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const sub=s=>String(s).replace(/_([A-Za-z0-9]+)/g,'<sub>$1</sub>');
+const hoeheKarte=k=>`<span class="hoehe-karten-symbol">h<sub>${k}</sub></span>`;
+const mk=k=>k==='h'?'hG':k;
+
+function spec(){
+  const T=DOM[st.dom].typen()[st.typ];
+  if(st.dom==='koerper'&&st.typ==='prisma'){
+    const B=st.gf==='dreieck'?Tri.typen.dreieck:Quad.typen[st.gf];
+    const labels={...B.labels,h:'Prismenhöhe h',hG:'Höhe h_G der Grundfläche'};
+    const bsp=(B.beispiele||[{name:'Beispiel',masse:B.beispiel}]).map(b=>({name:b.name,masse:{h:5,...Object.fromEntries(Object.entries(b.masse).map(([k,v])=>[mk(k),v]))}}));
+    return{felder:['h',...B.felder.map(mk)],varianten:B.varianten&&B.varianten.map(v=>['h',...v.map(mk)]),labels,hinweis:'Prismenhöhe h plus die Maße der gewählten Grundfläche. '+(B.hinweis||''),beispiele:bsp,prisma:true};
+  }
+  return{felder:T.felder,varianten:T.varianten,labels:T.labels||{},hinweis:(T.hinweis||'')+(st.dom==='viereck'?' '+Quad.eckenhinweis:''),beispiele:T.beispiele||[{name:'Beispiel',masse:T.beispiel}]};
+}
+const label=(sp,k)=>sub(sp.labels[k]||(Base.FELDER[k]&&Base.FELDER[k][0])||k);
+function unitFor(k){const a=Base.artFuerFeld(k),u=$('#unit').value;return a==='winkel'?'°':a==='flaeche'?(u?u+'²':''):a==='volumen'?(u?u+'³':''):u}
+function shown(sp){return sp.varianten?(sp.varianten[Math.min(st.vi,sp.varianten.length-1)]):sp.felder}
+
+function build(){
+  $('#dom').innerHTML=Object.entries(DOM).map(([k,d])=>`<button type="button" class="${k===st.dom?'on':''}" data-d="${k}">${d.name}</button>`).join('');
+  const typen=DOM[st.dom].typen(), ids=Object.keys(typen);
+  if(!typen[st.typ])st.typ=ids[0];
+  $('#typW').hidden=ids.length<2;
+  $('#typ').innerHTML=ids.map(k=>`<option value="${k}" ${k===st.typ?'selected':''}>${esc(typen[k].bezeichnung)}</option>`).join('');
+  const pr=st.dom==='koerper'&&st.typ==='prisma';
+  $('#gfW').hidden=!pr;
+  $('#dW').hidden=st.dom!=='koerper';
+  const dg=(st.dom==='viereck'&&st.typ==='allgemein')||(pr&&st.gf==='allgemein');
+  $('#diW').hidden=!dg;$('#dia').value=st.dia;
+  $('#stoff').innerHTML='<option value="">Eigener Wert / keine Dichte</option>'+Solid.stoffe.map(s=>`<option ${s.name===st.stoff?'selected':''}>${esc(s.name)}</option>`).join('');
+  $('#rho').value=st.rho;$('#du').value=st.du;
+  if(pr){const n=Solid.grundflaechenNamen;if(!n[st.gf])st.gf='dreieck';$('#gf').innerHTML=Object.entries(n).map(([k,v])=>`<option value="${k}" ${k===st.gf?'selected':''}>${esc(v)}</option>`).join('')}
+  const sp=spec();
+  const vs=sp.varianten;
+  $('#varW').hidden=!(vs&&vs.length>1);
+  if(vs){if(st.vi>=vs.length)st.vi=0;$('#var').innerHTML=vs.map((v,i)=>`<option value="${i}" ${i===st.vi?'selected':''}>${v.map(k=>Base.plain(label(sp,k))).join(', ')}</option>`).join('')}
+  $('#fields').innerHTML=shown(sp).map(k=>`<div><label for="f_${k}">${label(sp,k)}</label><div class="inp"><input type="text" inputmode="decimal" autocomplete="off" id="f_${k}" data-k="${k}" value="${esc(st.werte[k]??'')}"><span>${unitFor(k)}</span></div></div>`).join('');
+  $('#hint').textContent=sp.hinweis;
+  $('#bsp').innerHTML=sp.beispiele.map((b,i)=>`<button type="button" class="chip" data-b="${i}">${esc(b.name==='Beispiel'?'Beispiel einsetzen':'Beispiel: '+b.name)}</button>`).join('');
+  save();
+}
+function save(){try{localStorage.setItem('mtg-solver',JSON.stringify({dom:st.dom,typ:st.typ,gf:st.gf,vi:st.vi,werte:st.werte,rho:st.rho,du:st.du,stoff:st.stoff,dia:st.dia,rd:$('input[name=rd]:checked').value,unit:$('#unit').value}))}catch(e){}}
+function sammle(){const m={};document.querySelectorAll('#fields input').forEach(i=>{st.werte[i.dataset.k]=i.value;if(i.value.trim()!=='')m[i.dataset.k]=i.value.trim()});return m}
+
+function rechne(auto){
+  const m=sammle();save();
+  const o={rundung:$('input[name=rd]:checked').value,einheit:{laenge:$('#unit').value}};
+  if(st.dom==='koerper'&&st.typ==='prisma')o.grundflaeche=st.gf;
+  if(!$('#diW').hidden){st.dia=$('#dia').value;o.diagonale=st.dia}
+  if(st.dom==='koerper'){st.rho=$('#rho').value;st.du=$('#du').value;o.einheit.dichte=st.du;if(st.rho.trim()!=='')m.dichte=st.rho.trim()}
+  if(!Object.keys(m).length){st.res=null;skizze();$('#out').innerHTML='<div class="card empty">Gib die bekannten Größen ein.</div>';return}
+  try{st.res=DOM[st.dom].rechne(st.typ,m,o);st.lsg=Math.min(st.lsg,st.res.loesungen.length-1);zeige()}
+  catch(e){st.res=null;skizze();$('#out').innerHTML=`<div class="msg ${auto?'soft':'err'}">${esc(e.message)}</div>`}
+}
+const KZ={umfang:['Umfang u','laenge'],flaecheninhalt:['Flächeninhalt A','flaeche'],volumen:['Volumen V','volumen'],oberflaecheninhalt:['Oberflächeninhalt A<sub>O</sub>','flaeche'],koerpermasse:['Masse m','masse']};
+function zeige(){
+  const R=st.res,L=R.loesungen[st.lsg];
+  let h='';
+  if(R.anzahlLoesungen>1){
+    h+=`<div class="msg soft">Mit diesen Angaben gibt es <b>${R.anzahlLoesungen} Lösungen</b>.</div><div class="tabs">`+R.loesungen.map((l,i)=>{
+      const k=Object.keys(KZ).find(x=>l[x]!==undefined);return`<button type="button" class="chip ${i===st.lsg?'on':''}" style="${i===st.lsg?'background:var(--acc);color:#fff':''}" data-l="${i}">Lösung ${i+1} (${Base.plain(KZ[k][0])} = ${Base.fmtZahl(l[k],l.rundung.stellen)})</button>`}).join('')+'</div>';
+  }
+  if(L.diagonale)h+=`<div class="msg soft">Geteilt an der Diagonale <b>${L.diagonaleBezeichnung}</b> in die Teildreiecke <b>${L.diagonale==='AC'?'ABC und ACD':'ABD und BCD'}</b>; sie wurden vom Dreieck-Solver berechnet.</div>`;
+  (L.hinweise||[]).forEach(t=>h+=`<div class="msg soft">${esc(t)}</div>`);
+  const sp=spec();
+  const kurz=L.kurzLoesungsweg||{};
+  const overview=[];
+  Object.entries(L.masse||{}).forEach(([k,v])=>{
+    if(typeof v!=='number'||!Number.isFinite(v)||overview.some(r=>r.key===k))return;
+    const art=Base.artFuerFeld(k);
+    const u=Base.einheitFuerArt(art,L.einheit);
+    const givenAlias=k==='seitenkante'?'s':k==='mantellinie'?'s':k==='grundflaecheUnten'?'A1':k==='grundflaecheOben'?'A2':null;
+    const given=Object.prototype.hasOwnProperty.call(L.gegeben||{},k)||(givenAlias&&Object.prototype.hasOwnProperty.call(L.gegeben||{},givenAlias));
+    overview.push({key:k,name:label(sp,k),value:Base.fmtWert(v,u,L.rundung.stellen),kurz:given?'gegeben':(kurz[k]||'–')});
+  });
+  Object.entries(KZ).forEach(([k,[name,art]])=>{
+    if(L[k]===undefined||overview.some(r=>r.key===k))return;
+    const u=Base.einheitFuerArt(art,L.einheit);
+    const given=Object.prototype.hasOwnProperty.call(L.gegeben||{},k);
+    overview.push({key:k,name,value:Base.fmtWert(L[k],u,L.rundung.stellen),kurz:given?'gegeben':(kurz[k]||'–')});
+  });
+  const rangFlaeche={
+    a:100,b:101,c:102,d:103,a1:104,b1:105,a2:106,b2:107,
+    alpha:200,beta:201,gamma:202,delta:203,epsilon:204,psi:205,phi:206,
+    umfang:300,
+    flaecheninhalt:400,
+    h:500,hG:501,ha:502,hb:503,hc:504,
+    e:600,f:601,r:602,R:603,s:604
+  };
+  const rangKoerper={
+    a:100,b:101,c:102,d:103,a1:104,b1:105,a2:106,b2:107,r:108,R:109,
+    h:200,hG:201,ha:202,hb:203,hc:204,
+    e:300,f:301,s:302,seitenkante:303,mantellinie:304,durchmesser:305,raumdiagonale:306,flaechendiagonale:307,
+    grundflaeche:400,grundflaecheUnten:401,grundflaecheOben:402,grundflaecheAussen:403,grundflaecheInnen:404,A1:405,A2:406,
+    ringflaeche:500,mantelflaeche:501,mantelflaecheAussen:502,mantelflaecheInnen:503,oberflaecheninhalt:504,grosskreisFlaeche:505,
+    volumen:600,koerpermasse:700
+  };
+  const rang=st.dom==='koerper'?rangKoerper:rangFlaeche;
+  const gruppe=k=>{
+    if(rang[k]!==undefined)return Math.floor(rang[k]/100);
+    if(st.dom==='koerper'){
+      if(Base.artFuerFeld(k)==='volumen')return 6;
+      if(Base.artFuerFeld(k)==='masse')return 7;
+      if(Base.artFuerFeld(k)==='flaeche')return 5;
+      if(Base.artFuerFeld(k)==='winkel')return 3;
+      if(Base.artFuerFeld(k)==='laenge')return 2;
+      return 8;
+    }
+    if(Base.artFuerFeld(k)==='winkel')return 1;
+    if(k==='umfang')return 2;
+    if(k==='flaecheninhalt')return 3;
+    if(Base.artFuerFeld(k)==='flaeche')return 3;
+    if(Base.artFuerFeld(k)==='laenge')return 6;
+    return 6;
+  };
+  overview.sort((a,b)=>{
+    const ga=gruppe(a.key),gb=gruppe(b.key);
+    if(ga!==gb)return ga-gb;
+    const ia=rang[a.key],ib=rang[b.key];
+    if(ia!==undefined&&ib!==undefined)return ia-ib;
+    if(ia!==undefined)return-1;
+    if(ib!==undefined)return 1;
+    return Base.plain(a.name).localeCompare(Base.plain(b.name),'de');
+  });
+  h+='<table class="overview"><thead><tr><th>Bezeichnung</th><th>Wert</th><th>Kurzlösungsweg</th></tr></thead><tbody>'+
+    overview.map(r=>`<tr><td>${r.name}</td><td>${r.value}</td><td>${r.kurz}</td></tr>`).join('')+
+    '</tbody></table>';
+  h+=`<div class="card"><div class="top"><b>${st.ansicht==='html'?'Ausführlicher Lösungsweg':'Kurzlösungsweg'}</b><div class="seg"><button type="button" data-a="html" class="${st.ansicht==='html'?'on':''}">Ausführlich</button><button type="button" data-a="kurz" class="${st.ansicht==='kurz'?'on':''}">Kurz</button></div></div>`;
+  h+=(st.ansicht==='html'?L.html:L.kurzHtml)+'<p class="leg"><span class="kg">blau</span> = gegeben · <span class="ks">rot</span> = berechnet · <span class="kh">grün</span> = eingesetzter Hilfswert</p></div>';
+  $('#out').innerHTML=h;
+  skizze();
+}
+
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.d){st.dom=t.dataset.d;st.typ=Object.keys(DOM[st.dom].typen())[0];st.vi=0;st.res=null;build();skizze();$('#out').innerHTML='<div class="card empty">Gib die bekannten Größen ein oder setze ein Beispiel ein.</div>'}
+  else if(t.dataset.b!==undefined){const sp=spec(),b=sp.beispiele[+t.dataset.b];
+    if(sp.varianten){let best=0,n=-1;sp.varianten.forEach((v,i)=>{if(v.every(k=>k in b.masse)&&v.length>n){best=i;n=v.length}});st.vi=best}
+    st.werte={};Object.entries(b.masse).forEach(([k,v])=>st.werte[k]=String(v).replace('.',','));build();rechne(false)}
+  else if(t.dataset.l!==undefined){st.lsg=+t.dataset.l;zeige()}
+  else if(t.dataset.a){st.ansicht=t.dataset.a;zeige()}
+  else if(t.id==='go')rechne(false);
+});
+$('#typ').addEventListener('change',e=>{st.typ=e.target.value;st.vi=0;st.werte={};build();rechne(true)});
+$('#gf').addEventListener('change',e=>{st.gf=e.target.value;st.vi=0;build();rechne(true)});
+$('#dia').addEventListener('change',()=>rechne(true));
+$('#var').addEventListener('change',e=>{st.vi=+e.target.value;build();rechne(true)});
+$('#unit').addEventListener('change',()=>{document.querySelectorAll('#fields .inp span').forEach((s,i)=>{s.textContent=unitFor(s.previousElementSibling.dataset.k)});rechne(true)});
+$('#rd').addEventListener('change',()=>rechne(true));
+$('#stoff').addEventListener('change',e=>{st.stoff=e.target.value;const s=Solid.stoffe.find(x=>x.name===st.stoff);if(s){st.du=$('#du').value;st.rho=Base.fmtZahl(s.dichte*DF[st.du],6).replace(',','.');$('#rho').value=st.rho}rechne(true)});
+$('#du').addEventListener('change',e=>{const s=Solid.stoffe.find(x=>x.name===st.stoff);const alt=st.du;st.du=e.target.value;if(s)$('#rho').value=st.rho=Base.fmtZahl(s.dichte*DF[st.du],6).replace(',','.');else if(st.rho.trim()!==''&&DF[alt]!==DF[st.du]){const x=Base.zahlAus($('#rho').value,'ρ');if(Number.isFinite(x))$('#rho').value=st.rho=Base.fmtZahl(x/DF[alt]*DF[st.du],6).replace(',','.')}rechne(true)});
+$('#rho').addEventListener('input',()=>{st.stoff='';$('#stoff').value='';clearTimeout(tm);tm=setTimeout(()=>rechne(true),350)});
+$('#fields').addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(()=>rechne(true),350)});
+$('#fields').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();rechne(false)}});
+
+try{const s=JSON.parse(localStorage.getItem('mtg-solver')||'{}');if(s.rd){const r=document.querySelector(`input[name=rd][value="${s.rd}"]`);if(r)r.checked=true}if(s.unit!==undefined)$('#unit').value=s.unit}catch(e){}
+
+/* ---------- Skizze (nur Dreieck) ---------- */
+const Rd=MTGTriangleRenderer;
+const SKEY='mtg-skizze';
+const WINK=[['alpha','α'],['beta','β'],['gamma','γ']];
+const MASSE=[['a','Seite a'],['b','Seite b'],['c','Seite c'],['alpha','Winkel α'],['beta','Winkel β'],['gamma','Winkel γ'],['ha','Höhe h_a'],['hb','Höhe h_b'],['hc','Höhe h_c'],['figur','Fläche / Umriss']];
+const FARBEN=[['gegeben','gegeben','#1a7f37'],['berechnet','berechnet','#1f5fbf'],['text','Text','#1d2433'],['linie','Linie','#1d2433'],['flaeche','Fläche','#e8f0fc'],['hilfslinie','Hilfslinie','#1d2433']];
+function sk0(){
+  const d=Rd.standardoptionen();
+  const hv={};MASSE.forEach(([k,,])=>hv[k]={an:false,farbe:'#d97706',flaecheAn:false,flaeche:'',marke:'',betont:false});
+  const fa={};FARBEN.forEach(([k,,c])=>fa[k]={an:false,c});
+  return{ansicht:{...d.ansicht},stellen:'',einheit:'auto',formelsatz:'mathjax',zeige:{...d.zeige},
+    beschriftungen:Object.fromEntries([...MASSE.filter(([k])=>k!== 'figur').map(([k])=>k),'A','B','C'].map(k=>[k,true])),
+    zeichnungsversatz:{aktiv:false,seed:1},
+    hl:{ha:'auto',hb:'auto',hc:'auto'},sp:{ha:false,hb:false,hc:false},
+    wb:{alpha:{position:.5,abstand:''},beta:{position:.5,abstand:''},gamma:{position:.5,abstand:''}},
+    seitenbeschriftung:d.seitenbeschriftung,hervorhebung:d.hervorhebung,hv,fa,stil:{...d.stil}};
+}
+let sk=sk0();
+try{const s=JSON.parse(localStorage.getItem(SKEY)||'null');if(s){const b=sk0();for(const k of Object.keys(b))if(s[k]!==undefined)sk[k]=(typeof b[k]==='object'&&!Array.isArray(b[k]))?mix(b[k],s[k]):s[k]}}catch(e){}
+function mix(a,b){const o={...a};if(b&&typeof b==='object')for(const k of Object.keys(a))if(b[k]!==undefined)o[k]=(a[k]&&typeof a[k]==='object')?mix(a[k],b[k]):b[k];return o}
+const gp=(p)=>p.split('.').reduce((o,k)=>o[k],sk);
+function sp_(p,v){const k=p.split('.');const l=k.pop();k.reduce((o,x)=>o[x],sk)[l]=v}
+const ck=(p)=>`<input type="checkbox" data-p="${p}" ${gp(p)?'checked':''}>`;
+const nu=(p,min,max,step)=>`<input type="number" data-p="${p}" value="${esc(gp(p))}" min="${min}" max="${max}" step="${step}">`;
+const se=(p,opts)=>`<select data-p="${p}">${opts.map(([v,t])=>`<option value="${v}" ${String(gp(p))===v?'selected':''}>${t}</option>`).join('')}</select>`;
+const grp=(t,inner,open)=>`<details class="opt" ${open?'open':''}><summary>${t}</summary><div class="in">${inner}</div></details>`;
+function panel(){
+  const zg=[['seiten','Seiten'],['winkel','Winkel (Bögen)'],['ecken','Eckbuchstaben'],['werte','Zahlenwerte'],['berechneteWerte','berechnete Werte'],['bezeichnungen','Bezeichnungen aller Maße']];
+  const beschriftungen=[['a','Seite a'],['b','Seite b'],['c','Seite c'],['alpha','Winkel α'],['beta','Winkel β'],['gamma','Winkel γ'],['A','Ecke A'],['B','Ecke B'],['C','Ecke C'],['ha','Höhe h_a'],['hb','Höhe h_b'],['hc','Höhe h_c']];
+  const marken=[['','keine Marke'],['ring','Ring'],['unterstrich','Unterstrich'],['plakette','Plakette']];
+  let h='';
+  h+=grp('Darstellung',`<div class="og">
+    <label class="v">Formelsatz${se('formelsatz',[['mathjax','MathJax (TeX)'],['klartext','Klartext']])}</label>
+    <label class="v">Nachkommastellen (leer = vom Solver)${nu('stellen',0,10,1)}</label>
+    <label class="v">Längeneinheit${se('einheit',[['auto','vom Solver'],['none','ohne Einheit'],['mm','mm'],['cm','cm'],['dm','dm'],['m','m'],['km','km']])}</label>
+    <label class="v">Seitenbeschriftung${se('seitenbeschriftung',[['parallel','parallel zur Seite'],['waagerecht','waagerecht']])}</label>
+    <label>${ck('zeichnungsversatz.aktiv')} Zeichnungsversatz ±5–10° / ±0,5–1 Einheit</label>
+    <label class="v">Hervorhebung${se('hervorhebung',[['rolle','nach Rolle (gegeben/berechnet)'],['eigen','nur eigene'],['keine','keine']])}</label></div>`,true);
+  h+=grp('Anzeige (zeige)',`<div class="og">${zg.map(([k,t])=>`<label>${ck('zeige.'+k)} ${t}</label>`).join('')}</div>`);
+  h+=grp('Einzelne Beschriftungen (beschriftungen)',`<div class="og">${beschriftungen.map(([k,t])=>`<label>${ck('beschriftungen.'+k)} ${sub(t)}</label>`).join('')}</div>`);
+  h+=grp('Höhen (hilfslinien, spiegeln)',`<div class="og">${['ha','hb','hc'].map(k=>`<label class="hoehe-karte">${hoeheKarte(k[1])}${se('hl.'+k,[['auto','automatisch'],['an','immer'],['aus','nie']])}</label><label>${ck('sp.'+k)} ${hoeheKarte(k[1])} spiegeln</label>`).join('')}</div>`);
+  h+=grp('Winkelbeschriftung',`<div class="og">${WINK.map(([k,s])=>`<label class="v">${s}: Position (0–1)${nu('wb.'+k+'.position',0,1,0.05)}</label><label class="v">${s}: Abstand px (leer = auto)${nu('wb.'+k+'.abstand',0,200,1)}</label>`).join('')}</div>`);
+  h+=grp('Maße und Hilfswerte (stil, ansicht)',`<div class="og">
+    <label class="v">Breite${nu('ansicht.breite',100,4000,10)}</label><label class="v">Höhe${nu('ansicht.hoehe',100,4000,10)}</label><label class="v">Rand${nu('ansicht.rand',0,1000,1)}</label>
+    <label class="v">Schriftgröße${nu('stil.schriftgroesse',6,60,1)}</label><label class="v">Linienbreite${nu('stil.linienbreite',0.2,10,0.1)}</label>
+    <label class="v">Winkelradius${nu('stil.winkelradius',5,200,1)}</label><label class="v">Seitenabstand${nu('stil.seitenabstand',0,100,1)}</label></div>`);
+  h+=grp('Eigene Hervorhebungen (hervorhebungen)',`<p class="hint" style="margin:0 0 6px">Wirken bei „nach Rolle“ zusätzlich, bei „nur eigene“ allein. Die Fläche gilt nur für „Fläche / Umriss“.</p>`+
+    MASSE.map(([k,t])=>`<div class="orow"><span>${sub(t)}</span><label>${ck('hv.'+k+'.an')} an</label><input type="color" data-p="hv.${k}.farbe" value="${gp('hv.'+k+'.farbe')}" title="Farbe">${se('hv.'+k+'.marke',marken)}<label>${ck('hv.'+k+'.betont')} betont</label></div>`+
+    (k==='figur'?`<div class="orow"><span>Füllung</span><label>${ck('hv.figur.flaecheAn')} an</label><input type="color" data-p="hv.figur.flaeche" value="${gp('hv.figur.flaeche')||'#ffe08a'}" title="Füllfarbe"></div>`:'')).join(''));
+  h+=grp('Farben (farben)',`<p class="hint" style="margin:0 0 6px">Ohne Haken gelten die Farben der Seite (hell/dunkel).</p>`+
+    FARBEN.map(([k,t])=>`<div class="fl"><label>${ck('fa.'+k+'.an')} ${t}</label><input type="color" data-p="fa.${k}.c" value="${gp('fa.'+k+'.c')}"></div>`).join(''));
+  $('#skPanel').innerHTML=h;
+}
+const zahl=v=>v===''||v==null?NaN:Number(v);
+function skOpt(){
+  const beschriftungen={};
+  for(const k of ['a','b','c','alpha','beta','gamma','ha','hb','hc','A','B','C'])beschriftungen[k]=sk.beschriftungen[k]!==false;
+  const o={ansicht:{breite:zahl(sk.ansicht.breite),hoehe:zahl(sk.ansicht.hoehe),rand:zahl(sk.ansicht.rand)},
+    formelsatz:sk.formelsatz,zeige:{...sk.zeige},beschriftungen,zeichnungsversatz:{...sk.zeichnungsversatz},seitenbeschriftung:sk.seitenbeschriftung,hervorhebung:sk.hervorhebung,loesung:st.lsg,
+    hilfslinien:{},spiegeln:{...sk.sp},winkelbeschriftung:{},
+    stil:{schriftgroesse:zahl(sk.stil.schriftgroesse),linienbreite:zahl(sk.stil.linienbreite),winkelradius:zahl(sk.stil.winkelradius),seitenabstand:zahl(sk.stil.seitenabstand)}};
+  for(const k of ['ha','hb','hc'])o.hilfslinien[k]=sk.hl[k]==='auto'?null:sk.hl[k]==='an';
+  for(const [k] of WINK){const w=sk.wb[k];o.winkelbeschriftung[k]={position:zahl(w.position),abstand:String(w.abstand).trim()===''?null:zahl(w.abstand)}}
+  if(String(sk.stellen).trim()!=='')o.stellen=zahl(sk.stellen);
+  if(sk.einheit!=='auto')o.einheit={laenge:sk.einheit==='none'?'':sk.einheit};
+  const hv={};
+  for(const [k] of MASSE){const h=sk.hv[k];
+    if(k==='figur'){const x={};if(h.an){x.farbe=h.farbe;x.linie=h.farbe;if(h.marke)x.marke=h.marke;x.betont=!!h.betont}if(h.flaecheAn)x.flaeche=h.flaeche||'#ffe08a';if(Object.keys(x).length)hv.figur=x}
+    else if(h.an){const x={farbe:h.farbe,linie:h.farbe,betont:!!h.betont};if(h.marke)x.marke=h.marke;hv[k]=x}}
+  if(Object.keys(hv).length)o.hervorhebungen=hv;
+  const fa={};for(const [k] of FARBEN)if(sk.fa[k].an)fa[k]=sk.fa[k].c;
+  if(Object.keys(fa).length)o.farben=fa;
+  return o;
+}
+let skMarke=0;
+function skizze(){
+  const w=$('#skW');
+  if(st.dom!=='dreieck'||!st.res){w.hidden=true;return}
+  w.hidden=false;
+  const f=$('#skFehler'),m=++skMarke;
+  try{
+    Rd.zeichneDreieck('#skizze',st.res,skOpt()).then(()=>{if(m===skMarke)f.hidden=true},e=>{if(m===skMarke){f.textContent=e.message;f.hidden=false}});
+  }catch(e){f.textContent=e.message;f.hidden=false}
+}
+function skSave(){try{localStorage.setItem(SKEY,JSON.stringify(sk))}catch(e){}}
+$('#skPanel').addEventListener('input',e=>{
+  const t=e.target,p=t.dataset.p;if(!p)return;
+  if(p==='zeichnungsversatz.aktiv' && t.checked){
+    sp_('zeichnungsversatz.seed',(Math.random()*2147483647)>>>0);
+  }
+  sp_(p,t.type==='checkbox'?t.checked:t.value);skSave();clearTimeout(skT);skT=setTimeout(skizze,t.type==='number'?250:0);
+});
+let skT;
+$('#skReset').addEventListener('click',()=>{sk=sk0();skSave();panel();skizze()});
+$('#skSvg').addEventListener('click',()=>{
+  try{const o=skOpt();const s=Rd.zeichneDreieckAlsSvg(st.res,o);
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'image/svg+xml'}));a.download='dreieck.svg';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+  catch(e){$('#skFehler').textContent=e.message;$('#skFehler').hidden=false}
+});
+panel();
+build();
+})();
+</script>
+</body>
+</html>

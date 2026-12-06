@@ -3,6 +3,7 @@
  *
  * Diese Datei enthält alles, was nicht von der Figur abhängt:
  *   - Optionen prüfen und mit Standardwerten zusammenführen (ein gemeinsames Optionsschema)
+ *   - (Körper) Option darstellung nur für Figuren, die def.darstellungen angeben ('schraegbild', 'netz', 'zweitafelbild')
  *   - Solver-Ergebnis lesen (Lösungsauswahl, gegeben-Menge, Einheit)
  *   - Geometrie-Helfer (Abbildung auf die Zeichenfläche, Winkelbögen, Höhenfußpunkt, Rechtwinkelzeichen)
  *   - Beschriftungen im Klartext (SVG <text>) oder als TeX (foreignObject + MathJax)
@@ -23,7 +24,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function () {
     'use strict';
 
-    const VERSION = '1.0.0';
+    const VERSION = '1.2.0';
     const RAD = Math.PI / 180;
     const STYLE_ID = 'mtg-renderer-css';
 
@@ -66,7 +67,7 @@
     const FARB_SCHLUESSEL = ['gegeben', 'berechnet', 'text', 'linie', 'flaeche', 'hilfslinie'];
     const ZEIGE_SCHLUESSEL = ['seiten', 'winkel', 'ecken', 'werte', 'berechneteWerte', 'bezeichnungen'];
     const OPTIONS_SCHLUESSEL = [
-        'ansicht', 'stellen', 'einheit', 'formelsatz', 'zeige', 'hilfslinien', 'spiegeln',
+        'ansicht', 'stellen', 'einheit', 'formelsatz', 'zeige', 'beschriftungen', 'zeichnungsversatz', 'offset', 'hilfslinien', 'spiegeln',
         'winkelbeschriftung', 'seitenbeschriftung', 'darstellung', 'hervorhebung', 'hervorhebungen', 'farben', 'stil', 'loesung'
     ];
 
@@ -212,25 +213,35 @@
         if (Array.isArray(def.winkel)) {
             for (const k of def.winkel) winkelbeschriftung[k] = { position: 0.5, abstand: null };
         }
+        const beschriftungen = {};
+        if (Array.isArray(def.masse)) {
+            for (const k of def.masse) beschriftungen[k] = true;
+        }
+        if (Array.isArray(def.ecken)) {
+            for (const k of def.ecken) beschriftungen[k] = true;
+        }
         const hilfslinien = {};
         const spiegeln = {};
         if (def.hilfslinienSchluessel) {
             for (const k of def.hilfslinienSchluessel) {
-                hilfslinien[k] = false;
+                hilfslinien[k] = null; // null = automatisch: nur, wenn das Maß gegeben ist
                 spiegeln[k] = false;
             }
         }
+        const darstellung = Array.isArray(def.darstellungen) && def.darstellungen.length ? { darstellung: def.darstellungen[0] } : {};
         return {
             ansicht: { breite: 640, hoehe: 460, rand: 78 },
-            stellen: 2,
+            stellen: null, // null = Stellenzahl des Solver-Ergebnisses (rundung.stellen), sonst 2
             einheit: null,
             formelsatz: 'mathjax',
             zeige: { seiten: true, winkel: true, ecken: true, werte: true, berechneteWerte: true, bezeichnungen: true },
+            beschriftungen,
+            zeichnungsversatz: { aktiv: false, seed: 0 },
             hilfslinien,
             spiegeln,
             winkelbeschriftung,
             seitenbeschriftung: 'parallel',
-            darstellung: 'schraegbild',
+            ...darstellung, // nur Figuren mit def.darstellungen (Körper); die erste Darstellung ist der Standard
             hervorhebung: 'rolle',
             hervorhebungen: {},
             farben: {},
@@ -256,7 +267,7 @@
             }
         }
 
-        if (opt.stellen !== undefined) o.stellen = zahlWert(opt.stellen, 'stellen', 0, 10, true);
+        if (opt.stellen !== undefined && opt.stellen !== null) o.stellen = zahlWert(opt.stellen, 'stellen', 0, 10, true);
 
         if (opt.einheit !== undefined) {
             const e = objektWert(opt.einheit, 'einheit');
@@ -281,7 +292,27 @@
             if (opt[name] === undefined) continue;
             const q = objektWert(opt[name], name);
             pruefeSchluessel(q, Object.keys(o[name]), name);
-            for (const k of Object.keys(q)) o[name][k] = boolWert(q[k], `${name}.${k}`);
+            for (const k of Object.keys(q)) {
+                o[name][k] = name === 'hilfslinien' && q[k] === null ? null : boolWert(q[k], `${name}.${k}`);
+            }
+        }
+
+        if (opt.beschriftungen !== undefined) {
+            const b = objektWert(opt.beschriftungen, 'beschriftungen');
+            pruefeSchluessel(b, Object.keys(o.beschriftungen), 'beschriftungen');
+            for (const k of Object.keys(b)) o.beschriftungen[k] = boolWert(b[k], `beschriftungen.${k}`);
+        }
+
+        for (const name of ['zeichnungsversatz', 'offset']) {
+            if (opt[name] === undefined) continue;
+            let v;
+            if (typeof opt[name] === 'boolean') v = { aktiv: opt[name] };
+            else {
+                v = objektWert(opt[name], name);
+                pruefeSchluessel(v, ['aktiv', 'seed'], name);
+            }
+            if (v.aktiv !== undefined) o.zeichnungsversatz.aktiv = boolWert(v.aktiv, `${name}.aktiv`);
+            if (v.seed !== undefined) o.zeichnungsversatz.seed = zahlWert(v.seed, `${name}.seed`, 0, 2147483647, true);
         }
 
         if (opt.winkelbeschriftung !== undefined) {
@@ -306,8 +337,10 @@
         }
 
         if (opt.darstellung !== undefined) {
-            if (!['schraegbild', 'netz', 'zweitafelbild'].includes(opt.darstellung)) {
-                throw fehler(`Die Option „darstellung“ muss 'schraegbild', 'netz' oder 'zweitafelbild' sein.`);
+            const erlaubt = Array.isArray(def.darstellungen) ? def.darstellungen : [];
+            if (!erlaubt.length) throw fehler(`Die Option „darstellung“ gibt es bei dieser Figur (${def.name}) nicht.`);
+            if (!erlaubt.includes(opt.darstellung)) {
+                throw fehler(`Die Option „darstellung“ muss ${erlaubt.map(x => `'${x}'`).join(', ')} sein.`);
             }
             o.darstellung = opt.darstellung;
         }
@@ -375,7 +408,9 @@
         let e = ergebnis;
         if (Array.isArray(ergebnis.loesungen) && ergebnis.loesungen.length) {
             const n = ergebnis.loesungen.length;
-            if (o.loesung >= n) throw fehler(`Das Ergebnis hat nur ${n} Lösungen (Option „loesung“: 0 bis ${n - 1}).`);
+            if (o.loesung >= n) {
+                throw fehler(`Das Ergebnis hat nur ${n === 1 ? 'eine Lösung' : `${n} Lösungen`} (Option „loesung“: ${n === 1 ? '0' : `0 bis ${n - 1}`}).`);
+            }
             e = ergebnis.loesungen[o.loesung];
             if (!istObjekt(e)) throw fehler('Die gewählte Lösung im Ergebnis ist kein Objekt.');
             const typLoesung = erkenneTyp(def, e);
@@ -421,7 +456,11 @@
             ? o.einheit.laenge
             : (typeof einheitRoh.laenge === 'string' ? einheitRoh.laenge : '');
 
-        return { typ, bezeichnung: def.typen[typ], m, gegeben: new Set(Object.keys(gegebenRoh)), laenge };
+        // Stellenzahl des Solvers (rundung.stellen), damit Skizze und Rechenweg gleich genau anzeigen
+        const rundungRoh = istObjekt(e.rundung) ? e.rundung : (istObjekt(ergebnis.rundung) ? ergebnis.rundung : {});
+        const stellen = Number.isInteger(rundungRoh.stellen) && rundungRoh.stellen >= 0 && rundungRoh.stellen <= 10 ? rundungRoh.stellen : 2;
+
+        return { typ, bezeichnung: def.typen[typ], m, gegeben: new Set(Object.keys(gegebenRoh)), laenge, stellen };
     }
 
     // -------------------------------------------------------------------------
@@ -454,6 +493,72 @@
         let it = (a2 - a1) % (2 * Math.PI);
         if (it < 0) it += 2 * Math.PI;
         return { a1, it };
+    }
+
+    function zeichnungsversatzPunkte(P, k, def, versatz) {
+        if (!versatz || !versatz.aktiv) return P;
+        let seed = (Number(versatz.seed) || 0) >>> 0;
+        const zufall = () => {
+            seed += 0x6D2B79F5;
+            let t = seed;
+            t = Math.imul(t ^ (t >>> 15), t | 1);
+            t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+        const zufallsWert = (min, max) => min + (max - min) * zufall();
+        const n = P.length;
+        const rechteWinkel = new Set();
+
+        for (let i = 0; i < n; i++) {
+            const wk = def.winkel && def.winkel[i];
+            const winkel = wk && typeof k.m[wk] === 'number' ? k.m[wk] : null;
+            if (winkel !== null && Math.abs(winkel - 90) < 0.5 * Math.pow(10, -k.stellen)) {
+                rechteWinkel.add(i);
+            }
+        }
+
+        const out = P.map(q => [q[0], q[1]]);
+        for (const i of rechteWinkel) {
+            for (const j of [(i + n - 1) % n, (i + 1) % n]) {
+                const vx = P[j][0] - P[i][0];
+                const vy = P[j][1] - P[i][1];
+                const laenge = Math.max(1e-6, Math.hypot(vx, vy));
+                const abstand = zufallsWert(0.5, 1) * (zufall() < 0.5 ? -1 : 1);
+                const neueLaenge = Math.max(laenge * 0.2, laenge + abstand);
+                out[j][0] = P[i][0] + vx / laenge * neueLaenge;
+                out[j][1] = P[i][1] + vy / laenge * neueLaenge;
+            }
+        }
+        if (n === 3 && rechteWinkel.size === 0) {
+            for (let i = 0; i < n; i++) {
+                const j = (i + 1) % n;
+                const winkelVersatz = zufallsWert(5, 10) * (zufall() < 0.5 ? -1 : 1);
+                const rad = winkelVersatz * Math.PI / 180;
+                const vx = P[j][0] - P[i][0];
+                const vy = P[j][1] - P[i][1];
+                const laenge = Math.max(1e-6, Math.hypot(vx, vy));
+                const rotX = vx * Math.cos(rad) - vy * Math.sin(rad);
+                const rotY = vx * Math.sin(rad) + vy * Math.cos(rad);
+                const seitenVersatz = zufallsWert(0.5, 1) * (zufall() < 0.5 ? -1 : 1);
+                const neueLaenge = Math.max(laenge * 0.2, laenge + seitenVersatz);
+                const faktor = neueLaenge / laenge;
+                out[j][0] = out[i][0] + rotX * faktor;
+                out[j][1] = out[i][1] + rotY * faktor;
+            }
+        }
+        for (let i = 0; i < n; i++) {
+            if (n === 3) continue;
+            if (rechteWinkel.has(i)) continue;
+            if (P.length === 3 && rechteWinkel.size) {
+                if (out[i][0] !== P[i][0] || out[i][1] !== P[i][1]) continue;
+            }
+            const richtung = zufall() * Math.PI * 2;
+            let abstand = zufallsWert(0.5, 1);
+            if (zufall() < 0.5) abstand = -abstand;
+            out[i][0] += Math.cos(richtung) * abstand;
+            out[i][1] += Math.sin(richtung) * abstand;
+        }
+        return out;
     }
 
     // Fußpunkt des Lotes von V auf die Gerade durch P und Q; null, wenn entartet oder Fuß nahe an P/Q
@@ -562,8 +667,8 @@
             plakette = `<rect class="mtg-r-plakette-svg ${spec.klasse}" x="${koord(L.x - pw / 2)}" y="${koord(L.y - ph / 2)}" ` +
                 `width="${koord(pw)}" height="${koord(ph)}" rx="6" style="${farbStil(spec)}"/>`;
         }
-        const index = L.sym.index ? `<tspan dy="4" style="font-size:75%">${escapeXml(L.sym.index)}</tspan>` : '';
-        const wert = L.wert ? `<tspan${L.sym.index ? ' dy="-4"' : ''}> = ${escapeXml(L.wert.klar)}</tspan>` : '';
+        const index = L.sym.index ? `<tspan baseline-shift="sub" style="font-size:75%">${escapeXml(L.sym.index)}</tspan>` : '';
+        const wert = L.wert ? `<tspan> = ${escapeXml(L.wert.klar)}</tspan>` : '';
         const text = `<text class="mtg-r-text ${klassen.join(' ')}" x="${x}" y="${y}" ` +
             `style="${farbStil(spec)}font-size:${FS}px">${escapeXml(L.sym.klar)}${index}${wert}</text>`;
         const inhalt = ring + plakette + text;
@@ -621,6 +726,7 @@
             def, o, modus,
             typ: d.typ,
             m: d.m,
+            stellen: o.stellen !== null ? o.stellen : d.stellen,
             FS: o.stil.schriftgroesse,
             SW: o.stil.linienbreite,
             SG: o.stil.seitenabstand,
@@ -651,11 +757,11 @@
         };
 
         // Gegebene Maße immer, nicht gegebene nur mit zeige.bezeichnungen; Wert nach zeige.werte / berechneteWerte
-        k.sichtbar = key => k.istGegeben(key) || o.zeige.bezeichnungen;
+        k.sichtbar = key => o.beschriftungen[key] !== false && (k.istGegeben(key) || o.zeige.bezeichnungen);
         k.mitWert = key => o.zeige.werte && k.hatMass(key) && (k.istGegeben(key) || o.zeige.berechneteWerte);
         k.wert = key => {
             if (!k.mitWert(key)) return null;
-            const z = fmt(d.m[key], o.stellen);
+            const z = fmt(d.m[key], o.stellen !== null ? o.stellen : d.stellen);
             return istWinkel(key)
                 ? { klar: `${z}°`, tex: `${z.replace(',', '{,}')}^\\circ` }
                 : { klar: z + einheitKlar, tex: z.replace(',', '{,}') + einheitTex };
@@ -672,7 +778,7 @@
     // -------------------------------------------------------------------------
     function zeichnePolygon(k) {
         const { def, o, FS, SW, SG, AR } = k;
-        const P = def.punkte(k.m);
+        const P = zeichnungsversatzPunkte(def.punkte(k.m), k, def, o.zeichnungsversatz);
         const n = P.length;
         const S = abbildung(P, o.ansicht);
 
@@ -693,11 +799,14 @@
             const lu = Math.hypot(N[0] - V[0], N[1] - V[1]);
             const lp = Math.hypot(Pr[0] - V[0], Pr[1] - V[1]);
             const r = Math.max(8, Math.min(AR, 0.45 * Math.min(lu, lp)));
-            const rechter = Math.abs(it / RAD - 90) < 0.01;
+            // Rechter Winkel: nach dem Wert des Solvers (die gezeichnete Figur kann durch Rundung leicht abweichen)
+            const rechter = k.hatMass(def.winkel[i])
+                ? Math.abs(k.m[def.winkel[i]] - 90) < 0.5 * Math.pow(10, -k.stellen)
+                : Math.abs(it / RAD - 90) < 0.01;
             const wk = def.winkel[i];
             const ws = k.spec(wk);
 
-            if (o.zeige.winkel) {
+            if (o.zeige.winkel && k.sichtbar(wk)) {
                 const linie = ws.linie ? `;stroke:${ws.linie}` : '';
                 if (rechter) {
                     out += `<circle class="mtg-r-punkt" cx="${koord(V[0] + 0.55 * r * Math.cos(mw))}" cy="${koord(V[1] - 0.55 * r * Math.sin(mw))}" r="2"` +
@@ -711,7 +820,7 @@
                 out += `<path class="mtg-r-bogen" d="${bogen}" style="stroke-width:${zahl2(SW * (ws.betont ? 1.3 : 0.6))}${linie}"/>`;
             }
 
-            if (o.zeige.ecken) {
+            if (o.zeige.ecken && o.beschriftungen[def.ecken[i]] !== false) {
                 out += `<text class="mtg-r-text mtg-r-neutral" x="${koord(V[0] - 22 * Math.cos(mw))}" y="${koord(V[1] + 22 * Math.sin(mw))}" ` +
                     `style="font-size:${FS + 4}px">${def.ecken[i]}</text>`;
             }
@@ -734,7 +843,7 @@
             }
 
             // Seitenbeschriftung außen; parallel zur Seite (gedreht, nie auf dem Kopf) oder waagerecht (parallel zur Grundlinie)
-            if (o.zeige.seiten) {
+            if (o.zeige.seiten && o.beschriftungen[def.seiten[i]] !== false) {
                 const sk = def.seiten[i];
                 const mx = (V[0] + N[0]) / 2;
                 const my = (V[1] + N[1]) / 2;
@@ -781,7 +890,11 @@
         }
 
         // Hilfslinien: Höhen und Diagonalen (nur die, die die Figur kennt und die eingeschaltet sind)
-        const aktive = def.hilfslinien(k.typ).filter(h => o.hilfslinien[h.schluessel]);
+        // true = immer, false = nie, null = automatisch (gezeichnet, wenn das Maß gegeben ist)
+        const aktive = def.hilfslinien(k.typ).filter(h => {
+            const schalter = o.hilfslinien[h.schluessel];
+            return schalter === null ? k.istGegeben(h.schluessel) : schalter;
+        });
         const schwerpunkt = [S.reduce((z, q) => z + q[0], 0) / n, S.reduce((z, q) => z + q[1], 0) / n];
 
         const linienLabel = (V, F, h, vorzeichen) => {
@@ -852,8 +965,8 @@
         let stil = '';
         for (const name of Object.keys(o.farben)) stil += `--mtg-r-${name}:${o.farben[name]};`;
         const inhalt = def.zeichne ? def.zeichne(k, BAUSTEINE) : zeichnePolygon(k);
-		return `<svg class="mtg-r-svg mtg-r-svg--${def.figur}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" ` +
-			`aria-label="Skizze: ${escapeXml(d.bezeichnung)}${(def.ecken || []).join('')}"${stil ? ` style="${stil}"` : ''}>` +
+        return `<svg class="mtg-r-svg mtg-r-svg--${def.figur}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" ` +
+            `aria-label="Skizze: ${escapeXml(d.bezeichnung)}${def.ecken ? ` ${def.ecken.join('')}` : ''}"${stil ? ` style="${stil}"` : ''}>` +
             (mitCss ? `<style>${CSS}</style>` : '') + inhalt + '</svg>';
     }
 

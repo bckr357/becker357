@@ -1,36 +1,90 @@
 # Solver-Format (MTG)
 
-Referenz: `solid-solver.js`. Alle Solver (Körper, Dreieck, weitere) halten sich daran.
+Alle Solver (Dreieck, Viereck, Körper, weitere) halten sich an dieses Format. Die gemeinsame Logik steckt in `solver-base.js`.
+
+```
+solver-base.js  →  triangle-solver.js  →  quadrilateral-solver.js  →  solid-solver.js
+ (Rechenweg-Engine)   (Dreieck)             (Vierecke)                 (Körper; Prisma nutzt Dreieck + Viereck)
+```
 
 ## Modul
-- Eine Datei pro Solver, API-Objekt `MTG<Name>Solver`; dasselbe Objekt über `globalThis`/`window` **und** `module.exports`.
-- Abhängigkeiten nur über `globalThis.MTG<Name>Solver` (vorher die Datei laden / `require`n).
+- Eine Datei pro Solver, API-Objekt `MTG<Name>Solver` (Basis: `MTGSolverBase`); dasselbe Objekt über `globalThis`/`window` **und** `module.exports`.
+- Abhängigkeiten nur über `globalThis.MTG<Name>Solver` (vorher die Datei laden; unter Node genügt `require`). `solver-base.js` kommt zuerst; verschachtelte Solver (Prisma → Dreieck/Viereck) werden erst beim Aufruf aufgelöst.
+- Jeder Solver exportiert `typen` (Metadaten für Oberflächen): je Typ `bezeichnung`, `felder`, `varianten` (vollständige Eingabesätze), `labels`, `hinweis`, `beispiel`, ggf. `beispiele`. Das Viereck exportiert zusätzlich `eckenhinweis`. (Das alte Feld `name` ist entfallen.)
 
 ## Einstieg
-`berechne<Gegenstand>(masse, optionen)`; bei mehreren Typen steht die Typkennung vorn: `berechneKoerper(koerper, masse, optionen)`.
-- `masse`: flaches Objekt, Längen > 0, Winkel in Grad (`alpha`, `beta`, `gamma`).
-- `optionen`: `einheit: { laenge, flaeche, volumen }` (Standard cm / cm² / cm³), weitere Optionen deutsch benannt (`stellen`, `mehrdeutigErlaubt`, …).
-- Weitere geläufige Optionen: `stellen` (Nachkommastellen im Lösungsweg), `mehrdeutigErlaubt` (bei mehreren Lösungen statt Fehler alle liefern); typspezifisch z. B. `alleHoehen` (Viereck: auch nicht benötigte Höhen im Lösungsweg aufnehmen).
-- Ungültige Eingaben: `throw new Error('<deutsche, schülertaugliche Meldung>')`, nie `null`/stilles Ignorieren.
-- Längeneinheiten sind nur `''`, `mm`, `cm`, `dm`, `m`, `km`; Flächen- und Volumeneinheiten werden aus einer Längeneinheit abgeleitet, wenn sie nicht ausdrücklich gesetzt werden.
-- Unbekannte Optionen und Eingabefelder werden mit einer deutschen Fehlermeldung abgelehnt.
+`berechne<Gegenstand>(masse, optionen)`; bei mehreren Typen steht die Typkennung vorn: `berechneViereck(viereck, masse, optionen)`, `berechneKoerper(koerper, masse, optionen)`.
+- `masse`: flaches Objekt, Längen > 0, Winkel in Grad (`alpha`, `beta`, `gamma`, `delta`). Aliase (`α`, `al`, `h_a`, `a_1`, `A_1`) und Texte wie `"3,5 cm"` werden angenommen; im Ergebnis stehen nur kanonische Schlüssel.
+- Ungültige Eingaben: `throw new Error('<deutsche, schülertaugliche Meldung>')`, nie `null`/stilles Ignorieren. Unbekannte Optionen und Eingabefelder werden abgelehnt. Mehrere Varianten gleichzeitig oder überzählige Angaben sind „überbestimmt“.
+
+### Optionen (für alle Solver gleich)
+| Option | Standard | Bedeutung |
+|---|---|---|
+| `rundung` | `'zwischen'` | Rundungsmodus, siehe unten |
+| `stellen` | `2` | Nachkommastellen der Endergebnisse (und aller Werte bei `'exakt'`/`'durchgehend'`) |
+| `zwischenstellen` | `4` | Nachkommastellen der Zwischenergebnisse bei `'zwischen'` (mindestens `stellen`) |
+| `einheit` | cm / cm² / cm³ | `{ laenge, flaeche, volumen }`; Längeneinheiten nur `''`, `mm`, `cm`, `dm`, `m`, `km`; Flächen-/Volumeneinheit werden aus der Länge abgeleitet |
+| `mehrdeutigErlaubt` | `true` | `true`: alle Lösungen liefern; `false`: bei mehreren Lösungen Fehler |
+| `given` | `true` | `false` blendet den „Gegeben“-Block aus |
+| `inlineStil` | `false` | `true` ergänzt Inline-Styles als Rückfall, falls die Seite die CSS-Klassen nicht gestaltet |
+
+Dichte (nur Körper): `einheit.dichte` ∈ `'g/cm³'` (Masse in g), `'kg/dm³'`, `'kg/m³'` (kg), `'t/m³'` (t); Standard abhängig von der Längeneinheit (dm → kg/dm³, m → kg/m³, sonst g/cm³). `einheit.masse` und `einheit.dichteVolumen` leitet der Solver daraus ab.
+
+Typspezifisch: Viereck `alleHoehen` (auch nicht benötigte Höhe h_b im ausführlichen Weg), Viereck `diagonale` (nur `allgemein`, siehe unten; beim Prisma mit Grundfläche `allgemein` ebenfalls möglich); Körper `grundflaeche` (nur Prisma: `'dreieck'` oder ein Viereck-Typ; alte Kürzel `al`, `pa`, `tr`, `ra` gehen weiter).
+
+### Rundungsmodi
+Zahlen im Lösungsweg werden **tatsächlich** so berechnet, wie sie angezeigt werden: Jede Größe entsteht aus den davor verwendeten Werten.
+
+| `rundung` | Rechnen | Anzeige |
+|---|---|---|
+| `'exakt'` | mit exakten Werten | alles auf `stellen` gerundet (≈ statt =) |
+| `'durchgehend'` | jede berechnete Größe wird auf `stellen` gerundet und so weiterverwendet | alles `stellen` |
+| `'zwischen'` | Zwischenergebnisse auf `zwischenstellen`, Endergebnisse (Umfang, Fläche, Volumen, Oberfläche) auf `stellen` gerundet und so weiterverwendet | Zwischenwerte `zwischenstellen`, Endergebnisse `stellen` |
+
+Gegebene Werte werden nie gerundet (sie stehen so da, wie eingegeben); π bleibt exakt. Bei `'durchgehend'`/`'zwischen'` sind die Zahlen in `masse` und die Kennzahlen die gerundeten, tatsächlich verwendeten Werte; bei `'exakt'` sind sie ungerundet. Rundung ist kaufmännisch (0,5 weg von Null); `≈` erscheint, sobald die angezeigte Zahl vom ungerundeten Rechenergebnis abweicht.
 
 ## Ergebnis
 ```
-{ <typ>, bezeichnung, einheit, gegeben, masse, <kennzahlen…>, schritte, html }
+{ figur, typ, <domäne>, bezeichnung, einheit, rundung, gegeben, masse, <kennzahlen…>, hinweise,
+  schritte, kurzschritte, html, kurzHtml, kurzLoesungsweg,
+  eindeutig, anzahlLoesungen, loesungen, loesungsnummer }
 ```
 | Feld | Inhalt |
 |---|---|
-| `<typ>` | Typkennung, benannt nach der Domäne (`koerper: 'kegel'`, `figur: 'dreieck'`) |
+| `figur`, `typ` | Domäne und Typ: Dreieck `dreieck`/`dreieck`, Viereck `viereck`/`raute`, Körper `koerper`/`kegel` |
+| `<domäne>` | Zusätzlich Typkennung unter dem Domänennamen (`viereck: 'raute'`, `koerper: 'kegel'`) |
+| `rundung` | `{ modus, stellen, zwischenstellen }` (tatsächlich verwendet) |
 | `gegeben` | tatsächlich verwendete Eingaben, kanonische Schlüssel |
-| `masse` | alle Maße (gegeben + berechnet), keine doppelten Schlüssel (kein `al`/`alpha`) |
-| `<kennzahlen>` | Hauptergebnisse als Zahlen, ungerundet (Körper: `volumen`, `oberflaecheninhalt`; Dreieck: `umfang`, `flaecheninhalt`) |
-| `schritte` | Lösungsweg als Abschnitte (s. u.) |
-| `html` | `schritteZuHtml(typ, gegeben, schritte, …)`, ebenfalls exportiert |
+| `masse` | alle Maße (gegeben + berechnet) ohne Kennzahlen und Hilfsgrößen, keine doppelten Schlüssel |
+| `<kennzahlen>` | Dreieck/Viereck `umfang`, `flaecheninhalt`; Körper `volumen`, `oberflaecheninhalt` (+ `koerpermasse` bei gegebener Dichte). Nicht berechenbare Kennzahlen fehlen (kein `null`). |
+| `hinweise` | Liste deutscher Hinweise (z. B. „Oberfläche aus A₁, A₂ nicht berechenbar“) |
+| `schritte` | ausführlicher Lösungsweg (Abschnitte, s. u.): alle berechneten Größen |
+| `kurzschritte` | Kurzlösungsweg im selben Format: nur Größen, von denen die Endergebnisse abhängen; je Größe eine Zeile „eingesetzt → Ergebnis“ |
+| `html`, `kurzHtml` | `schritteZuHtml(…)` der beiden Wege |
+| `kurzLoesungsweg` | Objekt `{ größe: 'A = … ≈ …' }` (HTML-Zeile je benötigter Größe) |
 
-Mehrere mögliche Lösungen: zusätzlich `eindeutig`, `anzahlLoesungen`, `loesungen` (jede im selben Format).
+**Alle Lösungen:** `loesungen` enthält immer alle Lösungen (auch bei nur einer), jede im selben Format mit `loesungsnummer`; die oberste Ebene entspricht Lösung 1 plus `eindeutig` und `anzahlLoesungen`. Mehrere Lösungen gibt es z. B. bei SsW und Seite+Höhe+Seite (Dreieck), Teildreiecke mit SsW im allgemeinen Viereck (auch konkav) und beim Prisma mit mehrdeutiger Grundfläche.
 
-Bei mehreren Typen kann der Solver zusätzlich Metadaten für Oberflächen exportieren: `typen` (je Typ `bezeichnung`, `felder`, `pflicht`, `alternativ`, `hinweis`, `beispiel`, ggf. `varianten`) und einen `eckenhinweis` (siehe Viereck-Solver).
+Typspezifische Zusatzfelder stehen auf oberster Ebene (Prisma: `grundflaechenart`, `grundflaechenBezeichnung`, `grundflaechenMasse`; `masse.grundflaeche` ist der Flächeninhalt, nie die Art).
+
+## Dichte und Masse (nur Körper)
+Optional bei jedem Körper: `masse.dichte` (ρ, > 0, in `einheit.dichte`). Dann gibt es zusätzlich die Kennzahl `koerpermasse` (m = ρ · V, in `einheit.masse`) und einen Abschnitt „Masse m“; liegt das Volumen in einer anderen Einheit als die Dichte, wird es im Lösungsweg umgerechnet. `solid-solver.js` exportiert `stoffe` (`[{ name, dichte }]`, Dichten in g/cm³ = kg/dm³ = t/m³, Richtwerte bei etwa 20 °C). Rundet das Endvolumen auf 0, gibt es eine Fehlermeldung statt „0 kg“.
+
+## Allgemeines Viereck: Zerlegung in zwei Teildreiecke
+Das allgemeine Viereck nimmt beliebige Angaben aus **allen 10 Werten** (a, b, c, d, α, β, γ, δ, e, f); 5 unabhängige Werte bestimmen es, weitere werden auf Widerspruch geprüft. Es wird an einer Diagonale geteilt (`diagonale: 'AC' | 'BD' | 'auto'`, Standard `'auto'`: beide probieren, alle Lösungen sammeln):
+
+| Teilung | Teildreiecke | Teilwinkel |
+|---|---|---|
+| A–C (e) | ABC (a, b, e; α₁, β, γ₁) und ACD (e, c, d; α₂, γ₂, δ) | α = α₁ + α₂, γ = γ₁ + γ₂ |
+| B–D (f) | ABD (a, d, f; α, β₁, δ₁) und BCD (b, c, f; β₂, γ, δ₂) | β = β₁ + β₂, δ = δ₁ + δ₂ |
+
+- Jedem Teildreieck übergibt der Viereck-Solver drei bestimmende Werte (SSS vor SWS vor WSW, SsW zuletzt) an den **Dreieck-Solver**; dessen Rückgaben liefern die Werte des Vierecks. Weitere Angaben zum Teildreieck werden mit Toleranz (1 % + 0,02 bzw. 1°) geprüft; passen sie nur näherungsweise, steht ein Hinweis in `hinweise`. Die andere Diagonale folgt zuletzt aus einem Hilfsdreieck. Umfang = a + b + c + d, Fläche = A₁ + A₂.
+- Die gewählte Diagonale liegt im Viereck. Winkel an ihren Endpunkten dürfen überstumpf sein (konkav); ein überstumpfer Winkel an einer anderen Ecke ergibt die Meldung, die andere Diagonale zu nehmen. Nicht abgedeckt: Vierecke, deren gegebene Werte nur über eine **außen** liegende Diagonale lösbar wären (nur die Teilung an einer inneren Diagonale wird gerechnet).
+- Ergebnis zusätzlich: `diagonale` (`'AC'`/`'BD'`), `diagonaleBezeichnung` (`'A–C'`/`'B–D'`). Der Lösungsweg enthält die Abschnitte „Teildreieck ABC: …“ (jeweils mit dem Dreieck-Lösungsweg), „Teilwinkel …“, „Hilfsdreieck …“; der Kurzlösungsweg nur die benötigten Größen der Teildreiecke.
+- Für andere Solver nutzbar: Der Dreieck-Solver akzeptiert die internen Optionen `symbole` (z. B. `{ a: 'b', alpha: 'α<sub>1</sub>' }`), `kurzFuer` (Größen für den Kurzweg) und `zwischenergebnis` (Umfang/Fläche zählen als Zwischenergebnis, damit mit `zwischenstellen` gerechnet wird); `rw.block({ werte, deps, sektionen, kurzSektionen })` bindet ein Teilergebnis ein, `kurzSektionen` darf eine Funktion der benötigten Größen sein.
+
+## Prisma
+`berechneKoerper('prisma', { h, …Maße der Grundfläche }, { grundflaeche: 'raute' })`. Die Grundfläche rechnet der Dreieck- bzw. Viereck-Solver (alle Typen und Varianten dort, z. B. Raute aus e, f). Die Höhe der Grundfläche (Raute, Trapez) heißt im Prisma `hG`, weil `h` die Prismenhöhe ist. Der Lösungsweg enthält den Weg der Grundfläche als Abschnitte „Grundfläche (…): …“.
 
 ## Lösungsweg
 ```
@@ -38,29 +92,36 @@ schritte = [ { titel, elemente: [ Element, … ] }, … ]
 Element  = { typ: 'text', text }                                   // HTML
          | { typ: 'gleichung', links, zeilen: [ { operator, ausdruck, ergebnis } ] }
 ```
-- `operator` ist `'='` oder `'≈'` (gerundet); `links`/`ausdruck`/`text` sind HTML.
-- Ein Abschnitt je gesuchter Größe, der Titel nennt das Formelzeichen (`Volumen V`, `Umfang u`).
-- Zeilen je Gleichung: Formel → eingesetzt → (Zwischenschritte) → Ergebnis.
+- `operator` ist `'='` oder `'≈'`; `≈` setzt der Solver automatisch; `links`/`ausdruck`/`text` sind HTML.
+- Zeilen je Gleichung: Formel → eingesetzt → (Zwischenschritte) → Ergebnis. Winkel über Umkehrfunktion: erst das Verhältnis (`sin(α) = …`), dann `α = sin⁻¹(…)`.
 - `ergebnis: true` nur auf der letzten Zeile der Endergebnisse, nie bei Zwischenwerten.
-- CSS-Klassen: `lw`, `sec`, `st`, `eq`, `l`, `res`, Farbklassen `kg`/`ks`/`kh`.
-- Markup einheitlich tabellenbasiert: `<h2 class="lw">`, `<p class="st">Gegeben: …</p>`, `<section class="sec"><h3>…</h3>`, `<table class="eq"><tr><td class="l">…</td><td>…</td><td>…</td></tr>…</table>`.
-- `schritteZuHtml(typ, gegeben, schritte, optionen)` ist einheitlich: `optionen` enthält `einheit`, `stellen`, `given` (false unterdrückt den Gegeben-Block), `inlineStil` (Standard false; true ergänzt Inline-Styles als Rückfall, falls die Seite die CSS-Klassen nicht gestaltet) sowie typspezifisch `grundflaeche` (Prisma).
+- Ein Abschnitt je gesuchter Größe bzw. Größengruppe, Titel mit Formelzeichen (`Volumen V`). Kurzlösungsweg: Abschnitt „Benötigte Größen“, dann je Endergebnis ein Abschnitt.
+- CSS-Klassen: `lw`, `sec`, `st`, `eq`, `l`, `res` und die Farbklassen — **einheitlich für alle Solver**: `kg` = gegeben, `ks` = berechnet, `kh` = eingesetzter Hilfswert (z. B. Quadrat einer Zahl in einer Zwischenzeile).
+- Markup tabellenbasiert: `<h2 class="lw">`, `<p class="st">Gegeben: …</p>`, `<section class="sec"><h3>…</h3>`, `<table class="eq"><tr><td class="l">…</td><td>…</td><td>…</td></tr>…</table>`.
+- `schritteZuHtml(typ, gegeben, schritte, optionen)` bzw. `schritteZuHtml(typ, bezeichnung, gegeben, schritte, optionen)`. Symbole und Terme erhalten nie eine Einheit; Winkel ohne Leerzeichen (`60°`), sonst festes Leerzeichen. `optionen`: `einheit`, `stellen`, `given`, `inlineStil`, `titel` (Standard „Lösungsweg“), `gegebenInfo`.
 
-## Renderer
-Referenz: `triangle-renderer.js`. Ein Renderer zeichnet das Ergebnis eines Solvers; er rechnet nichts selbst.
-- Datei `<name>-renderer.js`, API-Objekt `MTG<Name>Renderer`, gleiche UMD-Hülle und gleicher Export wie die Solver. Keine Abhängigkeit zum Solver, kein Zugriff beim Laden.
-- Einstieg: `zeichne<Gegenstand>(ziel, ergebnis, optionen)` gibt `Promise<Element>` zurück. Es wird erfüllt, nachdem MathJax gesetzt hat. Ohne MathJax (ca. 2 s Wartezeit) erscheinen Klartext-Beschriftungen. Dazu `zeichne<Gegenstand>AlsSvg(ergebnis, optionen)` → SVG-String, synchron und ohne DOM.
-- Eingabe: das Solver-Ergebnis. Gelesen werden `<typ>`, `masse`, `gegeben` und `einheit`. Ist die Typkennung falsch, wird ein Fehler geworfen.
-- Optionen deutsch, gemeinsame Namen: `ansicht { breite, hoehe, rand }`, `stellen`, `einheit` (überschreibt die des Ergebnisses), `formelsatz`, `zeige { … }`, `hervorhebung` (`'rolle' | 'eigen' | 'keine'`), `hervorhebungen`, `farben`, `stil`. Unbekannte oder ungültige Optionen werfen einen Fehler mit deutscher Meldung.
-- CSS: nur Klassen `mtg-<kürzel>-…` und Variablen `--mtg-…`, definiert in `:where(:root)` (die Seite kann sie überschreiben), mit Dark-Mode-Werten. Seitenvariablen (`--txt`, `--acc`, `--fill`, `--surf`) werden nur gelesen, jeweils mit `--mtg-…` als Fallback. Keine globalen Variablen definieren.
-- Farben: `'rolle'` färbt gegebene (`--mtg-gegeben`) und berechnete (`--mtg-berechnet`) Größen.
-- Beschriftungslänge für das Layout wird aus dem Klartext geschätzt, nie aus dem TeX-Quelltext.
+## Rechenweg-Engine (solver-base.js)
+Ein Solver beschreibt jede Größe **einmal**; Zahlenwert, ausführlicher und kurzer Lösungsweg entstehen daraus.
+```js
+const rw = Base.neuerRechenweg(opt);            // opt = Base.normalizeOptions(optionen, { erlaubt: [...] })
+rw.gegeben('r', 3);                              // gegebene Größe (o: art, sym, eingabe, ziel, inMasse)
+rw.def('mantellinie', {                          // berechnete Größe
+  abschnitt: 'Mantellinie s', text: 'Satz des Pythagoras …', sym: 's',
+  formel: '√({r^2} + {h^2})',                    // {r} = Größe, {r^2}/{r^3} = Potenz (eingesetzt in Klammern)
+  fn: v => Math.hypot(v.r, v.h),                 // v = bereits berechnete Werte (Abhängigkeiten werden automatisch erfasst)
+  zwischen: (v, f) => [`√(${f.fl(v.r ** 2)} + ${f.fl(v.h ** 2)})`],   // optionale Zwischenzeilen
+  ziel: false });                                // true = Endergebnis (Rundung, Hervorhebung, Kurzweg)
+rw.defWinkel('beta', { fkt: 'sin', formel: '{h} : {a}', q: v => v.h / v.a, umrechnung: { text: '180° − ', f: w => 180 - w } });
+rw.block({ werte, sektionen, kurzSektionen });   // fremden Rechenweg einbetten (Prisma)
+return rw.ergebnis({ figur, typ, bezeichnung, ziele: ['volumen', 'oberflaecheninhalt'] });
+```
+Weitere Optionen von `def`: `art` (`laenge|flaeche|volumen|winkel|zahl`), `hilfs` (nicht in `masse`), `ohneEinges`, `nurErgebnis`, `pruefe(v)` (liefert Fehlertext), `fehler`. Ist ein Endergebnis gegeben (z. B. Volumen), wird es mit `rw.gegeben('volumen', V, { eingabe: 'V', ziel: true })` angelegt.
 
 ## Neuer Solver – Checkliste
-1. UMD-Hülle und Export wie oben, Name `MTG<Name>Solver`.
-2. Einstieg `berechne<Gegenstand>`, Optionen pro Aufruf (kein globaler Zustand).
-3. Ergebnis mit den Pflichtfeldern, `schritte` als Abschnitte, `html` über `schritteZuHtml`.
-4. Kurztest: ein Standardfall, ein Fehlerfall.
+1. UMD-Hülle und Export wie oben, Name `MTG<Name>Solver`; `typen` exportieren.
+2. Einstieg `berechne<Gegenstand>`, `Base.normalizeOptions(optionen, …)` pro Aufruf (kein globaler Zustand), `Base.normalisiereMasse(…)` und `Base.validateVariants(…)` für die Eingabe.
+3. Größen mit `rw.def`/`rw.defWinkel` beschreiben, Ergebnis mit `rw.ergebnis(…)`, mehrere Lösungen mit `Base.buildSolutionSet(…)`.
+4. Fälle in `solver-tests.js` (Liste `FAELLE`) eintragen, `node solver-tests.js` ausführen (prüft u. a. alle drei Rundungsmodi, Kurzlösungsweg, HTML, Fehlerfälle).
 
-## Noch nicht vereinheitlicht
-- Farbsemantik: Körper-HTML färbt nach Rolle (Grundkante/Seite/Höhe), Dreieck-HTML und Dreieck-Renderer nach gegeben/berechnet. Ein Körper-Renderer braucht vorher eine Entscheidung.
+## Renderer
+Renderer (`triangle-renderer.js` u. a.) lagen dieser Überarbeitung nicht vor und wurden nicht angepasst. Grundsätze bleiben: ein Renderer zeichnet das Ergebnis eines Solvers und rechnet nichts selbst; er liest `<typ>`, `masse`, `gegeben`, `einheit`. Die Farbsemantik `'rolle'` (gegeben / berechnet) ist jetzt in allen Solver-Ergebnissen identisch; ein Körper-Renderer braucht dafür keine eigene Entscheidung mehr.
