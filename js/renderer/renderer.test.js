@@ -29,6 +29,50 @@ const dreieckWaagerecht = Triangle.zeichneDreieckAlsSvg({
 }, { seitenbeschriftung: 'waagerecht', formelsatz: 'klartext' });
 noInvalidSvg(dreieckWaagerecht, 'dreieck-waagerecht');
 
+const dreieckDrehungen = [
+    [1, ['B', 'C', 'A']],
+    [2, ['C', 'A', 'B']]
+];
+for (const [eckendrehung, ecken] of dreieckDrehungen) {
+    const svg = Triangle.zeichneDreieckAlsSvg({
+        figur: 'dreieck',
+        masse: { a: 5, b: 4, c: 3 },
+        gegeben: { a: true, b: true, c: true },
+        einheit: { laenge: 'cm' }
+    }, { eckendrehung, formelsatz: 'klartext', seitenbeschriftung: 'waagerecht' });
+    noInvalidSvg(svg, `dreieck-drehung-${eckendrehung}`);
+    ecken.forEach(ecke => assert(svg.includes(`>${ecke}</text>`), `dreieck-drehung-${eckendrehung}: Ecke ${ecke} fehlt`));
+}
+
+noInvalidSvg(Triangle.zeichneDreieckAlsSvg({
+    figur: 'dreieck',
+    masse: { a: 5, b: 4, c: 3, alpha: 53.13, beta: 36.87, gamma: 90 },
+    gegeben: { a: true, c: true, alpha: true },
+    einheit: { laenge: 'cm' }
+}, { zeichnungsversatz: { aktiv: true, seed: 1234 }, formelsatz: 'klartext' }), 'dreieck-versatz-nur-gegebene');
+
+const originalGeometrie = {
+    figur: 'dreieck',
+    masse: { a: 5, b: 4, c: 3 },
+    gegeben: { a: true, b: true, c: true },
+    einheit: { laenge: 'cm' }
+};
+const variiertGeometrie = {
+    figur: 'dreieck',
+    masse: { a: 5.8, b: 4.7, c: 3.5 },
+    gegeben: { a: true, b: true, c: true },
+    einheit: { laenge: 'cm' }
+};
+const normalSvg = Triangle.zeichneDreieckAlsSvg(originalGeometrie, { formelsatz: 'klartext' });
+const variiertSvg = Triangle.zeichneDreieckAlsSvg(variiertGeometrie, {
+    formelsatz: 'klartext',
+    beschriftungsmasse: originalGeometrie.masse,
+    beschriftungsgegeben: originalGeometrie.gegeben
+});
+const polygon1 = normalSvg.match(/<polygon[^>]*points="([^"]+)"/)?.[1];
+const polygon2 = variiertSvg.match(/<polygon[^>]*points="([^"]+)"/)?.[1];
+assert(polygon1 && polygon2 && polygon1 !== polygon2, 'Variierte Geometrie ändert die SVG-Dreieckspunkte');
+
 noInvalidSvg(Quadrilateral.zeichneViereckAlsSvg({
     figur: 'viereck',
     typ: 'rechteck',

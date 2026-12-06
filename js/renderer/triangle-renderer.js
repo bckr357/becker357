@@ -39,12 +39,24 @@
     // Der Solver kann durch Rundung (z. B. „alles auf 2 Stellen“) beinahe entartete Dreiecke liefern, bei denen a + b = c gilt.
     // Solche Dreiecke werden als sehr flaches Dreieck gezeichnet; nur eine deutliche Verletzung der
     // Dreiecksungleichung (mehr als 1 % der längsten Seite) gilt als Fehler. Die Toleranz ist relativ, damit auch sehr kleine Maße gehen.
-    function punkte(m) {
+    function punkte(m, o) {
         const { a, b, c } = m;
         const laengste = Math.max(a, b, c);
         const toleranz = 0.01 * laengste;
         if (a + b < c - toleranz || a + c < b - toleranz || b + c < a - toleranz) {
             throw new Error('Mit diesen Seitenlängen ist kein gültiges Dreieck möglich (Dreiecksungleichung verletzt).');
+        }
+        if (o && o.eckendrehung === 1) {
+            const x = (a * a + c * c - b * b) / (2 * a);
+            const y2 = c * c - x * x;
+            const mindesthoehe = 0.01 * laengste;
+            return [[0, 0], [a, 0], [x, Math.sqrt(Math.max(y2, mindesthoehe * mindesthoehe))]];
+        }
+        if (o && o.eckendrehung === 2) {
+            const x = (b * b + a * a - c * c) / (2 * b);
+            const y2 = a * a - x * x;
+            const mindesthoehe = 0.01 * laengste;
+            return [[0, 0], [b, 0], [x, Math.sqrt(Math.max(y2, mindesthoehe * mindesthoehe))]];
         }
         const x = (b * b + c * c - a * a) / (2 * c);
         const y2 = b * b - x * x;
