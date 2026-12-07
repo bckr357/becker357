@@ -69,7 +69,8 @@ Alle Optionen sind optional. **Unbekannte oder ungültige Optionen werfen einen 
 | `formelsatz` | `'mathjax'` | `'mathjax'` (TeX per MathJax, Klartext als Rückfall) oder `'klartext'` |
 | `zeige` | alles `true` | `seiten`, `winkel` (Bögen und Winkelbeschriftung), `ecken` (Buchstaben), `werte` (Zahlenwerte überhaupt), `berechneteWerte`, `bezeichnungen` (auch nicht gegebene Maße beschriften) |
 | `beschriftungen` | alle `true` | Einzelne Beschriftungen je Maß- oder Eckschlüssel, z. B. `a`, `b`, `c`, `alpha`, `beta`, `gamma`, `ha`, `hb`, `hc`, `A`, `B`, `C` |
-| `zeichnungsversatz` | `{ aktiv: false, seed: 0 }` | Nur die gezeichnete Geometrie wird zufällig leicht verzogen (±5–10° für nicht rechte Winkel und ±0,5–1 Längeneinheit für Seiten); Solverwerte, Beschriftungen und Lösungswege bleiben unverändert. Rechte Winkel bleiben 90°. Dasselbe Seed reproduziert dieselbe Darstellung. |
+| `zeichnungsversatz` | `{ aktiv: false, seed: 0 }` | Schüleransicht: Nur die **gezeichnete Geometrie** wird zufällig verzogen (nicht rechte Innenwinkel um 5–10°, Seiten um 5–10 % ihrer Länge, jeweils mindestens 3° bzw. 3 % Unterschied); Solverwerte, Beschriftungen und Lösungswege bleiben unverändert, rechte Winkel bleiben exakt 90°. Das Seed ergibt immer dieselbe Zeichnung; `true`/`false` ist als Kurzform erlaubt. Gilt für alle Vielecke (Verfahren: Seitenlängen und Außenwinkel stören, den Streckenzug mit Gauß-Newton wieder schließen). Findet sich bei sehr flachen Figuren kein brauchbarer Versatz, wird unverändert gezeichnet. Die Längen sind **relativ** (nicht „±1 Einheit“), damit die Option bei 3 mm und 300 m gleich wirkt. |
+| `eckendrehung` | `0` | 0 bis (Eckenzahl − 1): Die Bezeichnung wird kreisförmig verschoben (Dreieck: 1 = BCA, 2 = CAB) und die Figur so gedreht, dass die Kante zwischen den ersten beiden Ecken waagerecht unten liegt. Schüler erkennen die Seiten also nicht an der Lage. Wirkt auf Ecken, Seiten, Winkel und Hilfslinien gleichermaßen und gilt für alle Vielecke (kein Sonderfall im Renderer). |
 | `hilfslinien` | alles `null` | Schalter je Hilfslinie, benannt nach dem Maß: `ha`, `hb`, `hc`, `h`, `e`, `f`. `true` = immer, `false` = nie, `null` = automatisch (gezeichnet, wenn das Maß im Solver-Ergebnis gegeben ist) |
 | `spiegeln` | alles `false` | Beschriftung der Hilfslinie auf die andere Seite, gleiche Schlüssel wie `hilfslinien` |
 | `winkelbeschriftung` | je Winkel `{ position: 0.5, abstand: null }` | `position` 0–1 entlang des Bogens, `abstand` 0–200 px zum Scheitel (`null` = automatisch) |
@@ -226,6 +227,11 @@ return Basis.erzeugeRenderer({
 - `aria-label` heißt jetzt „Skizze: Dreieck ABC“ (vorher fehlte das Leerzeichen: „DreieckABC“).
 - Fehlermeldung bei zu großem `loesung`-Index ist grammatisch richtig („nur eine Lösung“).
 
+### Änderungen in Version 1.3.0 (`renderer-base.js`, `triangle-renderer.js`)
+
+- **`zeichnungsversatz` wirkt jetzt im Renderer.** Vorher war `zeichnungsversatzPunkte` eine leere Funktion; die Oberfläche hat stattdessen die *Eingaben* gestört und neu gerechnet. Das hat rechte Winkel zerstört, bei Fehlern still nichts getan und Skizze und Solver vermischt. Entfernt: die Optionen `beschriftungsmasse` und `beschriftungsgegeben` (undokumentierte Hilfen dafür) sowie der Alias `offset` (Fehlermeldung nennt den neuen Namen).
+- **`eckendrehung` ist dokumentiert und allgemein.** Der Sonderfall `def.figur === 'dreieck'` in der Base und die Zweige in `triangle-renderer.js` (`punkte`) sind weg; die Base ordnet die Ecken um und dreht die Figur. `punkte(m)` hat nur noch einen Parameter.
+
 ### Geändertes Verhalten (bitte beachten)
 
 - `zeichneDreieckAlsSvg` liefert jetzt wirklich Klartext. Vorher enthielt der String bei `formelsatz: true` rohe `\( … \)`-Schreibweise.
@@ -238,6 +244,7 @@ return Basis.erzeugeRenderer({
 ## 10. Offene Punkte
 
 - **Solver umstellen:** `MTGQuadrilateralSolver.berechneViereck` soll `figur: 'viereck'` und `typ: '<typ>'` liefern statt `viereck: '<typ>'`. Danach kann `veralteteTypkennung` aus `quadrilateral-renderer.js` gelöscht werden. Der Dreieck-Solver liefert bereits `figur: 'dreieck'` und `typ: 'dreieck'`. `buildResult` in `solver-base.js` schreibt zusätzlich weiterhin das Feld `<figur>: '<typ>'` (beim Dreieck `dreieck: 'dreieck'`); der Renderer liest es nicht.
+- **Versatz bei Vierecken:** Das Verfahren ist allgemein (Vielecke, rechte Winkel bleiben erhalten) und wurde bisher nur am Dreieck getestet; beim Viereck mit konkaven Ecken prüfen.
 - **Überlagerte Beschriftungen:** Bei stumpfen Dreiecken mit eingeschalteten Höhen können sich Beschriftungen von Höhen, Seiten und Winkeln überdecken (z. B. `hb` mit `c`). Die Lage wird nicht gegeneinander geprüft; Abhilfe: `spiegeln`, `winkelbeschriftung.<winkel>.abstand` oder weniger Hilfslinien.
 - **Höhen auf Katheten:** Beim rechtwinkligen Dreieck fallen zwei Höhen mit Katheten zusammen. Der Fußpunkt liegt dann auf einer Ecke; die Höhe wird weder gezeichnet noch beschriftet (der Wert steht schon an der Kathete).
 - **Nicht-Vielecke** (Kreis, Körper): `zeichnePolygon` passt nicht. Vorgesehen ist `def.zeichne(k, Bausteine)`; `pruefeDefinition` verlangt aber noch Ecken, Seiten und Winkel. Beim ersten solchen Renderer die Pflichtfelder lockern.

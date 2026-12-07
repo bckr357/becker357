@@ -393,15 +393,24 @@
       const fehlerText = spec.fehler || `Der Winkel ${plain(sym)} lässt sich mit diesen Angaben nicht berechnen.`;
       const qRoh = bereinige(spec.q(v));
       if (!Number.isFinite(qRoh)) throw new Error(fehlerText);
-      const qWert = verwendet(qRoh, false);
-      if (spec.fkt !== 'tan' && Math.abs(qWert) > 1 + 1e-9) throw new Error(fehlerText);
+      // Das Verhältnis in sin⁻¹/cos⁻¹/tan⁻¹ wird mit mindestens 4 Stellen gerundet (auch bei 'durchgehend'):
+      // Zwei Stellen würden den Winkel um bis zu etwa 0,6° verfälschen.
+      // Liegt das Verhältnis nahe bei ±1 (Winkel nahe 90° bzw. 0°/180°), ist die Umkehrfunktion sehr empfindlich:
+      // dann werden 7 Stellen verwendet, sonst würde z. B. sin(89,5°) = 0,99996 zu 1 und der Winkel zu 90°.
+      let qz = Math.max(zs, 4);
+      if (spec.fkt !== 'tan' && Math.abs(qRoh) > 0.999 && Math.abs(qRoh) <= 1 + 1e-9) qz = Math.max(qz, 7);
+      const qWert = opt.rundung === 'exakt' ? qRoh : runde(qRoh, qz);
+      if (spec.fkt !== 'tan' && Math.abs(qWert) > 1 + 1e-9) {
+        throw new Error(opt.rundung === 'exakt' ? fehlerText
+          : `${fehlerText} Durch das Runden der Zwischenwerte wird ein Verhältnis größer als 1 benötigt; wähle mehr Nachkommastellen oder den Rundungsmodus „zwischen“ bzw. „exakt“.`);
+      }
       const umkehr = { sin: Math.asin, cos: Math.acos, tan: Math.atan }[spec.fkt];
       const w0 = umkehr(spec.fkt === 'tan' ? qWert : Math.max(-1, Math.min(1, qWert))) * RAD_TO_DEG;
       const roh = bereinige(spec.umrechnung ? spec.umrechnung.f(w0) : w0);
       const g = registriere(key, 'winkel', sym, roh, false, deps, spec.hilfs);
 
-      const qText = fmtZahl(qWert, zs);
-      const qOp = gerundet(qRoh, zs) ? '≈' : '=';
+      const qText = fmtZahl(qWert, qz);
+      const qOp = gerundet(qRoh, qz) ? '≈' : '=';
       const selbst = linksFuer(key);
       const links1 = (spec.links || `${spec.fkt}(§)`).replace('§', selbst);
       const praefix = spec.umrechnung ? spec.umrechnung.text : '';

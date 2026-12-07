@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MTG Dreieck – Testseite</title>
+<style>
+:root{--bg:#f3f5f4;--surf:#fff;--txt:#17201d;--mut:#5f6d68;--line:#d9e0dd;--acc:#0b6b5c;--accs:#e1f0ec;--err:#a4271b;--errbg:#fbeae7;--kg:#1a56c4;--ks:#b42318;--kh:#17803d;--resbg:#fff3c4;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101615;--surf:#182120;--txt:#e5ecea;--mut:#98a9a4;--line:#2a3836;--acc:#4fc3ae;--accs:#1d3330;--err:#ff9d90;--errbg:#3a1f1c;--kg:#86b2ff;--ks:#ff9b92;--kh:#72dc9c;--resbg:#3d3716;color-scheme:dark}}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
+.wrap{max-width:1500px;margin:0 auto;padding:16px}
+h1{font-size:1.3rem;margin:.1em 0}.sub{color:var(--mut);margin:0 0 14px;font-size:.9rem}
+.grid{display:grid;grid-template-columns:minmax(290px,380px) 1fr;gap:16px;align-items:start}
+@media (max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+.card h2{font-size:1rem;margin:0 0 10px}
+label.l{display:block;font-size:.8rem;color:var(--mut);margin:12px 0 4px}
+select,input[type=text],input[type=number]{width:100%;font:inherit;font-size:.9rem;color:var(--txt);background:var(--surf);border:1px solid var(--line);border-radius:8px;padding:7px 9px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.f3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.f3 label{font-size:.78rem;color:var(--mut)}.f3 input{margin-top:2px}
+.grp{font-size:.78rem;color:var(--mut);margin:12px 0 4px;font-weight:600}
+.hint{font-size:.8rem;color:var(--mut);margin:8px 0 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip,.btn{border:1px solid var(--line);background:var(--surf);color:var(--txt);border-radius:8px;padding:5px 11px;font:inherit;font-size:.84rem;cursor:pointer}
+.chip:hover,.btn:hover{border-color:var(--acc)}
+.chip[aria-pressed=true]{background:var(--accs);border-color:var(--acc);color:var(--acc);font-weight:600}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--surf)}
+.msg{border-radius:8px;padding:9px 12px;margin-bottom:10px;font-size:.9rem}
+.msg.err{background:var(--errbg);color:var(--err)}.msg.soft{background:var(--accs);color:var(--mut)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.bar .sp{flex:1}
+#skizze{border:1px solid var(--line);border-radius:10px;padding:4px}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-top:12px;overflow-x:auto}
+.tabs button{border:0;background:none;color:var(--mut);font:inherit;font-size:.88rem;padding:7px 12px;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+.tabs button[aria-selected=true]{color:var(--acc);border-bottom-color:var(--acc);font-weight:600}
+.pane{padding:12px 2px 2px}.pane[hidden]{display:none}
+.og{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 14px}
+.og label{font-size:.82rem;color:var(--mut);display:flex;flex-direction:column;gap:3px}
+.tb{width:100%;border-collapse:collapse;font-size:.86rem}
+.tb th{font-weight:600;color:var(--mut);text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
+.tb td{padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tb select{padding:3px 6px;font-size:.82rem}
+.tb input[type=color]{width:2.4em;height:1.7em;padding:0;border:1px solid var(--line);border-radius:5px;background:none}
+.ov{width:100%;border-collapse:collapse;font-size:.9rem;margin-bottom:10px}
+.ov th,.ov td{border:1px solid var(--line);padding:5px 8px;text-align:left}.ov th{background:var(--accs);color:var(--mut);font-size:.8rem}
+.lw{font-size:1.02rem;margin:.2em 0 .4em}.st{margin:.3em 0}.sec{margin:.8em 0;padding-top:.5em;border-top:1px solid var(--line)}.sec h3{font-size:.92rem;margin:0 0 .3em}
+.eq{border-collapse:collapse;margin:.3em 0;font-size:.95rem}.eq td{padding:1px 4px;vertical-align:top}.eq td.l{text-align:right;white-space:nowrap}
+.res{font-weight:700;background:var(--resbg);padding:0 .3em;border-radius:4px}
+.kg{color:var(--kg)}.ks{color:var(--ks)}.kh{color:var(--kh)}
+.leg{font-size:.8rem;color:var(--mut)}
+.empty{color:var(--mut);text-align:center;padding:30px 10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>MTG Dreieck – Testseite</h1>
+<p class="sub">Berechnen mit Lösungsweg und Skizze zeichnen. Solver und Renderer sind getrennt: Die Skizze zeichnet nur das Ergebnis des Solvers.</p>
+<div class="grid">
+<div>
+  <div class="card">
+    <h2>Eingabe</h2>
+    <div class="grp">Seiten</div><div class="f3" id="fs"></div>
+    <div class="grp">Winkel</div><div class="f3" id="fw"></div>
+    <div class="grp">Höhe (höchstens eine, auf einer gegebenen Seite)</div><div class="f3" id="fh"></div>
+    <p class="hint">Mindestens drei Angaben, z. B. SSS, SWS, WSW, SsW oder Seite–Höhe–Seite. Dezimalkomma und Punkt gehen.</p>
+    <div class="chips" id="bsp" style="margin-top:10px"></div>
+    <label class="l" for="rd">Runden</label>
+    <select id="rd"><option value="zwischen">Zwischenwerte 4 Stellen, Ergebnis 2 Stellen</option><option value="durchgehend">Alles auf 2 Stellen, damit weiterrechnen</option><option value="exakt">Exakt rechnen, Anzeige auf 2 Stellen</option></select>
+    <label class="l" for="unit">Längeneinheit</label>
+    <select id="unit"><option>mm</option><option selected>cm</option><option>dm</option><option>m</option><option>km</option><option value="">ohne Einheit</option></select>
+  </div>
+</div>
+<div>
+  <div class="card" id="skW" hidden>
+    <h2>Skizze</h2>
+    <div id="skFehler" class="msg err" hidden></div>
+    <div id="skizze" aria-live="polite"></div>
+    <div class="bar" id="quick"></div>
+    <div class="bar">
+      <button class="btn" id="rot" type="button">Bezeichnung drehen</button>
+      <button class="btn" id="vers" type="button" aria-pressed="false">Schüleransicht: Zeichnung verziehen</button>
+      <button class="btn" id="neu" type="button" hidden>Neu würfeln</button>
+      <span class="sp"></span>
+      <button class="btn" id="svg" type="button">SVG speichern</button>
+      <button class="btn" id="reset" type="button">Zurücksetzen</button>
+    </div>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div id="panes"></div>
+  </div>
+  <div id="out"><div class="card empty">Gib mindestens drei Größen ein oder wähle ein Beispiel.</div></div>
+</div>
+</div>
+</div>
+<script src="solver/solver-base.js"></script>
+<script src="solver/triangle-solver.js"></script>
+<script src="renderer/renderer-base.js"></script>
+<script src="renderer/triangle-renderer.js"></script>
+<script>window.MathJax={tex:{inlineMath:[['\\(','\\)']]},svg:{fontCache:'none'}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+<script>
+(function(){
+'use strict';
+const $=s=>document.querySelector(s),Base=MTGSolverBase,Tri=MTGTriangleSolver,Rd=MTGTriangleRenderer;
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const FELD=[['fs',[['a','a'],['b','b'],['c','c']]],['fw',[['alpha','α'],['beta','β'],['gamma','γ']]],['fh',[['ha','h<sub>a</sub>'],['hb','h<sub>b</sub>'],['hc','h<sub>c</sub>']]]];
+const MASSE=[['a','Seite a'],['b','Seite b'],['c','Seite c'],['alpha','Winkel α'],['beta','Winkel β'],['gamma','Winkel γ'],['ha','Höhe h<sub>a</sub>'],['hb','Höhe h<sub>b</sub>'],['hc','Höhe h<sub>c</sub>'],['figur','Fläche und Umriss']];
+const QUICK=[['zeige.ecken','Eckenbuchstaben'],['zeige.seiten','Seiten'],['zeige.winkel','Winkel'],['zeige.werte','Zahlenwerte'],['zeige.berechneteWerte','berechnete Werte'],['zeige.bezeichnungen','Namen nicht gegebener Maße']];
+const SKEY='mtg-test-dreieck';
+const FARBEN=[['gegeben','gegeben','#1a7f37'],['berechnet','berechnet','#1f5fbf'],['text','Text','#1d2433'],['linie','Linie','#1d2433'],['flaeche','Fläche','#e8f0fc'],['hilfslinie','Hilfslinie','#1d2433']];
+const st={werte:{},lsg:0,ansicht:'html',res:null,rd:'zwischen',unit:'cm'};
+function sk0(){const d=Rd.standardoptionen();const hv={};MASSE.forEach(([k])=>hv[k]={an:false,farbe:'#d97706',marke:'',betont:false,fuell:false,fuellfarbe:'#ffe08a'});
+  const fa={};FARBEN.forEach(([k,,c])=>fa[k]={an:false,c});
+  return{zeige:{...d.zeige},eckendrehung:0,versatz:{aktiv:false,seed:1},formelsatz:'mathjax',stellen:'',einheit:'auto',seitenbeschriftung:'parallel',hervorhebung:'rolle',
+   hl:{ha:'auto',hb:'auto',hc:'auto'},sp:{ha:false,hb:false,hc:false},wb:{alpha:{position:.5,abstand:''},beta:{position:.5,abstand:''},gamma:{position:.5,abstand:''}},
+   ansicht:{...d.ansicht},stil:{...d.stil},hv,fa}}
+let sk=sk0();
+function mix(a,b){const o={...a};if(b&&typeof b==='object')for(const k of Object.keys(a))if(b[k]!==undefined)o[k]=(a[k]&&typeof a[k]==='object')?mix(a[k],b[k]):b[k];return o}
+try{const s=JSON.parse(localStorage.getItem(SKEY)||'null');if(s){sk=mix(sk,s.sk||{});Object.assign(st,s.st||{},{res:null,lsg:0})}}catch(e){}
+const save=()=>{try{localStorage.setItem(SKEY,JSON.stringify({sk,st:{werte:st.werte,rd:st.rd,unit:st.unit}}))}catch(e){}};
+const gp=p=>p.split('.').reduce((o,k)=>o[k],sk);
+function sp_(p,v){const k=p.split('.'),l=k.pop();k.reduce((o,x)=>o[x],sk)[l]=v}
+const ck=p=>`<input type="checkbox" data-p="${p}" ${gp(p)?'checked':''}>`;
+const nu=(p,a,b,s)=>`<input type="number" data-p="${p}" value="${esc(gp(p))}" min="${a}" max="${b}" step="${s}">`;
+const se=(p,o)=>`<select data-p="${p}">${o.map(([v,t])=>`<option value="${v}" ${String(gp(p))===v?'selected':''}>${t}</option>`).join('')}</select>`;
+
+/* ---------- Eingabe ---------- */
+FELD.forEach(([id,l])=>{$('#'+id).innerHTML=l.map(([k,t])=>`<label>${t}<input type="text" inputmode="decimal" autocomplete="off" data-k="${k}" value="${esc(st.werte[k]??'')}"></label>`).join('')});
+$('#rd').value=st.rd;$('#unit').value=st.unit;
+$('#bsp').innerHTML=Tri.typen.dreieck.beispiele.map((b,i)=>`<button class="chip" type="button" data-b="${i}">${esc(b.name)}</button>`).join('');
+function sammle(){const m={};document.querySelectorAll('[data-k]').forEach(i=>{st.werte[i.dataset.k]=i.value;if(i.value.trim()!=='')m[i.dataset.k]=i.value.trim()});return m}
+let tm;
+function rechne(auto){
+  const m=sammle();st.rd=$('#rd').value;st.unit=$('#unit').value;save();
+  if(!Object.keys(m).length){st.res=null;skizze();$('#out').innerHTML='<div class="card empty">Gib mindestens drei Größen ein oder wähle ein Beispiel.</div>';return}
+  try{st.res=Tri.berechneDreieck(m,{rundung:st.rd,einheit:{laenge:st.unit}});st.lsg=Math.min(st.lsg,st.res.loesungen.length-1);zeige()}
+  catch(e){st.res=null;skizze();$('#out').innerHTML=`<div class="msg ${auto?'soft':'err'}">${esc(e.message)}</div>`}
+}
+const GEG=['a','b','c','alpha','beta','gamma','ha','hb','hc'];
+function zeige(){
+  const R=st.res,L=R.loesungen[st.lsg];let h='';
+  if(R.anzahlLoesungen>1)h+=`<div class="msg soft">Mit diesen Angaben gibt es <b>${R.anzahlLoesungen} Lösungen</b>.</div><div class="chips" style="margin-bottom:10px">`+R.loesungen.map((l,i)=>`<button class="chip" type="button" data-l="${i}" aria-pressed="${i===st.lsg}">Lösung ${i+1}: A = ${Base.fmtZahl(l.flaecheninhalt,l.rundung.stellen)} ${Base.plain(l.einheit.flaeche)}</button>`).join('')+'</div>';
+  (L.hinweise||[]).forEach(t=>h+=`<div class="msg soft">${esc(t)}</div>`);
+  const u=L.einheit,rows=[...GEG.map(k=>[k,Base.SYMBOLE[k],L.masse[k],Base.einheitFuerArt(Base.artFuerFeld(k),u)]),['umfang','u',L.umfang,u.laenge],['flaecheninhalt','A',L.flaecheninhalt,u.flaeche]];
+  h+='<table class="ov"><thead><tr><th>Größe</th><th>Wert</th><th>Kurzlösungsweg</th></tr></thead><tbody>'+rows.map(([k,s,v,e])=>`<tr><td>${s}</td><td>${Base.fmtWert(v,e,L.rundung.stellen)}</td><td>${k in L.gegeben?'gegeben':(L.kurzLoesungsweg[k]||'–')}</td></tr>`).join('')+'</tbody></table>';
+  h+=`<div class="card"><div class="chips" style="margin-bottom:8px"><button class="chip" type="button" data-a="html" aria-pressed="${st.ansicht==='html'}">Ausführlich</button><button class="chip" type="button" data-a="kurz" aria-pressed="${st.ansicht==='kurz'}">Kurz</button></div>${st.ansicht==='html'?L.html:L.kurzHtml}<p class="leg"><span class="kg">blau</span> gegeben · <span class="ks">rot</span> berechnet · <span class="kh">grün</span> eingesetzter Hilfswert</p></div>`;
+  $('#out').innerHTML=h;skizze();
+}
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.b!==undefined){st.werte={};Object.entries(Tri.typen.dreieck.beispiele[+t.dataset.b].masse).forEach(([k,v])=>st.werte[k]=String(v).replace('.',','));
+    document.querySelectorAll('[data-k]').forEach(i=>i.value=st.werte[i.dataset.k]??'');rechne(false)}
+  else if(t.dataset.l!==undefined){st.lsg=+t.dataset.l;zeige()}
+  else if(t.dataset.a){st.ansicht=t.dataset.a;zeige()}});
+['#rd','#unit'].forEach(s=>$(s).addEventListener('change',()=>rechne(true)));
+document.querySelector('.grid').addEventListener('input',e=>{if(e.target.dataset.k){clearTimeout(tm);tm=setTimeout(()=>rechne(true),350)}});
+
+/* ---------- Skizze ---------- */
+const zahl=v=>v===''||v==null?NaN:Number(v);
+function opt(){
+  const o={ansicht:{breite:zahl(sk.ansicht.breite),hoehe:zahl(sk.ansicht.hoehe),rand:zahl(sk.ansicht.rand)},eckendrehung:sk.eckendrehung,formelsatz:sk.formelsatz,zeige:{...sk.zeige},
+    zeichnungsversatz:{aktiv:sk.versatz.aktiv,seed:sk.versatz.seed},seitenbeschriftung:sk.seitenbeschriftung,hervorhebung:sk.hervorhebung,loesung:st.lsg,
+    hilfslinien:{},spiegeln:{...sk.sp},winkelbeschriftung:{},
+    stil:{schriftgroesse:zahl(sk.stil.schriftgroesse),linienbreite:zahl(sk.stil.linienbreite),winkelradius:zahl(sk.stil.winkelradius),seitenabstand:zahl(sk.stil.seitenabstand)}};
+  for(const k of['ha','hb','hc'])o.hilfslinien[k]=sk.hl[k]==='auto'?null:sk.hl[k]==='an';
+  for(const k of['alpha','beta','gamma']){const w=sk.wb[k];o.winkelbeschriftung[k]={position:zahl(w.position),abstand:String(w.abstand).trim()===''?null:zahl(w.abstand)}}
+  if(String(sk.stellen).trim()!=='')o.stellen=zahl(sk.stellen);
+  if(sk.einheit!=='auto')o.einheit={laenge:sk.einheit==='none'?'':sk.einheit};
+  const hv={};
+  for(const[k]of MASSE){const h=sk.hv[k],x={};
+    if(h.an){x.farbe=h.farbe;x.linie=h.farbe;x.betont=!!h.betont;if(h.marke)x.marke=h.marke}
+    if(k==='figur'&&h.fuell)x.flaeche=h.fuellfarbe;
+    if(Object.keys(x).length)hv[k]=x}
+  if(Object.keys(hv).length)o.hervorhebungen=hv;
+  const fa={};for(const[k]of FARBEN)if(sk.fa[k].an)fa[k]=sk.fa[k].c;
+  if(Object.keys(fa).length)o.farben=fa;
+  return o}
+let marke=0;
+function skizze(){
+  const w=$('#skW');if(!st.res){w.hidden=true;return}
+  w.hidden=false;const f=$('#skFehler'),m=++marke;
+  try{Rd.zeichneDreieck('#skizze',st.res,opt()).then(()=>{if(m===marke)f.hidden=true},e=>{if(m===marke){f.textContent=e.message;f.hidden=false}})}
+  catch(e){f.textContent=e.message;f.hidden=false}}
+const TABS=[['Höhen',()=>`<table class="tb"><tr><th>Höhe</th><th>zeichnen</th><th>Beschriftung</th></tr>`+['ha','hb','hc'].map(k=>`<tr><td>h<sub>${k[1]}</sub></td><td>${se('hl.'+k,[['auto','wenn gegeben'],['an','immer'],['aus','nie']])}</td><td><label>${ck('sp.'+k)} auf die andere Seite</label></td></tr>`).join('')+'</table>'],
+ ['Winkel',()=>`<div class="og">`+[['alpha','α'],['beta','β'],['gamma','γ']].map(([k,s])=>`<label>${s}: Lage auf dem Bogen (0–1)${nu('wb.'+k+'.position',0,1,.05)}</label><label>${s}: Abstand in px (leer = automatisch)${nu('wb.'+k+'.abstand',0,200,1)}</label>`).join('')+'</div>'],
+ ['Hervorhebung',()=>`<div class="og" style="margin-bottom:10px"><label>Hervorhebung${se('hervorhebung',[['rolle','nach Rolle (gegeben/berechnet)'],['eigen','nur eigene'],['keine','keine']])}</label></div><table class="tb"><tr><th>Maß</th><th>an</th><th>Farbe</th><th>Marke</th><th>fett</th></tr>`+MASSE.map(([k,t])=>`<tr><td>${t}</td><td>${ck('hv.'+k+'.an')}</td><td><input type="color" data-p="hv.${k}.farbe" value="${gp('hv.'+k+'.farbe')}"></td><td>${se('hv.'+k+'.marke',[['','–'],['ring','Ring'],['unterstrich','Unterstrich'],['plakette','Plakette']])}</td><td>${ck('hv.'+k+'.betont')}</td></tr>`).join('')+`<tr><td>Füllung</td><td>${ck('hv.figur.fuell')}</td><td colspan="3"><input type="color" data-p="hv.figur.fuellfarbe" value="${gp('hv.figur.fuellfarbe')}"></td></tr></table>`],
+ ['Darstellung',()=>`<div class="og"><label>Formelsatz${se('formelsatz',[['mathjax','MathJax (TeX)'],['klartext','Klartext']])}</label><label>Nachkommastellen (leer = wie Solver)${nu('stellen',0,10,1)}</label><label>Einheit der Skizze${se('einheit',[['auto','wie Solver'],['none','ohne'],['mm','mm'],['cm','cm'],['dm','dm'],['m','m'],['km','km']])}</label><label>Seitenbeschriftung${se('seitenbeschriftung',[['parallel','parallel zur Seite'],['waagerecht','waagerecht']])}</label><label>Breite${nu('ansicht.breite',100,4000,10)}</label><label>Höhe${nu('ansicht.hoehe',100,4000,10)}</label><label>Rand${nu('ansicht.rand',0,1000,1)}</label><label>Schriftgröße${nu('stil.schriftgroesse',6,60,1)}</label><label>Linienbreite${nu('stil.linienbreite',.2,10,.1)}</label><label>Winkelradius${nu('stil.winkelradius',5,200,1)}</label><label>Seitenabstand${nu('stil.seitenabstand',0,100,1)}</label></div>`],
+ ['Farben',()=>`<p class="hint" style="margin:0 0 8px">Ohne Haken gelten die Farben der Seite (hell/dunkel).</p><table class="tb">`+FARBEN.map(([k,t])=>`<tr><td>${t}</td><td>${ck('fa.'+k+'.an')}</td><td><input type="color" data-p="fa.${k}.c" value="${gp('fa.'+k+'.c')}"></td></tr>`).join('')+'</table>']];
+let tab=0;
+function panel(){
+  $('#quick').innerHTML=QUICK.map(([p,t])=>`<button class="chip" type="button" data-q="${p}" aria-pressed="${!!gp(p)}">${t}</button>`).join('');
+  $('#tabs').innerHTML=TABS.map(([t],i)=>`<button type="button" role="tab" data-t="${i}" aria-selected="${i===tab}">${t}</button>`).join('');
+  $('#panes').innerHTML=TABS.map(([,f],i)=>`<div class="pane" role="tabpanel" ${i===tab?'':'hidden'}>${f()}</div>`).join('');
+  $('#rot').textContent='Bezeichnung drehen: '+['ABC','BCA','CAB'][sk.eckendrehung];
+  $('#vers').setAttribute('aria-pressed',sk.versatz.aktiv);$('#neu').hidden=!sk.versatz.aktiv}
+$('#skW').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.q){sp_(t.dataset.q,!gp(t.dataset.q));panel()}
+  else if(t.dataset.t!==undefined){tab=+t.dataset.t;panel();return}
+  else return;save();skizze()});
+$('#skW').addEventListener('input',e=>{const t=e.target,p=t.dataset.p;if(!p)return;sp_(p,t.type==='checkbox'?t.checked:t.value);save();clearTimeout(tm);tm=setTimeout(skizze,t.type==='number'?250:0)});
+$('#rot').addEventListener('click',()=>{sk.eckendrehung=(sk.eckendrehung+1)%3;panel();save();skizze()});
+$('#vers').addEventListener('click',()=>{sk.versatz.aktiv=!sk.versatz.aktiv;if(sk.versatz.aktiv)sk.versatz.seed=(Math.random()*2147483646|0)+1;panel();save();skizze()});
+$('#neu').addEventListener('click',()=>{sk.versatz.seed=(Math.random()*2147483646|0)+1;save();skizze()});
+$('#reset').addEventListener('click',()=>{sk=sk0();tab=0;save();panel();skizze()});
+$('#svg').addEventListener('click',()=>{try{const s=Rd.zeichneDreieckAlsSvg(st.res,opt()),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'image/svg+xml'}));a.download='dreieck.svg';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}catch(e){$('#skFehler').textContent=e.message;$('#skFehler').hidden=false}});
+panel();
+if(Object.keys(st.werte).some(k=>String(st.werte[k]).trim()!==''))rechne(true);
+})();
+</script>
+</body>
+</html>

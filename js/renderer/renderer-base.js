@@ -24,7 +24,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function () {
     'use strict';
 
-    const VERSION = '1.2.0';
+    const VERSION = '1.3.0';
     const RAD = Math.PI / 180;
     const STYLE_ID = 'mtg-renderer-css';
 
@@ -67,8 +67,8 @@
     const FARB_SCHLUESSEL = ['gegeben', 'berechnet', 'text', 'linie', 'flaeche', 'hilfslinie'];
     const ZEIGE_SCHLUESSEL = ['seiten', 'winkel', 'ecken', 'werte', 'berechneteWerte', 'bezeichnungen'];
     const OPTIONS_SCHLUESSEL = [
-        'ansicht', 'stellen', 'einheit', 'formelsatz', 'zeige', 'beschriftungen', 'zeichnungsversatz', 'offset', 'hilfslinien', 'spiegeln',
-        'winkelbeschriftung', 'seitenbeschriftung', 'eckendrehung', 'beschriftungsmasse', 'beschriftungsgegeben', 'darstellung', 'hervorhebung', 'hervorhebungen', 'farben', 'stil', 'loesung'
+        'ansicht', 'stellen', 'einheit', 'formelsatz', 'zeige', 'beschriftungen', 'zeichnungsversatz', 'hilfslinien', 'spiegeln',
+        'winkelbeschriftung', 'seitenbeschriftung', 'eckendrehung', 'darstellung', 'hervorhebung', 'hervorhebungen', 'farben', 'stil', 'loesung'
     ];
 
     // Frühere Optionsnamen: Der Fehlertext nennt den neuen Namen.
@@ -83,7 +83,10 @@
         'stil.strichstaerke': 'stil.linienbreite',
         'farben.neutral': 'farben.text',
         'farben.fuellung': 'farben.flaeche',
-        'hervorhebungen.dreieck': 'hervorhebungen.figur'
+        'hervorhebungen.dreieck': 'hervorhebungen.figur',
+        'offset': 'zeichnungsversatz',
+        'beschriftungsmasse': 'zeichnungsversatz (die Zeichnung wird jetzt im Renderer verzogen, die Beschriftung bleibt unverändert)',
+        'beschriftungsgegeben': 'zeichnungsversatz (die Zeichnung wird jetzt im Renderer verzogen, die Beschriftung bleibt unverändert)'
     };
 
     // -------------------------------------------------------------------------
@@ -304,8 +307,8 @@
             for (const k of Object.keys(b)) o.beschriftungen[k] = boolWert(b[k], `beschriftungen.${k}`);
         }
 
-        for (const name of ['zeichnungsversatz', 'offset']) {
-            if (opt[name] === undefined) continue;
+        if (opt.zeichnungsversatz !== undefined) {
+            const name = 'zeichnungsversatz';
             let v;
             if (typeof opt[name] === 'boolean') v = { aktiv: opt[name] };
             else {
@@ -338,15 +341,8 @@
         }
 
         if (opt.eckendrehung !== undefined) {
-            o.eckendrehung = zahlWert(opt.eckendrehung, 'eckendrehung', 0, 2, true);
-        }
-
-        if (opt.beschriftungsmasse !== undefined) {
-            o.beschriftungsmasse = objektWert(opt.beschriftungsmasse, 'beschriftungsmasse');
-        }
-
-        if (opt.beschriftungsgegeben !== undefined) {
-            o.beschriftungsgegeben = objektWert(opt.beschriftungsgegeben, 'beschriftungsgegeben');
+            const n = Array.isArray(def.ecken) ? def.ecken.length : 1;
+            o.eckendrehung = zahlWert(opt.eckendrehung, 'eckendrehung', 0, n - 1, true);
         }
 
         if (opt.darstellung !== undefined) {
@@ -508,8 +504,124 @@
         return { a1, it };
     }
 
-    function zeichnungsversatzPunkte(P, k, def, versatz) {
-        return P;
+    // Zufallszahlen mit Startwert (mulberry32): gleiches Seed ergibt dieselbe Zeichnung
+    function zufallsgenerator(seed) {
+        let z = (seed >>> 0) || 1;
+        return () => {
+            z = (z + 0x6D2B79F5) >>> 0;
+            let t = Math.imul(z ^ (z >>> 15), z | 1);
+            t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+    }
+
+    // Beschriftung kreisförmig verschieben (Position j erhält Eintrag (j + r) mod n)
+    const drehe = (arr, r) => arr.map((_, j) => arr[(j + r) % arr.length]);
+
+    // Neue Ecke 0 ist die frühere Ecke r; die Figur wird so gedreht, dass die Kante 0→1 waagerecht unten liegt.
+    function ordneEcken(P, r) {
+        if (!r) return P;
+        const Q = drehe(P, r);
+        const w = -Math.atan2(Q[1][1] - Q[0][1], Q[1][0] - Q[0][0]);
+        const c = Math.cos(w);
+        const s = Math.sin(w);
+        return Q.map(q => [(q[0] - Q[0][0]) * c - (q[1] - Q[0][1]) * s, (q[0] - Q[0][0]) * s + (q[1] - Q[0][1]) * c]);
+    }
+
+    function loese3(M, g) {
+        const det = M[0][0] * (M[1][1] * M[2][2] - M[1][2] * M[2][1]) - M[0][1] * (M[1][0] * M[2][2] - M[1][2] * M[2][0]) + M[0][2] * (M[1][0] * M[2][1] - M[1][1] * M[2][0]);
+        if (Math.abs(det) < 1e-12) return null;
+        const ers = j => {
+            const T = M.map((zeile, i) => zeile.map((x, l) => (l === j ? g[i] : x)));
+            return (T[0][0] * (T[1][1] * T[2][2] - T[1][2] * T[2][1]) - T[0][1] * (T[1][0] * T[2][2] - T[1][2] * T[2][0]) + T[0][2] * (T[1][0] * T[2][1] - T[1][1] * T[2][0])) / det;
+        };
+        return [ers(0), ers(1), ers(2)];
+    }
+
+    // Verzieht ein Vieleck: nicht rechte Innenwinkel um 5–10°, Seiten um 5–10 %, rechte Winkel bleiben exakt 90°.
+    // Aufbau: Seitenlängen L und Außenwinkel T; der Streckenzug wird mit einem Gauß-Newton-Schritt wieder geschlossen.
+    function verziehe(P, rechte, zufall) {
+        const n = P.length;
+        const L0 = [];
+        const T0 = [];
+        let th0 = 0;
+        for (let i = 0; i < n; i++) {
+            const A = P[i];
+            const B = P[(i + 1) % n];
+            const C = P[(i + 2) % n];
+            const t1 = Math.atan2(B[1] - A[1], B[0] - A[0]);
+            const t2 = Math.atan2(C[1] - B[1], C[0] - B[0]);
+            if (i === 0) th0 = t1;
+            L0.push(Math.hypot(B[0] - A[0], B[1] - A[1]));
+            let t = t2 - t1;
+            while (t > Math.PI) t -= 2 * Math.PI;
+            while (t <= -Math.PI) t += 2 * Math.PI;
+            T0.push(t); // Außenwinkel an Ecke i+1
+        }
+        // Außenwinkel an Ecke j: Ta[j] = T0[j-1]
+        const Ta0 = T0.map((_, j) => T0[(j + n - 1) % n]);
+        const mittel = L0.reduce((x, y) => x + y, 0) / n;
+        const rad = Math.PI / 180;
+        for (let versuch = 0; versuch < 80; versuch++) {
+            const L = L0.map(x => x / mittel * (1 + (zufall() < 0.5 ? -1 : 1) * (0.05 + 0.05 * zufall())));
+            const Ta = Ta0.map((t, j) => (rechte[j] ? t : t + (zufall() < 0.5 ? -1 : 1) * (5 + 5 * zufall()) * rad));
+            for (let it = 0; it < 12; it++) {
+                // Richtungen der Seiten: Seite 0 behält ihre Richtung, Seite i beginnt bei Ecke i
+                const th = [th0];
+                for (let i = 1; i < n; i++) th.push(th[i - 1] + Ta[i]);
+                let gx = 0;
+                let gy = 0;
+                for (let i = 0; i < n; i++) {
+                    gx += L[i] * Math.cos(th[i]);
+                    gy += L[i] * Math.sin(th[i]);
+                }
+                const g = [Ta.reduce((x, y) => x + y, 0) - 2 * Math.PI, gx, gy];
+                if (Math.abs(g[0]) + Math.abs(g[1]) + Math.abs(g[2]) < 1e-12) break;
+                // Spalten: freie Größen (alle Längen, Außenwinkel der nicht rechten Ecken)
+                const spalten = [];
+                for (let i = 0; i < n; i++) spalten.push({ art: 'L', i, v: [0, Math.cos(th[i]), Math.sin(th[i])] });
+                for (let j = 0; j < n; j++) {
+                    if (rechte[j]) continue;
+                    let sx = 0;
+                    let sy = 0;
+                    for (let i = Math.max(j, 1); i < n && j >= 1; i++) {
+                        sx -= L[i] * Math.sin(th[i]);
+                        sy += L[i] * Math.cos(th[i]);
+                    }
+                    spalten.push({ art: 'T', i: j, v: [1, sx, sy] });
+                }
+                const M = [0, 1, 2].map(a => [0, 1, 2].map(b => spalten.reduce((z, c) => z + c.v[a] * c.v[b], 0)));
+                const lam = loese3(M, g);
+                if (!lam) break;
+                for (const c of spalten) {
+                    const d = lam[0] * c.v[0] + lam[1] * c.v[1] + lam[2] * c.v[2];
+                    if (c.art === 'L') L[c.i] -= d;
+                    else Ta[c.i] -= d;
+                }
+            }
+            // Prüfen: gültig, Vorzeichen der Außenwinkel wie vorher, Winkel sichtbar anders, Seiten sichtbar anders
+            let gut = L.every(x => x > 0.05);
+            for (let j = 0; j < n && gut; j++) {
+                const grad = Math.abs(Ta[j] - Ta0[j]) / rad;
+                if (rechte[j]) gut = grad < 1e-6;
+                else gut = Math.sign(Ta[j]) === Math.sign(Ta0[j]) && grad >= 3 && Math.abs(Math.abs(Ta[j]) - Math.PI) > 8 * rad;
+            }
+            for (let i = 0; i < n && gut; i++) gut = Math.abs(L[i] / (L0[i] / mittel) - 1) >= 0.03;
+            if (!gut) continue;
+            const Q = [[0, 0]];
+            let th = th0;
+            for (let i = 0; i < n - 1; i++) {
+                if (i > 0) th += Ta[i];
+                Q.push([Q[i][0] + L[i] * Math.cos(th), Q[i][1] + L[i] * Math.sin(th)]);
+            }
+            return Q;
+        }
+        return P; // kein brauchbarer Versatz gefunden (sehr flache Figur): unverändert zeichnen
+    }
+
+    function zeichnungsversatzPunkte(P, rechte, versatz) {
+        if (!versatz || !versatz.aktiv) return P;
+        return verziehe(P, rechte, zufallsgenerator(versatz.seed));
     }
 
     // Fußpunkt des Lotes von V auf die Gerade durch P und Q; null, wenn entartet oder Fuß nahe an P/Q
@@ -673,16 +785,16 @@
     // Kontext: alles, was die Zeichenroutine einer Figur braucht
     // -------------------------------------------------------------------------
     function baueKontext(def, d, o, modus) {
-        if (def.figur === 'dreieck' && o.eckendrehung) {
+        if (o.eckendrehung) {
             const r = o.eckendrehung;
-            const drehe = arr => arr.map((_, i) => arr[(i + r) % arr.length]);
-            const index = i => (i - r + 3) % 3;
+            const n = def.ecken.length;
+            const index = i => (i - r + n) % n;
             const originalHilfslinien = def.hilfslinien;
             def = {
                 ...def,
-                ecken: drehe(def.ecken),
-                seiten: drehe(def.seiten),
-                winkel: drehe(def.winkel),
+                ecken: drehe(def.ecken, r),
+                seiten: drehe(def.seiten, r),
+                winkel: drehe(def.winkel, r),
                 hilfslinien: typ => originalHilfslinien(typ).map(h => ({
                     ...h,
                     ...(h.ecke !== undefined ? { ecke: index(h.ecke) } : {}),
@@ -695,10 +807,8 @@
             def, o, modus,
             typ: d.typ,
             m: d.m,
-            beschriftungsmasse: o.beschriftungsmasse || d.m,
-            beschriftungsgegeben: o.beschriftungsgegeben
-                ? new Set(Object.keys(o.beschriftungsgegeben))
-                : d.gegeben,
+            beschriftungsmasse: d.m,
+            beschriftungsgegeben: d.gegeben,
             stellen: o.stellen !== null ? o.stellen : d.stellen,
             FS: o.stil.schriftgroesse,
             SW: o.stil.linienbreite,
@@ -751,8 +861,13 @@
     // -------------------------------------------------------------------------
     function zeichnePolygon(k) {
         const { def, o, FS, SW, SG, AR } = k;
-        const P = zeichnungsversatzPunkte(def.punkte(k.m, o), k, def, o.zeichnungsversatz);
-        const n = P.length;
+        const P0 = ordneEcken(def.punkte(k.m, o), o.eckendrehung);
+        const n = P0.length;
+        // Rechter Winkel: nach dem Wert des Solvers (die gezeichnete Figur kann durch Rundung leicht abweichen)
+        const rechte = P0.map((_, i) => (k.hatMass(def.winkel[i])
+            ? Math.abs(k.m[def.winkel[i]] - 90) < 0.5 * Math.pow(10, -k.stellen)
+            : Math.abs(messeBogen(P0, i).it / RAD - 90) < 0.01));
+        const P = zeichnungsversatzPunkte(P0, rechte, o.zeichnungsversatz);
         const S = abbildung(P, o.ansicht);
 
         // Fläche und Umriss
@@ -772,10 +887,7 @@
             const lu = Math.hypot(N[0] - V[0], N[1] - V[1]);
             const lp = Math.hypot(Pr[0] - V[0], Pr[1] - V[1]);
             const r = Math.max(8, Math.min(AR, 0.45 * Math.min(lu, lp)));
-            // Rechter Winkel: nach dem Wert des Solvers (die gezeichnete Figur kann durch Rundung leicht abweichen)
-            const rechter = k.hatMass(def.winkel[i])
-                ? Math.abs(k.m[def.winkel[i]] - 90) < 0.5 * Math.pow(10, -k.stellen)
-                : Math.abs(it / RAD - 90) < 0.01;
+            const rechter = rechte[i];
             const wk = def.winkel[i];
             const ws = k.spec(wk);
 

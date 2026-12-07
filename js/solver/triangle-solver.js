@@ -226,6 +226,21 @@
       run: () => rw.defWinkel(key, { abschnitt: titelVon(key, S), sym: S(key), fkt, text, formel, q: qf, umrechnung: fkt === 'sin' && sol[key] > 90.0001 ? stumpf : undefined })
     });
 
+    // A0) Rechter Winkel bekannt: Zwei Höhen fallen mit Katheten zusammen
+    const rechterBekannt = AK.findIndex(k => hat(k) && Math.abs(sol[k] - 90) < 1e-6);
+    if (rechterBekannt >= 0) {
+      const [s1, s2] = [0, 1, 2].filter(j => j !== rechterBekannt).map(j => SK[j]);
+      for (const [hx, kathete] of [[`h${s1}`, s2], [`h${s2}`, s1]]) {
+        if (!hat(hx) && hat(kathete)) {
+          out.push({ key: hx, prio: 0, run: () => rw.def(hx, {
+            abschnitt: titelVon(hx, S), sym: S(hx), art: 'laenge', ohneEinges: true,
+            text: `Das Dreieck hat bei ${['A', 'B', 'C'][rechterBekannt]} einen rechten Winkel: Die Höhe ${S(hx)} fällt mit der Kathete ${S(kathete)} zusammen.`,
+            formel: `{${kathete}}`, fn: v => v[kathete]
+          }) });
+        }
+      }
+    }
+
     // A) Höhen
     for (const hx of HK) {
       const sx = HS[hx];
@@ -290,7 +305,7 @@
         }
         if (SK.every(hat)) {
           const s1 = SK[i], s2 = SK[(i + 1) % 3], s3 = SK[(i + 2) % 3];
-          winkelAus(k, 2, 'cos', `Berechnung des Winkels ${S(k)} mithilfe des Kosinussatzes.`,
+          winkelAus(k, 1.5, 'cos', `Berechnung des Winkels ${S(k)} mithilfe des Kosinussatzes.`,
             `({${s2}^2} + {${s3}^2} − {${s1}^2}) : (2 · {${s2}} · {${s3}})`,
             v => (v[s2] ** 2 + v[s3] ** 2 - v[s1] ** 2) / (2 * v[s2] * v[s3]));
         }
@@ -361,6 +376,12 @@
         text: `Der Flächeninhalt ${S('flaecheninhalt')} folgt aus den Seiten ${S(x)} und ${S(y)} und dem eingeschlossenen Winkel ${S(w)}.`
       }))
     ];
+    const rechter = AK.findIndex(k => Math.abs(sol[k] - 90) < 1e-6);
+    if (rechter >= 0) {
+      const [k1, k2] = [0, 1, 2].filter(j => j !== rechter).map(j => SK[j]);
+      optionen.push({ keys: [k1, k2], formel: `½ · {${k1}} · {${k2}}`, fn: v => 0.5 * v[k1] * v[k2],
+        text: `Der Flächeninhalt ${S('flaecheninhalt')} wird mit den beiden Katheten ${S(k1)} und ${S(k2)} berechnet (rechter Winkel).` });
+    }
     optionen.sort((p, q) => rw.kosten(p.keys) - rw.kosten(q.keys));
     const best = optionen[0];
     rw.def('flaecheninhalt', {

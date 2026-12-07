@@ -41,6 +41,8 @@ Zahlen im Lösungsweg werden **tatsächlich** so berechnet, wie sie angezeigt we
 | `'durchgehend'` | jede berechnete Größe wird auf `stellen` gerundet und so weiterverwendet | alles `stellen` |
 | `'zwischen'` | Zwischenergebnisse auf `zwischenstellen`, Endergebnisse (Umfang, Fläche, Volumen, Oberfläche) auf `stellen` gerundet und so weiterverwendet | Zwischenwerte `zwischenstellen`, Endergebnisse `stellen` |
 
+**Verhältniswerte in Umkehrfunktionen** (`sin⁻¹`, `cos⁻¹`, `tan⁻¹`) werden in allen Modi mit mindestens 4 Stellen gerundet (bei `'durchgehend'` also nicht auf 2); liegt das Verhältnis nahe bei ±1, mit 7 Stellen. Sonst würde ein Winkel um bis zu 0,6° verfälscht, und `sin(89,5°) = 0,99996` würde zu 1 und der Winkel zu 90°. Verlangt eine Rundung ein Verhältnis > 1, gibt es eine Meldung mit Hinweis auf den Rundungsmodus.
+
 Gegebene Werte werden nie gerundet (sie stehen so da, wie eingegeben); π bleibt exakt. Bei `'durchgehend'`/`'zwischen'` sind die Zahlen in `masse` und die Kennzahlen die gerundeten, tatsächlich verwendeten Werte; bei `'exakt'` sind sie ungerundet. Rundung ist kaufmännisch (0,5 weg von Null); `≈` erscheint, sobald die angezeigte Zahl vom ungerundeten Rechenergebnis abweicht.
 
 ## Ergebnis
@@ -125,3 +127,7 @@ Weitere Optionen von `def`: `art` (`laenge|flaeche|volumen|winkel|zahl`), `hilfs
 
 ## Renderer
 Renderer (`triangle-renderer.js` u. a.) lagen dieser Überarbeitung nicht vor und wurden nicht angepasst. Grundsätze bleiben: ein Renderer zeichnet das Ergebnis eines Solvers und rechnet nichts selbst; er liest `<typ>`, `masse`, `gegeben`, `einheit`. Die Farbsemantik `'rolle'` (gegeben / berechnet) ist jetzt in allen Solver-Ergebnissen identisch; ein Körper-Renderer braucht dafür keine eigene Entscheidung mehr.
+
+## Dreieck: Rechenwegregeln (Stand 1.3)
+- Sind alle drei Seiten bekannt, werden Winkel mit dem **Kosinussatz** berechnet (Vorrang vor dem Sinussatz, der bei Winkeln nahe 90° ungenau ist); der letzte Winkel folgt aus der Winkelsumme.
+- Ist ein rechter Winkel bekannt, fallen zwei Höhen mit Katheten zusammen (`h_a = b` bei γ = 90° usw.); der Flächeninhalt wird dann aus den beiden Katheten berechnet.
