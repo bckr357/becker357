@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MTG Dreieck und Viereck – Testseite</title>
+<style>
+:root{--bg:#f3f5f4;--surf:#fff;--txt:#17201d;--mut:#5f6d68;--line:#d9e0dd;--acc:#0b6b5c;--accs:#e1f0ec;--err:#a4271b;--errbg:#fbeae7;--kg:#1a56c4;--ks:#b42318;--kh:#17803d;--resbg:#fff3c4;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101615;--surf:#182120;--txt:#e5ecea;--mut:#98a9a4;--line:#2a3836;--acc:#4fc3ae;--accs:#1d3330;--err:#ff9d90;--errbg:#3a1f1c;--kg:#86b2ff;--ks:#ff9b92;--kh:#72dc9c;--resbg:#3d3716;color-scheme:dark}}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
+.wrap{max-width:1500px;margin:0 auto;padding:16px}
+h1{font-size:1.3rem;margin:.1em 0}.sub{color:var(--mut);margin:0 0 14px;font-size:.9rem}
+.grid{display:grid;grid-template-columns:minmax(290px,380px) 1fr;gap:16px;align-items:start}
+@media (max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+.card h2{font-size:1rem;margin:0 0 10px}
+label.l{display:block;font-size:.8rem;color:var(--mut);margin:12px 0 4px}
+select,input[type=text],input[type=number]{width:100%;font:inherit;font-size:.9rem;color:var(--txt);background:var(--surf);border:1px solid var(--line);border-radius:8px;padding:7px 9px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.f3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.f3 label{font-size:.78rem;color:var(--mut)}.f3 input{margin-top:2px}
+.grp{font-size:.78rem;color:var(--mut);margin:12px 0 4px;font-weight:600}
+.hint{font-size:.8rem;color:var(--mut);margin:8px 0 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip,.btn{border:1px solid var(--line);background:var(--surf);color:var(--txt);border-radius:8px;padding:5px 11px;font:inherit;font-size:.84rem;cursor:pointer}
+.chip:hover,.btn:hover{border-color:var(--acc)}
+.chip[aria-pressed=true]{background:var(--accs);border-color:var(--acc);color:var(--acc);font-weight:600}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--surf)}
+.msg{border-radius:8px;padding:9px 12px;margin-bottom:10px;font-size:.9rem}
+.msg.err{background:var(--errbg);color:var(--err)}.msg.soft{background:var(--accs);color:var(--mut)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.bar .sp{flex:1}
+#skizze{border:1px solid var(--line);border-radius:10px;padding:4px}
+.seg{display:flex;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px;margin-bottom:6px}.seg button{flex:1;border:0;background:none;color:var(--mut);font:inherit;padding:6px;border-radius:8px;cursor:pointer}.seg button[aria-pressed=true]{background:var(--acc);color:var(--surf)}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-top:12px;overflow-x:auto}
+.tabs button{border:0;background:none;color:var(--mut);font:inherit;font-size:.88rem;padding:7px 12px;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+.tabs button[aria-selected=true]{color:var(--acc);border-bottom-color:var(--acc);font-weight:600}
+.pane{padding:12px 2px 2px}.pane[hidden]{display:none}
+.og{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 14px}
+.og label{font-size:.82rem;color:var(--mut);display:flex;flex-direction:column;gap:3px}
+.tb{width:100%;border-collapse:collapse;font-size:.86rem}
+.tb th{font-weight:600;color:var(--mut);text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
+.tb td{padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tb select{padding:3px 6px;font-size:.82rem}
+.tb input[type=color]{width:2.4em;height:1.7em;padding:0;border:1px solid var(--line);border-radius:5px;background:none}
+.ov{width:100%;border-collapse:collapse;font-size:.9rem;margin-bottom:10px}
+.ov th,.ov td{border:1px solid var(--line);padding:5px 8px;text-align:left}.ov th{background:var(--accs);color:var(--mut);font-size:.8rem}
+.lw{font-size:1.02rem;margin:.2em 0 .4em}.st{margin:.3em 0}.sec{margin:.8em 0;padding-top:.5em;border-top:1px solid var(--line)}.sec h3{font-size:.92rem;margin:0 0 .3em}
+.eq{border-collapse:collapse;margin:.3em 0;font-size:.95rem}.eq td{padding:1px 4px;vertical-align:top}.eq td.l{text-align:right;white-space:nowrap}
+.res{font-weight:700;background:var(--resbg);padding:0 .3em;border-radius:4px}
+.kg{color:var(--kg)}.ks{color:var(--ks)}.kh{color:var(--kh)}
+.leg{font-size:.8rem;color:var(--mut)}
+details.card>summary,summary.sm{cursor:pointer;font-weight:600;list-style:none;display:flex;align-items:center;gap:8px}
+details.card>summary{font-size:1rem}summary.sm{font-size:.9rem;color:var(--mut);padding:4px 0}
+summary::-webkit-details-marker{display:none}summary::before{content:"▸";display:inline-block;width:1em;transition:transform .15s;color:var(--acc)}details[open]>summary::before{transform:rotate(90deg)}
+details.card[open]>summary{margin-bottom:10px}
+.btn:disabled{opacity:.45;cursor:not-allowed}.btn:disabled:hover{border-color:var(--line)}
+.empty{color:var(--mut);text-align:center;padding:30px 10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>MTG Dreieck und Viereck – Testseite</h1>
+<p class="sub">Berechnen mit Lösungsweg und Skizze zeichnen. Solver und Renderer sind getrennt: Die Skizze zeichnet nur das Ergebnis des Solvers.</p>
+<div class="grid">
+<div>
+  <div class="card">
+    <div class="seg" id="dom"><button type="button" data-d="dreieck">Dreieck</button><button type="button" data-d="viereck">Viereck</button></div>
+    <div id="typW"><label class="l" for="typ">Figur</label><select id="typ"></select></div>
+    <div id="varW"><label class="l" for="var">Gegebene Größen</label><select id="var"></select></div>
+    <div id="diaW"><label class="l" for="dia">Viereck teilen an der Diagonale</label><select id="dia"><option value="auto">automatisch</option><option value="AC">A–C (e): Dreiecke ABC und ACD</option><option value="BD">B–D (f): Dreiecke ABD und BCD</option></select></div>
+    <div class="f3" id="fields" style="margin-top:12px"></div>
+    <p class="hint" id="hint"></p>
+    <div class="chips" id="bsp" style="margin-top:10px"></div>
+    <label class="l" for="rd">Runden</label>
+    <select id="rd"><option value="zwischen">Zwischenwerte 4 Stellen, Ergebnis 2 Stellen</option><option value="durchgehend">Alles auf 2 Stellen, damit weiterrechnen</option><option value="exakt">Exakt rechnen, Anzeige auf 2 Stellen</option></select>
+    <label class="l" for="unit">Längeneinheit</label>
+    <select id="unit"><option>mm</option><option selected>cm</option><option>dm</option><option>m</option><option>km</option><option value="">ohne Einheit</option></select>
+  </div>
+  <div class="card"><h2>Voreinstellungen</h2>
+    <label class="l" for="pn">Name</label>
+    <div style="display:flex;gap:6px"><input type="text" id="pn" placeholder="z. B. Klassenarbeit Dreieck" autocomplete="off"><button class="btn pri" id="psave" type="button">Speichern</button></div>
+    <label style="display:block;font-size:.84rem;margin:8px 0"><input type="checkbox" id="pwerte" checked> Eingegebene Werte mitspeichern</label>
+    <label class="l" for="plist">Gespeichert</label>
+    <select id="plist"></select>
+    <div class="bar" style="margin-bottom:0"><button class="btn" id="pload" type="button">Laden</button><button class="btn" id="pdel" type="button">Löschen</button><span class="sp"></span><button class="btn" id="pfile" type="button">Als Datei sichern</button><button class="btn" id="pimp" type="button">Datei laden</button></div>
+    <input type="file" id="pin" accept=".json,application/json" hidden>
+    <p class="hint">Gespeichert werden Figur, Eingaben (optional) und alle Einstellungen der Skizze. Im Browser liegen sie nur auf diesem Gerät; die Datei lässt sich auch auf andere Rechner mitnehmen.</p>
+  </div>
+</div>
+<div>
+  <details class="card" id="skW" data-o="sk" open hidden>
+    <summary>Skizze</summary>
+    <div id="skFehler" class="msg err" hidden></div>
+    <div id="skizze" aria-live="polite"></div>
+    <div class="bar" id="quick"></div>
+    <div class="bar">
+      <button class="btn" id="rot" type="button">Bezeichnung drehen</button>
+      <button class="btn" id="vers" type="button" aria-pressed="false">Schüleransicht: Zeichnung verziehen</button>
+      <span class="sp"></span>
+      <button class="btn" id="svg" type="button">SVG speichern</button>
+      <button class="btn" id="reset" type="button">Zurücksetzen</button>
+    </div>
+    <details id="setD" data-o="set" open style="margin-top:10px"><summary class="sm">Einstellungen der Skizze</summary>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div id="panes"></div></details>
+  </details>
+  <div id="out"><div class="card empty">Gib mindestens drei Größen ein oder wähle ein Beispiel.</div></div>
+</div>
+</div>
+</div>
+<script src="solver/solver-base.js"></script>
+<script src="solver/triangle-solver.js"></script>
+<script src="solver/quadrilateral-solver.js"></script>
+<script src="renderer/renderer-base.js"></script>
+<script src="renderer/triangle-renderer.js"></script>
+<script src="renderer/quadrilateral-renderer.js"></script>
+<script>window.MathJax={tex:{inlineMath:[['\\(','\\)']]},output:{font:'mathjax-stix2'},svg:{fontCache:'none'}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/@mathjax/mathjax-stix2-font@4/tex-mml-svg-mathjax-stix2.js"></script>
+<script>
+(function(){
+'use strict';
+const $=s=>document.querySelector(s),Base=MTGSolverBase;
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const sub=s=>String(s).replace(/_([A-Za-z0-9]+)/g,'<sub>$1</sub>');
+const DOM={
+ dreieck:{S:MTGTriangleSolver,R:MTGTriangleRenderer,zeichne:'zeichneDreieck',svg:'zeichneDreieckAlsSvg',ecken:'ABC',seiten:['a','b','c'],winkel:['alpha','beta','gamma'],hl:['ha','hb','hc'],masse:['a','b','c','alpha','beta','gamma','ha','hb','hc'],
+  typen:()=>MTGTriangleSolver.typen,rechne:(t,m,o)=>MTGTriangleSolver.berechneDreieck(m,o),hlTyp:()=>['ha','hb','hc']},
+ viereck:{S:MTGQuadrilateralSolver,R:MTGQuadrilateralRenderer,zeichne:'zeichneViereck',svg:'zeichneViereckAlsSvg',ecken:'ABCD',seiten:['a','b','c','d'],winkel:['alpha','beta','gamma','delta'],hl:['h','ha','hb','e','f'],masse:['a','b','c','d','alpha','beta','gamma','delta','e','f','h','ha','hb'],
+  typen:()=>MTGQuadrilateralSolver.typen,rechne:(t,m,o)=>MTGQuadrilateralSolver.berechneViereck(t,m,o),
+  hlTyp:t=>({raute:['h','e','f'],drachen:['e','f'],'gleichschenkliges-trapez':['h'],parallelogramm:['ha','hb']})[t]||[]}};
+const LB={a:'Seite a',b:'Seite b',c:'Seite c',d:'Seite d',alpha:'Winkel α',beta:'Winkel β',gamma:'Winkel γ',delta:'Winkel δ',A:'Ecke A',B:'Ecke B',C:'Ecke C',D:'Ecke D',e:'Diagonale e',f:'Diagonale f',h:'Höhe h',ha:'Höhe h<sub>a</sub>',hb:'Höhe h<sub>b</sub>',hc:'Höhe h<sub>c</sub>',figur:'Fläche und Umriss'};
+const ALLM=['a','b','c','d','alpha','beta','gamma','delta','e','f','h','ha','hb','hc','figur'];
+const QUICK=[['legende.aktiv','Legende'],['zeige.ecken','Eckenbuchstaben'],['zeige.seiten','Seiten'],['zeige.winkel','Winkel'],['zeige.werte','Zahlenwerte'],['zeige.berechneteWerte','berechnete Werte'],['zeige.bezeichnungen','Namen nicht gegebener Maße']];
+const FARBEN=[['gegeben','gegeben','#1a7f37'],['berechnet','berechnet','#1f5fbf'],['text','Text','#1d2433'],['linie','Linie','#1d2433'],['flaeche','Fläche','#e8f0fc'],['hilfslinie','Hilfslinie','#1d2433']];
+const SKEY='mtg-test-figuren-2',PKEY='mtg-test-presets';
+const op={sk:true,set:true,uebers:true,weg:true};
+const st={dom:'dreieck',typ:'dreieck',vi:0,werte:{},dia:'auto',lsg:0,ansicht:'html',res:null,rd:'zwischen',unit:'cm'};
+function sk0(){const d=DOM.dreieck.R.standardoptionen();const hv={},be={};ALLM.forEach(k=>hv[k]={an:false,farbe:'#d97706',marke:'',betont:false,fuell:false,fuellfarbe:'#ffe08a'});
+ Object.keys(LB).forEach(k=>be[k]='beide');const fa={};FARBEN.forEach(([k,,c])=>fa[k]={an:false,c});const hl={},spg={};['h','ha','hb','hc','e','f'].forEach(k=>{hl[k]='auto';spg[k]=false});
+ const wb={};['alpha','beta','gamma','delta'].forEach(k=>wb[k]={position:.5,abstand:''});
+ return{legende:{aktiv:false,x:16,y:16,titel:'Gegeben'},zeige:{...d.zeige},eckendrehung:0,versatz:{aktiv:false,seed:1},formelsatz:'mathjax',stellen:'',einheit:'auto',seitenbeschriftung:'parallel',hervorhebung:'rolle',hl,sp:spg,wb,be,ansicht:{...d.ansicht},stil:{...d.stil},hv,fa}}
+let sk=sk0();
+function mix(a,b){const o={...a};if(b&&typeof b==='object')for(const k of Object.keys(a))if(b[k]!==undefined)o[k]=(a[k]&&typeof a[k]==='object')?mix(a[k],b[k]):b[k];return o}
+try{const s=JSON.parse(localStorage.getItem(SKEY)||'null');if(s){sk=mix(sk,s.sk||{});Object.assign(st,s.st||{},{res:null,lsg:0})}}catch(e){}
+const save=()=>{try{localStorage.setItem(SKEY,JSON.stringify({sk,st:{dom:st.dom,typ:st.typ,vi:st.vi,werte:st.werte,dia:st.dia,rd:st.rd,unit:st.unit}}))}catch(e){}};
+const gp=p=>p.split('.').reduce((o,k)=>o[k],sk);
+function sp_(p,v){const k=p.split('.'),l=k.pop();k.reduce((o,x)=>o[x],sk)[l]=v}
+const ck=p=>`<input type="checkbox" data-p="${p}" ${gp(p)?'checked':''}>`;
+const nu=(p,a,b,s)=>`<input type="number" data-p="${p}" value="${esc(gp(p))}" min="${a}" max="${b}" step="${s}">`;
+const se=(p,o)=>`<select data-p="${p}">${o.map(([v,t])=>`<option value="${v}" ${String(gp(p))===v?'selected':''}>${t}</option>`).join('')}</select>`;
+const D=()=>DOM[st.dom];
+
+/* ---------- Eingabe ---------- */
+function spec(){const T=D().typen()[st.typ];return{felder:T.felder,varianten:T.varianten,labels:T.labels||{},hinweis:(T.hinweis||'')+(st.dom==='viereck'?' '+MTGQuadrilateralSolver.eckenhinweis:''),bsp:T.beispiele||[{name:'Beispiel',masse:T.beispiel}]}}
+const lab=(sp,k)=>sub(sp.labels[k]||(Base.FELDER[k]&&Base.FELDER[k][0])||k);
+function build(){
+ document.querySelectorAll('#dom button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===st.dom));
+ const typen=D().typen(),ids=Object.keys(typen);if(!typen[st.typ])st.typ=ids[0];
+ $('#typW').hidden=ids.length<2;$('#typ').innerHTML=ids.map(k=>`<option value="${k}" ${k===st.typ?'selected':''}>${esc(typen[k].bezeichnung)}</option>`).join('');
+ const sp=spec(),vs=sp.varianten;$('#varW').hidden=!(vs&&vs.length>1);
+ if(vs){if(st.vi>=vs.length)st.vi=0;$('#var').innerHTML=vs.map((v,i)=>`<option value="${i}" ${i===st.vi?'selected':''}>${v.map(k=>Base.plain(lab(sp,k))).join(', ')}</option>`).join('')}
+ $('#diaW').hidden=!(st.dom==='viereck'&&st.typ==='allgemein');$('#dia').value=st.dia;
+ const felder=vs?vs[Math.min(st.vi,vs.length-1)]:sp.felder;
+ $('#fields').innerHTML=felder.map(k=>`<label>${lab(sp,k)}<input type="text" inputmode="decimal" autocomplete="off" data-k="${k}" value="${esc(st.werte[k]??'')}"></label>`).join('');
+ $('#hint').textContent=sp.hinweis;
+ $('#bsp').innerHTML=sp.bsp.map((b,i)=>`<button class="chip" type="button" data-b="${i}">${esc(b.name==='Beispiel'?'Beispiel einsetzen':b.name)}</button>`).join('');
+ $('#rd').value=st.rd;$('#unit').value=st.unit;save()}
+function sammle(){const m={};document.querySelectorAll('[data-k]').forEach(i=>{st.werte[i.dataset.k]=i.value;if(i.value.trim()!=='')m[i.dataset.k]=i.value.trim()});return m}
+let tm;
+function rechne(auto){
+ const m=sammle();st.rd=$('#rd').value;st.unit=$('#unit').value;st.dia=$('#dia').value;save();
+ if(!Object.keys(m).length){st.res=null;skizze();$('#out').innerHTML='<div class="card empty">Gib die bekannten Größen ein oder wähle ein Beispiel.</div>';return}
+ const o={rundung:st.rd,einheit:{laenge:st.unit}};if(st.dom==='viereck'&&st.typ==='allgemein')o.diagonale=st.dia;
+ try{st.res=D().rechne(st.typ,m,o);st.lsg=Math.min(st.lsg,st.res.loesungen.length-1);zeige()}
+ catch(e){st.res=null;skizze();$('#out').innerHTML=`<div class="msg ${auto?'soft':'err'}">${esc(e.message)}</div>`}}
+function zeige(){
+ const R=st.res,L=R.loesungen[st.lsg],sp=spec();let h='';
+ if(R.anzahlLoesungen>1)h+=`<div class="msg soft">Mit diesen Angaben gibt es <b>${R.anzahlLoesungen} Lösungen</b>.</div><div class="chips" style="margin-bottom:10px">`+R.loesungen.map((l,i)=>`<button class="chip" type="button" data-l="${i}" aria-pressed="${i===st.lsg}">Lösung ${i+1}: A = ${Base.fmtZahl(l.flaecheninhalt,l.rundung.stellen)} ${Base.plain(l.einheit.flaeche)}</button>`).join('')+'</div>';
+ if(L.diagonale)h+=`<div class="msg soft">Geteilt an der Diagonale <b>${L.diagonaleBezeichnung}</b> in die Teildreiecke <b>${L.diagonale==='AC'?'ABC und ACD':'ABD und BCD'}</b>; sie wurden vom Dreieck-Solver berechnet.</div>`;
+ (L.hinweise||[]).forEach(t=>h+=`<div class="msg soft">${esc(t)}</div>`);
+ const u=L.einheit,rows=ALLM.filter(k=>typeof L.masse[k]==='number').map(k=>[k,lab(sp,k),L.masse[k],Base.einheitFuerArt(Base.artFuerFeld(k),u)]);
+ rows.push(['umfang','u',L.umfang,u.laenge],['flaecheninhalt','A',L.flaecheninhalt,u.flaeche]);
+ h+=`<details class="card" data-o="uebers" ${op.uebers?'open':''}><summary>Übersichtstabelle</summary>`+'<table class="ov" style="margin:0"><thead><tr><th>Größe</th><th>Wert</th><th>Kurzlösungsweg</th></tr></thead><tbody>'+rows.map(([k,s,v,e])=>`<tr><td>${s}</td><td>${Base.fmtWert(v,e,L.rundung.stellen)}</td><td>${k in L.gegeben?'gegeben':((L.kurzLoesungsweg||{})[k]||'–')}</td></tr>`).join('')+'</tbody></table></details>';
+ h+=`<details class="card" data-o="weg" ${op.weg?'open':''}><summary>Lösungsweg</summary><div class="chips" style="margin-bottom:8px"><button class="chip" type="button" data-a="html" aria-pressed="${st.ansicht==='html'}">Ausführlich</button><button class="chip" type="button" data-a="kurz" aria-pressed="${st.ansicht==='kurz'}">Kurz</button></div>${st.ansicht==='html'?L.html:L.kurzHtml}<p class="leg"><span class="kg">blau</span> gegeben · <span class="ks">rot</span> berechnet · <span class="kh">grün</span> eingesetzter Hilfswert</p></details>`;
+ $('#out').innerHTML=h;skizze()}
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+ if(t.dataset.d){st.dom=t.dataset.d;st.typ=Object.keys(D().typen())[0];st.vi=0;st.werte={};sk=sk0();tab=0;st.res=null;build();panel();skizze();$('#out').innerHTML='<div class="card empty">Gib die bekannten Größen ein oder wähle ein Beispiel.</div>'}
+ else if(t.dataset.b!==undefined){const b=spec().bsp[+t.dataset.b],sp=spec();
+  if(sp.varianten){let best=0,n=-1;sp.varianten.forEach((v,i)=>{if(v.every(k=>k in b.masse)&&v.length>n){best=i;n=v.length}});st.vi=best}
+  st.werte={};Object.entries(b.masse).forEach(([k,v])=>st.werte[k]=String(v).replace('.',','));build();rechne(false)}
+ else if(t.dataset.l!==undefined){st.lsg=+t.dataset.l;zeige()}
+ else if(t.dataset.a){st.ansicht=t.dataset.a;zeige()}});
+$('#typ').addEventListener('change',e=>{st.typ=e.target.value;st.vi=0;st.werte={};build();panel();rechne(true)});
+$('#var').addEventListener('change',e=>{st.vi=+e.target.value;build();rechne(true)});
+['#rd','#unit','#dia'].forEach(s=>$(s).addEventListener('change',()=>rechne(true)));
+$('.grid').addEventListener('input',e=>{if(e.target.dataset.k){clearTimeout(tm);tm=setTimeout(()=>rechne(true),350)}});
+
+/* ---------- Skizze ---------- */
+const zahl=v=>v===''||v==null?NaN:Number(v);
+const hlAlle=()=>D().hl, hlRel=()=>D().hlTyp(st.typ);
+function opt(){
+ const d=D(),o={ansicht:{breite:zahl(sk.ansicht.breite),hoehe:zahl(sk.ansicht.hoehe),rand:zahl(sk.ansicht.rand)},eckendrehung:sk.eckendrehung,formelsatz:sk.formelsatz,zeige:{...sk.zeige},
+  zeichnungsversatz:{aktiv:sk.versatz.aktiv,seed:sk.versatz.seed},seitenbeschriftung:sk.seitenbeschriftung,hervorhebung:sk.hervorhebung,loesung:st.lsg,
+  hilfslinien:{},spiegeln:{},winkelbeschriftung:{},beschriftungen:{},einzelwerte:{},einzelnamen:{},legende:{aktiv:sk.legende.aktiv,x:zahl(sk.legende.x),y:zahl(sk.legende.y),titel:sk.legende.titel||'Gegeben'},
+  stil:{schriftgroesse:zahl(sk.stil.schriftgroesse),linienbreite:zahl(sk.stil.linienbreite),winkelradius:zahl(sk.stil.winkelradius),seitenabstand:zahl(sk.stil.seitenabstand)}};
+ for(const k of d.hl){o.hilfslinien[k]=sk.hl[k]==='auto'?null:sk.hl[k]==='an';o.spiegeln[k]=!!sk.sp[k]}
+ for(const k of d.winkel){const w=sk.wb[k];o.winkelbeschriftung[k]={position:zahl(w.position),abstand:String(w.abstand).trim()===''?null:zahl(w.abstand)}}
+ for(const k of d.ecken)o.beschriftungen[k]=sk.be[k]!=='aus';
+ for(const k of d.masse){o.beschriftungen[k]=sk.be[k]!=='aus';o.einzelwerte[k]=sk.be[k]!=='name';o.einzelnamen[k]=sk.be[k]!=='wert'}
+ if(String(sk.stellen).trim()!=='')o.stellen=zahl(sk.stellen);
+ if(sk.einheit!=='auto')o.einheit={laenge:sk.einheit==='none'?'':sk.einheit};
+ const hv={};
+ for(const k of [...d.masse,'figur']){const h=sk.hv[k],x={};
+  if(h.an){x.farbe=h.farbe;x.linie=h.farbe;x.betont=!!h.betont;if(h.marke)x.marke=h.marke}
+  if(k==='figur'&&h.fuell)x.flaeche=h.fuellfarbe;
+  if(Object.keys(x).length)hv[k]=x}
+ if(Object.keys(hv).length)o.hervorhebungen=hv;
+ const fa={};for(const[k]of FARBEN)if(sk.fa[k].an)fa[k]=sk.fa[k].c;
+ if(Object.keys(fa).length)o.farben=fa;
+ return o}
+let marke=0;
+function skizze(){
+ const w=$('#skW');if(!st.res){w.hidden=true;return}
+ w.hidden=false;const f=$('#skFehler'),m=++marke;
+ try{D().R[D().zeichne]('#skizze',st.res,opt()).then(()=>{if(m===marke)f.hidden=true},e=>{if(m===marke){f.textContent=e.message;f.hidden=false}})}
+ catch(e){f.textContent=e.message;f.hidden=false}}
+const HVROWS=()=>[...D().masse,'figur'];
+const ZUST=[['beide','Name und Wert'],['name','nur Name'],['wert','nur Wert'],['aus','aus']],ZE=[['beide','an'],['aus','aus']];
+const TABS=[
+ ['Einzeln',()=>{const d=D(),row=(k,zl)=>`<tr><td>${LB[k]}</td><td>${se('be.'+k,zl||ZUST)}</td></tr>`;
+  const tab=(t,ks,zl)=>`<div><b style="font-size:.82rem;color:var(--mut)">${t}</b><table class="tb">${ks.map(k=>row(k,zl)).join('')}</table></div>`;
+  return `<p class="hint" style="margin:0 0 8px">Jede Beschriftung einzeln (auch bei gegebenen Werten): Name und Wert, nur Name, nur Wert oder aus. Ob nicht gegebene Maße überhaupt benannt oder berechnete Werte gezeigt werden, regeln die Schalter über der Skizze.</p><div class="og" style="margin-bottom:10px"><label>Alle Beschriftungen auf<select id="alle"><option value="">– wählen –</option>${ZUST.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label></div><div class="og" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr))">${tab('Ecken',[...d.ecken],ZE)}${tab('Seiten',d.seiten)}${tab('Winkel',d.winkel)}${tab('Höhen und Diagonalen',hlRel())}</div>`}],
+ ['Hilfslinien',()=>{const r=hlRel();return r.length?`<table class="tb"><tr><th>Linie</th><th>zeichnen</th><th>Beschriftung</th></tr>`+r.map(k=>`<tr><td>${LB[k]}</td><td>${se('hl.'+k,[['auto','wenn gegeben'],['an','immer'],['aus','nie']])}</td><td><label>${ck('sp.'+k)} auf die andere Seite</label></td></tr>`).join('')+'</table>':'<p class="hint">Für diese Figur gibt es keine Hilfslinien.</p>'}],
+ ['Winkel',()=>`<div class="og">`+D().winkel.map(k=>`<label>${LB[k]}: Lage auf dem Bogen (0–1)${nu('wb.'+k+'.position',0,1,.05)}</label><label>${LB[k]}: Abstand in px (leer = automatisch)${nu('wb.'+k+'.abstand',0,200,1)}</label>`).join('')+'</div>'],
+ ['Legende',()=>`<p class="hint" style="margin:0 0 8px">Zeigt alle gegebenen Maße untereinander auf der Zeichenfläche (ohne Rahmen), unabhängig von den Einzelschaltern. Ein- und ausschalten mit dem Schalter „Legende“ über der Skizze.</p><div class="og"><label>Titel<input type="text" data-p="legende.titel" value="${esc(gp('legende.titel'))}"></label><label>Position X (px)${nu('legende.x',0,4000,5)}</label><label>Position Y (px)${nu('legende.y',0,4000,5)}</label></div>`],
+ ['Hervorhebung',()=>`<div class="og" style="margin-bottom:10px"><label>Hervorhebung${se('hervorhebung',[['rolle','nach Rolle (gegeben/berechnet)'],['eigen','nur eigene'],['keine','keine']])}</label></div><table class="tb"><tr><th>Maß</th><th>an</th><th>Farbe</th><th>Marke</th><th>fett</th></tr>`+HVROWS().map(k=>`<tr><td>${LB[k]}</td><td>${ck('hv.'+k+'.an')}</td><td><input type="color" data-p="hv.${k}.farbe" value="${gp('hv.'+k+'.farbe')}"></td><td>${se('hv.'+k+'.marke',[['','–'],['ring','Ring'],['unterstrich','Unterstrich'],['plakette','Plakette']])}</td><td>${ck('hv.'+k+'.betont')}</td></tr>`).join('')+`<tr><td>Füllung</td><td>${ck('hv.figur.fuell')}</td><td colspan="3"><input type="color" data-p="hv.figur.fuellfarbe" value="${gp('hv.figur.fuellfarbe')}"></td></tr></table>`],
+ ['Darstellung',()=>`<div class="og"><label>Formelsatz${se('formelsatz',[['mathjax','MathJax (TeX)'],['klartext','Klartext']])}</label><label>Nachkommastellen (leer = wie Solver)${nu('stellen',0,10,1)}</label><label>Einheit der Skizze${se('einheit',[['auto','wie Solver'],['none','ohne'],['mm','mm'],['cm','cm'],['dm','dm'],['m','m'],['km','km']])}</label><label>Seitenbeschriftung${se('seitenbeschriftung',[['parallel','parallel zur Seite'],['waagerecht','waagerecht']])}</label><label>Breite${nu('ansicht.breite',100,4000,10)}</label><label>Höhe${nu('ansicht.hoehe',100,4000,10)}</label><label>Rand${nu('ansicht.rand',0,1000,1)}</label><label>Schriftgröße${nu('stil.schriftgroesse',6,60,1)}</label><label>Linienbreite${nu('stil.linienbreite',.2,10,.1)}</label><label>Winkelradius${nu('stil.winkelradius',5,200,1)}</label><label>Seitenabstand${nu('stil.seitenabstand',0,100,1)}</label></div>`],
+ ['Farben',()=>`<p class="hint" style="margin:0 0 8px">Ohne Haken gelten die Farben der Seite (hell/dunkel).</p><table class="tb">`+FARBEN.map(([k,t])=>`<tr><td>${t}</td><td>${ck('fa.'+k+'.an')}</td><td><input type="color" data-p="fa.${k}.c" value="${gp('fa.'+k+'.c')}"></td></tr>`).join('')+'</table>']];
+let tab=0;
+function panel(){
+ if(sk.eckendrehung>=D().ecken.length)sk.eckendrehung=0;
+ $('#quick').innerHTML=QUICK.map(([p,t])=>`<button class="chip" type="button" data-q="${p}" aria-pressed="${!!gp(p)}">${t}</button>`).join('');
+ $('#tabs').innerHTML=TABS.map(([t],i)=>`<button type="button" role="tab" data-t="${i}" aria-selected="${i===tab}">${t}</button>`).join('');
+ $('#panes').innerHTML=TABS.map(([,f],i)=>`<div class="pane" role="tabpanel" ${i===tab?'':'hidden'}>${f()}</div>`).join('');
+ const e=D().ecken,r=sk.eckendrehung;$('#rot').textContent='Bezeichnung drehen: '+e.slice(r)+e.slice(0,r);
+ const vm=D().R.versatzMoeglich(st.typ),vb=$('#vers');vb.disabled=!vm;vb.title=vm?'':'Bei diesem Typ ergibt Verzerren keinen Sinn (alle Winkel sind rechte Winkel und alle Seiten gleich lang).';vb.setAttribute('aria-pressed',vm&&sk.versatz.aktiv)}
+$('#skW').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+ if(t.dataset.q){sp_(t.dataset.q,!gp(t.dataset.q));panel()}
+ else if(t.dataset.t!==undefined){tab=+t.dataset.t;panel();return}
+ else return;save();skizze()});
+$('#skW').addEventListener('input',e=>{const t=e.target,p=t.dataset.p;if(!p)return;sp_(p,t.type==='checkbox'?t.checked:t.value);save();clearTimeout(tm);tm=setTimeout(skizze,t.type==='number'?250:0)});
+$('#rot').addEventListener('click',()=>{sk.eckendrehung=(sk.eckendrehung+1)%D().ecken.length;panel();save();skizze()});
+$('#vers').addEventListener('click',()=>{sk.versatz.aktiv=!sk.versatz.aktiv;if(sk.versatz.aktiv)sk.versatz.seed=(Math.random()*2147483646|0)+1;panel();save();skizze()});
+$('#reset').addEventListener('click',()=>{sk=sk0();tab=0;save();panel();skizze()});
+$('#svg').addEventListener('click',()=>{try{const s=D().R[D().svg](st.res,opt()),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'image/svg+xml'}));a.download=st.dom+'.svg';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}catch(e){$('#skFehler').textContent=e.message;$('#skFehler').hidden=false}});
+document.addEventListener('change',e=>{if(e.target.id!=='alle'||!e.target.value)return;const v=e.target.value,d=D();[...d.seiten,...d.winkel,...hlRel()].forEach(k=>sk.be[k]=v);d.ecken.forEach(k=>sk.be[k]=v==='aus'?'aus':'beide');save();panel();skizze()});
+document.addEventListener('toggle',e=>{const t=e.target;if(!t.dataset||!t.dataset.o)return;op[t.dataset.o]=t.open;if(t.dataset.o==='sk'&&t.open)skizze()},true);
+/* ---------- Voreinstellungen ---------- */
+const lade=()=>{try{return JSON.parse(localStorage.getItem(PKEY)||'{}')}catch(e){return {}}};
+function liste(sel){const p=lade();$('#plist').innerHTML=Object.keys(p).length?Object.keys(p).sort().map(n=>`<option ${n===sel?'selected':''}>${esc(n)}</option>`).join(''):'<option value="">(noch nichts gespeichert)</option>'}
+function paket(){sammle();const m=$('#pwerte').checked;return{version:1,dom:st.dom,typ:st.typ,vi:st.vi,dia:st.dia,rd:st.rd,unit:st.unit,werte:m?{...st.werte}:null,sk:JSON.parse(JSON.stringify(sk))}}
+function anwenden(P){if(!P||!DOM[P.dom])throw new Error('Das ist keine gültige Voreinstellung.');
+ st.dom=P.dom;st.typ=P.typ;st.vi=P.vi||0;st.dia=P.dia||'auto';st.rd=P.rd||'zwischen';st.unit=P.unit??'cm';if(P.werte)st.werte={...P.werte};
+ sk=mix(sk0(),P.sk||{});tab=0;build();panel();if(P.werte)rechne(true);else{skizze()}save()}
+$('#psave').addEventListener('click',()=>{const n=$('#pn').value.trim();if(!n){$('#pn').focus();return}const p=lade();p[n]=paket();try{localStorage.setItem(PKEY,JSON.stringify(p))}catch(e){}liste(n)});
+$('#pload').addEventListener('click',()=>{const p=lade()[$('#plist').value];if(p){$('#pn').value=$('#plist').value;anwenden(p)}});
+$('#pdel').addEventListener('click',()=>{const n=$('#plist').value,p=lade();if(n&&n in p&&confirm('Voreinstellung „'+n+'“ löschen?')){delete p[n];try{localStorage.setItem(PKEY,JSON.stringify(p))}catch(e){}liste()}});
+$('#pfile').addEventListener('click',()=>{const n=$('#pn').value.trim()||'voreinstellung',a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(paket(),null,1)],{type:'application/json'}));a.download=n.replace(/[^\wäöüÄÖÜß-]+/g,'_')+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
+$('#pimp').addEventListener('click',()=>$('#pin').click());
+$('#pin').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{anwenden(JSON.parse(t))}catch(x){$('#out').innerHTML=`<div class="msg err">${esc(x.message)}</div>`}}).finally(()=>{e.target.value=''})});
+liste();
+build();panel();
+if(Object.keys(st.werte).some(k=>String(st.werte[k]).trim()!==''))rechne(true);
+})();
+</script>
+</body>
+</html>

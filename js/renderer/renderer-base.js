@@ -67,7 +67,7 @@
     const FARB_SCHLUESSEL = ['gegeben', 'berechnet', 'text', 'linie', 'flaeche', 'hilfslinie'];
     const ZEIGE_SCHLUESSEL = ['seiten', 'winkel', 'ecken', 'werte', 'berechneteWerte', 'bezeichnungen'];
     const OPTIONS_SCHLUESSEL = [
-        'ansicht', 'stellen', 'einheit', 'formelsatz', 'zeige', 'beschriftungen', 'zeichnungsversatz', 'hilfslinien', 'spiegeln',
+        'ansicht', 'stellen', 'einheit', 'formelsatz', 'zeige', 'beschriftungen', 'einzelwerte', 'einzelnamen', 'legende', 'zeichnungsversatz', 'hilfslinien', 'spiegeln',
         'winkelbeschriftung', 'seitenbeschriftung', 'eckendrehung', 'darstellung', 'hervorhebung', 'hervorhebungen', 'farben', 'stil', 'loesung'
     ];
 
@@ -223,6 +223,11 @@
         if (Array.isArray(def.ecken)) {
             for (const k of def.ecken) beschriftungen[k] = true;
         }
+        const einzelwerte = {};
+        const einzelnamen = {};
+        if (Array.isArray(def.masse)) {
+            for (const k of def.masse) { einzelwerte[k] = true; einzelnamen[k] = true; }
+        }
         const hilfslinien = {};
         const spiegeln = {};
         if (def.hilfslinienSchluessel) {
@@ -239,6 +244,9 @@
             formelsatz: 'mathjax',
             zeige: { seiten: true, winkel: true, ecken: true, werte: true, berechneteWerte: true, bezeichnungen: true },
             beschriftungen,
+            einzelwerte,
+            einzelnamen,
+            legende: { aktiv: false, x: 16, y: 16, titel: 'Gegeben' },
             zeichnungsversatz: { aktiv: false, seed: 0 },
             hilfslinien,
             spiegeln,
@@ -305,6 +313,30 @@
             const b = objektWert(opt.beschriftungen, 'beschriftungen');
             pruefeSchluessel(b, Object.keys(o.beschriftungen), 'beschriftungen');
             for (const k of Object.keys(b)) o.beschriftungen[k] = boolWert(b[k], `beschriftungen.${k}`);
+        }
+
+        if (opt.einzelwerte !== undefined) {
+            const b = objektWert(opt.einzelwerte, 'einzelwerte');
+            pruefeSchluessel(b, Object.keys(o.einzelwerte), 'einzelwerte');
+            for (const k of Object.keys(b)) o.einzelwerte[k] = boolWert(b[k], `einzelwerte.${k}`);
+        }
+
+        if (opt.einzelnamen !== undefined) {
+            const b = objektWert(opt.einzelnamen, 'einzelnamen');
+            pruefeSchluessel(b, Object.keys(o.einzelnamen), 'einzelnamen');
+            for (const k of Object.keys(b)) o.einzelnamen[k] = boolWert(b[k], `einzelnamen.${k}`);
+        }
+
+        if (opt.legende !== undefined) {
+            const v = typeof opt.legende === 'boolean' ? { aktiv: opt.legende } : objektWert(opt.legende, 'legende');
+            pruefeSchluessel(v, ['aktiv', 'x', 'y', 'titel'], 'legende');
+            if (v.aktiv !== undefined) o.legende.aktiv = boolWert(v.aktiv, 'legende.aktiv');
+            if (v.x !== undefined) o.legende.x = zahlWert(v.x, 'legende.x', 0, 10000, false);
+            if (v.y !== undefined) o.legende.y = zahlWert(v.y, 'legende.y', 0, 10000, false);
+            if (v.titel !== undefined) {
+                if (typeof v.titel !== 'string' || v.titel.length > 60) throw fehler('Die Option „legende.titel“ muss ein Text mit höchstens 60 Zeichen sein.');
+                o.legende.titel = v.titel;
+            }
         }
 
         if (opt.zeichnungsversatz !== undefined) {
@@ -599,6 +631,15 @@
                     else Ta[c.i] -= d;
                 }
             }
+            // Der Streckenzug muss geschlossen sein (der Newton-Schritt kann scheitern)
+            {
+                const th = [th0];
+                for (let i = 1; i < n; i++) th.push(th[i - 1] + Ta[i]);
+                let gx = 0;
+                let gy = 0;
+                for (let i = 0; i < n; i++) { gx += L[i] * Math.cos(th[i]); gy += L[i] * Math.sin(th[i]); }
+                if (Math.hypot(gx, gy) > 1e-6 || Math.abs(Ta.reduce((x, y) => x + y, 0) - 2 * Math.PI) > 1e-6) continue;
+            }
             // Prüfen: gültig, Vorzeichen der Außenwinkel wie vorher, Winkel sichtbar anders, Seiten sichtbar anders
             let gut = L.every(x => x > 0.05);
             for (let j = 0; j < n && gut; j++) {
@@ -619,9 +660,35 @@
         return P; // kein brauchbarer Versatz gefunden (sehr flache Figur): unverändert zeichnen
     }
 
-    function zeichnungsversatzPunkte(P, rechte, versatz) {
-        if (!versatz || !versatz.aktiv) return P;
-        return verziehe(P, rechte, zufallsgenerator(versatz.seed));
+    // Parallelogramm-Versatz: Seiten 5–10 % anders, nicht rechter Winkel 5–10° anders; gleiche Seiten (Raute) bleiben gleich
+    function verziehParallelogramm(P, gleicheSeiten, zufall) {
+        const w = (x, y) => (zufall() < 0.5 ? -1 : 1) * (x + y * zufall());
+        const th0 = Math.atan2(P[1][1] - P[0][1], P[1][0] - P[0][0]);
+        const L0 = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]);
+        const L1 = Math.hypot(P[3][0] - P[0][0], P[3][1] - P[0][1]);
+        let al = Math.atan2(P[3][1] - P[0][1], P[3][0] - P[0][0]) - th0;
+        while (al < 0) al += 2 * Math.PI;
+        const rad = Math.PI / 180;
+        const recht = Math.abs(al / rad - 90) < 1e-6;
+        for (let v = 0; v < 60; v++) {
+            const l0 = L0 * (1 + w(0.05, 0.05));
+            const l1 = gleicheSeiten ? l0 : L1 * (1 + w(0.05, 0.05));
+            const a = recht ? al : al + w(5, 5) * rad;
+            if (a < 20 * rad || a > 160 * rad) continue;
+            const p1 = [l0 * Math.cos(th0), l0 * Math.sin(th0)];
+            const p3 = [l1 * Math.cos(th0 + a), l1 * Math.sin(th0 + a)];
+            return [[0, 0], p1, [p1[0] + p3[0], p1[1] + p3[1]], p3];
+        }
+        return P;
+    }
+
+    // art: 'ohne' (nicht verziehen), 'parallelogramm', 'raute' oder 'frei' (rechte Winkel bleiben exakt rechte Winkel)
+    function zeichnungsversatzPunkte(P, rechte, versatz, art) {
+        if (!versatz || !versatz.aktiv || art === 'ohne') return P;
+        const zufall = zufallsgenerator(versatz.seed);
+        if (art === 'parallelogramm' || art === 'raute') return P.length === 4 ? verziehParallelogramm(P, art === 'raute', zufall) : P;
+        if (rechte.every(Boolean)) return P.length === 4 ? verziehParallelogramm(P, false, zufall) : P;
+        return verziehe(P, rechte, zufall);
     }
 
     // Fußpunkt des Lotes von V auf die Gerade durch P und Q; null, wenn entartet oder Fuß nahe an P/Q
@@ -687,6 +754,7 @@
     // Beschriftungen
     // -------------------------------------------------------------------------
     function klartextVon(sym, wert) {
+        if (!sym) return wert ? wert.klar : '';
         return sym.klar + (sym.index || '') + (wert ? ` = ${wert.klar}` : '');
     }
 
@@ -717,7 +785,7 @@
             const drehung = L.drehung ? `transform:rotate(${koord(L.drehung)}deg);` : '';
             const innen = ['mtg-r-tex-inner', ...klassen.slice(1)];
             if (spec.marke === 'plakette') innen.push('mtg-r-plakette-html');
-            const tex = `\\(${L.sym.tex}${L.wert ? ` = ${L.wert.tex}` : ''}\\)`;
+            const tex = `\\(${L.sym ? L.sym.tex + (L.wert ? ` = ${L.wert.tex}` : '') : L.wert.tex}\\)`;
             return `${ring}<foreignObject class="mtg-r-fo" x="${koord(L.x - bw / 2)}" y="${koord(L.y - bh / 2)}" width="${bw}" height="${bh}">` +
                 `<div xmlns="http://www.w3.org/1999/xhtml" class="mtg-r-tex ${spec.klasse}" style="${farbStil(spec)}font-size:${FS}px;${drehung}">` +
                 `<div class="${innen.join(' ')}">${tex}</div></div></foreignObject>`;
@@ -729,6 +797,11 @@
             const ph = FS * 1.6;
             plakette = `<rect class="mtg-r-plakette-svg ${spec.klasse}" x="${koord(L.x - pw / 2)}" y="${koord(L.y - ph / 2)}" ` +
                 `width="${koord(pw)}" height="${koord(ph)}" rx="6" style="${farbStil(spec)}"/>`;
+        }
+        if (!L.sym) {
+            const t = `<text class="mtg-r-text ${klassen.join(' ')}" x="${x}" y="${y}" style="${farbStil(spec)}font-size:${FS}px">${escapeXml(L.wert.klar)}</text>`;
+            const roh = ring + plakette + t;
+            return L.drehung ? `<g transform="rotate(${koord(L.drehung)} ${x} ${y})">${roh}</g>` : roh;
         }
         const index = L.sym.index ? `<tspan baseline-shift="sub" style="font-size:75%">${escapeXml(L.sym.index)}</tspan>` : '';
         const wert = L.wert ? `<tspan> = ${escapeXml(L.wert.klar)}</tspan>` : '';
@@ -761,6 +834,7 @@
         '.mtg-r-berechnet{color:var(--mtg-r-berechnet)}',
         '.mtg-r-neutral{color:var(--mtg-r-text)}',
         '.mtg-r-text{fill:currentColor;stroke:none;font-weight:400;text-anchor:middle;dominant-baseline:middle}',
+        '.mtg-r-leg{fill:currentColor;stroke:none;font-weight:400;text-anchor:start;dominant-baseline:auto}',
         '.mtg-r-ring{fill:none;stroke:currentColor;stroke-dasharray:4 2}',
         '.mtg-r-plakette-svg{fill:color-mix(in srgb,currentColor 14%,var(--mtg-r-grund));stroke:currentColor;stroke-width:1.5}',
         '.mtg-r-betont{font-weight:700}',
@@ -841,17 +915,19 @@
 
         // Gegebene Maße immer, nicht gegebene nur mit zeige.bezeichnungen; Wert nach zeige.werte / berechneteWerte
         k.sichtbar = key => o.beschriftungen[key] !== false && (k.istGegeben(key) || o.zeige.bezeichnungen);
-        k.mitWert = key => o.zeige.werte && k.hatMass(key) && (k.istGegeben(key) || o.zeige.berechneteWerte);
-        k.wert = key => {
-            if (!k.mitWert(key)) return null;
+        k.mitWert = key => o.zeige.werte && o.einzelwerte[key] !== false && k.hatMass(key) && (k.istGegeben(key) || o.zeige.berechneteWerte);
+        k.wertAnzeige = key => {
             const z = fmt(k.beschriftungsmasse[key], o.stellen !== null ? o.stellen : d.stellen);
             return istWinkel(key)
                 ? { klar: `${z}°`, tex: `${z.replace(',', '{,}')}^\\circ` }
                 : { klar: z + einheitKlar, tex: z.replace(',', '{,}') + einheitTex };
         };
-        k.klarLaenge = key => klartextVon(SYMBOLE[key], k.wert(key)).length;
+        k.wert = key => (k.mitWert(key) ? k.wertAnzeige(key) : null);
+        // Wert ohne Name (einzelnamen: false) nur, wenn es einen Wert gibt
+        k.symbol = key => (o.einzelnamen[key] !== false || !k.wert(key) ? SYMBOLE[key] : null);
+        k.klarLaenge = key => klartextVon(k.symbol(key), k.wert(key)).length;
         k.label = (key, x, y, drehung) => k.sichtbar(key)
-            ? beschriftung(modus, { x, y, drehung, sym: SYMBOLE[key], wert: k.wert(key), spec: k.spec(key), FS: k.FS, SW: k.SW })
+            ? beschriftung(modus, { x, y, drehung, sym: k.symbol(key), wert: k.wert(key), spec: k.spec(key), FS: k.FS, SW: k.SW })
             : '';
         return k;
     }
@@ -867,7 +943,7 @@
         const rechte = P0.map((_, i) => (k.hatMass(def.winkel[i])
             ? Math.abs(k.m[def.winkel[i]] - 90) < 0.5 * Math.pow(10, -k.stellen)
             : Math.abs(messeBogen(P0, i).it / RAD - 90) < 0.01));
-        const P = zeichnungsversatzPunkte(P0, rechte, o.zeichnungsversatz);
+        const P = zeichnungsversatzPunkte(P0, rechte, o.zeichnungsversatz, typeof def.versatzArt === 'function' ? def.versatzArt(k.typ) : 'frei');
         const S = abbildung(P, o.ansicht);
 
         // Fläche und Umriss
@@ -1042,6 +1118,35 @@
     }
 
     // -------------------------------------------------------------------------
+    // Legende: gegebene Maße untereinander, ohne Rahmen, mit unterstrichener Überschrift (unabhängig von den Einzelschaltern)
+    function legendeSvg(k, modus) {
+        const L = k.o.legende;
+        if (!L.aktiv) return '';
+        const FS = k.FS;
+        const zeile = FS * 1.75;
+        const REIHE = ['a', 'b', 'c', 'd', 'alpha', 'beta', 'gamma', 'delta', 'e', 'f', 'h', 'ha', 'hb', 'hc'];
+        const pos = key => (REIHE.includes(key) ? REIHE.indexOf(key) : REIHE.length);
+        const keys = k.def.masse.filter(key => k.istGegeben(key) && k.hatMass(key)).sort((x, y) => pos(x) - pos(y));
+        if (!keys.length) return '';
+        let out = `<text class="mtg-r-leg mtg-r-neutral mtg-r-unterstrich" x="${koord(L.x)}" y="${koord(L.y + FS)}" style="font-size:${FS}px;font-weight:700">${escapeXml(L.titel)}</text>`;
+        keys.forEach((key, i) => {
+            const y = L.y + FS + (i + 1) * zeile;
+            const spec = k.spec(key);
+            const sym = SYMBOLE[key];
+            const w = k.wertAnzeige(key);
+            if (modus === 'tex') {
+                const bw = Math.ceil(klartextVon(sym, w).length * 0.52 * FS + 24);
+                out += `<foreignObject class="mtg-r-fo" x="${koord(L.x)}" y="${koord(y - zeile / 2)}" width="${bw}" height="${koord(zeile)}">` +
+                    `<div xmlns="http://www.w3.org/1999/xhtml" class="mtg-r-tex ${spec.klasse}" style="${farbStil(spec)}font-size:${FS}px;justify-content:flex-start">` +
+                    `<div class="mtg-r-tex-inner" style="padding-left:0">\\(${sym.tex} = ${w.tex}\\)</div></div></foreignObject>`;
+            } else {
+                const index = sym.index ? `<tspan baseline-shift="sub" style="font-size:75%">${escapeXml(sym.index)}</tspan>` : '';
+                out += `<text class="mtg-r-leg ${spec.klasse}" x="${koord(L.x)}" y="${koord(y)}" style="${farbStil(spec)}font-size:${FS}px">${escapeXml(sym.klar)}${index}<tspan> = ${escapeXml(w.klar)}</tspan></text>`;
+            }
+        });
+        return out;
+    }
+
     // SVG-Hülle
     // -------------------------------------------------------------------------
     function baueSvg(def, d, o, modus, mitCss) {
@@ -1049,7 +1154,7 @@
         const { breite: W, hoehe: H } = o.ansicht;
         let stil = '';
         for (const name of Object.keys(o.farben)) stil += `--mtg-r-${name}:${o.farben[name]};`;
-        const inhalt = def.zeichne ? def.zeichne(k, BAUSTEINE) : zeichnePolygon(k);
+        const inhalt = (def.zeichne ? def.zeichne(k, BAUSTEINE) : zeichnePolygon(k)) + legendeSvg(k, modus);
         return `<svg class="mtg-r-svg mtg-r-svg--${def.figur}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" ` +
             `aria-label="Skizze: ${escapeXml(d.bezeichnung)}${def.ecken ? ` ${def.ecken.join('')}` : ''}"${stil ? ` style="${stil}"` : ''}>` +
             (mitCss ? `<style>${CSS}</style>` : '') + inhalt + '</svg>';
@@ -1196,6 +1301,8 @@
         const renderer = {
             figur: def.figur,
             standardoptionen: () => standardoptionen(def),
+            // false, wenn die Zeichnung dieses Typs nicht verzogen wird (z. B. Quadrat)
+            versatzMoeglich: typ => !(typeof def.versatzArt === 'function' && def.versatzArt(typ) === 'ohne'),
             zeichne,
             zeichneAlsSvg
         };
