@@ -265,17 +265,26 @@ function createTask(type, grade = 5, options = {}) {
 
 		case 'termtabellen': {
 			const useNaturalNumbers = grade <= 7;
+			const useMultiplicationDots = grade <= 8;
 			const formatLinearExpr = (a, b) => {
+				if (useMultiplicationDots) {
+					if (b === 0) return `${a}\\cdot x`;
+					return `${a}\\cdot x ${b >= 0 ? '+' : '-'} ${Math.abs(b)}`;
+				}
 				if (b === 0) return `${a}x`;
 				return `${a}x ${b >= 0 ? '+' : '-'} ${Math.abs(b)}`;
 			};
 			const formatQuadraticExpr = (a, b) => {
+				if (useMultiplicationDots) {
+					if (b === 0) return `${a}\\cdot x^2`;
+					return `${a}\\cdot x^2 ${b >= 0 ? '+' : '-'} ${Math.abs(b)}`;
+				}
 				if (b === 0) return `${a}x^2`;
 				return `${a}x^2 ${b >= 0 ? '+' : '-'} ${Math.abs(b)}`;
 			};
 			const formatMixedExpr = (a, b) => {
-				const termA = `${a}x`;
-				const termB = `${Math.abs(b)}x^2`;
+				const termA = useMultiplicationDots ? `${a}\\cdot x` : `${a}x`;
+				const termB = useMultiplicationDots ? `${Math.abs(b)}\\cdot x^2` : `${Math.abs(b)}x^2`;
 				if (b === 0) return termA;
 				return `${termA} ${b >= 0 ? '+' : '-'} ${termB}`;
 			};
@@ -384,7 +393,7 @@ function createTask(type, grade = 5, options = {}) {
 				<div class="op-table-wrap">
 					<table class="op-table op-table--solution op-table--terms">
 						<tr>
-							<th class="op-corner">x</th>
+							<th class="op-corner">\\( x \\)</th>
 							<th>\\( ${term1.expr} \\)</th>
 							<th>\\( ${term2.expr} \\)</th>
 						</tr>
@@ -3593,7 +3602,7 @@ case 'einheiten': {
 			const renderNumberLine = ({ labels = {}, labelColors = {}, labelWeights = {}, arrowPos = null, scale = 1, widthCm } = {}) => {
 				const renderWidth = `${(widthCm ?? (svgRenderWidthCm * scale))}cm`;
 				const renderHeight = `${svgRenderHeightCm * scale}cm`;
-				let content = `<svg class="number-line-svg" width="${renderWidth}" height="${renderHeight}" viewBox="0 0 ${svgWidth} ${svgHeight}" xmlns="http://www.w3.org/2000/svg" style="display:block; color:#111827;">`;
+				let content = `<svg class="number-line-svg" width="${renderWidth}" height="${renderHeight}" viewBox="0 0 ${svgWidth} ${svgHeight}" xmlns="http://www.w3.org/2000/svg" style="display:block; color:currentColor;">`;
 				content += `<line x1="${lineStart}" y1="${axisY}" x2="${lineEnd}" y2="${axisY}" stroke="currentColor" stroke-width="2"/>`;
 				content += `<polygon points="${svgWidth - margin},${axisY} ${lineEnd},${axisY - 6} ${lineEnd},${axisY + 6}" fill="currentColor"/>`;
 				for (let i = 0; i < tickCount; i++) {
@@ -3706,7 +3715,7 @@ case 'einheiten': {
 		const renderNumberLine = ({ labels = {}, labelColors = {}, labelWeights = {}, markerRatio = null, markerLabel = null, showIntermediateTicks = true, scale = 1, widthCm } = {}) => {
 			const renderWidth = `${(widthCm ?? (svgRenderWidthCm * scale))}cm`;
 			const renderHeight = `${svgRenderHeightCm * scale}cm`;
-			let content = `<svg class="number-line-svg" width="${renderWidth}" height="${renderHeight}" viewBox="0 0 ${svgWidth} ${svgHeight}" xmlns="http://www.w3.org/2000/svg" style="display:block; color:#111827;">`;
+			let content = `<svg class="number-line-svg" width="${renderWidth}" height="${renderHeight}" viewBox="0 0 ${svgWidth} ${svgHeight}" xmlns="http://www.w3.org/2000/svg" style="display:block; color:currentColor;">`;
 			content += `<line x1="${lineStart}" y1="${axisY}" x2="${lineEnd}" y2="${axisY}" stroke="currentColor" stroke-width="2"/>`;
 			content += `<polygon points="${svgWidth - margin},${axisY} ${lineEnd},${axisY - 6} ${lineEnd},${axisY + 6}" fill="currentColor"/>`;
 			for (let i = 0; i < tickCount; i++) {
@@ -4084,7 +4093,7 @@ case 'einheiten': {
 				let smallerAngle = stepCount * 30;
 				let largerAngle = 360 - smallerAngle;
 				
-				textDisplay = `Welche Winkel bilden die Uhr-Zeiger um ${String(displayHour)}:00 Uhr?`;
+				textDisplay = `Wie groß sind die Winkel der Uhr-Zeiger um ${String(displayHour)}:00 Uhr?`;
 				s = `${String(displayHour)}:00 Uhr ➝ ${smallerAngle}° und ${largerAngle}°`;
 				answer = { kind: 'either', options: [smallerAngle, largerAngle] };
 				

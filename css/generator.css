@@ -1528,6 +1528,29 @@ body.presentation-full-window .site-header {
     color: #f8fafc;
 }
 
+.presentation-view.dark-mode .number-line-svg {
+    color: #f8fafc;
+}
+
+.presentation-view.dark-mode .number-line-svg line:not([stroke="#d32f2f"]):not([stroke="#2e7d32"]),
+.presentation-view.dark-mode .number-line-svg polygon:not([fill="#d32f2f"]):not([fill="#2e7d32"]) {
+    stroke: #f8fafc;
+    fill: #f8fafc;
+}
+
+.presentation-view.dark-mode .number-line-svg line[stroke="#d32f2f"],
+.presentation-view.dark-mode .number-line-svg polygon[fill="#d32f2f"] {
+    stroke: #ff8a7d;
+    fill: #ff8a7d;
+}
+
+.presentation-view.dark-mode .number-line-svg line[stroke="#2e7d32"],
+.presentation-view.dark-mode .number-line-svg polygon[fill="#2e7d32"],
+.presentation-view.dark-mode .number-line-svg text[fill="#2e7d32"] {
+    stroke: #7ee787;
+    fill: #7ee787;
+}
+
 .presentation-view.dark-mode .math-q svg text,
 .presentation-view.dark-mode .math-a svg text {
     fill: #f8fafc;
