@@ -271,6 +271,7 @@ const ALLOWED_CSS_PROPS = new Set([
     'color', 'background-color',
     'font-weight', 'font-style', 'font-size', 'line-height',
     'text-align', 'text-decoration', 'vertical-align', 'white-space',
+    'display',
     'width', 'height', 'min-width', 'max-width', 'min-height', 'max-height',
     'margin', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
     'padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
@@ -315,11 +316,14 @@ const IMPORT_ALLOWED_ATTRIBUTES = new Set([
     'class', 'colspan', 'rowspan', 'style', 'title',
     // SVG-Präsentationsattribute (Zahlenstrahl etc.). Keine Event-Handler,
     // kein href/xlink:href (keine javascript:-URIs).
-    'width', 'height', 'viewBox', 'xmlns',
+    'width', 'height', 'viewbox', 'xmlns',
     'x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r',
+    'x', 'y', 'rx', 'ry', 'transform',
     'stroke', 'stroke-width', 'fill',
+    'fill-opacity', 'stroke-opacity', 'stroke-linecap', 'stroke-linejoin',
+    'stroke-dasharray', 'preserveaspectratio',
     'points', 'd',
-    'font-size', 'font-weight', 'text-anchor'
+    'font-size', 'font-weight', 'text-anchor', 'dominant-baseline'
 ]);
 
 /** Bereinigt importiertes HTML. Benötigt einen DOM (Browser); wirft sonst einen Error. */
