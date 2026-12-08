@@ -29,6 +29,7 @@ function createTask(type, grade = 5, options = {}) {
 	}
 	
 	let answer = null;
+	let taskHelp = null;
 	const numericAnswer = value => ({ kind: 'number', value });
 	const fractionAnswer = (num, den, requireReduced = false) => ({ kind: 'fraction', num, den, requireReduced });
 	const listAnswer = values => ({ kind: 'list', values: values.map(value => Number(value)) });
@@ -518,6 +519,67 @@ function createTask(type, grade = 5, options = {}) {
 	}
 	case 'ganze_zahlen_addieren_subtrahieren': {
 		const isGapTask = Math.random() < 0.3;
+		const createNumberLineHelp = (first, second, operation, includeText, result) => {
+			let tickCount = 7;
+			let firstPosition = 3;
+			let resultPosition = 3;
+			let gapValues = null;
+			let labels = {};
+			if (includeText) {
+				for (let index = 0; index < tickCount; index++) {
+					labels[index] = String(first + index - 3);
+				}
+			} else {
+				gapValues = [...new Set([0, first, result])].sort((a, b) => a - b);
+				tickCount = gapValues.length;
+				for (let index = 0; index < tickCount; index++) {
+					labels[index] = String(gapValues[index]);
+				}
+				firstPosition = gapValues.indexOf(first);
+				resultPosition = gapValues.indexOf(result);
+			}
+
+			const labelColors = { [firstPosition]: '#0284c7' };
+			const labelWeights = { [firstPosition]: '700' };
+			const gapMode = !includeText;
+			const markers = gapMode
+				? [{ position: first, positionType: 'value', style: 'arrow', color: '#0284c7' }]
+				: [{ position: firstPosition, style: 'arrow', color: '#0284c7' }];
+
+			const help = {
+				graphic: svgUtils.renderNumberLine({
+					tickCount,
+					tickValues: gapMode ? gapValues : null,
+					tickValueMin: gapMode ? gapValues[0] : null,
+					tickValueMax: gapMode ? gapValues[gapValues.length - 1] : null,
+					labels,
+					labelColors,
+					labelWeights,
+					markers,
+					ticksAtEdges: !includeText,
+					viewBoxWidth: 440,
+					viewBoxHeight: 95,
+					axisY: 52,
+					renderWidthCm: 9,
+					renderHeightCm: 2,
+					scale: 1.1
+				})
+			};
+			if (includeText) {
+				const movement = operation === '+' ? second : -second;
+				const directionText = movement === 0
+					? 'Der zweite Operand ist 0. Der Wert bleibt unverändert.'
+					: operation === '+'
+						? (second < 0
+							? 'Addition einer negativen Zahl: Bewegung nach links.'
+							: 'Addition einer poitiven Zahl: Bewegung nach rechts.')
+						: (second < 0
+							? 'Subtraktion einer negativen Zahl: Bewegung nach rechts.'
+							: 'Subtraktion einer positiven Zahl: Bewegung nach links.');
+				help.text = directionText;
+			}
+			return help;
+		};
 		if (Math.random() > 0.5) {
 			let first, second;
 			do {
@@ -534,6 +596,9 @@ function createTask(type, grade = 5, options = {}) {
 			} else {
 				textDisplay = `\\[ ${first} + ${fmt(second)} = \\]`;
 				answer = numericAnswer(sum);
+			}
+			if (isQuizMode) {
+				taskHelp = createNumberLineHelp(first, second, '+', !isGapTask, sum);
 			}
 			s = solution;
 		} else {
@@ -552,6 +617,9 @@ function createTask(type, grade = 5, options = {}) {
 			} else {
 				textDisplay = `\\[ ${first} - ${fmt(second)} = \\]`;
 				answer = numericAnswer(diff);
+			}
+			if (isQuizMode) {
+				taskHelp = createNumberLineHelp(first, second, '-', !isGapTask, diff);
 			}
 			s = solution;
 		}
@@ -1080,46 +1148,43 @@ function createTask(type, grade = 5, options = {}) {
 		}
 		break;
 	}
+
 	case 'brueche_multiplizieren_dividieren': {
-		if (isQuizMode) {
-			let Z1, N1, Z2, N2, isMult;
+		let Z1, N1, Z2, N2, z1_base, n1_base, z2_base, n2_base, isMult;
+		const getGcd = mathUtils.getGcd;
+		const useNaturalNumberVariant = Math.random() < 0.30;
 
-			const getGcd = mathUtils.getGcd;
-			const useNaturalNumberVariant = Math.random() < 0.30;
+		if (useNaturalNumberVariant) {
+			let n, resultZ, resultN;
+			isMult = Math.random() > 0.5;
+			const maxFractionValue = isQuizMode ? 9 : 12;
+			const maxNaturalValue = isQuizMode ? 9 : 10;
 
-			if (useNaturalNumberVariant) {
-				let n;
-				isMult = Math.random() > 0.5;
-				let resultZ;
-				let resultN;
+			do {
+				Z1 = rnd(2, maxFractionValue);
+				N1 = rnd(2, maxFractionValue);
+				n = rnd(2, maxNaturalValue);
 
-				do {
-					Z1 = rnd(2, 9);
-					N1 = rnd(2, 9);
-					n = rnd(2, 9);
+				resultZ = isMult ? Z1 * n : Z1;
+				resultN = isMult ? N1 : N1 * n;
+			} while (
+				getGcd(Z1, N1) > 1 ||
+				getGcd(N1, n) > 1 ||
+				getGcd(Z1, n) > 1 ||
+				getGcd(resultZ, resultN) > 1
+			);
 
-					resultZ = isMult ? Z1 * n : Z1;
-					resultN = isMult ? N1 : N1 * n;
-				} while (
-					getGcd(Z1, N1) > 1 ||
-					getGcd(N1, n) > 1 ||
-					getGcd(Z1, n) > 1 ||
-					getGcd(resultZ, resultN) > 1
-				);
+			const op = isMult ? '\\cdot' : ':';
+			const step1 = isMult
+				? `\\frac{${Z1}}{${N1}} \\cdot \\frac{${n}}{1}`
+				: `\\frac{${Z1}}{${N1}} \\cdot \\frac{1}{${n}}`;
 
-				const op = isMult ? '\\cdot' : ':';
-				const resZ = resultZ;
-				const resN = resultN;
-				const step1 = isMult
-					? `\\frac{${Z1}}{${N1}} \\cdot \\frac{${n}}{1}`
-					: `\\frac{${Z1}}{${N1}} \\cdot \\frac{1}{${n}}`;
-
-				textDisplay = `Berechne: \\( \\quad \\dfrac{${Z1}}{${N1}} ${op} ${n} = \\)`;
-				s = `\\[ \\frac{${Z1}}{${N1}} ${op} ${n} = ${step1} = \\frac{${resZ}}{${resN}} \\]`;
-				answer = fractionAnswer(resZ, resN, false);
-				break;
+			textDisplay = `Berechne: \\( \\quad \\dfrac{${Z1}}{${N1}} ${op} ${n} = \\)`;
+			s = `\\[ \\frac{${Z1}}{${N1}} ${op} ${n} = ${step1} = \\frac{${resultZ}}{${resultN}} \\]`;
+			if (isQuizMode) {
+				answer = fractionAnswer(resultZ, resultN, false);
 			}
-
+		} else if (isQuizMode) {
 			isMult = Math.random() > 0.5;
 			let finalZ;
 			let finalN;
@@ -1146,94 +1211,57 @@ function createTask(type, grade = 5, options = {}) {
 			s = `\\[ \\frac{${Z1}}{${N1}} ${op} \\frac{${Z2}}{${N2}} = ${step1} \\frac{${finalZ}}{${finalN}} \\]`;
 			answer = fractionAnswer(finalZ, finalN, false);
 		} else {
-			let Z1, N1, Z2, N2, z1_base, n1_base, z2_base, n2_base, isMult;
-
-			const getGcd = mathUtils.getGcd;
-			const useNaturalNumberVariant = Math.random() < 0.30;
-
-			if (useNaturalNumberVariant) {
-				let n;
+			do {
 				isMult = Math.random() > 0.5;
-				let resultZ;
-				let resultN;
 
-				do {
-					Z1 = rnd(2, 12);
-					N1 = rnd(2, 12);
-					n = rnd(2, 10);
-					
-					resultZ = isMult ? Z1 * n : Z1;
-					resultN = isMult ? N1 : N1 * n;
-				} while (
-					getGcd(Z1, N1) > 1 ||
-					getGcd(N1, n) > 1 ||
-					getGcd(Z1, n) > 1 ||
-					getGcd(resultZ, resultN) > 1
-				);
+				// 1. Erzeuge zwei Brüche, die in sich NICHT kürzbar sind
+				let ta1 = rnd(6, 27), tb1 = rnd(6, 27);
+				while (getGcd(ta1, tb1) > 1) { ta1 = rnd(6, 27); tb1 = rnd(6, 27); }
 
-				const op = isMult ? '\\cdot' : ':';
-				const resZ = resultZ;
-				const resN = resultN;
-				const step1 = isMult
-					? `\\frac{${Z1}}{${N1}} \\cdot \\frac{${n}}{1}`
-					: `\\frac{${Z1}}{${N1}} \\cdot \\frac{1}{${n}}`;
+				let ta2 = rnd(6, 27), tb2 = rnd(6, 27);
+				while (getGcd(ta2, tb2) > 1 || (ta1 == ta2 && tb1 == tb2)) { ta2 = rnd(6, 27); tb2 = rnd(6, 27); }
 
-				textDisplay = `Berechne: \\( \\quad \\dfrac{${Z1}}{${N1}} ${op} ${n} = \\)`;
-				s = `\\[ \\frac{${Z1}}{${N1}} ${op} ${n} = ${step1} = \\frac{${resZ}}{${resN}} \\]`;
-				
-			} else {
-				do {
-					isMult = Math.random() > 0.5;
+				// Zuweisung der "großen" Zahlen
+				Z1 = ta1; N1 = tb1; Z2 = ta2; N2 = tb2;
 
-					// 1. Erzeuge zwei Brüche, die in sich NICHT kürzbar sind
-					let ta1 = rnd(6, 27), tb1 = rnd(6, 27);
-					while (getGcd(ta1, tb1) > 1) { ta1 = rnd(6, 27); tb1 = rnd(6, 27); }
+				// 2. Bestimme die Kürzungs-Partner basierend auf der Operation
+				// Bei Mult: Z1 mit N2 und N1 mit Z2
+				// Bei Div:  Z1 mit Z2 und N1 mit N2 (wegen Kehrwert)
+				let g1 = isMult ? getGcd(Z1, N2) : getGcd(Z1, Z2);
+				let g2 = isMult ? getGcd(N1, Z2) : getGcd(N1, N2);
 
-					let ta2 = rnd(6, 27), tb2 = rnd(6, 27);
-					while (getGcd(ta2, tb2) > 1 || (ta1 == ta2 && tb1 == tb2)) { ta2 = rnd(6, 27); tb2 = rnd(6, 27); }
-
-					// Zuweisung der "großen" Zahlen
-					Z1 = ta1; N1 = tb1; Z2 = ta2; N2 = tb2;
-
-					// 2. Bestimme die Kürzungs-Partner basierend auf der Operation
-					// Bei Mult: Z1 mit N2 und N1 mit Z2
-					// Bei Div:  Z1 mit Z2 und N1 mit N2 (wegen Kehrwert)
-					let g1 = isMult ? getGcd(Z1, N2) : getGcd(Z1, Z2);
-					let g2 = isMult ? getGcd(N1, Z2) : getGcd(N1, N2);
-
-					// BEDINGUNGEN:
-					// - g1 und g2 müssen > 1 sein (es MUSS über Kreuz kürzbar sein)
-					// - Alle 4 Zahlen verschieden
-					if (g1 > 1 && g2 > 1 && new Set([Z1, N1, Z2, N2]).size === 4) {
-						// Berechne die Werte für den "midStep" (die gekürzten Zahlen)
-						z1_base = Z1 / g1;
-						n2_base = isMult ? N2 / g1 : Z2 / g1;
-						n1_base = N1 / g2;
-						z2_base = isMult ? Z2 / g2 : N2 / g2;
-						break;
-					}
-				} while (true);
-
-				const op = isMult ? '\\cdot' : ':';
-				const resZ = z1_base * z2_base;
-				const resN = n1_base * n2_base;
-
-				// Kehrwert-Schritt (nur bei Division)
-				let stepKehrwert = "";
-				if (!isMult) {
-					stepKehrwert = `\\frac{${Z1}}{${N1}} \\cdot \\frac{${N2}}{${Z2}} = `;
+				// BEDINGUNGEN:
+				// - g1 und g2 müssen > 1 sein (es MUSS über Kreuz kürzbar sein)
+				// - Alle 4 Zahlen verschieden
+				if (g1 > 1 && g2 > 1 && new Set([Z1, N1, Z2, N2]).size === 4) {
+					// Berechne die Werte für den "midStep" (die gekürzten Zahlen)
+					z1_base = Z1 / g1;
+					n2_base = isMult ? N2 / g1 : Z2 / g1;
+					n1_base = N1 / g2;
+					z2_base = isMult ? Z2 / g2 : N2 / g2;
+					break;
 				}
+			} while (true);
 
-				// MidStep nutzt die gekürzten Werte
-				const midStep = `\\frac{${z1_base}}{${n1_base}} \\cdot \\frac{${z2_base}}{${n2_base}}`;
+			const op = isMult ? '\\cdot' : ':';
+			const resZ = z1_base * z2_base;
+			const resN = n1_base * n2_base;
 
-				textDisplay = `Berechne: \\( \\quad \\dfrac{${Z1}}{${N1}} ${op} \\dfrac{${Z2}}{${N2}} = \\)`;
-				s = `\\[ \\frac{${Z1}}{${N1}} ${op} \\frac{${Z2}}{${N2}} = ${stepKehrwert}${midStep} = \\frac{${resZ}}{${resN}} \\]`;				
+			// Kehrwert-Schritt (nur bei Division)
+			let stepKehrwert = "";
+			if (!isMult) {
+				stepKehrwert = `\\frac{${Z1}}{${N1}} \\cdot \\frac{${N2}}{${Z2}} = `;
 			}
-			
+
+			// MidStep nutzt die gekürzten Werte
+			const midStep = `\\frac{${z1_base}}{${n1_base}} \\cdot \\frac{${z2_base}}{${n2_base}}`;
+
+			textDisplay = `Berechne: \\( \\quad \\dfrac{${Z1}}{${N1}} ${op} \\dfrac{${Z2}}{${N2}} = \\)`;
+			s = `\\[ \\frac{${Z1}}{${N1}} ${op} \\frac{${Z2}}{${N2}} = ${stepKehrwert}${midStep} = \\frac{${resZ}}{${resN}} \\]`;
 		}
 		break;
 	}
+
 	case 'brueche_kuerzen': {
 		const factors = isQuizMode
 			? [3, 4, 6, 8, 9, 12, 15, 20, 25]
@@ -1692,6 +1720,7 @@ function createTask(type, grade = 5, options = {}) {
 		}
 		break;
 	}
+
 	case 'prozentrechnung': {
 		let p;
 		let pVal;
@@ -2163,174 +2192,98 @@ function createTask(type, grade = 5, options = {}) {
 			break;
 		}
 
-case 'einheiten': {
-		if (isQuizMode) {
-			const toCleanString = (val) => formatUtils.formatNumber(val, { maxDecimals: 3 });
-
-			// 1. Definition der Einheiten-Ketten (geordnet von klein nach groß)
-			let unitGroups = [
-				{ units: ['mm', 'cm', 'dm', 'm', 'km'], factors: [10, 10, 10, 1000], type: 'Länge' },
-				{ units: ['mm²', 'cm²', 'dm²', 'm²', 'a', 'ha', 'km²'], factors: [100, 100, 100, 100, 100, 100], type: 'Fläche' },
-				{ units: ['mm³', 'cm³', 'dm³', 'm³'], factors: [1000, 1000, 1000], type: 'Volumen' },
-				{ units: ['mg', 'g', 'kg', 't'], factors: [1000, 1000, 1000], type: 'Masse' },
-				{ units: ['s', 'min', 'h'], factors: [60, 60], type: 'Zeit' }
-			];
-
-			if (grade <= 5) {
-				unitGroups = unitGroups.filter(g => g.type !== 'Fläche' && g.type !== 'Volumen');
+	case 'einheiten': {
+		const toCleanString = (val) => formatUtils.formatNumber(val, { maxDecimals: 3 });
+		const getDisplayVolumeUnits = (units) => {
+			if (Math.random() < 0.5) {
+				return units;
 			}
-			unitGroups = unitGroups.filter(g => g.type !== 'Volumen');
+			return units.map((unit) => {
+				if (unit === 'cm³') return 'ml';
+				if (unit === 'dm³') return 'l';
+				return unit;
+			});
+		};
 
-			// 2. Zufällige Gruppe wählen (z.B. Zeit oder Masse)
-			const group = unitGroups[randInt(0, unitGroups.length - 1)];
+		// 1. Definition der Einheiten-Ketten (geordnet von klein nach groß)
+		let unitGroups = [
+			{ units: ['mm', 'cm', 'dm', 'm', 'km'], factors: [10, 10, 10, 1000], type: 'Länge' },
+			{ units: ['mm²', 'cm²', 'dm²', 'm²', 'a', 'ha', 'km²'], factors: [100, 100, 100, 100, 100, 100], type: 'Fläche' },
+			{ units: ['mm³', 'cm³', 'dm³', 'm³'], factors: [1000, 1000, 1000], type: 'Volumen' },
+			{ units: ['mg', 'g', 'kg', 't'], factors: [1000, 1000, 1000], type: 'Masse' },
+			{ units: ['s', 'min', 'h'], factors: [60, 60], type: 'Zeit' }
+		];
 
-			// 3. Einen Index innerhalb der Gruppe wählen
-			// Wir wählen so, dass wir einen Nachbarn haben (nicht den letzten Index bei 'kleiner', nicht den ersten bei 'größer')
-			const unitIndex = randInt(0, group.units.length - 1);
+		if (grade <= 5) {
+			unitGroups = unitGroups.filter(g => g.type !== 'Fläche' && g.type !== 'Volumen');
+		}
 
-			// 4. Richtung bestimmen: 0 = in nächstkleinere, 1 = in nächstgrößere
-			let direction;
-			if (unitIndex === 0) direction = 1; // Muss größer werden
-			else if (unitIndex === group.units.length - 1) direction = 0; // Muss kleiner werden
-			else direction = Math.random() > 0.5 ? 1 : 0;
+		// 2. Zufällige Gruppe wählen
+		const group = unitGroups[randInt(0, unitGroups.length - 1)];
+		const displayUnits = group.type === 'Volumen' ? getDisplayVolumeUnits(group.units) : group.units;
 
-			const fromUnit = group.units[unitIndex];
-			let toUnit, startValue, result, operation;
+		// 3. Einen Index innerhalb der Gruppe wählen
+		const unitIndex = randInt(0, group.units.length - 1);
 
-			switch (group.type) {
-				case 'Zeit':
-					if (direction === 0) {
-						// In nächstkleinere Einheit (Zahl wird größer)
-						toUnit = group.units[unitIndex - 1];
-						const f = group.factors[unitIndex - 1];
-						operation = `· ${f}`;
-						startValue = [0.1, 0.25, 0.5, 1.5, 2.25, 2.5, 2.75, 3.5, 4][randInt(0, 8)];
-						result = (startValue * f);
-					} else {
-						toUnit = group.units[unitIndex + 1];
-						const f = group.factors[unitIndex];
-						operation = `: ${f}`;
-						startValue = [0.1, 0.25, 0.5, 1.5, 2.25, 2.5, 2.75, 3.5, 4][randInt(0, 8)] * f;
-						result = comma(startValue / f);
-					}
-					break;
-				default:
-					const factor = (direction === 0) ? group.factors[unitIndex - 1] : group.factors[unitIndex];
-					toUnit = (direction === 0) ? group.units[unitIndex - 1] : group.units[unitIndex + 1];
-					operation = (direction === 0) ? `· ${factor}` : `: ${factor}`;
+		// 4. Richtung bestimmen: 0 = in nächstkleinere, 1 = in nächstgrößere
+		let direction;
+		if (unitIndex === 0) direction = 1;
+		else if (unitIndex === group.units.length - 1) direction = 0;
+		else direction = Math.random() > 0.5 ? 1 : 0;
 
-					if (direction === 0) {
-						// Zahl wird größer (Multiplikation)
-						// Wir erzeugen einen Startwert mit 0 bis 2 Nachkommastellen
-						const raw = rnd(1, 5000);
-						const shift = [1, 10, 100][randInt(0, 2)]; // Teiler für 0, 1 oder 2 Stellen
-						startValue = raw / shift;
-						result = toCleanString(startValue * factor);
-					} else {
-						// Zahl wird kleiner (Division)
-						// Wir bestimmen erst das Ergebnis (bis zu 3 Stellen), damit keine unendlichen Brüche entstehen
-						const resRaw = rnd(1, 2000);
-						const resShift = [10, 100, 1000][randInt(0, 2)];
-						const resNum = resRaw / resShift;
-						startValue = resNum * factor;
-						result = toCleanString(resNum);
-					}
-					break;
-			}
+		const fromUnit = displayUnits[unitIndex];
+		let toUnit, startValue, result, operation;
 
-			const numericResult = Number(String(result).replace(',', '.'));
-			textDisplay = `${toCleanString(startValue)} ${fromUnit} = ${blank(3)} ${toUnit}`;
-			s = `${toCleanString(startValue)} ${fromUnit} = ${result} ${toUnit} &emsp; ( ${operation} )`;
-			answer = { kind: 'number', value: numericResult };
-} else {
-			const toCleanString = (val) => formatUtils.formatNumber(val, { maxDecimals: 3 });
-			const getDisplayVolumeUnits = (units) => {
-				if (Math.random() < 0.5) {
-					return units;
+		switch (group.type) {
+			case 'Zeit':
+				if (direction === 0) {
+					// In nächstkleinere Einheit (Zahl wird größer)
+					toUnit = displayUnits[unitIndex - 1];
+					const f = group.factors[unitIndex - 1];
+					operation = `· ${f}`;
+					startValue = [0.1, 0.25, 0.5, 1.5, 2.25, 2.5, 2.75, 3.5, 4][randInt(0, 8)];
+					result = (startValue * f);
+				} else {
+					toUnit = displayUnits[unitIndex + 1];
+					const f = group.factors[unitIndex];
+					operation = `: ${f}`;
+					startValue = [0.1, 0.25, 0.5, 1.5, 2.25, 2.5, 2.75, 3.5, 4][randInt(0, 8)] * f;
+					result = comma(startValue / f);
 				}
-				return units.map((unit) => {
-					if (unit === 'cm³') return 'ml';
-					if (unit === 'dm³') return 'l';
-					return unit;
-				});
-			};
+				break;
+			default:
+				const factor = (direction === 0) ? group.factors[unitIndex - 1] : group.factors[unitIndex];
+				toUnit = (direction === 0) ? displayUnits[unitIndex - 1] : displayUnits[unitIndex + 1];
+				operation = (direction === 0) ? `· ${factor}` : `: ${factor}`;
 
-			// 1. Definition der Einheiten-Ketten (geordnet von klein nach groß)
-			let unitGroups = [
-				{ units: ['mm', 'cm', 'dm', 'm', 'km'], factors: [10, 10, 10, 1000], type: 'Länge' },
-				{ units: ['mm²', 'cm²', 'dm²', 'm²', 'a', 'ha', 'km²'], factors: [100, 100, 100, 100, 100, 100], type: 'Fläche' },
-				{ units: ['mm³', 'cm³', 'dm³', 'm³'], factors: [1000, 1000, 1000], type: 'Volumen' },
-				{ units: ['mg', 'g', 'kg', 't'], factors: [1000, 1000, 1000], type: 'Masse' },
-				{ units: ['s', 'min', 'h'], factors: [60, 60], type: 'Zeit' }
-			];
+				if (direction === 0) {
+					// Zahl wird größer (Multiplikation)
+					// Wir erzeugen einen Startwert mit 0 bis 2 Nachkommastellen
+					const raw = rnd(1, 5000);
+					const shift = [1, 10, 100][randInt(0, 2)];
+					startValue = raw / shift;
+					result = toCleanString(startValue * factor);
+				} else {
+					// Zahl wird kleiner (Division)
+					// Wir bestimmen erst das Ergebnis (bis zu 3 Stellen), damit keine unendlichen Brüche entstehen
+					const resRaw = rnd(1, 2000);
+					const resShift = [10, 100, 1000][randInt(0, 2)];
+					const resNum = resRaw / resShift;
+					startValue = resNum * factor;
+					result = toCleanString(resNum);
+				}
+				break;
+		}
 
-			if (grade <= 5) {
-				unitGroups = unitGroups.filter(g => g.type !== 'Fläche' && g.type !== 'Volumen');
-			}
-
-			// 2. Zufällige Gruppe wählen (z.B. Zeit oder Masse)
-			const group = unitGroups[randInt(0, unitGroups.length - 1)];
-			const displayUnits = group.type === 'Volumen' ? getDisplayVolumeUnits(group.units) : group.units;
-
-			// 3. Einen Index innerhalb der Gruppe wählen
-			// Wir wählen so, dass wir einen Nachbarn haben (nicht den letzten Index bei 'kleiner', nicht den ersten bei 'größer')
-			const unitIndex = randInt(0, group.units.length - 1);
-
-			// 4. Richtung bestimmen: 0 = in nächstkleinere, 1 = in nächstgrößere
-			let direction;
-			if (unitIndex === 0) direction = 1; // Muss größer werden
-			else if (unitIndex === group.units.length - 1) direction = 0; // Muss kleiner werden
-			else direction = Math.random() > 0.5 ? 1 : 0;
-
-			const fromUnit = displayUnits[unitIndex];
-			let toUnit, startValue, result, operation;
-
-			switch (group.type) {
-				case 'Zeit':
-					if (direction === 0) {
-						// In nächstkleinere Einheit (Zahl wird größer)
-						toUnit = displayUnits[unitIndex - 1];
-						const f = group.factors[unitIndex - 1];
-						operation = `· ${f}`;
-						startValue = [0.1, 0.25, 0.5, 1.5, 2.25, 2.5, 2.75, 3.5, 4][randInt(0, 8)];
-						result = (startValue * f);
-					} else {
-						toUnit = displayUnits[unitIndex + 1];
-						const f = group.factors[unitIndex];
-						operation = `: ${f}`;
-						startValue = [0.1, 0.25, 0.5, 1.5, 2.25, 2.5, 2.75, 3.5, 4][randInt(0, 8)] * f;
-						result = comma(startValue / f);
-					}
-					break;
-				default:
-					const factor = (direction === 0) ? group.factors[unitIndex - 1] : group.factors[unitIndex];
-					toUnit = (direction === 0) ? displayUnits[unitIndex - 1] : displayUnits[unitIndex + 1];
-					operation = (direction === 0) ? `· ${factor}` : `: ${factor}`;
-
-					if (direction === 0) {
-						// Zahl wird größer (Multiplikation)
-						// Wir erzeugen einen Startwert mit 0 bis 2 Nachkommastellen
-						const raw = rnd(1, 5000);
-						const shift = [1, 10, 100][randInt(0, 2)]; // Teiler für 0, 1 oder 2 Stellen
-						startValue = raw / shift;
-						result = toCleanString(startValue * factor);
-					} else {
-						// Zahl wird kleiner (Division)
-						// Wir bestimmen erst das Ergebnis (bis zu 3 Stellen), damit keine unendlichen Brüche entstehen
-						const resRaw = rnd(1, 2000);
-						const resShift = [10, 100, 1000][randInt(0, 2)];
-						const resNum = resRaw / resShift;
-						startValue = resNum * factor;
-						result = toCleanString(resNum);
-					}
-					break;
-			}
-
-			textDisplay = `${toCleanString(startValue)} ${fromUnit} = ${blank(3)} ${toUnit}`;
-			s = `${toCleanString(startValue)} ${fromUnit} = ${result} ${toUnit} &emsp; ( ${operation} )`;
+		textDisplay = `${toCleanString(startValue)} ${fromUnit} = ${blank(3)} ${toUnit}`;
+		s = `${toCleanString(startValue)} ${fromUnit} = ${result} ${toUnit} &emsp; ( ${operation} )`;
+		if (isQuizMode) {
+			const numericResult = Number(String(result).replace(',', '.'));
+			answer = numericAnswer(numericResult);
 		}
 		break;
 	}
+
 	case 'geometrie': {
 		const shapeType = randInt(0, grade >= 7 ? 2 : 1);
 		const goal = Math.random() > 0.5 ? 'A' : 'u';
@@ -3586,43 +3539,15 @@ case 'einheiten': {
 			const endValue = cleanFloat(startValue + tickDistance * (tickCount - 1));
 			const formatValue = (value) => formatDecimal(cleanFloat(value), 4);
 			const getValueAt = (position) => cleanFloat(startValue + position * tickDistance);
-			const svgWidth = 520;
-			const svgHeight = 100;
-			const svgRenderWidthCm = 10;
-			const svgRenderHeightCm = 2.2;
-			const margin = 10;
-			const axisY = 56;
-			const arrowSize = 10;
-			const lineStart = margin;
-			const lineEnd = svgWidth - margin - arrowSize;
-			const tickLineEnd = isZeroBasedLine ? lineEnd - 12 : lineEnd;
-			const unitPx = (tickLineEnd - lineStart) / (isZeroBasedLine ? tickCount - 1 : tickCount);
-			const tickOffset = isZeroBasedLine ? 0 : unitPx / 2;
-			const getX = (position) => lineStart + tickOffset + position * unitPx;
-			const renderNumberLine = ({ labels = {}, labelColors = {}, labelWeights = {}, arrowPos = null, scale = 1, widthCm } = {}) => {
-				const renderWidth = `${(widthCm ?? (svgRenderWidthCm * scale))}cm`;
-				const renderHeight = `${svgRenderHeightCm * scale}cm`;
-				let content = `<svg class="number-line-svg" width="${renderWidth}" height="${renderHeight}" viewBox="0 0 ${svgWidth} ${svgHeight}" xmlns="http://www.w3.org/2000/svg" style="display:block; color:currentColor;">`;
-				content += `<line x1="${lineStart}" y1="${axisY}" x2="${lineEnd}" y2="${axisY}" stroke="currentColor" stroke-width="2"/>`;
-				content += `<polygon points="${svgWidth - margin},${axisY} ${lineEnd},${axisY - 6} ${lineEnd},${axisY + 6}" fill="currentColor"/>`;
-				for (let i = 0; i < tickCount; i++) {
-					const x = getX(i);
-					content += `<line x1="${x}" y1="${axisY - 8}" x2="${x}" y2="${axisY + 8}" stroke="currentColor" stroke-width="1"/>`;
-					const label = labels[i];
-					if (label !== undefined) {
-						const labelColor = labelColors[i] || 'currentColor';
-						const labelWeight = labelWeights[i] || '400';
-						content += `<text x="${x}" y="${axisY + 27}" text-anchor="middle" font-size="17" font-weight="${labelWeight}" fill="${labelColor}">${label}</text>`;
-					}
-				}
-				if (arrowPos !== null && arrowPos !== undefined) {
-					const arrowX = getX(arrowPos);
-					content += `<line x1="${arrowX}" y1="${axisY - 36}" x2="${arrowX}" y2="${axisY - 14}" stroke="#d32f2f" stroke-width="3"/>`;
-					content += `<polygon points="${arrowX - 6},${axisY - 17} ${arrowX},${axisY - 9} ${arrowX + 6},${axisY - 17}" fill="#d32f2f"/>`;
-				}
-				content += `</svg>`;
-				return content;
-			};
+			const renderNumberLine = (options = {}) => svgUtils.renderNumberLine({
+				tickCount,
+				zeroBased: isZeroBasedLine,
+				viewBoxWidth: 520,
+				viewBoxHeight: 100,
+				axisY: 56,
+				renderHeightCm: 2.2,
+				...options
+			});
 
 			const givenPosA = isZeroBasedLine ? 0 : randInt(0, tickCount - 1);
 			let givenPosB;
@@ -3655,8 +3580,9 @@ case 'einheiten': {
 
 			const lineTitle = isZeroBasedLine ? 'dem Zahlenstrahl' : (isNegativeLine ? 'der Zahlengeraden' : 'dem Zahlenstrahl-Abschnitt');
 			const taskInstruction = `Welche Zahl ist durch den Pfeil auf ${lineTitle} markiert?`;
-			const taskSvgDisplay = renderNumberLine({ labels: taskLabels, arrowPos: targetPos, scale: 1.7 });
-			const taskSvgPrint = renderNumberLine({ labels: taskLabels, arrowPos: targetPos, scale: 1, widthCm: 11 });
+			const arrowMarker = { position: targetPos, positionType: 'tick', style: 'arrow', color: '#d32f2f' };
+			const taskSvgDisplay = renderNumberLine({ labels: taskLabels, marker: arrowMarker, scale: 1.7 });
+			const taskSvgPrint = renderNumberLine({ labels: taskLabels, marker: arrowMarker, scale: 1, widthCm: 11 });
 
 			const solutionOptions = {
 				labels: solutionLabels,
@@ -3666,7 +3592,7 @@ case 'einheiten': {
 				labelWeights: {
 					[targetPos]: '700'
 				},
-				arrowPos: targetPos
+				marker: arrowMarker
 			};
 			const solutionSvgDisplay = renderNumberLine({ ...solutionOptions, scale: 1.7 });
 			const solutionSvgPrint = renderNumberLine({ ...solutionOptions, scale: 1, widthCm: 11 });
@@ -3699,47 +3625,15 @@ case 'einheiten': {
 		const endValue = cleanFloat(startValue + tickDistance * (tickCount - 1));
 		const getValueAt = (position) => cleanFloat(startValue + position * tickDistance);
 		const formatValue = (value) => formatDecimal(cleanFloat(value), 4);
-		const svgWidth = 480;
-		const svgHeight = 96;
-		const svgRenderWidthCm = 10;
-		const svgRenderHeightCm = 2;
-		const margin = 10;
-		const axisY = 52;
-		const arrowSize = 10;
-		const lineStart = margin;
-		const lineEnd = svgWidth - margin - arrowSize;
-		const tickLineEnd = isZeroBasedLine ? lineEnd - 12 : lineEnd;
-		const unitPx = (tickLineEnd - lineStart) / (isZeroBasedLine ? tickCount - 1 : tickCount);
-		const tickOffset = isZeroBasedLine ? 0 : unitPx / 2;
-		const getX = (position) => lineStart + tickOffset + position * unitPx;
-		const renderNumberLine = ({ labels = {}, labelColors = {}, labelWeights = {}, markerRatio = null, markerLabel = null, showIntermediateTicks = true, scale = 1, widthCm } = {}) => {
-			const renderWidth = `${(widthCm ?? (svgRenderWidthCm * scale))}cm`;
-			const renderHeight = `${svgRenderHeightCm * scale}cm`;
-			let content = `<svg class="number-line-svg" width="${renderWidth}" height="${renderHeight}" viewBox="0 0 ${svgWidth} ${svgHeight}" xmlns="http://www.w3.org/2000/svg" style="display:block; color:currentColor;">`;
-			content += `<line x1="${lineStart}" y1="${axisY}" x2="${lineEnd}" y2="${axisY}" stroke="currentColor" stroke-width="2"/>`;
-			content += `<polygon points="${svgWidth - margin},${axisY} ${lineEnd},${axisY - 6} ${lineEnd},${axisY + 6}" fill="currentColor"/>`;
-			for (let i = 0; i < tickCount; i++) {
-				if (!showIntermediateTicks && i !== 0 && i !== tickCount - 1) continue;
-				const x = getX(i);
-				content += `<line x1="${x}" y1="${axisY - 8}" x2="${x}" y2="${axisY + 8}" stroke="currentColor" stroke-width="1"/>`;
-				const label = labels[i];
-				if (label !== undefined) {
-					const labelColor = labelColors[i] || 'currentColor';
-					const labelWeight = labelWeights[i] || '400';
-					content += `<text x="${x}" y="${axisY + 27}" text-anchor="middle" font-size="17" font-weight="${labelWeight}" fill="${labelColor}">${label}</text>`;
-				}
-			}
-			if (markerRatio !== null) {
-				const markerX = lineStart + markerRatio * (tickLineEnd - lineStart);
-				content += `<line x1="${markerX}" y1="${axisY - 30}" x2="${markerX}" y2="${axisY - 10}" stroke="#2e7d32" stroke-width="3"/>`;
-				content += `<polygon points="${markerX - 6},${axisY - 13} ${markerX},${axisY - 5} ${markerX + 6},${axisY - 13}" fill="#2e7d32"/>`;
-				if (markerLabel !== null) {
-					content += `<text x="${markerX}" y="${axisY - 36}" text-anchor="middle" font-size="15" font-weight="700" fill="#2e7d32">${markerLabel}</text>`;
-				}
-			}
-			content += `</svg>`;
-			return content;
-		};
+		const renderNumberLine = (options = {}) => svgUtils.renderNumberLine({
+			tickCount,
+			zeroBased: isZeroBasedLine,
+			viewBoxWidth: 480,
+			viewBoxHeight: 96,
+			axisY: 52,
+			renderHeightCm: 2,
+			...options
+		});
 
 		const isEmptyZeroLine = isZeroBasedLine && Math.random() < 0.3;
 		let targetValue = null;
@@ -3799,8 +3693,13 @@ case 'einheiten': {
 				acc[pos] = '700';
 				return acc;
 			}, {}),
-			markerRatio: targetRatio,
-			markerLabel: targetValue === null ? null : formatValue(targetValue)
+			marker: targetRatio === null ? null : {
+				position: targetRatio,
+				positionType: 'ratio',
+				style: 'pointer',
+				color: '#2e7d32',
+				label: formatValue(targetValue)
+			}
 		};
 		const solutionSvgDisplay = renderNumberLine({ ...solutionOptions, scale: 1.7 });
 		const solutionSvgPrint = renderNumberLine({ ...solutionOptions, scale: 1, widthCm: 11 });
@@ -3811,6 +3710,7 @@ case 'einheiten': {
 		}
 		break;
 	}
+
 	case 'wahrscheinlichkeiten': {
 		let mode = randInt(0, 4); // 0: Urne (3 Farben), 1: Rel. Häufigkeit, 2: 12-seitiger Würfel, 3: Glücksrad, 4: Würfel 
 		let taskStr, resStr, answerValue;
@@ -4874,6 +4774,7 @@ case 'einheiten': {
 
 	const taskResult = { textDisplay, textPrint, solution: s };
 	if (isQuizMode) taskResult.answer = answer;
+	if (taskHelp) taskResult.help = taskHelp;
 	return taskResult;
 };
 

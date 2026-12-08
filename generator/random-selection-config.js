@@ -2,18 +2,18 @@ window.MTG_RANDOM_SELECTION_CONFIG = {
     generator: {
         "Grundlagen-Kontrolle": {
             default: {
-                taskCount: 17,
-                targetTypeCount: 16,
+                taskCount: 13,
+                targetTypeCount: 13,
                 atMostOnePickChance: 0.1,
                 requiredTypes: [
                     'einheiten',
                     'prozentrechnung',
                     'zehnerpotenzen_multiplizieren_dividieren',
                     'kongruenz',
-                    'termtabellen',
                     'natuerliche_zahlen_addieren_subtrahieren',
                     'natuerliche_zahlen_multiplizieren_dividieren'
                 ],
+                excludedGroups: [],
                 exactOneGroups: [
                     [
                         'ganze_zahlen_addieren_subtrahieren',
@@ -64,6 +64,7 @@ window.MTG_RANDOM_SELECTION_CONFIG = {
                 requiredTypes: [
                     'einheiten'
                 ],
+                excludedGroups: [],
                 exactOneGroups: [
                     [
                         'anteile',
@@ -113,6 +114,7 @@ window.MTG_RANDOM_SELECTION_CONFIG = {
                 'natuerliche_zahlen_addieren_subtrahieren',
                 'natuerliche_zahlen_multiplizieren_dividieren'
             ],
+            excludedGroups: [],
             exactOneGroups: [
                 [
                     'ganze_zahlen_addieren_subtrahieren',
@@ -160,6 +162,7 @@ window.MTG_RANDOM_SELECTION_CONFIG = {
             targetTypeCount: 7,
             atMostOnePickChance: 0.1,
             requiredTypes: [],
+            excludedGroups: [],
             exactOneGroups: [],
             atMostOneGroups: [],
             defaultWeight: 1,
@@ -249,6 +252,7 @@ window.MTGRandomSelection = {
             ...selectionConfig.default,
             ...gradeConfig,
             requiredTypes: gradeConfig.requiredTypes ?? selectionConfig.default.requiredTypes ?? [],
+            excludedGroups: gradeConfig.excludedGroups ?? selectionConfig.default.excludedGroups ?? [],
             exactOneGroups: gradeConfig.exactOneGroups ?? selectionConfig.default.exactOneGroups ?? [],
             atMostOneGroups: gradeConfig.atMostOneGroups ?? selectionConfig.default.atMostOneGroups ?? [],
             weights: {
@@ -265,10 +269,12 @@ window.MTGRandomSelection = {
             return null;
         }
 
-        const available = new Set(classTypes);
+        const excludedTypes = new Set((config.excludedGroups ?? []).flat());
+        const selectableTypes = classTypes.filter(type => !excludedTypes.has(type));
+        const available = new Set(selectableTypes);
         const targetTypeCount = Math.min(
             Math.max(0, Math.floor(Number(config.targetTypeCount) || 0)),
-            classTypes.length
+            selectableTypes.length
         );
         const selected = new Set();
 
@@ -317,7 +323,7 @@ window.MTGRandomSelection = {
             )
         );
 
-        const addableTypes = classTypes.filter(type =>
+        const addableTypes = selectableTypes.filter(type =>
             !selected.has(type) &&
             !isConflictingWithGroup(type) &&
             !restrictedGroupTypes.has(type)
@@ -331,7 +337,7 @@ window.MTGRandomSelection = {
         }
 
         if (selected.size < targetTypeCount) {
-            const backupPool = classTypes.filter(type =>
+            const backupPool = selectableTypes.filter(type =>
                 !selected.has(type) && !restrictedGroupTypes.has(type)
             );
             for (let i = backupPool.length - 1; i > 0; i--) {

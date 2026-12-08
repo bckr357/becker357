@@ -327,6 +327,96 @@
         color: #475569;
     }
 
+    /* ---- Cookie-/Speicherhinweis ---- */
+    .cookie-notice {
+        position: fixed;
+        z-index: 10050;
+        left: 16px;
+        right: 16px;
+        bottom: 16px;
+        max-width: 1180px;
+        margin: 0 auto;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 14px 16px;
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        background: #ffffff;
+        color: var(--slate-700);
+        box-shadow: 0 10px 30px rgba(15, 23, 42, 0.18);
+    }
+
+    .cookie-notice__text {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 0.88rem;
+        line-height: 1.45;
+    }
+
+    .cookie-notice__text strong {
+        color: var(--slate-900);
+    }
+
+    .cookie-notice__privacy {
+        appearance: none;
+        border: none;
+        background: transparent;
+        padding: 0;
+        color: var(--primary);
+        font: inherit;
+        font-weight: 700;
+        text-decoration: underline;
+        cursor: pointer;
+    }
+
+    .cookie-notice__accept {
+        flex: 0 0 auto;
+        min-height: 40px;
+        padding: 8px 16px;
+        border: 1px solid var(--primary);
+        border-radius: 8px;
+        background: var(--primary);
+        color: #ffffff;
+        font: inherit;
+        font-weight: 800;
+        cursor: pointer;
+    }
+
+    .cookie-notice__accept:hover,
+    .cookie-notice__accept:focus-visible,
+    .cookie-notice__privacy:focus-visible {
+        outline: 3px solid rgba(37, 99, 235, 0.25);
+        outline-offset: 2px;
+    }
+
+    @media (max-width: 640px) {
+        .cookie-notice {
+            left: 8px;
+            right: 8px;
+            bottom: 8px;
+            align-items: stretch;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .cookie-notice__accept {
+            width: 100%;
+        }
+    }
+
+    body:has(.presentation-view.dark-mode) .cookie-notice {
+        border-color: #334155;
+        background: #0f172a;
+        color: #cbd5e1;
+    }
+
+    body:has(.presentation-view.dark-mode) .cookie-notice__text strong {
+        color: #f8fafc;
+    }
+
     .site-footer a {
         color: var(--primary);
         text-decoration: none;
@@ -334,6 +424,43 @@
 
     .site-footer a:hover {
         text-decoration: underline;
+    }
+
+    /* Dark mode: gemeinsame Fußzeile für Impressum und Datenschutz */
+    :root[data-theme="dark"] .site-footer {
+        background: #0f172a;
+        color: #cbd5e1;
+        border-top: 1px solid #334155;
+    }
+
+    :root[data-theme="dark"] .site-footer__inner {
+        border-top: 0;
+    }
+
+    :root[data-theme="dark"] .site-footer__toggle {
+        color: #94a3b8;
+    }
+
+    :root[data-theme="dark"] .site-footer__toggle:hover,
+    :root[data-theme="dark"] .site-footer__toggle:focus-visible {
+        color: #38bdf8;
+    }
+
+    :root[data-theme="dark"] .site-footer__grid,
+    :root[data-theme="dark"] .site-footer__grid strong,
+    :root[data-theme="dark"] .site-footer__grid code {
+        color: #cbd5e1;
+    }
+
+    :root[data-theme="dark"] .site-footer__grid code {
+        background: #334155;
+        border: 1px solid #475569;
+        border-radius: 4px;
+        padding: 1px 4px;
+    }
+
+    :root[data-theme="dark"] .site-footer a {
+        color: #38bdf8;
     }
 
     /* ---- Generator-Toolbar: Hamburger neben Aufgabenauswahl ---- */

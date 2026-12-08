@@ -143,12 +143,65 @@
         return drawer;
     }
 
+    function initCookieNotice() {
+        const CONSENT_KEY = 'mtg_cookie_notice';
+
+        let consentGiven = false;
+        try {
+            consentGiven = localStorage.getItem(CONSENT_KEY) === 'acknowledged';
+        } catch (error) {
+            consentGiven = false;
+        }
+
+        if (consentGiven) return;
+
+        const notice = document.createElement('aside');
+        notice.className = 'cookie-notice';
+        notice.setAttribute('role', 'dialog');
+        notice.setAttribute('aria-modal', 'false');
+        notice.setAttribute('aria-labelledby', 'cookie-notice-title');
+        notice.innerHTML = `
+            <div class="cookie-notice__text">
+                <strong id="cookie-notice-title">Hinweis zu Cookies und lokalen Daten</strong>
+                <span>
+                    Diese Website verwendet für die Anmeldung und Sitzungsverwaltung technisch notwendige Browserdaten sowie Firebase-Dienste.
+                    Es werden keine Cookies für Werbung oder Analyse eingesetzt.
+                    <button type="button" class="cookie-notice__privacy">Mehr zum Datenschutz</button>
+                </span>
+            </div>
+            <button type="button" class="cookie-notice__accept">Verstanden</button>
+        `;
+
+        function closeNotice() {
+            try {
+                localStorage.setItem(CONSENT_KEY, 'acknowledged');
+            } catch (error) {
+                // Die Sitzung bleibt nutzbar, wenn der Browser lokalen Speicher sperrt.
+            }
+            notice.remove();
+        }
+
+        notice.querySelector('.cookie-notice__accept').addEventListener('click', closeNotice);
+        notice.querySelector('.cookie-notice__privacy').addEventListener('click', function () {
+            const footer = document.querySelector('.site-footer');
+            if (!footer) return;
+            footer.classList.add('is-open');
+            const toggle = footer.querySelector('.site-footer__toggle');
+            if (toggle) toggle.setAttribute('aria-expanded', 'true');
+            footer.scrollIntoView({ behavior: 'smooth', block: 'end' });
+        });
+
+        document.body.appendChild(notice);
+    }
+
     function init() {
         _overlay = document.createElement('div');
         _overlay.className = 'site-nav-overlay';
         _overlay.addEventListener('click', closeNav);
 
         _drawer = buildDrawer();
+
+        initCookieNotice();
 
         if (!document.querySelector('.site-footer')) {
             const footer = document.createElement('footer');

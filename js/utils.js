@@ -254,6 +254,95 @@ const htmlUtils = {
 };
 
 
+const svgUtils = {
+    renderNumberLine: ({
+        tickCount,
+        tickValues = null,
+        tickValueMin = null,
+        tickValueMax = null,
+        labels = {},
+        labelColors = {},
+        labelWeights = {},
+        zeroBased = false,
+        ticksAtEdges = false,
+        showIntermediateTicks = true,
+        marker = null,
+        markers = null,
+        viewBoxWidth = 480,
+        viewBoxHeight = 96,
+        axisY = 52,
+        renderWidthCm = 10,
+        renderHeightCm = 2,
+        scale = 1,
+        widthCm
+    } = {}) => {
+        const margin = 10;
+        const arrowSize = 10;
+        const lineStart = margin;
+        const lineEnd = viewBoxWidth - margin - arrowSize;
+        const tickLineEnd = zeroBased ? lineEnd - 12 : lineEnd;
+        const alignTicksAtEdges = zeroBased || ticksAtEdges;
+        const tickStart = ticksAtEdges ? lineStart + 22 : lineStart;
+        const tickEnd = ticksAtEdges ? tickLineEnd - 22 : tickLineEnd;
+        const unitPx = (tickEnd - tickStart) / (alignTicksAtEdges ? tickCount - 1 : tickCount);
+        const tickOffset = alignTicksAtEdges ? 0 : unitPx / 2;
+        const getX = (position) => tickStart + tickOffset + position * unitPx;
+        const valueMin = Number.isFinite(tickValueMin)
+            ? Number(tickValueMin)
+            : (Array.isArray(tickValues) && tickValues.length > 0 ? Math.min(...tickValues) : 0);
+        const valueMax = Number.isFinite(tickValueMax)
+            ? Number(tickValueMax)
+            : (Array.isArray(tickValues) && tickValues.length > 0 ? Math.max(...tickValues) : valueMin);
+        const getValueX = (value) => {
+            const span = valueMax - valueMin;
+            if (!Number.isFinite(span) || span === 0) return tickStart + (tickEnd - tickStart) / 2;
+            const ratio = (Number(value) - valueMin) / span;
+            return tickStart + ratio * (tickEnd - tickStart);
+        };
+        const renderWidth = `${(widthCm ?? (renderWidthCm * scale))}cm`;
+        const renderHeight = `${renderHeightCm * scale}cm`;
+        let content = `<svg class="number-line-svg" width="${renderWidth}" height="${renderHeight}" viewBox="0 0 ${viewBoxWidth} ${viewBoxHeight}" xmlns="http://www.w3.org/2000/svg" style="display:block; color:currentColor;">`;
+        content += `<line x1="${lineStart}" y1="${axisY}" x2="${lineEnd}" y2="${axisY}" stroke="currentColor" stroke-width="2"/>`;
+        content += `<polygon points="${viewBoxWidth - margin},${axisY} ${lineEnd},${axisY - 6} ${lineEnd},${axisY + 6}" fill="currentColor"/>`;
+
+        const tickEntries = Array.isArray(tickValues)
+            ? tickValues.map((value, i) => ({ i, value, x: getValueX(value) }))
+            : Array.from({ length: tickCount }, (_, i) => ({ i, value: null, x: getX(i) }));
+        for (const tickEntry of tickEntries) {
+            const i = tickEntry.i;
+            if (!showIntermediateTicks && i !== 0 && i !== tickCount - 1) continue;
+            const x = tickEntry.x;
+            content += `<line x1="${x}" y1="${axisY - 8}" x2="${x}" y2="${axisY + 8}" stroke="currentColor" stroke-width="1"/>`;
+            const label = labels[i];
+            if (label !== undefined) {
+                const labelColor = labelColors[i] || 'currentColor';
+                const labelWeight = labelWeights[i] || '400';
+                content += `<text x="${x}" y="${axisY + 27}" text-anchor="middle" font-size="17" font-weight="${labelWeight}" fill="${labelColor}">${label}</text>`;
+            }
+        }
+
+        for (const markerConfig of markers ?? (marker ? [marker] : [])) {
+            const markerX = markerConfig.positionType === 'ratio'
+                ? lineStart + markerConfig.position * (tickLineEnd - lineStart)
+                : markerConfig.positionType === 'value'
+                    ? getValueX(markerConfig.position)
+                : getX(markerConfig.position);
+            if (markerConfig.style === 'arrow') {
+                content += `<line x1="${markerX}" y1="${axisY - 36}" x2="${markerX}" y2="${axisY - 14}" stroke="${markerConfig.color}" stroke-width="3"/>`;
+                content += `<polygon points="${markerX - 6},${axisY - 17} ${markerX},${axisY - 9} ${markerX + 6},${axisY - 17}" fill="${markerConfig.color}"/>`;
+            } else {
+                content += `<line x1="${markerX}" y1="${axisY - 30}" x2="${markerX}" y2="${axisY - 10}" stroke="${markerConfig.color}" stroke-width="3"/>`;
+                content += `<polygon points="${markerX - 6},${axisY - 13} ${markerX},${axisY - 5} ${markerX + 6},${axisY - 13}" fill="${markerConfig.color}"/>`;
+                if (markerConfig.label !== null && markerConfig.label !== undefined) {
+                    content += `<text x="${markerX}" y="${axisY - 36}" text-anchor="middle" font-size="15" font-weight="700" fill="${markerConfig.color}">${markerConfig.label}</text>`;
+                }
+            }
+        }
+
+        return `${content}</svg>`;
+    }
+};
+
 // ============================================================
 // 6. IMPORT-SICHERHEIT, PARSING UND SHUFFLE
 // ============================================================
@@ -442,7 +531,7 @@ Object.assign(formatUtils, {
 
 const _utilsExports = {
     EINHEIT_DEFAULT, NBSP,
-    mathUtils, formatUtils, htmlUtils,
+    mathUtils, formatUtils, htmlUtils, svgUtils,
     randInt, randIntWhere, rnd, trueDec,
     safeJSONParse, sanitizeStyleValue, sanitizeImportedHtml, fisherYatesShuffle
 };

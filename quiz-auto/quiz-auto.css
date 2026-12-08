@@ -95,6 +95,18 @@
 	gap: 0px;
 }
 
+.student-progress-title-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	margin-bottom: 8px;
+}
+
+.student-progress-title-row h3 {
+	margin: 4px 0;
+}
+
 .student-progress-header {
 	display: flex;
 	align-items: flex-start;
@@ -118,7 +130,7 @@
 	align-items: center;
 	gap: 13px;
 	padding: 20px 0;
-	border-top: 1px solid var(--slate-200);
+	border-top: 1px solid var(--slate-300);
 }
 
 .student-progress-task-name,
@@ -220,7 +232,6 @@
 		margin-top: 2px;
 		font-size: 0.82rem;
 	}
-	.student-progress-panel > h3,
 	.student-practice-stats > h3 {
 		margin: 4px 0;
 	}
@@ -428,33 +439,6 @@
 	flex-wrap: wrap;
 	gap: 12px;
 	align-items: center;
-}
-
-.quiz-single-animation-toggle {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	gap: 9px;
-	margin: 2px auto 18px;
-	color: var(--slate-700);
-	font-weight: 600;
-	cursor: pointer;
-	user-select: none;
-}
-
-.quiz-single-animation-toggle input {
-	width: 17px;
-	height: 17px;
-	margin: 0;
-	accent-color: #0284c7;
-	cursor: pointer;
-}
-
-.quiz-single-setup-row .quiz-single-animation-toggle {
-	flex-direction: row;
-	margin: 0;
-	gap: 9px;
-	white-space: nowrap;
 }
 
 .quiz-single-confetti {
@@ -747,6 +731,35 @@
 	outline-offset: 2px;
 }
 
+.quiz-single-task-help {
+	width: min(100%, 440px);
+	padding: 14px 18px;
+	border: 1px solid var(--slate-300);
+	border-radius: 14px;
+	background: var(--slate-50);
+	color: var(--slate-800);
+	text-align: left;
+}
+
+.quiz-single-task-help p {
+	margin: 0;
+	text-align: center;
+}
+
+.quiz-single-task-help-graphic {
+	display: flex;
+	justify-content: center;
+	width: 100%;
+}
+
+.quiz-single-task-help img {
+	display: block;
+	max-width: 100%;
+	max-height: 240px;
+	margin: 12px auto 0;
+	object-fit: contain;
+}
+
 .math-key-pad {
 	flex-direction: column;
 	gap: 6px;
@@ -865,6 +878,13 @@
 	flex-wrap: wrap;
 	gap: 14px;
 	margin-top: 20px;
+}
+
+.quiz-single-navigation-pair {
+	display: flex;
+	flex: 0 0 auto;
+	gap: 14px;
+	white-space: nowrap;
 }
 
 .quiz-single-btn-reset,
@@ -1270,10 +1290,8 @@
 
 :root[data-theme='dark'] .quiz-single-type-name,
 :root[data-theme='dark'] .quiz-single-setup-row label,
-:root[data-theme='dark'] .quiz-single-animation-toggle,
 :root:not([data-theme='light']) .quiz-single-type-name,
-:root:not([data-theme='light']) .quiz-single-setup-row label,
-:root:not([data-theme='light']) .quiz-single-animation-toggle {
+:root:not([data-theme='light']) .quiz-single-setup-row label {
   color: var(--qa-text);
 }
 

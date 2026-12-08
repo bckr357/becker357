@@ -263,6 +263,7 @@
 		template: `
 			<div class="math-key-input">
 				<div class="math-key-input-row">
+					<slot name="leading"></slot>
 					<input
 						ref="input"
 						type="text"
@@ -281,6 +282,7 @@
 					>
 					<button type="button" class="math-key-input-toggle" @click="toggleKeyboard" :aria-pressed="keyboardOpen" :aria-expanded="keyboardOpen" aria-controls="math-key-pad" :disabled="disabled" title="Tastatur ein-/ausblenden" aria-label="Virtuelle Tastatur ein- oder ausblenden">⌨</button>
 				</div>
+				<slot name="help"></slot>
 				<div v-if="keyboardOpen" id="math-key-pad" class="math-key-pad" role="group" aria-label="Virtuelle Mathe-Tastatur">
 					<div v-for="(row, rowIndex) in activeKeyRows" :key="rowIndex" class="math-key-pad-row">
 						<button v-for="key in row" :key="key" type="button" :class="['math-key-pad-btn', { 'math-key-pad-btn--backspace': key === '⌫', 'math-key-pad-btn--navigation': key === '←' || key === '→', 'math-key-pad-btn--digit': '0123456789'.includes(key), 'math-key-pad-btn--toggle': key === '⇄' }]" @click="handleKey(key)" :disabled="disabled" :aria-label="keyAriaLabel(key)" :aria-pressed="key === '⇄' ? variableMode : null">{{ keyLabel(key) }}</button>

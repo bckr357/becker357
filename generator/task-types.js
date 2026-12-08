@@ -14,6 +14,7 @@
 //     default    = ohne Taschenrechner
 //     calculator = mit Taschenrechner
 //     quiz       = automatisches Quiz
+// - hasHelp: optional; true, wenn Quiz-Aufgaben dieses Typs Hinweise enthalten können.
 //   Leeres modes = Typ ist (noch) nirgends registriert; from darf dann null sein.
 // - 'grundschule' ist eine eigene Stufe vor Klasse 5: Ein Typ mit
 //   from: 'grundschule' gilt nur dort, und Typen mit from: 'klasse5' oder höher
@@ -67,7 +68,7 @@ const taskTypeDefinitions = {
 	schriftliche_multiplikation_division: { shareLinkId: 41, label: 'schriftlich rechnen ×/÷', from: 'klasse5', modes: ['default'] },
 	natuerliche_zahlen_addieren_subtrahieren: { shareLinkId: 38, label: 'Natürliche Zahlen +/-', from: 'klasse5', modes: ['default', 'quiz'] },
 	natuerliche_zahlen_multiplizieren_dividieren: { shareLinkId: 39, label: 'Natürliche Zahlen ×/÷', from: 'klasse5', modes: ['default', 'quiz'] },
-	ganze_zahlen_addieren_subtrahieren: { shareLinkId: 42, label: 'Ganze Zahlen +/-', from: 'klasse7', modes: ['default', 'quiz'] },
+	ganze_zahlen_addieren_subtrahieren: { shareLinkId: 42, label: 'Ganze Zahlen +/-', from: 'klasse7', modes: ['default', 'quiz'], hasHelp: true },
 	ganze_zahlen_multiplizieren_dividieren: { shareLinkId: 43, label: 'Ganze Zahlen ×/÷', from: 'klasse7', modes: ['default', 'quiz'] },
 	dezimalbrueche_addieren_subtrahieren: { shareLinkId: 44, label: 'Dezimalbrüche +/-', from: 'klasse5', modes: ['default', 'quiz'] },
 	dezimalbrueche_multiplizieren_dividieren: { shareLinkId: 45, label: 'Dezimalbrüche ×/÷', from: 'klasse5', modes: ['default', 'quiz'] },
@@ -123,6 +124,9 @@ const taskTypeDefinitions = {
 		seenIds.set(definition.shareLinkId, typeId);
 		if (typeof definition.label !== 'string' || !definition.label) {
 			throw new Error(`taskTypeDefinitions.${typeId}: label fehlt`);
+		}
+		if (definition.hasHelp !== undefined && typeof definition.hasHelp !== 'boolean') {
+			throw new Error(`taskTypeDefinitions.${typeId}: hasHelp muss ein Boolean sein`);
 		}
 		if (!Array.isArray(definition.modes)) {
 			throw new Error(`taskTypeDefinitions.${typeId}: modes muss ein Array sein`);

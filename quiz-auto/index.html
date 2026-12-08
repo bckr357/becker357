@@ -12,7 +12,7 @@
 
     <link rel="stylesheet" href="../css/base.css">
     <link rel="stylesheet" href="../css/shell.css">
-    <link rel="stylesheet" href="./quiz-auto.css?v=20261204-mobile-progress1">
+    <link rel="stylesheet" href="./quiz-auto.css?v=20261208-progress-theme">
 
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
     <script>
@@ -96,7 +96,10 @@
                     </div>
                 </div> -->
 
-                <h3>Meine Aufgaben</h3>
+                <div class="student-progress-title-row">
+                    <h3>Meine Aufgaben</h3>
+                    <button class="btn" type="button" @click="toggleDarkMode" :aria-label="isDarkMode ? 'Hellen Modus aktivieren' : 'Dunklen Modus aktivieren'"><span v-if="isDarkMode">&#9728;&#65039;</span><span v-else>&#127769;</span></button>
+                </div>
                 <div v-if="studentTasks.length === 0" class="student-progress-empty">Noch keine Aufgabe erteilt.</div>
                 <div v-for="task in studentTasks" :key="task.taskType" class="student-progress-task">
                     <div class="student-progress-task-name">
@@ -141,14 +144,10 @@
                     </select>
                 </label>
                 <div class="quiz-single-setup-import-group">
-                    <label class="quiz-single-animation-toggle">
-                        <input type="checkbox" v-model="animationsEnabled">
-                        <span>Animationen</span>
-                    </label>
-                    <button class="btn" type="button" @click="toggleDarkMode"><span v-if="isDarkMode">&#9728;&#65039;</span><span v-else>&#127769;</span></button>
-                        <button class="btn quiz-single-import-task-button" type="button" @click="openWorksheetImportDialog">
+                    <button class="btn quiz-single-import-task-button" type="button" @click="openWorksheetImportDialog">
                         Aufgabentypen laden
                     </button>
+                    <button class="btn" type="button" @click="toggleDarkMode" :aria-label="isDarkMode ? 'Hellen Modus aktivieren' : 'Dunklen Modus aktivieren'"><span v-if="isDarkMode">&#9728;&#65039;</span><span v-else>&#127769;</span></button>
                 </div>
                 <input
                     ref="worksheetImportInput"
@@ -269,12 +268,7 @@
                 </div>
                 <div class="quiz-single-stat-group">
                     <div class="quiz-single-stat-item">
-                        <span>📊 Aufgaben:</span>
-                        <span class="quiz-single-stat-value">{{ stats.totalChecked }}</span>
-                    </div>
-                    <div class="quiz-single-stat-item">
-                        <span>🎯 Richtig:</span>
-                        <span class="quiz-single-stat-value">{{ stats.correct }}</span>
+                        <span>🎯 {{ stats.correct }} von {{ stats.totalChecked }} richtig</span>
                     </div>
                     <div class="quiz-single-stat-item">
                         <span>📈 Quote:</span>
@@ -307,7 +301,35 @@
                         @confirm="checkCurrentTask"
                         mode="advanced"
                         :disabled="currentTask.checked"
-                    ></math-key-input>
+                    >
+                        <template #leading>
+                            <button
+                                v-if="currentTaskHasHelp"
+                                class="math-key-input-toggle quiz-single-help-toggle"
+                                type="button"
+                                :aria-expanded="taskHelpOpen"
+                                aria-controls="quiz-task-help"
+                                :aria-label="taskHelpOpen ? 'Hilfe ausblenden' : 'Hilfe anzeigen'"
+                                :title="taskHelpOpen ? 'Hilfe ausblenden' : 'Hilfe anzeigen'"
+                                @click="toggleTaskHelp"
+                            >?</button>
+                        </template>
+                        <template #help>
+                            <div v-if="taskHelpOpen" id="quiz-task-help" class="quiz-single-task-help" role="note">
+                                <p v-if="currentTaskHelp.text">{{ currentTaskHelp.text }}</p>
+                                <div
+                                    v-if="currentTaskHelp.graphic"
+                                    class="quiz-single-task-help-graphic"
+                                    v-html="currentTaskHelp.graphic"
+                                ></div>
+                                <img
+                                    v-if="currentTaskHelp?.image"
+                                    :src="currentTaskHelp.image"
+                                    :alt="currentTaskHelp.imageAlt || 'Grafische Hilfe zur Aufgabe'"
+                                >
+                            </div>
+                        </template>
+                    </math-key-input>
 
                     <div class="quiz-single-answer-actions">
                         <button
@@ -346,22 +368,24 @@
                 <button class="btn" type="button" @click="toggleDarkMode"><span v-if="isDarkMode">&#9728;&#65039;</span><span v-else>&#127769;</span></button>
                 <button class="btn" type="button" @click="exitQuiz">Quiz beenden</button>
                 <button v-if="loggedInProfile" class="btn btn--primary" type="button" @click="openStudentTasksFromResult">Meine Aufgaben</button>
-                <button
-                    class="btn"
-                    type="button"
-                    @click="goToPreviousTask"
-                    :disabled="currentTaskIndex === 0"
-                >
-                    ← Zurück
-                </button>
-                <button
-                    class="btn"
-                    type="button"
-                    @click="goToNextTask"
-                    :disabled="currentTaskIndex >= taskHistory.length - 1"
-                >
-                    Weiter →
-                </button>
+                <div class="quiz-single-navigation-pair">
+                    <button
+                        class="btn"
+                        type="button"
+                        @click="goToPreviousTask"
+                        :disabled="currentTaskIndex === 0"
+                    >
+                        ← Zurück
+                    </button>
+                    <button
+                        class="btn"
+                        type="button"
+                        @click="goToNextTask"
+                        :disabled="currentTaskIndex >= taskHistory.length - 1"
+                    >
+                        Weiter →
+                    </button>
+                </div>
             </div>
         </section>
     </main>

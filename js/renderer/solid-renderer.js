@@ -50,7 +50,9 @@
     };
     const MASSE = ['a', 'b', 'c', 'd', 'r', 'R', 'h', 'mantellinie', 'seitenkante', 'ha', 'hb', 'a1', 'b1', 'a2', 'b2', 'flaechendiagonale', 'raumdiagonale',
         'umfangGrundkreis', 'umfangGrundkreisAussen', 'umfangGrundkreisInnen', 'sektorwinkelGrad', 'hG'];
-    const HILFSLINIEN = ['h', 'r', 'R', 'mantellinie', 'seitenkante', 'ha', 'hb', 'flaechendiagonale', 'raumdiagonale'];
+    const HILFSLINIEN = ['h', 'r', 'R', 'mantellinie', 'seitenkante', 'ha', 'hb', 'flaechendiagonale', 'raumdiagonale', 'diagonalen'];
+    // Hilfslinien ohne Maß im Ergebnis: werden nur gezeichnet (nie beschriftet) und nur auf Wunsch
+    const OHNE_MASS = ['diagonalen'];
 
     // ---------------------------------------------------------------- Lagen
     const QUADER_LAGEN = [
@@ -152,7 +154,7 @@
             kanten: polyeder(P, [['A', 'B', 'C', 'D'], ['A', 'B', 'S'], ['B', 'C', 'S'], ['C', 'D', 'S'], ['D', 'A', 'S']]),
             seiten: [{ key: aVorn ? 'a' : 'b', a: P.A, b: P.B }, { key: aVorn ? 'b' : 'a', a: P.B, b: P.C }],
             hilfs: {
-                h: { a: P.S, b: [dx / 2, dy / 2, 0] }, seitenkante: { a: P.S, b: P.B },
+                h: { a: P.S, b: [dx / 2, dy / 2, 0] }, seitenkante: { a: P.S, b: P.B }, diagonalen: { a: P.A, b: P.C, plus: [{ a: P.B, b: P.D }] },
                 [aVorn ? 'ha' : 'hb']: { a: P.S, b: ueberX }, [aVorn ? 'hb' : 'ha']: { a: P.S, b: ueberY }
             }
         };
@@ -173,22 +175,26 @@
             kanten: polyeder(P, [['A', 'B', 'C', 'D'], ['E', 'F', 'G', 'H'], ['A', 'B', 'F', 'E'], ['B', 'C', 'G', 'F'], ['C', 'D', 'H', 'G'], ['D', 'A', 'E', 'H']]),
             seiten: [{ key: sx[0], a: P.A, b: P.B }, { key: sx[1], a: P.B, b: P.C }, { key: sx[2], a: P.E, b: P.F }, { key: sx[3], a: P.F, b: P.G }],
             hilfs: {
-                h: { a: [ox + x2 / 2, oy + y2 / 2, m.h], b: [x1 / 2, y1 / 2, 0] }, seitenkante: { a: P.F, b: P.B },
+                h: { a: [ox + x2 / 2, oy + y2 / 2, m.h], b: [x1 / 2, y1 / 2, 0] }, seitenkante: { a: P.F, b: P.B }, diagonalen: { a: P.A, b: P.C, plus: [{ a: P.B, b: P.D }] },
                 [aVorn ? 'ha' : 'hb']: { a: [ox + x2 / 2, oy, m.h], b: [x1 / 2, 0, 0] },
                 [aVorn ? 'hb' : 'ha']: { a: [ox + x2, oy + y2 / 2, m.h], b: [x1, y1 / 2, 0] }
             }
         };
     }
 
+    // Eckpunkte der Grundfläche (y nach oben). Eigene Berechnung wie in triangle-/quadrilateral-renderer.js, damit das Prisma
+    // auch ohne diese Dateien (und unabhängig von ihrer Version) gezeichnet wird.
     function grundflaechePunkte(m) {
-        const T = wurzel.MTGTriangleRenderer || (typeof require === 'function' ? require('./triangle-renderer.js') : null);
-        const Q = wurzel.MTGQuadrilateralRenderer || (typeof require === 'function' ? require('./quadrilateral-renderer.js') : null);
         const viereck = typeof m.d === 'number';
-        const R = viereck ? Q : T;
-        if (!R || typeof R.punkte !== 'function') {
-            throw new Error(`Für das Prisma wird ${viereck ? 'quadrilateral-renderer.js' : 'triangle-renderer.js'} (ab Version 1.4) benötigt.`);
+        let P2;
+        if (viereck) {
+            P2 = [[0, 0], [m.a, 0], [m.a - m.b * Math.cos(m.beta * RAD), m.b * Math.sin(m.beta * RAD)], [m.d * Math.cos(m.alpha * RAD), m.d * Math.sin(m.alpha * RAD)]];
+        } else {
+            const x = (m.b * m.b + m.c * m.c - m.a * m.a) / (2 * m.c);
+            P2 = [[0, 0], [m.c, 0], [x, Math.sqrt(Math.max(m.b * m.b - x * x, 1e-6 * m.c * m.c))]];
         }
-        return { P2: R.punkte(m), schluessel: viereck ? ['a', 'b', 'c', 'd'] : ['c', 'a', 'b'] };
+        if (P2.some(p => !Number.isFinite(p[0]) || !Number.isFinite(p[1]))) throw B.fehler('Die Maße der Grundfläche ergeben keine gültige Figur.');
+        return { P2, schluessel: viereck ? ['a', 'b', 'c', 'd'] : ['c', 'a', 'b'] };
     }
 
     function modellPrisma(m, lage) {
@@ -211,8 +217,7 @@
     // Drehfläche: Achse a (Einheitsvektor von der Grundfläche zur Spitze), Radius R0 unten, R1 oben (0 = Spitze)
     function drehflaeche(c0, a, u, w, R0, R1, h, innen, schule) {
         const er = t => add(mul(u, Math.cos(t)), mul(w, Math.sin(t)));
-        // Schulansicht: Sichtbarkeit nur nach der Lage zur Mittelachse (Vorderhälfte sichtbar), nicht nach der echten Flächennormalen
-        const lat = innen ? (t => mul(er(t), -1)) : (schule ? er : (t => unit(add(mul(er(t), h), mul(a, R0 - R1)))));
+        const lat = innen ? (t => mul(er(t), -1)) : (t => unit(add(mul(er(t), h), mul(a, R0 - R1))));
         return { c0, a, u, w, R0, R1, h, innen: !!innen, er, lat, schule: !!schule };
     }
 
@@ -303,6 +308,11 @@
             }
         }
         out.push(akt);
+        // Geschlossene Kurve: Anfang und Ende gehören zusammen, wenn sie gleich sichtbar sind (kein Strichmuster-Bruch)
+        if (out.length > 1 && out[0].vis === out[out.length - 1].vis) {
+            const letzte = out.pop();
+            out[0].pts = letzte.pts.concat(out[0].pts.slice(1));
+        }
         return out;
     }
 
@@ -333,15 +343,6 @@
         }
         for (const fl of modell.drehflaechen || []) {
             // Umrisslinien: Mantellinien mit n(θ) · w = 0, also A·cos θ + B·sin θ = C
-            if (fl.schule) {
-                // Schulansicht: Die Seitenlinien laufen durch die äußeren Eckpunkte der Ellipsen (θ = 0 und π)
-                for (const t of [0, Math.PI]) {
-                    const unten = add(fl.c0, mul(fl.er(t), fl.R0));
-                    const oben = add(add(fl.c0, mul(fl.a, fl.h)), mul(fl.er(t), fl.R1));
-                    L.push({ pts: [pr(unten), pr(oben)], vis: !fl.innen });
-                }
-                continue;
-            }
             const f = fl.innen ? 1 : fl.h;
             const A = f * dot(fl.u, ans.w);
             const Bq = f * dot(fl.w, ans.w);
@@ -353,7 +354,7 @@
             for (const t of [t0 + d, t0 - d]) {
                 const unten = add(fl.c0, mul(fl.er(t), fl.R0));
                 const oben = add(add(fl.c0, mul(fl.a, fl.h)), mul(fl.er(t), fl.R1));
-                L.push({ pts: [pr(unten), pr(oben)], vis: !fl.innen });
+                L.push({ pts: [pr(unten), pr(oben)], vis: !fl.innen, sil: !fl.innen });
             }
         }
         if (modell.kugel) {
@@ -390,9 +391,10 @@
         const res = [];
         for (const key of HILFSLINIEN) {
             const h = modell.hilfs[key];
-            if (!h || !k.hatMass(key)) continue;
+            const ohne = OHNE_MASS.includes(key);
+            if (!h || (!ohne && !k.hatMass(key))) continue;
             const flag = k.o.hilfslinien[key];
-            if (flag === true || (flag === null && k.istGegeben(key))) res.push({ key, a: h.a, b: h.b });
+            if (flag === true || (flag === null && !ohne && k.istGegeben(key))) res.push({ key, a: h.a, b: h.b, plus: h.plus || [], ohne });
         }
         return res;
     }
@@ -438,7 +440,7 @@
             kante: `fill:none;stroke:var(--mtg-r-linie);stroke-width:${B.zahl2(sw)};stroke-linejoin:round;stroke-linecap:round`,
             verdeckt: `fill:none;stroke:var(--mtg-r-linie);stroke-width:${B.zahl2(sw * 0.75)};stroke-dasharray:5 3`,
             hilfs: `fill:none;stroke:var(--mtg-r-hilfslinie);stroke-width:${B.zahl2(sw * 0.8)};stroke-dasharray:1.5 3;stroke-linecap:round`,
-            achse: `fill:none;stroke:var(--mtg-r-linie);stroke-width:${B.zahl2(sw * 0.6)};stroke-dasharray:10 3 2 3`
+            achse: `fill:none;stroke:var(--mtg-r-linie);stroke-width:${B.zahl2(sw * 0.7)}`
         };
         const linie = l => `<polyline points="${l.idx.map(i => `${B.koord(S[i][0])},${B.koord(S[i][1])}`).join(' ')}" style="${stile[l.vis ? l.stil : 'verdeckt']}"/>`;
         // Verdecktes zuerst, damit sichtbare Linien darüber liegen
@@ -517,8 +519,17 @@
         ansichten.forEach((av, gi) => {
             const versch = av.versch || (p => p);
             const eben = p => versch(av.ans.proj(p));
-            for (const l of linienDerAnsicht(modell, av.ans)) sz.linie(l.pts.map(versch), l.vis, 'kante', gi);
-            for (const h of hl) sz.linie([eben(h.a), eben(h.b)], true, 'hilfs', gi);
+            const ls = linienDerAnsicht(modell, av.ans);
+            for (const l of ls) sz.linie(l.pts.map(versch), l.vis, 'kante', gi);
+            // Mantellinie bei Drehkörpern: die rechte Umrisslinie (Tangente an die Ellipsen)
+            const sils = ls.filter(l => l.sil).map(l => l.pts.map(versch));
+            const rechts = sils.length ? sils.reduce((x, y) => ((x[0][0] + x[1][0]) >= (y[0][0] + y[1][0]) ? x : y)) : null;
+            const dyn = h => h.key === 'mantellinie' && modell.drehflaechen;
+            for (const h of hl) {
+                if (dyn(h)) { if (rechts) sz.linie(rechts, true, 'hilfs', gi); continue; }
+                sz.linie([eben(h.a), eben(h.b)], true, 'hilfs', gi);
+                for (const q of h.plus) sz.linie([eben(q.a), eben(q.b)], true, 'hilfs', gi);
+            }
             const label = (key, a, b) => {
                 if (av.wahr) {
                     // Zweitafelbild: nur Strecken beschriften, die in dieser Ansicht in wahrer Länge erscheinen, und jede nur einmal
@@ -531,7 +542,15 @@
                 sz.seite(key, eben(a), eben(b), gi, av.meide);
             };
             for (const s of modell.seiten) label(s.key, s.a, s.b);
-            for (const h of hl) label(h.key, h.a, h.b);
+            for (const h of hl) {
+                if (h.ohne) continue;
+                if (dyn(h)) {
+                    if (!rechts) continue;
+                    if (av.wahr && (benutzt.has(h.key) || Math.hypot(rechts[0][0] - rechts[1][0], rechts[0][1] - rechts[1][1]) < 0.99 * k.m.mantellinie)) continue;
+                    benutzt.add(h.key);
+                    sz.seite(h.key, rechts[0], rechts[1], gi, av.meide);
+                } else label(h.key, h.a, h.b);
+            }
             for (const [name, p] of Object.entries(modell.pts)) sz.ecke(av.wahr ? name + av.strich : name, eben(p), gi);
         });
         return sz;
@@ -554,7 +573,6 @@
         const breite = hi[0] - lo[0];
         const rand = 0.08 * gross;
         sz.linie([[-rand, 0], [breite + rand, 0]], true, 'achse', 2);
-        sz.text('x₁₂', [breite + rand + 0.01 * gross, 0], 2);
         return zeichneSzene(k, sz);
     }
 
@@ -595,6 +613,7 @@
             F([[0, 0], [a, 0], [a / 2, -ha], [0, 0]]); F([[0, b], [a, b], [a / 2, b + ha], [0, b]]);
             F([[0, 0], [0, b], [-hb, b / 2], [0, 0]]); F([[a, 0], [a, b], [a + hb, b / 2], [a, 0]]);
             S('a', [0, b], [a, b]); S('b', [a, 0], [a, b]);
+            if (k.o.hilfslinien.diagonalen === true) { sz.linie([[0, 0], [a, b]], true, 'hilfs'); sz.linie([[a, 0], [0, b]], true, 'hilfs'); }
             hl('ha', [a / 2, -ha], [a / 2, 0]); hl('hb', [a + hb, b / 2], [a, b / 2]); hl('seitenkante', [0, 0], [a / 2, -ha]);
         } else if (typ === 'pyramidenstumpf') {
             const { a1, b1, a2, b2, ha, hb } = m;
@@ -606,6 +625,7 @@
             F([[0, 0], [0, b1], [-hb, b1 - dyb], [-hb, dyb], [0, 0]]);
             F([[a1, 0], [a1, b1], [a1 + hb, b1 - dyb], [a1 + hb, dyb], [a1, 0]]);
             F(rechteck(dxa, b1 + ha, a2, b2));
+            if (k.o.hilfslinien.diagonalen === true) { sz.linie([[0, 0], [a1, b1]], true, 'hilfs'); sz.linie([[a1, 0], [0, b1]], true, 'hilfs'); }
             S('a1', [0, 0], [a1, 0]); S('b1', [a1, 0], [a1, b1]); S('a2', [dxa, b1 + ha], [dxa + a2, b1 + ha]); S('b2', [dxa + a2, b1 + ha], [dxa + a2, b1 + ha + b2]);
             hl('ha', [a1 / 2, 0], [a1 / 2, -ha]); hl('hb', [a1, b1 / 2], [a1 + hb, b1 / 2]); hl('seitenkante', [0, 0], [dxa, -ha]);
         } else if (typ === 'prisma') {

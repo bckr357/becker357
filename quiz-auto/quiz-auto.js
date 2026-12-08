@@ -24,7 +24,6 @@ const app = createApp({
 			grade.value = initialShareConfig.grade;
 		}
 		const quizStarted = ref(false);
-		const animationsEnabled = ref(true);
 	const savedTheme = localStorage.getItem('quiz-auto-theme');
 	const systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
 	const isDarkMode = ref(savedTheme ? savedTheme === 'dark' : systemDark);
@@ -68,7 +67,22 @@ const app = createApp({
 		const taskCounter = ref(0);
 		const taskInputRef = ref(null);
 		const taskCardRef = ref(null);
+		const taskHelpOpen = ref(false);
 		const worksheetImportInput = ref(null);
+
+		const currentTaskHasHelp = computed(() => (
+			!!window.MTGTaskTypes.definitions[currentTask.value?.type]?.hasHelp &&
+			!!currentTask.value?.help
+		));
+		const currentTaskHelp = computed(() => currentTask.value?.help ?? null);
+		const toggleTaskHelp = () => {
+			if (currentTaskHasHelp.value) {
+				taskHelpOpen.value = !taskHelpOpen.value;
+			}
+		};
+		watch(currentTask, () => {
+			taskHelpOpen.value = false;
+		});
 
 		// Laufende Statistiken
 		const stats = reactive({
@@ -299,6 +313,7 @@ const app = createApp({
 				textDisplay: generated.textDisplay,
 				solution: generated.solution,
 				answer: generated.answer,
+				help: generated.help ?? null,
 				userInput: '',
 				checked: false,
 				correct: false
@@ -311,7 +326,7 @@ const app = createApp({
 		};
 
 		const showConfetti = () => {
-			if (!animationsEnabled.value || !taskCardRef.value) return;
+			if (!taskCardRef.value) return;
 
 			const container = document.createElement('div');
 			container.className = 'quiz-single-confetti';
@@ -354,6 +369,7 @@ const app = createApp({
 			const firstTask = generateSingleTask();
 			if (!firstTask) return;
 
+			resetCurrentStats();
 			quizStarted.value = true;
 			taskHistory.value = [firstTask];
 			currentTaskIndex.value = 0;
@@ -657,6 +673,7 @@ const app = createApp({
 			stats.correct = 0;
 			stats.totalChecked = 0;
 			stats.streak = 0;
+			stats.bestStreak = 0;
 		};
 
 		const loginStudent = async () => {
@@ -718,9 +735,7 @@ const app = createApp({
 			currentTaskIndex.value = 0;
 			taskCounter.value = 0;
 			currentTask.value = null;
-			stats.correct = 0;
-			stats.totalChecked = 0;
-			stats.streak = 0;
+			resetCurrentStats();
 		};
 
 		const sanitizeFileNamePart = (value = '') => {
@@ -1048,7 +1063,6 @@ ${safePlainJson}
 			grade,
 			selectedTypes,
 			quizStarted,
-			animationsEnabled,
 		isDarkMode,
 	toggleDarkMode,
 			currentTask,
@@ -1057,6 +1071,10 @@ ${safePlainJson}
 			taskCounter,
 			taskInputRef,
 			taskCardRef,
+			taskHelpOpen,
+			currentTaskHasHelp,
+			currentTaskHelp,
+			toggleTaskHelp,
 			worksheetImportInput,
 			stats,
 			availableTypes,

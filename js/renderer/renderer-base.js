@@ -67,6 +67,7 @@
         durchmesser: { klar: 'd', tex: 'd' },
         flaechendiagonale: { klar: 'd', index: 'F', tex: 'd_F' },
         raumdiagonale: { klar: 'd', index: 'R', tex: 'd_R' },
+        diagonalen: { klar: 'd', tex: 'd' }, // nur Hilfslinie ohne Maß
         umfangGrundkreis: { klar: 'u', tex: 'u' },
         umfangGrundkreisAussen: { klar: 'u', index: 'a', tex: 'u_a' },
         umfangGrundkreisInnen: { klar: 'u', index: 'i', tex: 'u_i' },
