@@ -1,673 +1,709 @@
 /*!
  * solid-renderer.js – MTG Körper-Renderer (Format: RENDERER-FORMAT.md)
  *
- * Reine Linienzeichnungen (ohne Flächenfüllung) für Schrägbild (Kavalierperspektive),
- * Netz und Zweitafelbild mit ein-/ausblendbaren Eck- und Seitenbeschriftungen.
+ * Zeichnet das Ergebnis von MTGSolidSolver.berechneKoerper(…) als reine Linienzeichnung:
+ *   schraegbild    Kavalierperspektive (Standard 45°, Faktor ½), verdeckte Kanten gestrichelt
+ *   netz           ein Netz des Körpers (die Lage hat hier keine Wirkung)
+ *   zweitafelbild  Aufriss (oben) und Grundriss (unten) mit Rissachse, beide mit Abstand zur Achse
  *
- * Voraussetzung: renderer-base.js wurde vorher geladen.
+ * Aufbau: Jeder Körper wird als kleines 3D-Modell beschrieben (x = Breite, y = Tiefe, z = Höhe). Kanten kennen die
+ * Normalen ihrer Nachbarflächen; ob eine Kante in einer Ansicht verdeckt ist, folgt allein daraus (sichtbar, wenn
+ * mindestens eine Nachbarfläche zum Betrachter zeigt). Kreise werden abgetastet, die Umrisslinien von Zylinder, Kegel,
+ * Stümpfen und der Kugel analytisch berechnet. Der Renderer rechnet keine Körpermaße nach.
+ *
+ *   zeichneKoerper(ziel, ergebnis, optionen)       → Promise<SVGElement>
+ *   zeichneKoerperAlsSvg(ergebnis, optionen)       → SVG-String (synchron, Klartext-Beschriftung)
+ *   MTGKoerperRenderer.lagen(typ, darstellung)     → [{ wert, bezeichnung }] (leer: keine Auswahl)
+ *
+ * Zusatzoptionen (neben den gemeinsamen Optionen, siehe RENDERER-FORMAT.md):
+ *   darstellung       'schraegbild' (Standard) | 'netz' | 'zweitafelbild'
+ *   lage              Lage des Körpers (siehe lagen()); null = erste Lage; beim Netz ohne Wirkung
+ *   schraegbild       { winkel: 45, faktor: 0.5, richtung: 'rechts' | 'links' }
+ *   verdeckteKanten   true | false (gestrichelte Kanten zeigen)
+ *   zweitafelbild     { abstand: 0.2 } (Abstand beider Ansichten zur Rissachse, Anteil der größten Ausdehnung)
+ *   hilfslinien       h r R mantellinie seitenkante ha hb flaechendiagonale raumdiagonale (null = wenn gegeben)
+ *
+ * Voraussetzung: renderer-base.js wurde vorher geladen (für das Prisma auch triangle- und quadrilateral-renderer.js).
  */
 (function (wurzel, fabrik) {
     'use strict';
     const Basis = wurzel.MTGRendererBase || (typeof require === 'function' ? require('./renderer-base.js') : null);
     if (!Basis) throw new Error('renderer-base.js muss vor solid-renderer.js geladen werden.');
-    const api = fabrik(Basis);
+    const api = fabrik(Basis, wurzel);
     Basis.registriereRenderer(wurzel, typeof module !== 'undefined' ? module : null, 'MTGKoerperRenderer', api);
-})(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function (Basis) {
+})(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function (Basis, wurzel) {
     'use strict';
 
+    const B = Basis.BAUSTEINE;
     const RAD = Math.PI / 180;
+    const EPS = 1e-9;
 
     const TYPEN = {
-        wuerfel: 'Würfel',
-        quader: 'Quader',
-        pyramide: 'Pyramide',
-        kegel: 'Kreiskegel',
-        zylinder: 'Kreiszylinder',
-        hohlzylinder: 'Hohlzylinder',
-        kegelstumpf: 'Kegelstumpf',
-        pyramidenstumpf: 'Pyramidenstumpf',
-        prisma: 'Prisma',
-        kugel: 'Kugel'
+        wuerfel: 'Würfel', quader: 'Quader', pyramide: 'Pyramide', kegel: 'Kreiskegel', zylinder: 'Kreiszylinder',
+        hohlzylinder: 'Hohlzylinder', kegelstumpf: 'Kegelstumpf', pyramidenstumpf: 'Pyramidenstumpf', prisma: 'Prisma', kugel: 'Kugel'
+    };
+    const PFLICHT = {
+        wuerfel: ['a'], quader: ['a', 'b', 'c'], pyramide: ['a', 'b', 'h'], kegel: ['r', 'h'], zylinder: ['r', 'h'],
+        hohlzylinder: ['r', 'R', 'h'], kegelstumpf: ['r', 'R', 'h'], pyramidenstumpf: ['a1', 'b1', 'a2', 'b2', 'h'], prisma: ['h'], kugel: ['r']
+    };
+    const MASSE = ['a', 'b', 'c', 'd', 'r', 'R', 'h', 'mantellinie', 'seitenkante', 'ha', 'hb', 'a1', 'b1', 'a2', 'b2', 'flaechendiagonale', 'raumdiagonale',
+        'umfangGrundkreis', 'umfangGrundkreisAussen', 'umfangGrundkreisInnen', 'sektorwinkelGrad', 'hG'];
+    const HILFSLINIEN = ['h', 'r', 'R', 'mantellinie', 'seitenkante', 'ha', 'hb', 'flaechendiagonale', 'raumdiagonale'];
+
+    // ---------------------------------------------------------------- Lagen
+    const QUADER_LAGEN = [
+        ['ac-b', 'Grundfläche a × b, Höhe c'], ['bc-a', 'Grundfläche b × a, Höhe c'], ['ab-c', 'Grundfläche a × c, Höhe b'],
+        ['ca-b', 'Grundfläche c × b, Höhe a'], ['cb-a', 'Grundfläche c × a, Höhe b'], ['ba-c', 'Grundfläche b × c, Höhe a']
+    ];
+    function lagen(typ, darstellung) {
+        const d = darstellung || 'schraegbild';
+        if (!TYPEN[typ]) throw new Error(`Unbekannter Körper „${typ}“.`);
+        if (d === 'netz' || typ === 'wuerfel' || typ === 'kugel') return [];
+        if (typ === 'quader') {
+            const nur = d === 'zweitafelbild' ? ['ac-b', 'ab-c', 'ba-c'] : QUADER_LAGEN.map(x => x[0]);
+            return QUADER_LAGEN.filter(x => nur.includes(x[0])).map(([wert, bezeichnung]) => ({
+                wert, bezeichnung: d === 'zweitafelbild' ? bezeichnung : `vorne ${wert[0]} × ${wert[1]} (breit × hoch), Tiefe ${wert[3]}`
+            }));
+        }
+        if (typ === 'pyramide' || typ === 'pyramidenstumpf') {
+            return [{ wert: 'a-vorn', bezeichnung: 'a in der Breite, b in der Tiefe' }, { wert: 'b-vorn', bezeichnung: 'b in der Breite, a in der Tiefe' }];
+        }
+        if (typ === 'prisma') return [{ wert: 'stehend', bezeichnung: 'stehend (Grundfläche unten)' }, { wert: 'liegend', bezeichnung: 'liegend (Grundfläche vorne)' }];
+        return [{ wert: 'stehend', bezeichnung: 'stehend (Achse senkrecht)' }, { wert: 'liegend', bezeichnung: 'liegend (Achse waagerecht)' }, { wert: 'liegend-vorn', bezeichnung: 'liegend, Kreis vorne (Achse nach hinten)' }];
+    }
+
+    // ---------------------------------------------------------------- Vektoren
+    const add = (p, q) => [p[0] + q[0], p[1] + q[1], p[2] + q[2]];
+    const sub = (p, q) => [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
+    const mul = (p, s) => [p[0] * s, p[1] * s, p[2] * s];
+    const dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+    const len = p => Math.hypot(p[0], p[1], p[2]);
+    const unit = p => { const l = len(p) || 1; return [p[0] / l, p[1] / l, p[2] / l]; };
+    const mittel = arr => mul(arr.reduce((s, p) => add(s, p), [0, 0, 0]), 1 / arr.length);
+    function newell(pts) {
+        const n = [0, 0, 0];
+        for (let i = 0; i < pts.length; i++) {
+            const p = pts[i];
+            const q = pts[(i + 1) % pts.length];
+            n[0] += (p[1] - q[1]) * (p[2] + q[2]);
+            n[1] += (p[2] - q[2]) * (p[0] + q[0]);
+            n[2] += (p[0] - q[0]) * (p[1] + q[1]);
+        }
+        return unit(n);
+    }
+    const mat = (M, p) => [dot(M[0], p), dot(M[1], p), dot(M[2], p)];
+    const LAGE_MATRIX = {
+        stehend: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+        liegend: [[0, 0, 1], [0, 1, 0], [-1, 0, 0]],        // Achse nach rechts
+        'liegend-vorn': [[1, 0, 0], [0, 0, 1], [0, 1, 0]]   // Achse nach hinten, Grundfläche/Kreis vorne
     };
 
-    const MASSE = [
-        'a', 'b', 'c', 'r', 'R', 's', 'h', 'ha', 'hb', 'V',
-        'a1', 'b1', 'a2', 'b2', 'A1', 'A2', 'e', 'f'
-    ];
-    const HILFSLINIEN_SCHLUESSEL = [];
-
-    // Kavalierperspektive: 45° nach oben-rechts, Verkürzungsfaktor 0.5
-    const KAVALIER_WINKEL = 45 * RAD;
-    const KAVALIER_FAKTOR = 0.5;
-
-    function kavalierVersatz(tiefe, faktor = KAVALIER_FAKTOR) {
-        return [
-            tiefe * faktor * Math.cos(KAVALIER_WINKEL),
-            tiefe * faktor * Math.sin(KAVALIER_WINKEL)
-        ];
-    }
-
-    function pyramidenStumpfMasse(m) {
-        const hatSeiten = typeof m.a1 === 'number' && typeof m.a2 === 'number';
-        const a1 = hatSeiten ? m.a1 : Math.sqrt(Math.max(1, m.A1 || 1));
-        const b1 = hatSeiten ? (typeof m.b1 === 'number' ? m.b1 : a1) : a1;
-        const a2 = hatSeiten ? m.a2 : Math.sqrt(Math.max(1, m.A2 || 1));
-        const b2 = hatSeiten ? (typeof m.b2 === 'number' ? m.b2 : a2) : a2;
-        return { a1, b1, a2, b2, h: m.h };
-    }
-
-    function erstelleSzene() {
-        const punkte = [];
-        const elemente = [];
-        const kantenLabels = [];
-        const eckenLabels = [];
-
-        function merke(p) {
-            const idx = punkte.length;
-            punkte.push([p[0], p[1]]);
-            return idx;
+    // ---------------------------------------------------------------- Modelle
+    function polyeder(P, F) {
+        const c = mittel(Object.values(P));
+        const kanten = new Map();
+        for (const f of F) {
+            const pts = f.map(n => P[n]);
+            let n = newell(pts);
+            if (dot(n, sub(mittel(pts), c)) < 0) n = mul(n, -1);
+            for (let i = 0; i < f.length; i++) {
+                const a = f[i];
+                const b = f[(i + 1) % f.length];
+                const key = [a, b].sort().join('|');
+                const e = kanten.get(key) || { a: P[a], b: P[b], ns: [] };
+                e.ns.push(n);
+                kanten.set(key, e);
+            }
         }
+        return [...kanten.values()];
+    }
 
+    function modellQuader(m, typ, lage) {
+        const wuerfel = typ === 'wuerfel';
+        const d = wuerfel ? { a: m.a } : { a: m.a, b: m.b, c: m.c };
+        const l = wuerfel ? 'aa-a' : (lage || 'ac-b');
+        const [kx, kz, ky] = [l[0], l[1], l[3]];
+        const dx = d[kx];
+        const dy = d[ky];
+        const dz = d[kz];
+        const P = {
+            A: [0, 0, 0], B: [dx, 0, 0], C: [dx, dy, 0], D: [0, dy, 0],
+            E: [0, 0, dz], F: [dx, 0, dz], G: [dx, dy, dz], H: [0, dy, dz]
+        };
         return {
-            poly(pts, opts = {}) {
-                elemente.push({
-                    art: 'poly',
-                    indices: pts.map(merke),
-                    gestrichelt: Boolean(opts.gestrichelt)
-                });
-            },
-            linie(p1, p2, opts = {}) {
-                elemente.push({
-                    art: 'linie',
-                    i1: merke(p1),
-                    i2: merke(p2),
-                    gestrichelt: Boolean(opts.gestrichelt)
-                });
-            },
-            ellipse(zentrum, rx, ry, opts = {}) {
-                const n = opts.segmente || 48;
-                const indices = [];
-                for (let i = 0; i < n; i++) {
-                    const t = (2 * Math.PI * i) / n;
-                    indices.push(merke([zentrum[0] + rx * Math.cos(t), zentrum[1] + ry * Math.sin(t)]));
-                }
-                elemente.push({
-                    art: 'ellipse',
-                    indices,
-                    gestrichelt: Boolean(opts.gestrichelt)
-                });
-            },
-            seite(key, pt, drehung = 0) {
-                kantenLabels.push({ key, idx: merke(pt), drehung });
-            },
-            ecke(name, pt, offset = [0, 0]) {
-                eckenLabels.push({ name, idx: merke(pt), offset });
-            },
-            baueSvg(k, b) {
-                if (!punkte.length) return '';
-                const S = b.abbildung(punkte, k.o.ansicht);
-                const out = [];
+            pts: P,
+            kanten: polyeder(P, [['A', 'B', 'C', 'D'], ['E', 'F', 'G', 'H'], ['A', 'B', 'F', 'E'], ['D', 'C', 'G', 'H'], ['A', 'D', 'H', 'E'], ['B', 'C', 'G', 'F']]),
+            seiten: [{ key: kx, a: P.A, b: P.B }, { key: ky, a: P.B, b: P.C }, { key: kz, a: P.A, b: P.E }],
+            hilfs: { flaechendiagonale: { a: P.A, b: P.C }, raumdiagonale: { a: P.A, b: P.G } }
+        };
+    }
 
-                for (const el of elemente) {
-                    if (el.art === 'poly') {
-                        const ptsStr = el.indices.map(i => `${b.koord(S[i][0])},${b.koord(S[i][1])}`).join(' ');
-                        const stil = el.gestrichelt
-                            ? `fill:none;stroke:var(--mtg-r-linie);stroke-width:${b.zahl2(k.SW * 0.8)};stroke-dasharray:5 3`
-                            : `fill:none;stroke:var(--mtg-r-linie);stroke-width:${b.zahl2(k.SW)};stroke-linejoin:round`;
-                        out.push(`<polygon points="${ptsStr}" style="${stil}"/>`);
-                    } else if (el.art === 'linie') {
-                        const a = S[el.i1];
-                        const c = S[el.i2];
-                        const stil = el.gestrichelt
-                            ? `fill:none;stroke:var(--mtg-r-linie);stroke-width:${b.zahl2(k.SW * 0.8)};stroke-dasharray:5 3`
-                            : `fill:none;stroke:var(--mtg-r-linie);stroke-width:${b.zahl2(k.SW)}`;
-                        out.push(`<line x1="${b.koord(a[0])}" y1="${b.koord(a[1])}" x2="${b.koord(c[0])}" y2="${b.koord(c[1])}" style="${stil}"/>`);
-                    } else if (el.art === 'ellipse') {
-                        const d = el.indices
-                            .map((i, idx) => `${idx === 0 ? 'M' : 'L'}${b.koord(S[i][0])},${b.koord(S[i][1])}`)
-                            .join(' ') + ' Z';
-                        const stil = el.gestrichelt
-                            ? `fill:none;stroke:var(--mtg-r-linie);stroke-width:${b.zahl2(k.SW * 0.8)};stroke-dasharray:5 3`
-                            : `fill:none;stroke:var(--mtg-r-linie);stroke-width:${b.zahl2(k.SW)}`;
-                        out.push(`<path d="${d}" style="${stil}"/>`);
-                    }
-                }
-
-                if (k.o.zeige.seiten) {
-                    for (const lb of kantenLabels) {
-                        const p = S[lb.idx];
-                        out.push(k.label(lb.key, p[0], p[1], lb.drehung));
-                    }
-                }
-
-                if (k.o.zeige.ecken) {
-                    for (const ek of eckenLabels) {
-                        const p = S[ek.idx];
-                        const x = p[0] + ek.offset[0];
-                        const y = p[1] + ek.offset[1];
-                        out.push(
-                            `<text class="mtg-r-text mtg-r-neutral" x="${b.koord(x)}" y="${b.koord(y)}" ` +
-                            `style="font-size:${k.FS}px;font-weight:600">${b.escapeXml(ek.name)}</text>`
-                        );
-                    }
-                }
-
-                return out.join('');
+    function modellPyramide(m, lage) {
+        const aVorn = lage !== 'b-vorn';
+        const dx = aVorn ? m.a : m.b;
+        const dy = aVorn ? m.b : m.a;
+        const P = { A: [0, 0, 0], B: [dx, 0, 0], C: [dx, dy, 0], D: [0, dy, 0], S: [dx / 2, dy / 2, m.h] };
+        const ueberX = [dx / 2, 0, 0];     // Mitte der vorderen Grundkante (Länge dx)
+        const ueberY = [dx, dy / 2, 0];    // Mitte der rechten Grundkante (Länge dy)
+        return {
+            pts: P,
+            kanten: polyeder(P, [['A', 'B', 'C', 'D'], ['A', 'B', 'S'], ['B', 'C', 'S'], ['C', 'D', 'S'], ['D', 'A', 'S']]),
+            seiten: [{ key: aVorn ? 'a' : 'b', a: P.A, b: P.B }, { key: aVorn ? 'b' : 'a', a: P.B, b: P.C }],
+            hilfs: {
+                h: { a: P.S, b: [dx / 2, dy / 2, 0] }, seitenkante: { a: P.S, b: P.B },
+                [aVorn ? 'ha' : 'hb']: { a: P.S, b: ueberX }, [aVorn ? 'hb' : 'ha']: { a: P.S, b: ueberY }
             }
         };
     }
 
-    // -------------------------------------------------------------------------
-    // 1. Schrägbild (Kavalierperspektive)
-    // -------------------------------------------------------------------------
-    function baueSchraegbild(k, szene) {
-        const m = k.m;
-
-        if (k.typ === 'wuerfel' || k.typ === 'quader') {
-            const a = m.a;
-            const hoehe = k.typ === 'wuerfel' ? a : m.b;
-            const tiefe = k.typ === 'wuerfel' ? a : m.c;
-            const [dx, dy] = kavalierVersatz(tiefe);
-
-            const v00 = [0, 0], v10 = [a, 0], v11 = [a, hoehe], v01 = [0, hoehe];
-            const h00 = [dx, dy], h10 = [a + dx, dy], h11 = [a + dx, hoehe + dy], h01 = [dx, hoehe + dy];
-
-            szene.poly([v00, v10, v11, v01]);
-            szene.poly([v10, h10, h11, v11]);
-            szene.poly([v01, v11, h11, h01]);
-
-            szene.linie(v00, h00, { gestrichelt: true });
-            szene.linie(h00, h10, { gestrichelt: true });
-            szene.linie(h00, h01, { gestrichelt: true });
-
-            szene.ecke('A', v00, [-12, 12]);
-            szene.ecke('B', v10, [12, 12]);
-            szene.ecke('C', v11, [12, -10]);
-            szene.ecke('D', v01, [-12, -10]);
-
-            szene.seite('a', [a / 2, -hoehe * 0.14 - 2]);
-            if (k.typ === 'quader') {
-                szene.seite('b', [a + dx + a * 0.14 + 3, dy + hoehe / 2]);
-                szene.seite('c', [a + dx / 2 + 4, dy / 2 - 2]);
+    function modellPyramidenstumpf(m, lage) {
+        const aVorn = lage !== 'b-vorn';
+        const [x1, y1, x2, y2] = aVorn ? [m.a1, m.b1, m.a2, m.b2] : [m.b1, m.a1, m.b2, m.a2];
+        const ox = (x1 - x2) / 2;
+        const oy = (y1 - y2) / 2;
+        const P = {
+            A: [0, 0, 0], B: [x1, 0, 0], C: [x1, y1, 0], D: [0, y1, 0],
+            E: [ox, oy, m.h], F: [ox + x2, oy, m.h], G: [ox + x2, oy + y2, m.h], H: [ox, oy + y2, m.h]
+        };
+        const sx = aVorn ? ['a1', 'b1', 'a2', 'b2'] : ['b1', 'a1', 'b2', 'a2'];
+        return {
+            pts: P,
+            kanten: polyeder(P, [['A', 'B', 'C', 'D'], ['E', 'F', 'G', 'H'], ['A', 'B', 'F', 'E'], ['B', 'C', 'G', 'F'], ['C', 'D', 'H', 'G'], ['D', 'A', 'E', 'H']]),
+            seiten: [{ key: sx[0], a: P.A, b: P.B }, { key: sx[1], a: P.B, b: P.C }, { key: sx[2], a: P.E, b: P.F }, { key: sx[3], a: P.F, b: P.G }],
+            hilfs: {
+                h: { a: [ox + x2 / 2, oy + y2 / 2, m.h], b: [x1 / 2, y1 / 2, 0] }, seitenkante: { a: P.F, b: P.B },
+                [aVorn ? 'ha' : 'hb']: { a: [ox + x2 / 2, oy, m.h], b: [x1 / 2, 0, 0] },
+                [aVorn ? 'hb' : 'ha']: { a: [ox + x2, oy + y2 / 2, m.h], b: [x1, y1 / 2, 0] }
             }
-        } else if (k.typ === 'pyramide') {
-            const a = m.a;
-            const c = m.b || m.a;
-            const h = m.h;
-            const [dx, dy] = kavalierVersatz(c);
-
-            const g0 = [0, 0], g1 = [a, 0], g2 = [a + dx, dy], g3 = [dx, dy];
-            const spitze = [a / 2 + dx / 2, h + dy / 2];
-
-            szene.poly([g0, g1, g2, g3]);
-            szene.linie(g3, spitze, { gestrichelt: true });
-            szene.linie(g0, spitze);
-            szene.linie(g1, spitze);
-            szene.linie(g2, spitze);
-            szene.linie(spitze, [spitze[0], dy / 2], { gestrichelt: true });
-
-            szene.ecke('A', g0, [-12, 12]);
-            szene.ecke('B', g1, [12, 12]);
-            szene.ecke('C', g2, [12, -8]);
-            szene.ecke('D', g3, [-12, -8]);
-            szene.ecke('S', spitze, [0, -14]);
-
-            szene.seite('a', [a / 2, -h * 0.14 - 2]);
-            szene.seite('b', [a + dx / 2 + 5, dy / 2]);
-            szene.seite('h', [spitze[0] + 5, (spitze[1] + dy / 2) / 2]);
-        } else if (k.typ === 'pyramidenstumpf') {
-            const { a1, b1, a2, b2, h } = pyramidenStumpfMasse(m);
-            const [dx1, dy1] = kavalierVersatz(b1);
-            const [dx2, dy2] = kavalierVersatz(b2);
-
-            const u0 = [0, 0], u1 = [a1, 0], u2 = [a1 + dx1, dy1], u3 = [dx1, dy1];
-            const ox = (a1 - a2) / 2 + (dx1 - dx2) / 2;
-            const oy = h + (dy1 - dy2) / 2;
-            const o0 = [ox, oy], o1 = [ox + a2, oy], o2 = [ox + a2 + dx2, oy + dy2], o3 = [ox + dx2, oy + dy2];
-
-            szene.poly([u0, u1, u2, u3]);
-            szene.poly([o0, o1, o2, o3]);
-            szene.linie(u3, o3, { gestrichelt: true });
-            szene.linie(u0, o0);
-            szene.linie(u1, o1);
-            szene.linie(u2, o2);
-
-            szene.ecke('A', u0, [-12, 12]);
-            szene.ecke('B', u1, [12, 12]);
-            szene.ecke('E', o0, [-12, -10]);
-            szene.ecke('F', o1, [12, -10]);
-
-            if (typeof m.a1 === 'number') szene.seite('a1', [a1 / 2, -h * 0.14 - 2]);
-            if (typeof m.a2 === 'number') szene.seite('a2', [ox + a2 / 2, oy + dy2 + h * 0.14 + 2]);
-            szene.seite('h', [-a1 * 0.14 - 4, h / 2]);
-        } else if (k.typ === 'prisma') {
-            const a = m.a || m.c || m.e || 4;
-            const tiefe = m.b || m.ha || 2;
-            const h = m.h;
-            const [dx, dy] = kavalierVersatz(tiefe);
-
-            const v0 = [0, 0], v1 = [a, 0], v2 = [a, h], v3 = [0, h];
-            const h0 = [dx, dy], h1 = [a + dx, dy], h2 = [a + dx, h + dy], h3 = [dx, h + dy];
-
-            szene.poly([v0, v1, v2, v3]);
-            szene.poly([v3, v2, h2, h3]);
-            szene.poly([v1, h1, h2, v2]);
-            szene.linie(v0, h0, { gestrichelt: true });
-            szene.linie(h0, h1, { gestrichelt: true });
-            szene.linie(h0, h3, { gestrichelt: true });
-
-            szene.ecke('A', v0, [-12, 12]);
-            szene.ecke('B', v1, [12, 12]);
-            szene.ecke('C', v2, [12, -10]);
-            szene.ecke('D', v3, [-12, -10]);
-
-            szene.seite('a', [a / 2, -h * 0.14 - 2]);
-            szene.seite('h', [-a * 0.14 - 4, h / 2]);
-        } else if (k.typ === 'kugel') {
-            const r = m.r;
-            szene.ellipse([0, 0], r, r);
-            szene.ellipse([0, 0], r, r * 0.28, { gestrichelt: true });
-            szene.linie([0, 0], [r, 0]);
-            szene.ecke('M', [0, 0], [-10, 10]);
-            szene.seite('r', [r / 2, -r * 0.12 - 2]);
-        } else if (k.typ === 'zylinder' || k.typ === 'hohlzylinder') {
-            const r = m.r;
-            const R = k.typ === 'hohlzylinder' ? m.R : m.r;
-            const h = m.h;
-            const ry = R * 0.28;
-
-            szene.poly([[-R, 0], [R, 0], [R, h], [-R, h]]);
-            szene.ellipse([0, h], R, ry);
-            if (k.typ === 'hohlzylinder') {
-                szene.ellipse([0, h], r, r * 0.28);
-                szene.ellipse([0, 0], r, r * 0.28, { gestrichelt: true });
-            }
-            szene.ellipse([0, 0], R, ry, { gestrichelt: true });
-            szene.linie([-R, 0], [-R, h]);
-            szene.linie([R, 0], [R, h]);
-
-            if (k.typ === 'hohlzylinder') {
-                szene.linie([0, h], [R, h]);
-                szene.seite('R', [R / 2, h + ry + h * 0.08]);
-                szene.seite('r', [r / 2, h - r * 0.12]);
-            } else {
-                szene.linie([0, h], [r, h]);
-                szene.seite('r', [r / 2, h + ry + h * 0.08]);
-            }
-            szene.seite('h', [-R - R * 0.18 - 3, h / 2]);
-        } else if (k.typ === 'kegel') {
-            const r = m.r;
-            const h = m.h;
-            const ry = r * 0.28;
-
-            szene.poly([[-r, 0], [r, 0], [0, h]]);
-            szene.ellipse([0, 0], r, ry, { gestrichelt: true });
-            szene.linie([-r, 0], [0, h]);
-            szene.linie([r, 0], [0, h]);
-            szene.linie([0, 0], [0, h], { gestrichelt: true });
-            szene.linie([0, 0], [r, 0], { gestrichelt: true });
-
-            szene.ecke('S', [0, h], [0, -14]);
-            szene.seite('r', [r / 2, -ry - h * 0.08]);
-            szene.seite('h', [r * 0.14 + 3, h / 2]);
-        } else if (k.typ === 'kegelstumpf') {
-            const R = m.R;
-            const r = m.r;
-            const h = m.h;
-            const ryR = R * 0.28;
-            const ryr = r * 0.28;
-
-            szene.poly([[-R, 0], [R, 0], [r, h], [-r, h]]);
-            szene.ellipse([0, h], r, ryr);
-            szene.ellipse([0, 0], R, ryR, { gestrichelt: true });
-            szene.linie([-R, 0], [-r, h]);
-            szene.linie([R, 0], [r, h]);
-            szene.linie([0, h], [r, h]);
-
-            szene.seite('r', [r / 2, h + ryr + h * 0.08]);
-            szene.seite('R', [R / 2, -ryR - h * 0.08]);
-            szene.seite('h', [-R - R * 0.18 - 3, h / 2]);
-        }
+        };
     }
 
-    // -------------------------------------------------------------------------
-    // 2. Netz
-    // -------------------------------------------------------------------------
-    function baueNetz(k, szene) {
-        const m = k.m;
-
-        if (k.typ === 'wuerfel') {
-            const a = m.a;
-            const flaechen = [
-                [[0, 0], [a, 0], [a, a], [0, a]],
-                [[-a, 0], [0, 0], [0, a], [-a, a]],
-                [[a, 0], [2 * a, 0], [2 * a, a], [a, a]],
-                [[2 * a, 0], [3 * a, 0], [3 * a, a], [2 * a, a]],
-                [[0, a], [a, a], [a, 2 * a], [0, 2 * a]],
-                [[0, -a], [a, -a], [a, 0], [0, 0]]
-            ];
-            flaechen.forEach(p => szene.poly(p));
-            szene.ecke('A', [0, 0], [-10, 10]);
-            szene.ecke('B', [a, 0], [10, 10]);
-            szene.ecke('C', [a, a], [10, -10]);
-            szene.ecke('D', [0, a], [-10, -10]);
-            szene.seite('a', [a / 2, -a - a * 0.14]);
-        } else if (k.typ === 'quader') {
-            const a = m.a;
-            const hoehe = m.b;
-            const tiefe = m.c;
-            const flaechen = [
-                [[0, 0], [a, 0], [a, hoehe], [0, hoehe]],
-                [[-tiefe, 0], [0, 0], [0, hoehe], [-tiefe, hoehe]],
-                [[a, 0], [a + tiefe, 0], [a + tiefe, hoehe], [a, hoehe]],
-                [[a + tiefe, 0], [2 * a + tiefe, 0], [2 * a + tiefe, hoehe], [a + tiefe, hoehe]],
-                [[0, hoehe], [a, hoehe], [a, hoehe + tiefe], [0, hoehe + tiefe]],
-                [[0, -tiefe], [a, -tiefe], [a, 0], [0, 0]]
-            ];
-            flaechen.forEach(p => szene.poly(p));
-            szene.ecke('A', [0, 0], [-10, 10]);
-            szene.ecke('B', [a, 0], [10, 10]);
-            szene.seite('a', [a / 2, -tiefe - hoehe * 0.12]);
-            szene.seite('b', [-tiefe - a * 0.14, hoehe / 2]);
-            szene.seite('c', [a + tiefe / 2, hoehe + tiefe * 0.14]);
-        } else if (k.typ === 'zylinder' || k.typ === 'hohlzylinder') {
-            const r = m.r;
-            const R = k.typ === 'hohlzylinder' ? m.R : m.r;
-            const h = m.h;
-            const w = 2 * Math.PI * R;
-
-            szene.poly([[0, 0], [w, 0], [w, h], [0, h]]);
-            szene.ellipse([w / 2, h + R], R, R);
-            szene.ellipse([w / 2, -R], R, R);
-            if (k.typ === 'hohlzylinder') {
-                szene.ellipse([w / 2, h + R], r, r);
-                szene.ellipse([w / 2, -R], r, r);
-            }
-            szene.seite('h', [-w * 0.05, h / 2]);
-            szene.seite(k.typ === 'hohlzylinder' ? 'R' : 'r', [w / 2, h + 2 * R + R * 0.15]);
-        } else if (k.typ === 'kegel') {
-            const r = m.r;
-            const h = m.h;
-            const s = Math.hypot(r, h);
-            const oeffnung = Math.min(2 * Math.PI, (2 * Math.PI * r) / Math.max(1e-6, s));
-            const seiten = 48;
-            const sektor = [[0, 0]];
-            for (let i = 0; i <= seiten; i++) {
-                const phi = -oeffnung / 2 + (oeffnung * i) / seiten;
-                sektor.push([s * Math.cos(phi), s * Math.sin(phi)]);
-            }
-            szene.poly(sektor);
-            const kreisX = s + r * 1.25;
-            szene.ellipse([kreisX, 0], r, r);
-            szene.ecke('S', [0, 0], [-12, 0]);
-            szene.seite('r', [kreisX, -r * 1.3]);
-        } else if (k.typ === 'pyramide') {
-            const a = m.a;
-            const c = m.b || m.a;
-            const h = m.h;
-            const ha = Math.hypot(h, c / 2);
-            const hb = Math.hypot(h, a / 2);
-
-            szene.poly([[0, 0], [a, 0], [a, c], [0, c]]);
-            szene.poly([[0, c], [a, c], [a / 2, c + ha]]);
-            szene.poly([[0, 0], [a, 0], [a / 2, -ha]]);
-            szene.poly([[0, 0], [0, c], [-hb, c / 2]]);
-            szene.poly([[a, 0], [a, c], [a + hb, c / 2]]);
-
-            szene.ecke('A', [0, 0], [-10, 10]);
-            szene.ecke('B', [a, 0], [10, 10]);
-            szene.ecke('C', [a, c], [10, -10]);
-            szene.ecke('D', [0, c], [-10, -10]);
-
-            szene.seite('a', [a / 2, -ha - c * 0.12]);
-            szene.seite('b', [a + hb + a * 0.14, c / 2]);
-        } else if (k.typ === 'prisma') {
-            const a = m.a || m.c || m.e || 4;
-            const seite2 = m.b || m.ha || 3;
-            const seite3 = m.c || m.b || m.a || 4;
-            const h = m.h;
-
-            szene.poly([[0, 0], [a, 0], [a, h], [0, h]]);
-            szene.poly([[a, 0], [a + seite2, 0], [a + seite2, h], [a, h]]);
-            szene.poly([[a + seite2, 0], [a + seite2 + seite3, 0], [a + seite2 + seite3, h], [a + seite2, h]]);
-
-            szene.poly([[0, h], [a, h], [a / 2, h + seite2 * 0.85]]);
-            szene.poly([[0, 0], [a, 0], [a / 2, -seite2 * 0.85]]);
-
-            szene.seite('a', [a / 2, -seite2 * 0.85 - h * 0.12]);
-            szene.seite('h', [-a * 0.14, h / 2]);
-        } else if (k.typ === 'kegelstumpf') {
-            const R = m.R;
-            const r = m.r;
-            const h = m.h;
-            const s = Math.hypot(R - r, h);
-            const oeffnung = Math.min(2 * Math.PI, (2 * Math.PI * (R - r)) / Math.max(1e-6, s));
-            const rInnen = Math.max(0.1, s * (r / Math.max(1e-6, R - r)));
-            const rAussen = rInnen + s;
-            const seiten = 40;
-            const ring = [];
-            for (let i = 0; i <= seiten; i++) {
-                const phi = -oeffnung / 2 + (oeffnung * i) / seiten;
-                ring.push([rAussen * Math.cos(phi), rAussen * Math.sin(phi)]);
-            }
-            for (let i = seiten; i >= 0; i--) {
-                const phi = -oeffnung / 2 + (oeffnung * i) / seiten;
-                ring.push([rInnen * Math.cos(phi), rInnen * Math.sin(phi)]);
-            }
-            szene.poly(ring);
-            const xR = rAussen + R + R * 0.3;
-            const xr = rAussen + 3 * R + r + R * 0.6;
-            szene.ellipse([xR, 0], R, R);
-            szene.ellipse([xr, 0], r, r);
-            szene.seite('R', [xR, -R * 1.25]);
-            szene.seite('r', [xr, -r * 1.25]);
-        } else if (k.typ === 'pyramidenstumpf') {
-            const { a1, b1, a2, b2, h } = pyramidenStumpfMasse(m);
-            const hs = Math.hypot(h, Math.abs(b1 - b2) / 2);
-
-            szene.poly([[0, 0], [a1, 0], [a1, b1], [0, b1]]);
-            const ox2 = (a1 - a2) / 2;
-            szene.poly([[ox2, b1], [ox2 + a2, b1], [ox2 + a2 * 0.85, b1 + hs], [ox2 + a2 * 0.15, b1 + hs]]);
-            szene.poly([[ox2, 0], [ox2 + a2, 0], [ox2 + a2 * 0.85, -hs], [ox2 + a2 * 0.15, -hs]]);
-            szene.poly([[0, 0], [0, b1], [-hs, b1 * 0.85], [-hs, b1 * 0.15]]);
-            szene.poly([[a1, 0], [a1, b1], [a1 + hs, b1 * 0.85], [a1 + hs, b1 * 0.15]]);
-
-            szene.seite('a1', [a1 / 2, -hs - b1 * 0.12]);
-            szene.seite('h', [-hs - a1 * 0.14, b1 / 2]);
-        } else if (k.typ === 'kugel') {
-            const r = m.r;
-            szene.ellipse([0, 0], r, r, { gestrichelt: true });
-            szene.seite('r', [0, -r * 1.25]);
+    function grundflaechePunkte(m) {
+        const T = wurzel.MTGTriangleRenderer || (typeof require === 'function' ? require('./triangle-renderer.js') : null);
+        const Q = wurzel.MTGQuadrilateralRenderer || (typeof require === 'function' ? require('./quadrilateral-renderer.js') : null);
+        const viereck = typeof m.d === 'number';
+        const R = viereck ? Q : T;
+        if (!R || typeof R.punkte !== 'function') {
+            throw new Error(`Für das Prisma wird ${viereck ? 'quadrilateral-renderer.js' : 'triangle-renderer.js'} (ab Version 1.4) benötigt.`);
         }
+        return { P2: R.punkte(m), schluessel: viereck ? ['a', 'b', 'c', 'd'] : ['c', 'a', 'b'] };
     }
 
-    // -------------------------------------------------------------------------
-    // 3. Zweitafelbild (Grundriss unter Rissachse, Aufriss über Rissachse)
-    // -------------------------------------------------------------------------
-    function baueZweitafelbild(k, szene) {
-        const m = k.m;
-        const abstand = Math.max(0.5, (m.h || m.a || m.r || 4) * 0.08);
-
-        if (k.typ === 'wuerfel' || k.typ === 'quader') {
-            const a = m.a;
-            const hoehe = k.typ === 'wuerfel' ? a : m.b;
-            const tiefe = k.typ === 'wuerfel' ? a : m.c;
-            const halbSpannweite = Math.max(a / 2, tiefe / 2) + Math.max(a, tiefe) * 0.3;
-
-            szene.linie([-halbSpannweite, 0], [halbSpannweite, 0]);
-            szene.poly([[-a / 2, abstand], [a / 2, abstand], [a / 2, abstand + hoehe], [-a / 2, abstand + hoehe]]);
-            szene.poly([[-a / 2, -abstand - tiefe], [a / 2, -abstand - tiefe], [a / 2, -abstand], [-a / 2, -abstand]]);
-
-            szene.ecke('A′', [-a / 2, -abstand], [-12, 10]);
-            szene.ecke('B′', [a / 2, -abstand], [12, 10]);
-            szene.ecke('A″', [-a / 2, abstand], [-12, 10]);
-            szene.ecke('B″', [a / 2, abstand], [12, 10]);
-
-            szene.seite('a', [0, abstand + hoehe + hoehe * 0.14]);
-            if (k.typ === 'quader') {
-                szene.seite('b', [-a / 2 - a * 0.16, abstand + hoehe / 2]);
-                szene.seite('c', [a / 2 + a * 0.16, -abstand - tiefe / 2]);
-            }
-        } else if (k.typ === 'zylinder' || k.typ === 'hohlzylinder') {
-            const r = m.r;
-            const R = k.typ === 'hohlzylinder' ? m.R : m.r;
-            const h = m.h;
-            const span = R * 1.5;
-
-            szene.linie([-span, 0], [span, 0]);
-            szene.poly([[-R, abstand], [R, abstand], [R, abstand + h], [-R, abstand + h]]);
-            if (k.typ === 'hohlzylinder') {
-                szene.linie([-r, abstand], [-r, abstand + h], { gestrichelt: true });
-                szene.linie([r, abstand], [r, abstand + h], { gestrichelt: true });
-            }
-            const grundY = -abstand - R;
-            szene.ellipse([0, grundY], R, R);
-            if (k.typ === 'hohlzylinder') {
-                szene.ellipse([0, grundY], r, r);
-            }
-
-            szene.ecke('M′', [0, grundY], [-10, 10]);
-            szene.seite('h', [R + R * 0.18, abstand + h / 2]);
-            szene.seite(k.typ === 'hohlzylinder' ? 'R' : 'r', [R / 2, grundY - R * 0.18]);
-        } else if (k.typ === 'kegel') {
-            const r = m.r;
-            const h = m.h;
-            const span = r * 1.5;
-
-            szene.linie([-span, 0], [span, 0]);
-            szene.poly([[-r, abstand], [r, abstand], [0, abstand + h]]);
-            szene.linie([0, abstand], [0, abstand + h], { gestrichelt: true });
-
-            const grundY = -abstand - r;
-            szene.ellipse([0, grundY], r, r);
-            szene.ellipse([0, grundY], Math.max(0.03, r * 0.04), Math.max(0.03, r * 0.04));
-
-            szene.ecke('S″', [0, abstand + h], [0, -12]);
-            szene.ecke('S′', [0, grundY], [-10, 10]);
-            szene.seite('h', [r * 0.16, abstand + h / 2]);
-            szene.seite('r', [r / 2, grundY - r * 0.18]);
-        } else if (k.typ === 'kegelstumpf') {
-            const R = m.R;
-            const r = m.r;
-            const h = m.h;
-            const span = R * 1.5;
-
-            szene.linie([-span, 0], [span, 0]);
-            szene.poly([[-R, abstand], [R, abstand], [r, abstand + h], [-r, abstand + h]]);
-
-            const grundY = -abstand - R;
-            szene.ellipse([0, grundY], R, R);
-            szene.ellipse([0, grundY], r, r);
-
-            szene.seite('h', [-R - R * 0.18, abstand + h / 2]);
-            szene.seite('R', [R / 2, grundY - R * 0.18]);
-        } else if (k.typ === 'pyramide') {
-            const a = m.a;
-            const c = m.b || m.a;
-            const h = m.h;
-            const span = Math.max(a, c) * 0.85;
-
-            szene.linie([-span, 0], [span, 0]);
-            szene.poly([[-a / 2, abstand], [a / 2, abstand], [0, abstand + h]]);
-            szene.linie([0, abstand], [0, abstand + h], { gestrichelt: true });
-
-            const gTop = -abstand;
-            const gBot = -abstand - c;
-            szene.poly([[-a / 2, gBot], [a / 2, gBot], [a / 2, gTop], [-a / 2, gTop]]);
-            szene.linie([-a / 2, gBot], [a / 2, gTop]);
-            szene.linie([a / 2, gBot], [-a / 2, gTop]);
-
-            szene.ecke('S″', [0, abstand + h], [0, -12]);
-            szene.ecke('S′', [0, (gTop + gBot) / 2], [-10, 10]);
-            szene.seite('a', [0, abstand + h + h * 0.14]);
-            szene.seite('h', [a * 0.16, abstand + h / 2]);
-        } else if (k.typ === 'pyramidenstumpf') {
-            const { a1, b1, a2, b2, h } = pyramidenStumpfMasse(m);
-            const span = Math.max(a1, b1) * 0.85;
-
-            szene.linie([-span, 0], [span, 0]);
-            szene.poly([[-a1 / 2, abstand], [a1 / 2, abstand], [a2 / 2, abstand + h], [-a2 / 2, abstand + h]]);
-
-            const gTop = -abstand;
-            const gBot = -abstand - b1;
-            const gMidY = (gTop + gBot) / 2;
-            szene.poly([[-a1 / 2, gBot], [a1 / 2, gBot], [a1 / 2, gTop], [-a1 / 2, gTop]]);
-            szene.poly([
-                [-a2 / 2, gMidY - b2 / 2],
-                [a2 / 2, gMidY - b2 / 2],
-                [a2 / 2, gMidY + b2 / 2],
-                [-a2 / 2, gMidY + b2 / 2]
-            ]);
-
-            szene.seite('h', [-a1 / 2 - a1 * 0.16, abstand + h / 2]);
-        } else if (k.typ === 'prisma') {
-            const a = m.a || m.c || m.e || 4;
-            const tiefe = m.b || m.ha || 3;
-            const h = m.h;
-            const span = Math.max(a, tiefe) * 0.85;
-
-            szene.linie([-span, 0], [span, 0]);
-            szene.poly([[-a / 2, abstand], [a / 2, abstand], [a / 2, abstand + h], [-a / 2, abstand + h]]);
-            szene.poly([[-a / 2, -abstand - tiefe], [a / 2, -abstand - tiefe], [a / 2, -abstand], [-a / 2, -abstand]]);
-
-            szene.seite('h', [-a / 2 - a * 0.16, abstand + h / 2]);
-        } else if (k.typ === 'kugel') {
-            const r = m.r;
-            const span = r * 1.5;
-            szene.linie([-span, 0], [span, 0]);
-            szene.ellipse([0, abstand + r], r, r);
-            szene.ellipse([0, -abstand - r], r, r);
-            szene.ecke('M″', [0, abstand + r], [-10, 10]);
-            szene.ecke('M′', [0, -abstand - r], [-10, 10]);
-            szene.seite('r', [r / 2, abstand + r + r * 0.18]);
-        }
+    function modellPrisma(m, lage) {
+        const { P2, schluessel } = grundflaechePunkte(m);
+        const n = P2.length;
+        const T = LAGE_MATRIX[lage === 'liegend' ? 'liegend-vorn' : 'stehend'];
+        const welt = (p, z) => mat(T, [p[0], p[1], z]);
+        const namen = 'ABCDEFGH'.split('');
+        const P = {};
+        P2.forEach((p, i) => { P[namen[i]] = welt(p, 0); P[namen[n + i]] = welt(p, m.h); });
+        const unten = namen.slice(0, n);
+        const oben = namen.slice(n, 2 * n);
+        const F = [unten, oben];
+        for (let i = 0; i < n; i++) F.push([unten[i], unten[(i + 1) % n], oben[(i + 1) % n], oben[i]]);
+        const seiten = P2.map((_, i) => ({ key: schluessel[i], a: P[unten[i]], b: P[unten[(i + 1) % n]] }));
+        seiten.push({ key: 'h', a: P[unten[0]], b: P[oben[0]] });
+        return { pts: P, kanten: polyeder(P, F), seiten, hilfs: {} };
     }
 
-    function zeichneKoerper(k, bausteine) {
-        if (k.typ === 'pyramidenstumpf') {
-            const m = k.m;
-            const hatFlaechen = typeof m.A1 === 'number' && typeof m.A2 === 'number';
-            const hatSeiten = typeof m.a1 === 'number' && typeof m.a2 === 'number';
-            if (!hatFlaechen && !hatSeiten) {
-                throw new Error('Für einen Pyramidenstumpf werden A1 und A2 oder a1 und a2 benötigt.');
-            }
+    // Drehfläche: Achse a (Einheitsvektor von der Grundfläche zur Spitze), Radius R0 unten, R1 oben (0 = Spitze)
+    function drehflaeche(c0, a, u, w, R0, R1, h, innen) {
+        const er = t => add(mul(u, Math.cos(t)), mul(w, Math.sin(t)));
+        const lat = innen ? (t => mul(er(t), -1)) : (t => unit(add(mul(er(t), h), mul(a, R0 - R1))));
+        return { c0, a, u, w, R0, R1, h, innen: !!innen, er, lat };
+    }
+
+    function modellDreh(m, typ, lage) {
+        const T = LAGE_MATRIX[lage || 'stehend'] || LAGE_MATRIX.stehend;
+        const a = unit(mat(T, [0, 0, 1]));
+        const u = unit(mat(T, [1, 0, 0]));
+        const w = unit(mat(T, [0, 1, 0]));
+        const h = m.h;
+        const c0 = [0, 0, 0];
+        const c1 = mul(a, h);
+        const kurven = [];
+        const pts = {};
+        const hilfs = {};
+        const punktAuf = (c, r, t) => add(c, mul(add(mul(u, Math.cos(t)), mul(w, Math.sin(t))), r));
+        const R = { zylinder: [m.r, m.r], hohlzylinder: [m.R, m.R], kegel: [m.r, 0], kegelstumpf: [m.R, m.r] }[typ];
+        const aussen = drehflaeche(c0, a, u, w, R[0], R[1], h, false);
+        const flaechen = [aussen];
+        kurven.push({ c: c0, r: R[0], u, w, kap: mul(a, -1), lat: aussen.lat });
+        if (R[1] > 0) kurven.push({ c: c1, r: R[1], u, w, kap: a, lat: aussen.lat });
+        if (typ === 'hohlzylinder') {
+            const innen = drehflaeche(c0, a, u, w, m.r, m.r, h, true);
+            flaechen.push(innen);
+            kurven.push({ c: c1, r: m.r, u, w, kap: a, lat: innen.lat });
+            kurven.push({ c: c0, r: m.r, u, w, kap: mul(a, -1), lat: innen.lat, offen: { c: c1, a, r: m.r } });
         }
-
-        const szene = erstelleSzene();
-        const darstellung = k.o && k.o.darstellung ? k.o.darstellung : 'schraegbild';
-
-        if (darstellung === 'netz') {
-            baueNetz(k, szene);
-        } else if (darstellung === 'zweitafelbild') {
-            baueZweitafelbild(k, szene);
+        hilfs.h = { a: c1, b: c0 };
+        if (typ === 'kegel') {
+            pts.M = c0; pts.S = c1;
+            hilfs.r = { a: c0, b: punktAuf(c0, m.r, 0) };
+            hilfs.mantellinie = { a: c1, b: punktAuf(c0, m.r, 0) };
         } else {
-            baueSchraegbild(k, szene);
+            pts.M1 = c0; pts.M2 = c1;
+            if (typ === 'kegelstumpf') {
+                hilfs.R = { a: c0, b: punktAuf(c0, m.R, 0) };
+                hilfs.r = { a: c1, b: punktAuf(c1, m.r, 0) };
+                hilfs.mantellinie = { a: punktAuf(c1, m.r, 0), b: punktAuf(c0, m.R, 0) };
+            } else if (typ === 'hohlzylinder') {
+                hilfs.R = { a: c1, b: punktAuf(c1, m.R, 0) };
+                hilfs.r = { a: c1, b: punktAuf(c1, m.r, Math.PI) };
+            } else {
+                hilfs.r = { a: c1, b: punktAuf(c1, m.r, 0) };
+            }
         }
-
-        return '<g class="mtg-r-koerper">' + szene.baueSvg(k, bausteine) + '</g>';
+        return { pts, kanten: [], seiten: [], hilfs, drehflaechen: flaechen, kurven };
     }
 
-    return Basis.erzeugeRenderer({
+    function modellKugel(m) {
+        const c = [0, 0, 0];
+        return { pts: { M: c }, kanten: [], seiten: [], hilfs: { r: { a: c, b: [m.r, 0, 0] } }, kugel: { c, r: m.r }, kurven: [] };
+    }
+
+    function baueModell(typ, m, lage) {
+        if (typ === 'wuerfel' || typ === 'quader') return modellQuader(m, typ, lage);
+        if (typ === 'pyramide') return modellPyramide(m, lage);
+        if (typ === 'pyramidenstumpf') return modellPyramidenstumpf(m, lage);
+        if (typ === 'prisma') return modellPrisma(m, lage);
+        if (typ === 'kugel') return modellKugel(m);
+        return modellDreh(m, typ, lage);
+    }
+
+    // ---------------------------------------------------------------- Ansichten
+    const N = 96;
+    function ansichtSchraeg(o) {
+        const s = o.schraegbild;
+        const vorz = s.richtung === 'links' ? -1 : 1;
+        const w = s.winkel * RAD;
+        return {
+            proj: p => B.kavalier(p, { winkel: s.winkel, faktor: s.faktor, richtung: s.richtung }),
+            w: [vorz * s.faktor * Math.cos(w), -1, s.faktor * Math.sin(w)]   // Richtung zum Betrachter
+        };
+    }
+    const ANSICHT_AUFRISS = { proj: p => [p[0], p[2]], w: [0, -1, 0] };
+    const ANSICHT_GRUNDRISS = { proj: p => [p[0], p[1]], w: [0, 0, 1] };
+    const sichtbar = (ns, w) => ns.some(n => n && dot(n, w) > EPS);
+
+    // Abgetastete Kurve in zusammenhängende sichtbare/verdeckte Teilstücke zerlegen (Randpunkte gehören beiden an)
+    function laeufe(samp) {
+        const out = [];
+        let akt = { pts: [samp[0].p], vis: samp[0].v };
+        for (let i = 1; i < samp.length; i++) {
+            if (samp[i].v === akt.vis) akt.pts.push(samp[i].p);
+            else {
+                akt.pts.push(samp[i].p);
+                out.push(akt);
+                akt = { pts: [samp[i].p], vis: samp[i].v };
+            }
+        }
+        out.push(akt);
+        return out;
+    }
+
+    // Alle Linien einer Ansicht in der Ebene (mathematisch, y nach oben): { pts: [[x, y], …], vis }
+    function linienDerAnsicht(modell, ans) {
+        const L = [];
+        const pr = ans.proj;
+        for (const e of modell.kanten) L.push({ pts: [pr(e.a), pr(e.b)], vis: sichtbar(e.ns, ans.w) });
+        for (const kv of modell.kurven || []) {
+            const samp = [];
+            for (let i = 0; i <= N; i++) {
+                const t = (2 * Math.PI * i) / N;
+                const p = add(kv.c, mul(add(mul(kv.u, Math.cos(t)), mul(kv.w, Math.sin(t))), kv.r));
+                let v = sichtbar([kv.kap, kv.lat(t)], ans.w);
+                if (v && kv.offen) {
+                    // Innenkreis unten: nur sichtbar, wenn die Sichtlinie durch die obere Öffnung geht
+                    const aw = dot(kv.offen.a, ans.w);
+                    if (aw <= EPS) v = false;
+                    else {
+                        const q = add(p, mul(ans.w, dot(kv.offen.a, sub(kv.offen.c, p)) / aw));
+                        const rad = sub(q, kv.offen.c);
+                        v = len(sub(rad, mul(kv.offen.a, dot(rad, kv.offen.a)))) < kv.offen.r - 1e-9;
+                    }
+                }
+                samp.push({ p: pr(p), v });
+            }
+            laeufe(samp).forEach(l => L.push(l));
+        }
+        for (const fl of modell.drehflaechen || []) {
+            // Umrisslinien: Mantellinien mit n(θ) · w = 0, also A·cos θ + B·sin θ = C
+            const f = fl.innen ? 1 : fl.h;
+            const A = f * dot(fl.u, ans.w);
+            const Bq = f * dot(fl.w, ans.w);
+            const C = fl.innen ? 0 : -(fl.R0 - fl.R1) * dot(fl.a, ans.w);
+            const r = Math.hypot(A, Bq);
+            if (r < 1e-9 || Math.abs(C) > r - 1e-9) continue;
+            const t0 = Math.atan2(Bq, A);
+            const d = Math.acos(C / r);
+            for (const t of [t0 + d, t0 - d]) {
+                const unten = add(fl.c0, mul(fl.er(t), fl.R0));
+                const oben = add(add(fl.c0, mul(fl.a, fl.h)), mul(fl.er(t), fl.R1));
+                L.push({ pts: [pr(unten), pr(oben)], vis: !fl.innen });
+            }
+        }
+        if (modell.kugel) {
+            const { c, r } = modell.kugel;
+            const e1 = unit(Math.abs(ans.w[2]) < 0.9 ? [-ans.w[1], ans.w[0], 0] : [0, -ans.w[2], ans.w[1]]);
+            const e2 = unit([ans.w[1] * e1[2] - ans.w[2] * e1[1], ans.w[2] * e1[0] - ans.w[0] * e1[2], ans.w[0] * e1[1] - ans.w[1] * e1[0]]);
+            const kontur = [];
+            const aequ = [];
+            for (let i = 0; i <= N; i++) {
+                const t = (2 * Math.PI * i) / N;
+                kontur.push({ p: pr(add(c, mul(add(mul(e1, Math.cos(t)), mul(e2, Math.sin(t))), r))), v: true });
+                const er = [Math.cos(t), Math.sin(t), 0];
+                aequ.push({ p: pr(add(c, mul(er, r))), v: dot(er, ans.w) > EPS });
+            }
+            laeufe(kontur).forEach(l => L.push(l));
+            laeufe(aequ).forEach(l => L.push(l));
+        }
+        return L;
+    }
+
+    // Hilfslinien: gewählte Linien in 3D mit Schlüssel (null = nur, wenn das Maß gegeben ist)
+    function gewaehlteHilfslinien(modell, k) {
+        const res = [];
+        for (const key of HILFSLINIEN) {
+            const h = modell.hilfs[key];
+            if (!h || !k.hatMass(key)) continue;
+            const flag = k.o.hilfslinien[key];
+            if (flag === true || (flag === null && k.istGegeben(key))) res.push({ key, a: h.a, b: h.b });
+        }
+        return res;
+    }
+
+    function ausdehnung(modell) {
+        const P = [...Object.values(modell.pts)];
+        for (const e of modell.kanten) P.push(e.a, e.b);
+        for (const kv of modell.kurven || []) {
+            for (let i = 0; i < 24; i++) {
+                const t = (2 * Math.PI * i) / 24;
+                P.push(add(kv.c, mul(add(mul(kv.u, Math.cos(t)), mul(kv.w, Math.sin(t))), kv.r)));
+            }
+        }
+        if (modell.kugel) for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const v = [0, 0, 0]; v[i] = s * modell.kugel.r; P.push(add(modell.kugel.c, v)); }
+        const lo = [Infinity, Infinity, Infinity];
+        const hi = [-Infinity, -Infinity, -Infinity];
+        for (const p of P) for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], p[i]); hi[i] = Math.max(hi[i], p[i]); }
+        return { lo, hi };
+    }
+
+    // ---------------------------------------------------------------- Szene (Punkte, Linien, Beschriftungen)
+    function neueSzene() {
+        const P = [];
+        const linien = [];
+        const texte = [];
+        const reg = p => { P.push([p[0], p[1]]); return P.length - 1; };
+        return {
+            P, linien, texte,
+            linie(pts, vis, stil, gruppe) { linien.push({ idx: pts.map(reg), vis, stil: stil || 'kante', gruppe: gruppe || 0 }); },
+            punkt: reg,
+            ecke(name, p, gruppe) { texte.push({ art: 'ecke', name, i: reg(p), gruppe }); },
+            seite(key, a, b, gruppe, meide) { texte.push({ art: 'seite', key, ia: reg(a), ib: reg(b), gruppe, meide: meide || 0 }); },
+            text(inhalt, p, gruppe) { texte.push({ art: 'text', inhalt, i: reg(p), gruppe }); }
+        };
+    }
+
+    function zeichneSzene(k, sz) {
+        const o = k.o;
+        const S = B.abbildung(sz.P, o.ansicht);
+        const out = [];
+        const sw = k.SW;
+        const stile = {
+            kante: `fill:none;stroke:var(--mtg-r-linie);stroke-width:${B.zahl2(sw)};stroke-linejoin:round;stroke-linecap:round`,
+            verdeckt: `fill:none;stroke:var(--mtg-r-linie);stroke-width:${B.zahl2(sw * 0.75)};stroke-dasharray:5 3`,
+            hilfs: `fill:none;stroke:var(--mtg-r-hilfslinie);stroke-width:${B.zahl2(sw * 0.8)};stroke-dasharray:1.5 3;stroke-linecap:round`,
+            achse: `fill:none;stroke:var(--mtg-r-linie);stroke-width:${B.zahl2(sw * 0.6)};stroke-dasharray:10 3 2 3`
+        };
+        const linie = l => `<polyline points="${l.idx.map(i => `${B.koord(S[i][0])},${B.koord(S[i][1])}`).join(' ')}" style="${stile[l.vis ? l.stil : 'verdeckt']}"/>`;
+        // Verdecktes zuerst, damit sichtbare Linien darüber liegen
+        if (o.verdeckteKanten) for (const l of sz.linien) if (!l.vis) out.push(linie(l));
+        for (const l of sz.linien) if (l.vis && l.stil !== 'hilfs') out.push(linie(l));
+        for (const l of sz.linien) if (l.vis && l.stil === 'hilfs') out.push(linie(l));
+
+        // Schwerpunkt je Ansicht in Bildschirmkoordinaten, damit Beschriftungen nach außen gesetzt werden
+        const schwer = {};
+        for (const l of sz.linien) {
+            if (l.stil === 'achse') continue;
+            const s = schwer[l.gruppe] = schwer[l.gruppe] || { x: 0, y: 0, n: 0 };
+            for (const i of l.idx) { s.x += S[i][0]; s.y += S[i][1]; s.n++; }
+        }
+        const sch = g => (schwer[g] && schwer[g].n ? [schwer[g].x / schwer[g].n, schwer[g].y / schwer[g].n] : [o.ansicht.breite / 2, o.ansicht.hoehe / 2]);
+        const abstand = k.FS * 0.9 + o.stil.seitenabstand;
+
+        if (o.zeige.ecken) {
+            // Punkte, die in der Ansicht zusammenfallen, bekommen ein gemeinsames Etikett (A′=E′)
+            const gr = new Map();
+            for (const t of sz.texte) {
+                if (t.art !== 'ecke') continue;
+                const p = S[t.i];
+                const key = `${t.gruppe}|${Math.round(p[0] * 2)}|${Math.round(p[1] * 2)}`;
+                const e = gr.get(key) || { p, namen: [], gruppe: t.gruppe };
+                e.namen.push(t.name);
+                gr.set(key, e);
+            }
+            for (const e of gr.values()) {
+                const c = sch(e.gruppe);
+                let dx = e.p[0] - c[0];
+                let dy = e.p[1] - c[1];
+                const l = Math.hypot(dx, dy) || 1;
+                dx /= l; dy /= l;
+                out.push(`<text class="mtg-r-text mtg-r-neutral" x="${B.koord(e.p[0] + dx * k.FS * 0.85)}" y="${B.koord(e.p[1] + dy * k.FS * 0.85)}" style="font-size:${k.FS}px;font-weight:600">${B.escapeXml(e.namen.join('='))}</text>`);
+            }
+        }
+        for (const t of sz.texte) {
+            if (t.art === 'text') {
+                const p = S[t.i];
+                out.push(`<text class="mtg-r-text mtg-r-neutral" x="${B.koord(p[0])}" y="${B.koord(p[1])}" style="font-size:${k.FS * 0.85}px">${B.escapeXml(t.inhalt)}</text>`);
+            } else if (t.art === 'seite') {
+                const a = S[t.ia];
+                const b = S[t.ib];
+                const mx = (a[0] + b[0]) / 2;
+                const my = (a[1] + b[1]) / 2;
+                const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+                const dx = (b[0] - a[0]) / l;
+                const dy = (b[1] - a[1]) / l;
+                let nx = -dy;
+                let ny = dx;
+                const c = sch(t.gruppe);
+                let sgn = (mx - c[0]) * nx + (my - c[1]) * ny;
+                if (Math.abs(sgn) < 2) sgn = nx >= 0 ? 1 : -1; // Linien durch die Mitte: zur Seite ausweichen
+                if (sgn < 0) { nx = -nx; ny = -ny; }
+                if (t.meide && ny * t.meide > 0.5) { nx = -nx; ny = -ny; } // nicht zur Rissachse hin beschriften
+                const waag = o.seitenbeschriftung === 'waagerecht';
+                let rot = 0;
+                if (!waag) {
+                    rot = Math.atan2(dy, dx) / RAD;
+                    if (rot > 90) rot -= 180;
+                    if (rot <= -90) rot += 180;
+                }
+                const extra = waag ? Math.abs(nx) * k.klarLaenge(t.key) * k.FS * 0.28 : 0;
+                out.push(k.label(t.key, mx + nx * (abstand + extra), my + ny * (abstand + extra), rot));
+            }
+        }
+        return out.join('');
+    }
+
+    // ---------------------------------------------------------------- Schrägbild und Zweitafelbild
+    function szeneAnsichten(k, modell, ansichten) {
+        const sz = neueSzene();
+        const hl = gewaehlteHilfslinien(modell, k);
+        const benutzt = new Set();
+        ansichten.forEach((av, gi) => {
+            const versch = av.versch || (p => p);
+            const eben = p => versch(av.ans.proj(p));
+            for (const l of linienDerAnsicht(modell, av.ans)) sz.linie(l.pts.map(versch), l.vis, 'kante', gi);
+            for (const h of hl) sz.linie([eben(h.a), eben(h.b)], true, 'hilfs', gi);
+            const label = (key, a, b) => {
+                if (av.wahr) {
+                    // Zweitafelbild: nur Strecken beschriften, die in dieser Ansicht in wahrer Länge erscheinen, und jede nur einmal
+                    if (benutzt.has(key)) return;
+                    const pa = av.ans.proj(a);
+                    const pb = av.ans.proj(b);
+                    if (Math.hypot(pa[0] - pb[0], pa[1] - pb[1]) < 0.99 * len(sub(a, b))) return;
+                    benutzt.add(key);
+                }
+                sz.seite(key, eben(a), eben(b), gi, av.meide);
+            };
+            for (const s of modell.seiten) label(s.key, s.a, s.b);
+            for (const h of hl) label(h.key, h.a, h.b);
+            for (const [name, p] of Object.entries(modell.pts)) sz.ecke(av.wahr ? name + av.strich : name, eben(p), gi);
+        });
+        return sz;
+    }
+
+    function zeichneSchraegbild(k, modell) {
+        return zeichneSzene(k, szeneAnsichten(k, modell, [{ ans: ansichtSchraeg(k.o), wahr: false }]));
+    }
+
+    function zeichneZweitafel(k, modell) {
+        const { lo, hi } = ausdehnung(modell);
+        const gross = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]);
+        const g = k.o.zweitafelbild.abstand * gross;
+        // Oben der Aufriss (Blick von vorn), unten der Grundriss (Blick von oben); die Vorderseite liegt im Grundriss unten
+        const aufriss = { ans: ANSICHT_AUFRISS, wahr: true, strich: '″', meide: 1, versch: p => [p[0] - lo[0], p[1] - lo[2] + g] };
+        const grundriss = { ans: ANSICHT_GRUNDRISS, wahr: true, strich: '′', meide: -1, versch: p => [p[0] - lo[0], p[1] - hi[1] - g] };
+        const sz = szeneAnsichten(k, modell, [aufriss, grundriss]);
+        const breite = hi[0] - lo[0];
+        const rand = 0.08 * gross;
+        sz.linie([[-rand, 0], [breite + rand, 0]], true, 'achse', 2);
+        sz.text('x₁₂', [breite + rand + 0.01 * gross, 0], 2);
+        return zeichneSzene(k, sz);
+    }
+
+    // ---------------------------------------------------------------- Netze
+    function kreisPunkte(c, r, t0, t1, n) {
+        const P = [];
+        for (let i = 0; i <= n; i++) { const t = t0 + ((t1 - t0) * i) / n; P.push([c[0] + r * Math.cos(t), c[1] + r * Math.sin(t)]); }
+        return P;
+    }
+    const rechteck = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]];
+    const vollkreis = (c, r) => kreisPunkte(c, r, 0, 2 * Math.PI, 72);
+
+    function zeichneNetz(k) {
+        const m = k.m;
+        const typ = k.typ;
+        const sz = neueSzene();
+        const F = pts => sz.linie(pts, true);
+        const S = (key, a, b) => sz.seite(key, a, b, 0);
+        const hl = (key, a, b) => {
+            if (!k.hatMass(key)) return;
+            const flag = k.o.hilfslinien[key];
+            if (flag === true || (flag === null && k.istGegeben(key))) { sz.linie([a, b], true, 'hilfs'); S(key, a, b); }
+        };
+        if (typ === 'wuerfel') {
+            const a = m.a;
+            for (let i = 0; i < 4; i++) F(rechteck(i * a, 0, a, a));
+            F(rechteck(a, a, a, a));
+            F(rechteck(a, -a, a, a));
+            S('a', [0, 0], [a, 0]); S('a', [0, 0], [0, a]); S('a', [a, 2 * a], [2 * a, 2 * a]);
+        } else if (typ === 'quader') {
+            const { a, b, c } = m;
+            F(rechteck(0, 0, a, c)); F(rechteck(a, 0, b, c)); F(rechteck(a + b, 0, a, c)); F(rechteck(2 * a + b, 0, b, c));
+            F(rechteck(0, c, a, b)); F(rechteck(0, -b, a, b));
+            S('a', [0, 0], [a, 0]); S('c', [0, 0], [0, c]); S('b', [a, c], [a, c + b]);
+        } else if (typ === 'pyramide') {
+            const { a, b, ha, hb } = m;
+            F(rechteck(0, 0, a, b));
+            F([[0, 0], [a, 0], [a / 2, -ha], [0, 0]]); F([[0, b], [a, b], [a / 2, b + ha], [0, b]]);
+            F([[0, 0], [0, b], [-hb, b / 2], [0, 0]]); F([[a, 0], [a, b], [a + hb, b / 2], [a, 0]]);
+            S('a', [0, b], [a, b]); S('b', [a, 0], [a, b]);
+            hl('ha', [a / 2, -ha], [a / 2, 0]); hl('hb', [a + hb, b / 2], [a, b / 2]); hl('seitenkante', [0, 0], [a / 2, -ha]);
+        } else if (typ === 'pyramidenstumpf') {
+            const { a1, b1, a2, b2, ha, hb } = m;
+            const dxa = (a1 - a2) / 2;
+            const dyb = (b1 - b2) / 2;
+            F(rechteck(0, 0, a1, b1));
+            F([[0, 0], [a1, 0], [a1 - dxa, -ha], [dxa, -ha], [0, 0]]);
+            F([[0, b1], [a1, b1], [a1 - dxa, b1 + ha], [dxa, b1 + ha], [0, b1]]);
+            F([[0, 0], [0, b1], [-hb, b1 - dyb], [-hb, dyb], [0, 0]]);
+            F([[a1, 0], [a1, b1], [a1 + hb, b1 - dyb], [a1 + hb, dyb], [a1, 0]]);
+            F(rechteck(dxa, b1 + ha, a2, b2));
+            S('a1', [0, 0], [a1, 0]); S('b1', [a1, 0], [a1, b1]); S('a2', [dxa, b1 + ha], [dxa + a2, b1 + ha]); S('b2', [dxa + a2, b1 + ha], [dxa + a2, b1 + ha + b2]);
+            hl('ha', [a1 / 2, 0], [a1 / 2, -ha]); hl('hb', [a1, b1 / 2], [a1 + hb, b1 / 2]); hl('seitenkante', [0, 0], [dxa, -ha]);
+        } else if (typ === 'prisma') {
+            const { P2, schluessel } = grundflaechePunkte(m);
+            const n = P2.length;
+            let x = 0;
+            P2.forEach((p, i) => {
+                const q = P2[(i + 1) % n];
+                const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+                F(rechteck(x, 0, l, m.h)); S(schluessel[i], [x, m.h], [x + l, m.h]); x += l;
+            });
+            F([...P2.map(p => [p[0], p[1] + m.h]), [P2[0][0], P2[0][1] + m.h]]);
+            F([...P2.map(p => [p[0], -p[1]]), [P2[0][0], -P2[0][1]]]);
+            S('h', [0, 0], [0, m.h]);
+        } else if (typ === 'zylinder') {
+            const u = m.umfangGrundkreis;
+            F(rechteck(0, 0, u, m.h));
+            F(vollkreis([u / 2, m.h + m.r], m.r)); F(vollkreis([u / 2, -m.r], m.r));
+            S('umfangGrundkreis', [0, 0], [u / 2 - m.r, 0]); S('h', [0, 0], [0, m.h]);
+            hl('r', [u / 2, m.h + m.r], [u / 2 + m.r, m.h + m.r]);
+        } else if (typ === 'hohlzylinder') {
+            const { R, r, h } = m;
+            const ua = m.umfangGrundkreisAussen;
+            const ui = m.umfangGrundkreisInnen;
+            const x0 = ua + 0.4 * R;
+            F(rechteck(0, 0, ua, h));
+            for (const cy of [h + R, -R]) { F(vollkreis([ua / 2, cy], R)); F(vollkreis([ua / 2, cy], r)); }
+            F(rechteck(x0, 0, ui, h));
+            S('umfangGrundkreisAussen', [0, 0], [ua / 2 - R, 0]); S('umfangGrundkreisInnen', [x0, h], [x0 + ui, h]); S('h', [0, 0], [0, h]);
+            hl('R', [ua / 2, h + R], [ua / 2 + R, h + R]); hl('r', [ua / 2, -R], [ua / 2 - r, -R]);
+        } else if (typ === 'kegel') {
+            const s = m.mantellinie;
+            const al = m.sektorwinkelGrad * RAD;
+            const t0 = -Math.PI / 2 - al / 2;
+            F([[0, 0], ...kreisPunkte([0, 0], s, t0, t0 + al, 72), [0, 0]]);
+            F(vollkreis([0, -s - m.r], m.r));
+            S('mantellinie', [0, 0], [s * Math.cos(t0), s * Math.sin(t0)]);
+            S('sektorwinkelGrad', [0, 0], [0, -s * 0.35]);
+            hl('r', [0, -s - m.r], [m.r, -s - m.r]);
+        } else if (typ === 'kegelstumpf') {
+            const s2 = (m.mantellinie * m.R) / (m.R - m.r);
+            const s1 = s2 - m.mantellinie;
+            const al = ((360 * m.R) / s2) * RAD;
+            const t0 = -Math.PI / 2 - al / 2;
+            const aussen = kreisPunkte([0, 0], s2, t0, t0 + al, 72);
+            F([...aussen, ...kreisPunkte([0, 0], s1, t0 + al, t0, 72), aussen[0]]);
+            F(vollkreis([0, -s2 - m.R], m.R));
+            const cx = s2 * Math.sin(Math.min(al, Math.PI) / 2) + m.r + 0.3 * m.R;
+            const cy = -(s1 + s2) / 2;
+            F(vollkreis([cx, cy], m.r));
+            S('mantellinie', [s1 * Math.cos(t0), s1 * Math.sin(t0)], [s2 * Math.cos(t0), s2 * Math.sin(t0)]);
+            hl('R', [0, -s2 - m.R], [m.R, -s2 - m.R]); hl('r', [cx, cy], [cx + m.r, cy]);
+        } else {
+            sz.punkt([0, 0]); sz.punkt([1, 1]);
+            sz.text('Die Kugel hat kein Netz.', [0.15, 0.5], 0);
+        }
+        return zeichneSzene(k, sz);
+    }
+
+    // ---------------------------------------------------------------- Zeichenroutine
+    const NETZ_MASSE = {
+        kegel: ['mantellinie', 'sektorwinkelGrad'], zylinder: ['umfangGrundkreis'], hohlzylinder: ['umfangGrundkreisAussen', 'umfangGrundkreisInnen'],
+        kegelstumpf: ['mantellinie'], pyramide: ['ha', 'hb'], pyramidenstumpf: ['ha', 'hb']
+    };
+    function pruefeDarstellbar(k) {
+        const fehlt = PFLICHT[k.typ].filter(key => typeof k.m[key] !== 'number');
+        if (k.typ === 'prisma' && typeof k.m.a !== 'number') fehlt.push('Maße der Grundfläche');
+        if (k.o.darstellung === 'netz') for (const key of NETZ_MASSE[k.typ] || []) if (typeof k.m[key] !== 'number') fehlt.push(key);
+        if (fehlt.length) throw B.fehler(`Dieser Körper lässt sich nicht zeichnen: Es fehlen die Maße ${fehlt.join(', ')}.`);
+    }
+
+    function zeichne(k) {
+        pruefeDarstellbar(k);
+        const o = k.o;
+        if (o.darstellung === 'netz') return zeichneNetz(k);
+        const erlaubt = lagen(k.typ, o.darstellung).map(l => l.wert);
+        let lage = o.lage;
+        if (erlaubt.length) {
+            if (lage === null) lage = erlaubt[0];
+            else if (!erlaubt.includes(lage)) throw B.fehler(`Die Lage „${lage}“ gibt es bei dieser Figur nicht (erlaubt: ${erlaubt.join(', ')}).`);
+        }
+        const modell = baueModell(k.typ, k.m, lage);
+        return o.darstellung === 'zweitafelbild' ? zeichneZweitafel(k, modell) : zeichneSchraegbild(k, modell);
+    }
+
+    const pruefeZahl = (v, name, a, b) => {
+        if (typeof v !== 'number' || !Number.isFinite(v) || v < a || v > b) throw B.fehler(`Die Option „${name}“ muss eine Zahl von ${a} bis ${b} sein.`);
+        return v;
+    };
+    const objekt = (v, name, erlaubt) => {
+        if (!v || typeof v !== 'object' || Array.isArray(v)) throw B.fehler(`Die Option „${name}“ muss ein Objekt sein.`);
+        for (const key of Object.keys(v)) if (!erlaubt.includes(key)) throw B.fehler(`Unbekannte Option „${name}.${key}“.`);
+        return v;
+    };
+    const zusatzoptionen = {
+        lage: { standard: null, pruefe: v => { if (v !== null && typeof v !== 'string') throw B.fehler('Die Option „lage“ muss ein Text oder null sein.'); return v; } },
+        schraegbild: {
+            standard: { winkel: 45, faktor: 0.5, richtung: 'rechts' },
+            pruefe: v => {
+                const r = { winkel: 45, faktor: 0.5, richtung: 'rechts', ...objekt(v, 'schraegbild', ['winkel', 'faktor', 'richtung']) };
+                pruefeZahl(r.winkel, 'schraegbild.winkel', 10, 80);
+                pruefeZahl(r.faktor, 'schraegbild.faktor', 0.1, 1);
+                if (r.richtung !== 'rechts' && r.richtung !== 'links') throw B.fehler('Die Option „schraegbild.richtung“ muss \'rechts\' oder \'links\' sein.');
+                return r;
+            }
+        },
+        verdeckteKanten: { standard: true, pruefe: v => { if (typeof v !== 'boolean') throw B.fehler('Die Option „verdeckteKanten“ muss true oder false sein.'); return v; } },
+        zweitafelbild: {
+            standard: { abstand: 0.2 },
+            pruefe: v => ({ abstand: pruefeZahl(objekt(v, 'zweitafelbild', ['abstand']).abstand === undefined ? 0.2 : v.abstand, 'zweitafelbild.abstand', 0.02, 0.6) })
+        }
+    };
+
+    const renderer = Basis.erzeugeRenderer({
         figur: 'koerper',
         name: 'Koerper',
         masse: MASSE,
-        pflichtmasse: typ => ({
-            wuerfel: ['a'],
-            quader: ['a', 'b', 'c'],
-            pyramide: ['a', 'b', 'h'],
-            kegel: ['r', 'h'],
-            zylinder: ['r', 'h'],
-            hohlzylinder: ['r', 'R', 'h'],
-            kegelstumpf: ['r', 'R', 'h'],
-            pyramidenstumpf: {
-                alle: ['h'],
-                alternativen: [['A1', 'A2'], ['a1', 'a2']]
-            },
-            prisma: ['h'],
-            kugel: ['r']
-        }[typ] || []),
-        hilfslinienSchluessel: HILFSLINIEN_SCHLUESSEL,
+        pflichtmasse: typ => PFLICHT[typ] || [],
+        hilfslinienSchluessel: HILFSLINIEN,
         typen: TYPEN,
-        zeichne: zeichneKoerper
+        darstellungen: ['schraegbild', 'netz', 'zweitafelbild'],
+        zusatzoptionen,
+        zeichne
     });
+    renderer.lagen = lagen;
+    return renderer;
 });

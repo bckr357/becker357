@@ -24,7 +24,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function () {
     'use strict';
 
-    const VERSION = '1.3.0';
+    const VERSION = '1.4.0';
     const RAD = Math.PI / 180;
     const STYLE_ID = 'mtg-renderer-css';
 
@@ -59,7 +59,19 @@
         A_G: { klar: 'A', index: 'G', tex: 'A_G' },
         A_M: { klar: 'A', index: 'M', tex: 'A_M' },
         A_O: { klar: 'A', index: 'O', tex: 'A_O' },
-        u: { klar: 'u', tex: 'u' }
+        u: { klar: 'u', tex: 'u' },
+        // Körper (Vorbereitung des Körper-Renderers; Schlüssel wie im Ergebnis von solid-solver.js)
+        hG: { klar: 'h', index: 'G', tex: 'h_G' },
+        mantellinie: { klar: 's', tex: 's' },
+        seitenkante: { klar: 's', tex: 's' },
+        durchmesser: { klar: 'd', tex: 'd' },
+        flaechendiagonale: { klar: 'd', index: 'F', tex: 'd_F' },
+        raumdiagonale: { klar: 'd', index: 'R', tex: 'd_R' },
+        umfangGrundkreis: { klar: 'u', tex: 'u' },
+        umfangGrundkreisAussen: { klar: 'u', index: 'a', tex: 'u_a' },
+        umfangGrundkreisInnen: { klar: 'u', index: 'i', tex: 'u_i' },
+        umfangGrundflaeche: { klar: 'u', tex: 'u' },
+        sektorwinkelGrad: { klar: 'α', tex: '\\alpha' }
     };
 
     const WINKEL_SCHLUESSEL = ['alpha', 'beta', 'gamma', 'delta'];
@@ -253,6 +265,7 @@
             winkelbeschriftung,
             seitenbeschriftung: 'parallel',
             eckendrehung: 0,
+            ...Object.fromEntries(Object.entries(def.zusatzoptionen || {}).map(([n, z]) => [n, z.standard])),
             ...darstellung, // nur Figuren mit def.darstellungen (Körper); die erste Darstellung ist der Standard
             hervorhebung: 'rolle',
             hervorhebungen: {},
@@ -265,8 +278,13 @@
     function normiere(opt, def) {
         if (opt == null) opt = {};
         objektWert(opt, 'optionen');
-        pruefeSchluessel(opt, OPTIONS_SCHLUESSEL, '');
+        const zusatz = def.zusatzoptionen || {};
+        pruefeSchluessel(opt, [...OPTIONS_SCHLUESSEL, ...Object.keys(zusatz)], '');
         const o = standardoptionen(def);
+        // Figurspezifische Zusatzoptionen (z. B. Lage, Schrägbild-Parameter): def.zusatzoptionen = { name: { standard, pruefe(wert, fehler) → Wert } }
+        for (const name of Object.keys(zusatz)) {
+            o[name] = opt[name] === undefined ? zusatz[name].standard : zusatz[name].pruefe(opt[name], fehler);
+        }
 
         if (opt.ansicht !== undefined) {
             const a = objektWert(opt.ansicht, 'ansicht');
@@ -891,7 +909,7 @@
         };
         const einheitKlar = d.laenge ? ` ${d.laenge}` : '';
         const einheitTex = d.laenge ? `\\,\\text{${d.laenge}}` : '';
-        const istWinkel = key => WINKEL_SCHLUESSEL.includes(key);
+        const istWinkel = key => WINKEL_SCHLUESSEL.includes(key) || key === 'sektorwinkelGrad';
 
         k.istGegeben = key => k.beschriftungsgegeben.has(key);
         k.hatMass = key => typeof d.m[key] === 'number' && isFinite(d.m[key]);
@@ -1304,7 +1322,9 @@
             // false, wenn die Zeichnung dieses Typs nicht verzogen wird (z. B. Quadrat)
             versatzMoeglich: typ => !(typeof def.versatzArt === 'function' && def.versatzArt(typ) === 'ohne'),
             zeichne,
-            zeichneAlsSvg
+            zeichneAlsSvg,
+            // Eckpunkte der Figur aus ihren Maßen (für Renderer, die Grundflächen zeichnen, z. B. Prisma): [[x, y], …], y nach oben
+            ...(typeof def.punkte === 'function' ? { punkte: (masse, optionen) => def.punkte(masse, optionen || {}) } : {})
         };
         renderer[`zeichne${def.name}`] = zeichne;
         renderer[`zeichne${def.name}AlsSvg`] = zeichneAlsSvg;
@@ -1317,11 +1337,21 @@
         return api;
     }
 
+    // Schrägbild (Kavalierperspektive): x nach rechts, z nach oben, y = Tiefe. Die Frontfläche (x-z-Ebene) bleibt unverzerrt,
+    // Tiefenstrecken werden unter `winkel` (Standard 45°) um `faktor` (Standard ½) verkürzt nach hinten gezeichnet
+    // (richtung 'rechts' = nach rechts oben, 'links' = nach links oben). Punkt [x, y, z] → [x', y'] (y' nach oben).
+    function kavalier(p, o = {}) {
+        const w = (o.winkel === undefined ? 45 : o.winkel) * RAD;
+        const f = o.faktor === undefined ? 0.5 : o.faktor;
+        const vorz = o.richtung === 'links' ? -1 : 1;
+        return [p[0] + vorz * f * Math.cos(w) * p[1], p[2] + f * Math.sin(w) * p[1]];
+    }
+
     // Bausteine für Renderer mit eigener Zeichenroutine (def.zeichne), die zeichnePolygon nicht nutzen können
     const BAUSTEINE = {
         koord, zahl2, fmt, fmtTex, escapeXml, abbildung, messeBogen, fusspunkt,
         schaetzeTextbreite, streckeSchneidetAabb, rechtwinkel, beschriftung, zeichnePolygon,
-        flaechenStil, hilfsLinienStil, svgPolygon, svgEllipse, svgLinie, svgRect, svgCircle
+        flaechenStil, hilfsLinienStil, svgPolygon, svgEllipse, svgLinie, svgRect, svgCircle, kavalier, fehler
     };
 
     return {

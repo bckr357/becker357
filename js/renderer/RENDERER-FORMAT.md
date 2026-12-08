@@ -252,3 +252,24 @@ return Basis.erzeugeRenderer({
 - **Höhen auf Katheten:** Beim rechtwinkligen Dreieck fallen zwei Höhen mit Katheten zusammen. Der Fußpunkt liegt dann auf einer Ecke; die Höhe wird weder gezeichnet noch beschriftet (der Wert steht schon an der Kathete).
 - **Nicht-Vielecke** (Kreis, Körper): `zeichnePolygon` passt nicht. Vorgesehen ist `def.zeichne(k, Bausteine)`; `pruefeDefinition` verlangt aber noch Ecken, Seiten und Winkel. Beim ersten solchen Renderer die Pflichtfelder lockern.
 - **Tests:** Die Renderer wurden in Node (Geometrie gegen den alten Viereck-Renderer, Fehlermeldungen, DOM-Ablauf mit jsdom und simuliertem MathJax) und als Klartext-SVG in Chromium geprüft. Version 1.1.0 wurde zusätzlich mit echten Ergebnissen von `triangle-solver.js` (SSS, SWS, WSW, SsW mit zwei Lösungen, Seite-Höhe-Seite; alle drei Rundungsmodi) in Node und in Chromium getestet, einschließlich Zielelement `<svg>`, Wettlauf-Schutz und Klartext-Rückfall ohne MathJax. Der TeX-Modus mit echtem MathJax muss einmal im Browser angesehen werden.
+
+## Körper-Renderer (`solid-renderer.js`, `MTGKoerperRenderer`)
+`zeichneKoerper(ziel, ergebnis, optionen)` / `zeichneKoerperAlsSvg(…)` zeichnen das Ergebnis von `MTGSolidSolver.berechneKoerper(…)` als reine Linienzeichnung. Der Renderer rechnet keine Körpermaße nach; die Zeichengeometrie folgt aus `masse`. Ist `darstellbar` falsch (z. B. Pyramidenstumpf aus A₁, A₂), kommt eine Meldung mit den fehlenden Maßen. Für das Prisma werden `triangle-renderer.js` und `quadrilateral-renderer.js` (Eckpunkte über `punkte(masse)`) mitgeladen.
+
+**Darstellungen** (Option `darstellung`):
+1. **`schraegbild`** (Standard) – Kavalierperspektive: Frontfläche unverzerrt, Tiefenkanten unter 45° (`schraegbild.winkel`) um den Faktor ½ (`schraegbild.faktor`) nach rechts oben (`schraegbild.richtung: 'links'` für links oben). Verdeckte Kanten gestrichelt (`verdeckteKanten: false` blendet sie aus). Verdeckt heißt: keine Nachbarfläche der Kante zeigt zum Betrachter; Kreise werden abgetastet, Umrisslinien von Zylinder, Kegel, Stümpfen und Kugel analytisch bestimmt. Bei Hohlzylindern ist der untere Innenkreis nur sichtbar, wenn die Sichtlinie durch die obere Öffnung geht.
+2. **`netz`** – ein Netz je Körper (Würfel/Quader: Kreuz bzw. Streifen mit Deckel und Boden; Pyramide und Stumpf mit Seitenhöhen `ha`, `hb`; Prisma: Mantelstreifen mit beiden Grundflächen; Zylinder: Rechteck u × h mit zwei Kreisen; Hohlzylinder: zwei Rechtecke und zwei Kreisringe; Kegel: Kreis und Sektor mit `sektorwinkelGrad`; Kegelstumpf: Kreisringsektor mit zwei Kreisen; Kugel: Hinweis, dass es kein Netz gibt). Die Lage hat hier keine Wirkung.
+3. **`zweitafelbild`** – Aufriss oben, Grundriss unten, Rissachse `x₁₂` dazwischen; beide Ansichten halten den Abstand `zweitafelbild.abstand` (Anteil der größten Ausdehnung, Standard 0,2). Punkte heißen im Aufriss A″, im Grundriss A′; fallen Punkte zusammen, steht ein gemeinsames Etikett (A′=E′). Strecken werden nur beschriftet, wo sie in wahrer Länge erscheinen, und jede nur einmal.
+
+**Lage** (`lage`, Auswahl über `MTGKoerperRenderer.lagen(typ, darstellung)`):
+| Körper | Lagen |
+|---|---|
+| Quader | Schrägbild: 6 (`ac-b`, `bc-a`, `ab-c`, `ca-b`, `cb-a`, `ba-c`: Buchstaben = breit, hoch, Tiefe); Zweitafelbild: 3 (`ac-b`, `ab-c`, `ba-c` = Grundfläche a × b, a × c, b × c) |
+| Pyramide, Pyramidenstumpf | `a-vorn`, `b-vorn` |
+| Prisma | `stehend`, `liegend` (Grundfläche vorne) |
+| Zylinder, Kegel, Hohlzylinder, Kegelstumpf | `stehend`, `liegend` (Achse waagerecht), `liegend-vorn` (Achse nach hinten, Kreis vorne) |
+| Würfel, Kugel | keine Auswahl |
+
+**Beschriftung:** `zeige.ecken` (Eckpunkte; Zylinder und Stümpfe M₁/M₂, Kegel M und S), `zeige.seiten` (Kanten) und `hilfslinien` für `h`, `r`, `R`, `mantellinie`, `seitenkante`, `ha`, `hb`, `flaechendiagonale`, `raumdiagonale` (`null` = zeichnen, wenn das Maß gegeben ist; Hilfslinien sind punktiert). Außerdem gelten `beschriftungen`, `einzelwerte`, `einzelnamen`, `legende`, `hervorhebungen`, `farben`, `stil`, `ansicht`, `formelsatz`. `zeichnungsversatz` und `eckendrehung` gibt es bei Körpern nicht.
+
+Grundlagen in `renderer-base.js` (ab 1.4.0): `def.zusatzoptionen` (figurspezifische Optionen mit `standard` und `pruefe`), `BAUSTEINE.kavalier`, Symbole für Körpermaße, `punkte(masse)` der Vieleck-Renderer. Offen: Lage für Schrägbild von Prisma mit mehr Varianten, Beschriftungen an Netzen sind nicht überschneidungsfrei.
