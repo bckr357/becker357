@@ -1654,7 +1654,7 @@ function createTask(type, grade = 5, options = {}) {
 				let w_simp = Math.floor(z / n);
 				let rem_simp = z % n;
 
-				textDisplay = `als gemeiner Bruch: \\( ${w_simp} \\dfrac{${rem_simp}}{${n}} = \\)`;
+				textDisplay = `als gemeiner Bruch: \\( \\quad ${w_simp} \\dfrac{${rem_simp}}{${n}} = \\)`;
 				s = `\\[ ${w_simp} \\frac{${rem_simp}}{${n}} = \\frac{${w_simp * n}}{${n}} + \\frac{${rem_simp}}{${n}} = \\frac{${z}}{${n}} \\]`;
 				if (isQuizMode) {
 					answer = fractionAnswer(z, n, false);

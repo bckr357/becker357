@@ -18,7 +18,9 @@
  * Zusatzoptionen (neben den gemeinsamen Optionen, siehe RENDERER-FORMAT.md):
  *   darstellung       'schraegbild' (Standard) | 'netz' | 'zweitafelbild'
  *   lage              Lage des Körpers (siehe lagen()); null = erste Lage; beim Netz ohne Wirkung
- *   schraegbild       { winkel: 45, faktor: 0.5, richtung: 'rechts' | 'links' }
+ *   schraegbild       { winkel: 45, faktor: 0.5, richtung: 'rechts' | 'links', kreise: 'schule' | 'kavalier' }
+ *                     kreise 'schule' (Standard): Kreise von Zylinder, Kegel, Stümpfen, Kugel als achsenparallele Ellipsen (Tiefe
+ *                     senkrecht bzw. bei liegenden Körpern waagerecht, Seitenlinien durch die äußeren Eckpunkte); 'kavalier': wie die Kanten
  *   verdeckteKanten   true | false (gestrichelte Kanten zeigen)
  *   zweitafelbild     { abstand: 0.2 } (Abstand beider Ansichten zur Rissachse, Anteil der größten Ausdehnung)
  *   hilfslinien       h r R mantellinie seitenkante ha hb flaechendiagonale raumdiagonale (null = wenn gegeben)
@@ -207,13 +209,14 @@
     }
 
     // Drehfläche: Achse a (Einheitsvektor von der Grundfläche zur Spitze), Radius R0 unten, R1 oben (0 = Spitze)
-    function drehflaeche(c0, a, u, w, R0, R1, h, innen) {
+    function drehflaeche(c0, a, u, w, R0, R1, h, innen, schule) {
         const er = t => add(mul(u, Math.cos(t)), mul(w, Math.sin(t)));
-        const lat = innen ? (t => mul(er(t), -1)) : (t => unit(add(mul(er(t), h), mul(a, R0 - R1))));
-        return { c0, a, u, w, R0, R1, h, innen: !!innen, er, lat };
+        // Schulansicht: Sichtbarkeit nur nach der Lage zur Mittelachse (Vorderhälfte sichtbar), nicht nach der echten Flächennormalen
+        const lat = innen ? (t => mul(er(t), -1)) : (schule ? er : (t => unit(add(mul(er(t), h), mul(a, R0 - R1)))));
+        return { c0, a, u, w, R0, R1, h, innen: !!innen, er, lat, schule: !!schule };
     }
 
-    function modellDreh(m, typ, lage) {
+    function modellDreh(m, typ, lage, schule) {
         const T = LAGE_MATRIX[lage || 'stehend'] || LAGE_MATRIX.stehend;
         const a = unit(mat(T, [0, 0, 1]));
         const u = unit(mat(T, [1, 0, 0]));
@@ -226,12 +229,12 @@
         const hilfs = {};
         const punktAuf = (c, r, t) => add(c, mul(add(mul(u, Math.cos(t)), mul(w, Math.sin(t))), r));
         const R = { zylinder: [m.r, m.r], hohlzylinder: [m.R, m.R], kegel: [m.r, 0], kegelstumpf: [m.R, m.r] }[typ];
-        const aussen = drehflaeche(c0, a, u, w, R[0], R[1], h, false);
+        const aussen = drehflaeche(c0, a, u, w, R[0], R[1], h, false, schule);
         const flaechen = [aussen];
         kurven.push({ c: c0, r: R[0], u, w, kap: mul(a, -1), lat: aussen.lat });
         if (R[1] > 0) kurven.push({ c: c1, r: R[1], u, w, kap: a, lat: aussen.lat });
         if (typ === 'hohlzylinder') {
-            const innen = drehflaeche(c0, a, u, w, m.r, m.r, h, true);
+            const innen = drehflaeche(c0, a, u, w, m.r, m.r, h, true, schule);
             flaechen.push(innen);
             kurven.push({ c: c1, r: m.r, u, w, kap: a, lat: innen.lat });
             kurven.push({ c: c0, r: m.r, u, w, kap: mul(a, -1), lat: innen.lat, offen: { c: c1, a, r: m.r } });
@@ -257,28 +260,29 @@
         return { pts, kanten: [], seiten: [], hilfs, drehflaechen: flaechen, kurven };
     }
 
-    function modellKugel(m) {
+    function modellKugel(m, schule) {
         const c = [0, 0, 0];
-        return { pts: { M: c }, kanten: [], seiten: [], hilfs: { r: { a: c, b: [m.r, 0, 0] } }, kugel: { c, r: m.r }, kurven: [] };
+        return { pts: { M: c }, kanten: [], seiten: [], hilfs: { r: { a: c, b: [m.r, 0, 0] } }, kugel: { c, r: m.r, schule: !!schule }, kurven: [] };
     }
 
-    function baueModell(typ, m, lage) {
+    function baueModell(typ, m, lage, schule) {
         if (typ === 'wuerfel' || typ === 'quader') return modellQuader(m, typ, lage);
         if (typ === 'pyramide') return modellPyramide(m, lage);
         if (typ === 'pyramidenstumpf') return modellPyramidenstumpf(m, lage);
         if (typ === 'prisma') return modellPrisma(m, lage);
-        if (typ === 'kugel') return modellKugel(m);
-        return modellDreh(m, typ, lage);
+        if (typ === 'kugel') return modellKugel(m, schule);
+        return modellDreh(m, typ, lage, schule);
     }
 
     // ---------------------------------------------------------------- Ansichten
     const N = 96;
-    function ansichtSchraeg(o) {
+    function ansichtSchraeg(o, winkel) {
         const s = o.schraegbild;
+        const wg = winkel === undefined ? s.winkel : winkel;
         const vorz = s.richtung === 'links' ? -1 : 1;
-        const w = s.winkel * RAD;
+        const w = wg * RAD;
         return {
-            proj: p => B.kavalier(p, { winkel: s.winkel, faktor: s.faktor, richtung: s.richtung }),
+            proj: p => B.kavalier(p, { winkel: wg, faktor: s.faktor, richtung: s.richtung }),
             w: [vorz * s.faktor * Math.cos(w), -1, s.faktor * Math.sin(w)]   // Richtung zum Betrachter
         };
     }
@@ -329,6 +333,15 @@
         }
         for (const fl of modell.drehflaechen || []) {
             // Umrisslinien: Mantellinien mit n(θ) · w = 0, also A·cos θ + B·sin θ = C
+            if (fl.schule) {
+                // Schulansicht: Die Seitenlinien laufen durch die äußeren Eckpunkte der Ellipsen (θ = 0 und π)
+                for (const t of [0, Math.PI]) {
+                    const unten = add(fl.c0, mul(fl.er(t), fl.R0));
+                    const oben = add(add(fl.c0, mul(fl.a, fl.h)), mul(fl.er(t), fl.R1));
+                    L.push({ pts: [pr(unten), pr(oben)], vis: !fl.innen });
+                }
+                continue;
+            }
             const f = fl.innen ? 1 : fl.h;
             const A = f * dot(fl.u, ans.w);
             const Bq = f * dot(fl.w, ans.w);
@@ -347,6 +360,17 @@
             const { c, r } = modell.kugel;
             const e1 = unit(Math.abs(ans.w[2]) < 0.9 ? [-ans.w[1], ans.w[0], 0] : [0, -ans.w[2], ans.w[1]]);
             const e2 = unit([ans.w[1] * e1[2] - ans.w[2] * e1[1], ans.w[2] * e1[0] - ans.w[0] * e1[2], ans.w[0] * e1[1] - ans.w[1] * e1[0]]);
+            if (modell.kugel.schule) {
+                // Schulansicht: Umriss ist ein Kreis, der Äquator eine achsenparallele Ellipse (vordere Hälfte durchgezogen)
+                const m0 = pr(c);
+                const k0 = [];
+                for (let i = 0; i <= N; i++) { const t = (2 * Math.PI * i) / N; k0.push({ p: [m0[0] + r * Math.cos(t), m0[1] + r * Math.sin(t)], v: true }); }
+                laeufe(k0).forEach(l => L.push(l));
+                const ae = [];
+                for (let i = 0; i <= N; i++) { const t = (2 * Math.PI * i) / N; const er = [Math.cos(t), Math.sin(t), 0]; ae.push({ p: pr(add(c, mul(er, r))), v: dot(er, ans.w) > EPS }); }
+                laeufe(ae).forEach(l => L.push(l));
+                return L;
+            }
             const kontur = [];
             const aequ = [];
             for (let i = 0; i <= N; i++) {
@@ -513,8 +537,10 @@
         return sz;
     }
 
-    function zeichneSchraegbild(k, modell) {
-        return zeichneSzene(k, szeneAnsichten(k, modell, [{ ans: ansichtSchraeg(k.o), wahr: false }]));
+    function zeichneSchraegbild(k, modell, lage) {
+        // Schulansicht der Drehkörper: Tiefe senkrecht (stehend: 90°) bzw. waagerecht (liegend: 0°), Kreise werden achsenparallele Ellipsen
+        const winkel = modell.schule ? (lage === 'liegend' ? 0 : 90) : undefined;
+        return zeichneSzene(k, szeneAnsichten(k, modell, [{ ans: ansichtSchraeg(k.o, winkel), wahr: false }]));
     }
 
     function zeichneZweitafel(k, modell) {
@@ -661,8 +687,11 @@
             if (lage === null) lage = erlaubt[0];
             else if (!erlaubt.includes(lage)) throw B.fehler(`Die Lage „${lage}“ gibt es bei dieser Figur nicht (erlaubt: ${erlaubt.join(', ')}).`);
         }
-        const modell = baueModell(k.typ, k.m, lage);
-        return o.darstellung === 'zweitafelbild' ? zeichneZweitafel(k, modell) : zeichneSchraegbild(k, modell);
+        const rund = !['wuerfel', 'quader', 'pyramide', 'pyramidenstumpf', 'prisma'].includes(k.typ);
+        const schule = o.darstellung === 'schraegbild' && rund && o.schraegbild.kreise === 'schule' && lage !== 'liegend-vorn';
+        const modell = baueModell(k.typ, k.m, lage, schule);
+        modell.schule = schule;
+        return o.darstellung === 'zweitafelbild' ? zeichneZweitafel(k, modell) : zeichneSchraegbild(k, modell, lage);
     }
 
     const pruefeZahl = (v, name, a, b) => {
@@ -677,9 +706,10 @@
     const zusatzoptionen = {
         lage: { standard: null, pruefe: v => { if (v !== null && typeof v !== 'string') throw B.fehler('Die Option „lage“ muss ein Text oder null sein.'); return v; } },
         schraegbild: {
-            standard: { winkel: 45, faktor: 0.5, richtung: 'rechts' },
+            standard: { winkel: 45, faktor: 0.5, richtung: 'rechts', kreise: 'schule' },
             pruefe: v => {
-                const r = { winkel: 45, faktor: 0.5, richtung: 'rechts', ...objekt(v, 'schraegbild', ['winkel', 'faktor', 'richtung']) };
+                const r = { winkel: 45, faktor: 0.5, richtung: 'rechts', kreise: 'schule', ...objekt(v, 'schraegbild', ['winkel', 'faktor', 'richtung', 'kreise']) };
+                if (r.kreise !== 'schule' && r.kreise !== 'kavalier') throw B.fehler('Die Option „schraegbild.kreise“ muss \'schule\' oder \'kavalier\' sein.');
                 pruefeZahl(r.winkel, 'schraegbild.winkel', 10, 80);
                 pruefeZahl(r.faktor, 'schraegbild.faktor', 0.1, 1);
                 if (r.richtung !== 'rechts' && r.richtung !== 'links') throw B.fehler('Die Option „schraegbild.richtung“ muss \'rechts\' oder \'links\' sein.');

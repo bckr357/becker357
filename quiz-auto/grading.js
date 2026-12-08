@@ -33,8 +33,27 @@
 		return UNIT_ALIASES[normalized] || normalized;
 	};
 
+	const stripOuterParentheses = (value) => {
+		let text = value.trim();
+		while (text.startsWith('(') && text.endsWith(')')) {
+			let depth = 0;
+			let enclosesWholeValue = true;
+			for (let index = 0; index < text.length; index += 1) {
+				if (text[index] === '(') depth += 1;
+				if (text[index] === ')') depth -= 1;
+				if (depth === 0 && index < text.length - 1) {
+					enclosesWholeValue = false;
+					break;
+				}
+			}
+			if (!enclosesWholeValue || depth !== 0) break;
+			text = text.slice(1, -1).trim();
+		}
+		return text;
+	};
+
 	const parseSingleNumber = (value) => {
-		const rawText = String(value ?? '').trim();
+		const rawText = stripOuterParentheses(String(value ?? '').trim());
 		if (!rawText) {
 			return null;
 		}
