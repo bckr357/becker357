@@ -384,9 +384,9 @@
     </div>
   </div>
 </div>
-<script type="module" src="./presence.js?v=20261204-leaderboard"></script>
+<script type="module" src="./presence.js?v=20261208-leaderboard"></script>
 <script type="module">
-  const { createApp, ref, computed, watch, onMounted } = Vue;
+  const { createApp, ref, computed, watch, onMounted, onBeforeUnmount } = Vue;
   createApp({
     setup() {
       const email=ref(''); const password=ref(''); const error=ref('');
@@ -425,6 +425,7 @@
       const leaderboardLimit=ref(7);
       const risingIds=ref([]);
       let previousRanks={};
+      let leaderboardRefreshId=null;
       const visibleLeaderboard=computed(() => showAllLeaderboard.value
         ? leaderboard.value
         : leaderboard.value.slice(0, Math.max(1, Number(leaderboardLimit.value) || 7)));
@@ -440,6 +441,10 @@
         window.__leaderboardRiseTimer=window.setTimeout(() => {
           risingIds.value=[];
         }, 1100);
+      });
+      watch(activeTab, tab => {
+        if (tab==='leaderboard') startLeaderboardRefresh();
+        else stopLeaderboardRefresh();
       });
       const today=new Date();
       const leaderboardDate=ref([
@@ -580,6 +585,19 @@
       async function openLeaderboard() {
         activeTab.value='leaderboard';
         await loadLeaderboard();
+        startLeaderboardRefresh();
+      }
+
+      function startLeaderboardRefresh() {
+        if (leaderboardRefreshId) window.clearInterval(leaderboardRefreshId);
+        leaderboardRefreshId=window.setInterval(() => {
+          if (activeTab.value==='leaderboard') loadLeaderboard();
+        }, 5000);
+      }
+
+      function stopLeaderboardRefresh() {
+        if (leaderboardRefreshId) window.clearInterval(leaderboardRefreshId);
+        leaderboardRefreshId=null;
       }
 
       function normalizeLeaderboardLimit() {
@@ -898,6 +916,7 @@
         await window.MTGPresence.logout();
         loggedIn.value=false;
         rows.value=[];
+        stopLeaderboardRefresh();
         if (presenceUnsubscribe) presenceUnsubscribe();
       }
       function selectAllTaskRecipients() {
@@ -907,6 +926,9 @@
       function selectNoTaskRecipients() {
         taskRecipients.value=[];
       }
+      onBeforeUnmount(() => {
+        stopLeaderboardRefresh();
+      });
       onMounted(async () => {
         const session=await window.MTGPresence.authReady;
         if(session?.claims?.role==='teacher') {

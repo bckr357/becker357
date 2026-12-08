@@ -639,7 +639,7 @@ export async function getClassLeaderboard(classId, dateKey) {
     if (!setting.enabled) return false;
     const assignedAt = setting.assignedAt || 0;
     const effectiveUntil = setting.effectiveUntil || setting.dueAt || null;
-    return dayStart >= assignedAt && (!effectiveUntil || dayStart <= effectiveUntil);
+    return assignedAt <= dayEnd && (!effectiveUntil || effectiveUntil >= dayStart);
   });
 
   const leaderboard = [];
@@ -667,13 +667,26 @@ export async function getClassLeaderboard(classId, dateKey) {
         { taskType, setting }
       ])
     );
+    const settingByLegacyTask = new Map(
+      recipientSettings.map(([taskType, setting]) => [
+        taskType,
+        { assignmentId: setting.assignmentId || `legacy-${taskType}`, taskType, setting }
+      ])
+    );
     const events = Object.values(resultsSnap.val() || {})
-      .filter(event =>
-        event?.timestamp >= dayStart
-        && event.timestamp <= dayEnd
-        && event.countedForAssignment
-        && settingByAssignment.has(event.assignmentId)
-      )
+      .filter(event => {
+        if (!event || event.timestamp < dayStart || event.timestamp > dayEnd) return false;
+
+        if (event.countedForAssignment === false) return false;
+
+        if (settingByAssignment.has(event.assignmentId)) return true;
+
+        const legacySetting = event.assignmentId
+          ? null
+          : settingByLegacyTask.get(event.taskType);
+        return !!legacySetting
+          && event.countedForAssignment !== false;
+      })
       .sort((left, right) => (left.timestamp || 0) - (right.timestamp || 0));
 
     if (!events.length) continue;
