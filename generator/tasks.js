@@ -4099,6 +4099,13 @@ function createTask(type, grade = 5, options = {}) {
 				const j = Math.floor(Math.random() * (i + 1));
 				[p[i], p[j]] = [p[j], p[i]];
 			}
+
+			const Tri = (typeof require === 'function')
+				? require('../js/solver/triangle-solver.js')
+				: (typeof MTGTriangleSolver !== 'undefined' ? MTGTriangleSolver : null);
+			if (!Tri) throw new Error('triangle-solver.js nicht geladen');
+			const SK = ['a', 'b', 'c'];
+			const AK = ['alpha', 'beta', 'gamma'];
 			
 			const type = randInt(0, 3); // 0: SSS, 1: SWS, 2: WSW, 3: SsW
 			const kongruenzsatz = ['SSS', 'SWS', 'WSW', 'SsW'][type];
@@ -4115,18 +4122,20 @@ function createTask(type, grade = 5, options = {}) {
 			let givenSides = [false, false, false];
 			let givenAngles = [false, false, false];
 			let s1, s2, s3, a1, a2, a3;
-			const deg = Math.PI / 180;
-			const computeTriangleHeight = (sides, angles, given) => {
-				const givenSideIndexes = [0, 1, 2].filter((i) => given[i]);
-				if (!givenSideIndexes.length) return 0;
-				const baseIndex = givenSideIndexes.reduce((maxIdx, idx) =>
-					sides[idx] > sides[maxIdx] ? idx : maxIdx,
-					givenSideIndexes[0]
-				);
-				if (baseIndex === 0) return sides[1] * Math.sin(angles[2] * deg);
-				if (baseIndex === 1) return sides[0] * Math.sin(angles[2] * deg);
-				if (baseIndex === 2) return sides[0] * Math.sin(angles[1] * deg);
-				return 0;
+			const loeseUndLies = (masse, gegeben) => {
+				try {
+					const sol = Tri.berechneDreieck(masse, { rundung: 'exakt' }).loesungen[0];
+					const grundseitenIndex = [0, 1, 2].filter(i => gegeben[i]).reduce(
+						(max, i) => sol[SK[i]] > sol[SK[max]] ? i : max
+					);
+					return {
+						s1: sol[SK[p[0]]], s2: sol[SK[p[1]]], s3: sol[SK[p[2]]],
+						a1: Math.round(sol[AK[p[0]]]), a2: Math.round(sol[AK[p[1]]]), a3: Math.round(sol[AK[p[2]]]),
+						triangleHeight: [sol.ha, sol.hb, sol.hc][grundseitenIndex] || 0
+					};
+				} catch (e) {
+					return null;
+				}
 			};
 			const buildGivenStr = () => {
 				const parts = [];
@@ -4149,14 +4158,13 @@ function createTask(type, grade = 5, options = {}) {
 					const minS3Tenths = Math.ceil(minS3 * 10);
 					const maxS3Tenths = Math.floor(maxS3 * 10);
 					if (minS3Tenths > maxS3Tenths) continue;
-					
 					s3 = pickDecNoZeroTenth(minS3Tenths, maxS3Tenths);
-					
-					a1 = Math.round(Math.acos((s2 * s2 + s3 * s3 - s1 * s1) / (2 * s2 * s3)) * 180 / Math.PI);
-					a2 = Math.round(Math.acos((s1 * s1 + s3 * s3 - s2 * s2) / (2 * s1 * s3)) * 180 / Math.PI);
-					a3 = 180 - a1 - a2;
 					givenSides = [true, true, true];
-					triangleHeight = computeTriangleHeight([s1, s2, s3], [a1, a2, a3], givenSides);
+					const loesung = loeseUndLies({
+						[SK[p[0]]]: s1, [SK[p[1]]]: s2, [SK[p[2]]]: s3
+					}, givenSides);
+					if (!loesung) continue;
+					({ s1, s2, s3, a1, a2, a3, triangleHeight } = loesung);
 				} while (Math.max(s1, s2, s3) > 9 || triangleHeight > 4 || triangleHeight < 2);
 
 			} else if (type === 1) {
@@ -4167,15 +4175,14 @@ function createTask(type, grade = 5, options = {}) {
 					s1 = pickDecNoZeroTenth(31, 69);
 					s2 = pickDecNoZeroTenth(31, 69);
 					a3 = randInt(25, 125);
-					
-					s3 = Math.sqrt(s1 * s1 + s2 * s2 - 2 * s1 * s2 * Math.cos(a3 * Math.PI / 180));
-					a1 = Math.round(Math.acos((s2 * s2 + s3 * s3 - s1 * s1) / (2 * s2 * s3)) * 180 / Math.PI);
-					s3 = Math.round(s3 * 10) / 10;
-					a2 = 180 - a3 - a1;
 					givenSides[p[0]] = true;
 					givenSides[p[1]] = true;
 					givenAngles[p[2]] = true;
-					triangleHeight = computeTriangleHeight([s1, s2, s3], [a1, a2, a3], givenSides);
+					const loesung = loeseUndLies({
+						[SK[p[0]]]: s1, [SK[p[1]]]: s2, [AK[p[2]]]: a3
+					}, givenSides);
+					if (!loesung) continue;
+					({ s1, s2, s3, a1, a2, a3, triangleHeight } = loesung);
 				} while (Math.max(s1, s2, s3) > 9 || a2 <= 0 || triangleHeight > 4 || triangleHeight < 2);
 			} else if (type === 2) {
 				// WSW
@@ -4186,13 +4193,14 @@ function createTask(type, grade = 5, options = {}) {
 					a1 = randInt(25, 50);
 					a2 = randInt(90, 120);
 					a3 = 180 - a1 - a2;
-					
-					s1 = Math.round((s3 * Math.sin(a1 * Math.PI / 180) / Math.sin(a3 * Math.PI / 180)) * 10) / 10;
-					s2 = Math.round((s3 * Math.sin(a2 * Math.PI / 180) / Math.sin(a3 * Math.PI / 180)) * 10) / 10;
 					givenSides[p[2]] = true;
 					givenAngles[p[0]] = true;
 					givenAngles[p[1]] = true;
-					triangleHeight = computeTriangleHeight([s1, s2, s3], [a1, a2, a3], givenSides);
+					const loesung = loeseUndLies({
+						[SK[p[2]]]: s3, [AK[p[0]]]: a1, [AK[p[1]]]: a2
+					}, givenSides);
+					if (!loesung) continue;
+					({ s1, s2, s3, a1, a2, a3, triangleHeight } = loesung);
 				} while (a3 < 10 || Math.max(s1, s2, s3) > 9 || triangleHeight > 4 || triangleHeight < 2);
 
 			} else {
@@ -4203,22 +4211,14 @@ function createTask(type, grade = 5, options = {}) {
 					s1 = pickDecNoZeroTenth(51, 69);
 					s2 = pickDecNoZeroTenth(31, 49);
 					a1 = randInt(25, 110);
-					
-					const sinA2 = (s2 * Math.sin(a1 * Math.PI / 180)) / s1;
-					if (sinA2 >= 1 || sinA2 <= -1) {
-						a2 = NaN;
-						a3 = NaN;
-						s3 = NaN;
-						continue;
-					}
-
-					a2 = Math.round(Math.asin(sinA2) * 180 / Math.PI);
-					a3 = 180 - a1 - a2;
-					s3 = Math.round((s1 * Math.sin(a3 * Math.PI / 180) / Math.sin(a1 * Math.PI / 180)) * 10) / 10;
 					givenSides[p[0]] = true;
 					givenSides[p[1]] = true;
 					givenAngles[p[0]] = true;
-					triangleHeight = computeTriangleHeight([s1, s2, s3], [a1, a2, a3], givenSides);
+					const loesung = loeseUndLies({
+						[SK[p[0]]]: s1, [SK[p[1]]]: s2, [AK[p[0]]]: a1
+					}, givenSides);
+					if (!loesung) continue;
+					({ s1, s2, s3, a1, a2, a3, triangleHeight } = loesung);
 				} while (!Number.isFinite(s3) || a3 < 10 || Math.max(s1, s2, s3) > 9 || triangleHeight > 4 || triangleHeight < 2);
 
 			}
@@ -4229,19 +4229,7 @@ function createTask(type, grade = 5, options = {}) {
 
 			givenStr = buildGivenStr();
 
-			// Höhe des zu zeichnenden Dreiecks berechnen (bei längster gegebener Seite als Grundseite).
-			// Über Heron: A = sqrt(u(u-a)(u-b)(u-c)), dann h = 2A/g.
-			const sideA = resS[0], sideB = resS[1], sideC = resS[2];
-			const givenSideValues = [];
-			if (givenSides[0]) givenSideValues.push(sideA);
-			if (givenSides[1]) givenSideValues.push(sideB);
-			if (givenSides[2]) givenSideValues.push(sideC);
-			const base = givenSideValues.length ? Math.max(...givenSideValues) : Math.max(sideA, sideB, sideC);
-			const semi = (sideA + sideB + sideC) / 2;
-			const areaSq = semi * (semi - sideA) * (semi - sideB) * (semi - sideC);
-			const area = Math.sqrt(Math.max(0, areaSq));
-			const computedHeight = base > 0 ? (2 * area) / base : 0;
-			const reservedHeight = Number(computedHeight + 0.5).toFixed(1);
+			const reservedHeight = Number(triangleHeight + 0.5).toFixed(1);
 			
 			textDisplay = `Skizziere eine Planfigur, zeichne und beschrifte das Dreieck und miss alle Größen: <br>${givenStr}`;
 			textPrint = `Skizziere eine Planfigur, zeichne und beschrifte das Dreieck und miss alle Größen: ${givenStr}${space(reservedHeight)}`;
