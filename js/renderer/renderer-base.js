@@ -1038,7 +1038,7 @@
                     if (rot > 90) rot -= 180;
                     else if (rot < -90) rot += 180;
                 }
-                const abstand = SG + FS * 0.8;
+                const abstand = SG + FS * 0.5; // seitenabstand 0: Beschriftung berührt die Linie fast
                 let lx = mx + (mdy / ml) * abstand;
                 let ly = my + (mdx / ml) * abstand;
 

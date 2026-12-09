@@ -2059,6 +2059,7 @@ function createTask(type, grade = 5, options = {}) {
 		}
 		break;
 	}
+	
 		case 'schriftliche_addition_subtraktion': {
 			const op = randInt(0, 1); // 0: +, 1: -, 2: *, 3: /
 			let v1, v2, res;

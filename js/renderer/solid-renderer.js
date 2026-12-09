@@ -456,7 +456,7 @@
             for (const i of l.idx) { s.x += S[i][0]; s.y += S[i][1]; s.n++; }
         }
         const sch = g => (schwer[g] && schwer[g].n ? [schwer[g].x / schwer[g].n, schwer[g].y / schwer[g].n] : [o.ansicht.breite / 2, o.ansicht.hoehe / 2]);
-        const abstand = k.FS * 0.9 + o.stil.seitenabstand;
+        const abstand = k.FS * 0.5 + o.stil.seitenabstand; // seitenabstand 0: Beschriftung berührt die Linie fast
 
         if (o.zeige.ecken) {
             // Punkte, die in der Ansicht zusammenfallen, bekommen ein gemeinsames Etikett (A′=E′)

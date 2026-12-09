@@ -178,7 +178,8 @@ function spec(){
   return{felder,varianten:vs,labels,hinweis,bsp}}
  return{felder:T.felder,varianten:T.varianten,labels:T.labels||{},hinweis:(T.hinweis||'')+(st.dom==='viereck'?' '+MTGQuadrilateralSolver.eckenhinweis:''),bsp:T.beispiele||[{name:'Beispiel',masse:T.beispiel}]}}
 const lab=(sp,k)=>sub(sp.labels[k]||(Base.FELDER[k]&&Base.FELDER[k][0])||k);
-function build(){
+function build(){try{build0()}catch(e){console.error(e);$('#out').innerHTML=`<div class="msg err">Die Einstellungen für diese Figur konnten nicht aufgebaut werden: ${esc(e.message)}</div>`}}
+function build0(){
  document.querySelectorAll('#dom button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===st.dom));
  const typen=D().typen(),ids=Object.keys(typen);if(!typen[st.typ])st.typ=ids[0];
  $('#typW').hidden=ids.length<2;$('#typ').innerHTML=ids.map(k=>`<option value="${k}" ${k===st.typ?'selected':''}>${esc(typen[k].bezeichnung)}</option>`).join('');

@@ -20,7 +20,7 @@
  *          Die Höhe der Grundfläche (Raute, Trapez) heißt hier hG, weil h die Prismenhöhe ist.
  *
  * Ergebnis: { figur, typ, koerper, bezeichnung, einheit, rundung, gegeben, masse, volumen, oberflaecheninhalt,
- *             hinweise, schritte, kurzschritte, html, kurzHtml, kurzLoesungsweg, eindeutig, anzahlLoesungen, loesungen }
+ *             darstellbar, darstellbarFehlt (für Renderer: reichen die Maße zum Zeichnen?), hinweise, schritte, kurzschritte, html, kurzHtml, kurzLoesungsweg, eindeutig, anzahlLoesungen, loesungen }
  *
  * Voraussetzung: solver-base.js; für das Prisma zusätzlich triangle-solver.js und quadrilateral-solver.js.
  */
@@ -66,50 +66,59 @@
 
   const KOERPER_META = {
     wuerfel: {
+      zeichenmasse: ['a'],
       bezeichnung: 'Würfel', felder: ['a', 'V'], varianten: [['a'], ['V']], hinweis: 'Entweder Kantenlänge a oder Volumen V.', beispiel: { a: 3 },
       labels: { a: 'Kantenlänge a' }
     },
     quader: {
+      zeichenmasse: ['a', 'b', 'c'],
       bezeichnung: 'Quader', felder: ['a', 'b', 'c', 'V'], varianten: [['a', 'b', 'c'], ['a', 'b', 'V']],
       hinweis: 'Entweder alle drei Kanten oder a, b und das Volumen.', beispiel: { a: 2, b: 3, c: 4 },
       labels: { a: 'Kante a', b: 'Kante b', c: 'Kante c' }
     },
     pyramide: {
+      zeichenmasse: ['a', 'b', 'h'],
       bezeichnung: 'Pyramide', felder: ['a', 'b', 'h', 'ha', 'hb', 's', 'V'],
       varianten: [['a', 'b', 'h'], ['a', 'b', 'ha'], ['a', 'b', 'hb'], ['a', 'b', 's'], ['a', 'b', 'V']],
-      hinweis: 'Rechteckige Grundfläche a × b und eine passende Höhen- oder Volumenangabe.', beispiel: { a: 4, b: 6, h: 5 },
+      hinweis: 'Gerade Pyramide (Spitze über der Mitte) mit rechteckiger Grundfläche a × b und einer passenden Höhen- oder Volumenangabe.', beispiel: { a: 4, b: 6, h: 5 },
       labels: { a: 'Grundkante a', b: 'Grundkante b', h: 'Körperhöhe h', ha: 'Seitenhöhe h_a (über a)', hb: 'Seitenhöhe h_b (über b)', s: 'Seitenkante s' }
     },
     kegel: {
+      zeichenmasse: ['r', 'h'],
       bezeichnung: 'Kreiskegel', felder: ['r', 'h', 's', 'V'], varianten: [['r', 'h'], ['r', 's'], ['r', 'V']],
-      hinweis: 'Radius r und eine zweite geeignete Angabe.', beispiel: { r: 3, h: 4 }, labels: { s: 'Mantellinie s' }
+      hinweis: 'Gerader Kreiskegel: Radius r und eine zweite geeignete Angabe.', beispiel: { r: 3, h: 4 }, labels: { s: 'Mantellinie s' }
     },
     zylinder: {
+      zeichenmasse: ['r', 'h'],
       bezeichnung: 'Kreiszylinder', felder: ['r', 'h', 'V'], varianten: [['r', 'h'], ['r', 'V']],
       hinweis: 'Radius r und entweder Höhe h oder Volumen V.', beispiel: { r: 3, h: 4 }
     },
     hohlzylinder: {
+      zeichenmasse: ['r', 'R', 'h'],
       bezeichnung: 'Hohlzylinder', felder: ['r', 'R', 'h'], varianten: [['r', 'R', 'h']],
       hinweis: 'Innenradius r, Außenradius R und Höhe h.', beispiel: { r: 2, R: 3, h: 4 }, labels: { r: 'Innenradius r', R: 'Außenradius R' }
     },
     kegelstumpf: {
+      zeichenmasse: ['r', 'R', 'h'],
       bezeichnung: 'Kreiskegelstumpf', felder: ['r', 'R', 'h'], varianten: [['r', 'R', 'h']],
-      hinweis: 'Oberer Radius r, unterer Radius R (größer als r) und Höhe h.', beispiel: { r: 2, R: 4, h: 3 },
+      hinweis: 'Gerader Kreiskegelstumpf: oberer Radius r, unterer Radius R (größer als r) und Höhe h.', beispiel: { r: 2, R: 4, h: 3 },
       labels: { r: 'Oberer Radius r', R: 'Unterer Radius R' }
     },
     pyramidenstumpf: {
+      zeichenmasse: ['a1', 'b1', 'a2', 'b2', 'h'],
       bezeichnung: 'Pyramidenstumpf', felder: ['a1', 'b1', 'a2', 'b2', 'A1', 'A2', 'h'],
       varianten: [['a1', 'a2', 'h'], ['a1', 'b1', 'a2', 'b2', 'h'], ['A1', 'A2', 'h']],
-      hinweis: 'Seiten der beiden ähnlichen Rechteck-Grundflächen (ohne b₁, b₂: quadratisch) oder nur die Grundflächen A₁ und A₂ (dann ohne Oberfläche).',
+      hinweis: 'Gerader Pyramidenstumpf: Seiten der beiden ähnlichen Rechteck-Grundflächen (ohne b₁, b₂: quadratisch) oder nur die Grundflächen A₁ und A₂ (dann ohne Oberfläche).',
       beispiel: { a1: 6, b1: 4, a2: 3, b2: 2, h: 4 },
       labels: { a1: 'Untere Seite a₁', b1: 'Untere Seite b₁', a2: 'Obere Seite a₂', b2: 'Obere Seite b₂', A1: 'Untere Grundfläche A₁', A2: 'Obere Grundfläche A₂' }
     },
     prisma: {
+      zeichenmasse: ['h'],
       bezeichnung: 'Prisma', felder: ['h', 'grundflaeche'], varianten: null,
-      hinweis: 'Prismenhöhe h und eine Grundfläche (Dreieck oder Viereck) mit ihren Maßen.', beispiel: { h: 5, a: 3, b: 4, c: 5 },
+      hinweis: 'Gerades Prisma: Prismenhöhe h und eine Grundfläche (Dreieck oder Viereck) mit ihren Maßen.', beispiel: { h: 5, a: 3, b: 4, c: 5 },
       labels: { h: 'Prismenhöhe h', hG: 'Höhe h_G der Grundfläche' }, grundflaecheStandard: 'dreieck'
     },
-    kugel: { bezeichnung: 'Kugel', felder: ['r'], varianten: [['r']], hinweis: 'Radius r genügt.', beispiel: { r: 3 } }
+    kugel: { zeichenmasse: ['r'], bezeichnung: 'Kugel', felder: ['r'], varianten: [['r']], hinweis: 'Radius r genügt.', beispiel: { r: 3 } }
   };
 
   // Dichten in g/cm³ (= kg/dm³ = t/m³), übliche Richtwerte bei etwa 20 °C
@@ -148,6 +157,40 @@
   function grundflaechenNamen() {
     const Q = hole('MTGQuadrilateralSolver', './quadrilateral-solver.js');
     return { dreieck: 'Dreieck', ...Object.fromEntries(Object.entries(Q.typen).map(([k, t]) => [k, t.bezeichnung])) };
+  }
+
+  /**
+   * Grundflächen des Prismas mit allen Angaben für Oberflächen: je Typ bezeichnung, felder, varianten, labels, hinweis, beispiel(e)
+   * (die Höhe der Grundfläche heißt hier hG, weil h die Prismenhöhe ist).
+   */
+  function grundflaechenTypen() {
+    const Q = hole('MTGQuadrilateralSolver', './quadrilateral-solver.js');
+    const T = hole('MTGTriangleSolver', './triangle-solver.js');
+    const ren = k => (k === 'h' ? 'hG' : k);
+    const kopie = (t, istDreieck) => {
+      if (istDreieck) return JSON.parse(JSON.stringify(t));
+      const c = JSON.parse(JSON.stringify(t));
+      c.felder = c.felder.map(ren);
+      if (c.varianten) c.varianten = c.varianten.map(v => v.map(ren));
+      if (c.labels) c.labels = Object.fromEntries(Object.entries(c.labels).map(([k, v]) => [ren(k), v]));
+      const mass = m => Object.fromEntries(Object.entries(m).map(([k, v]) => [ren(k), v]));
+      if (c.beispiel) c.beispiel = mass(c.beispiel);
+      if (c.beispiele) c.beispiele = c.beispiele.map(b => ({ ...b, masse: mass(b.masse) }));
+      return c;
+    };
+    return { dreieck: kopie(T.typen.dreieck, true), ...Object.fromEntries(Object.entries(Q.typen).map(([k, t]) => [k, kopie(t, false)])) };
+  }
+
+  // Lässt sich die Lösung zeichnen? (alle Zeichenmaße vorhanden; beim Prisma zusätzlich die der Grundfläche)
+  function darstellbarkeit(koerper, r) {
+    const m = r.masse || {};
+    const fehlt = [...(KOERPER_META[koerper].zeichenmasse || [])].filter(k => typeof m[k] !== 'number');
+    if (koerper === 'prisma') {
+      const gm = r.grundflaechenMasse || {};
+      const noetig = r.grundflaechenart === 'dreieck' ? ['a', 'b', 'c'] : ['a', 'b', 'c', 'd', 'alpha', 'beta'];
+      fehlt.push(...noetig.filter(k => typeof gm[k] !== 'number'));
+    }
+    return { darstellbar: fehlt.length === 0, darstellbarFehlt: fehlt };
   }
 
   const gegebenAus = (masse, variante) => Object.fromEntries(variante.map(k => [k, masse[k]]));
@@ -525,10 +568,12 @@
         if (r.gegebenInfo) r.gegebenInfo = { ...r.gegebenInfo, dichte: { sym: 'ρ', art: 'dichte' } };
         else if (r.gegeben) r.gegebenInfo = { dichte: { sym: 'ρ', art: 'dichte' } };
       }
-      return r.rw.ergebnis({
-      figur: 'koerper', typ: koerper, bezeichnung: meta.bezeichnung, ziele,
-      gegeben: r.gegeben, gegebenInfo: r.gegebenInfo, masseZusatz: r.masseZusatz, hinweise: r.hinweise, extra: r.extra
+      const erg = r.rw.ergebnis({
+        figur: 'koerper', typ: koerper, bezeichnung: meta.bezeichnung, ziele,
+        gegeben: r.gegeben, gegebenInfo: r.gegebenInfo, masseZusatz: r.masseZusatz, hinweise: r.hinweise, extra: r.extra
       });
+      // Für Renderer: sind alle Maße zum Zeichnen vorhanden (z. B. nicht bei Pyramidenstumpf aus A₁, A₂)?
+      return Object.assign(erg, darstellbarkeit(koerper, erg));
     });
     return buildSolutionSet(loesungen);
   }
@@ -539,7 +584,8 @@
     schritteZuHtml,
     typen: KOERPER_META,
     stoffe: STOFFE,
-    get grundflaechenNamen() { return grundflaechenNamen(); }
+    get grundflaechenNamen() { return grundflaechenNamen(); },
+    get grundflaechenTypen() { return grundflaechenTypen(); }
   };
   for (const k of Object.keys(KOERPER)) {
     const name = 'berechne' + k[0].toUpperCase() + k.slice(1);
