@@ -4444,7 +4444,11 @@ function createTask(type, grade = 5, options = {}) {
 				if (!nums.includes(r)) nums.push(r);
 			}
 			nums.sort((x, y) => x - y);
-			// Jetzt gilt: n[0] < n[1] < n[2] < n[3]
+			if (!positiveOnly) {
+				// Ab Klasse 7 genau einer der vier Werte negativ.
+				const negativeIndex = randInt(0, 3);
+				nums[negativeIndex] = -nums[negativeIndex];
+			}
 			const n = nums;
 
 			vorrangType = randInt(0, 4);
@@ -4460,8 +4464,8 @@ function createTask(type, grade = 5, options = {}) {
 						res = prod - n[0];
 					} else {
 						// Typ: Klein - (Mittel * Groß)
-						taskStr = `${n[0]} - ${n[1]} \\cdot ${n[2]}`;
-						step1 = `${n[0]} - ${n[1] * n[2]}`;
+						taskStr = `${f(n[0])} - ${f(n[1])} \\cdot ${f(n[2])}`;
+						step1 = `${f(n[0])} - ${f(n[1] * n[2])}`;
 						res = n[0] - (n[1] * n[2]);
 					}
 					break;
@@ -4476,8 +4480,8 @@ function createTask(type, grade = 5, options = {}) {
 							ok = false;
 							break;
 						}
-						taskStr = `${n[1]}^2 - ${n[0]} \\cdot ${n[2]}`;
-						step1 = `${square} - ${prod}`;
+						taskStr = `${f(n[1])}^2 - ${f(n[0])} \\cdot ${f(n[2])}`;
+						step1 = `${f(square)} - ${f(prod)}`;
 						res = r;
 					}
 					break;
@@ -4491,8 +4495,8 @@ function createTask(type, grade = 5, options = {}) {
 							ok = false;
 							break;
 						}
-						taskStr = `${n[0]} \\cdot (${n[1]}^2 - ${n[2]})`;
-						step1 = `${n[0]} \\cdot ${f(inner)}`;
+						taskStr = `${f(n[0])} \\cdot (${f(n[1])}^2 - ${f(n[2])})`;
+						step1 = `${f(n[0])} \\cdot ${f(inner)}`;
 						res = r;
 					}
 					break;
@@ -4507,8 +4511,8 @@ function createTask(type, grade = 5, options = {}) {
 						res = p1 - p2;
 					} else {
 						// Typ: (Klein * Mittel) - (Groß * Extra)
-						taskStr = `${n[0]} \\cdot ${n[1]} - ${n[2]} \\cdot ${n[3]}`;
-						step1 = `${n[0] * n[1]} - ${n[2] * n[3]}`;
+						taskStr = `${f(n[0])} \\cdot ${f(n[1])} - ${f(n[2])} \\cdot ${f(n[3])}`;
+						step1 = `${f(n[0] * n[1])} - ${f(n[2] * n[3])}`;
 						res = (n[0] * n[1]) - (n[2] * n[3]);
 					}
 					break;
@@ -4523,8 +4527,8 @@ function createTask(type, grade = 5, options = {}) {
 							ok = false;
 							break;
 						}
-						taskStr = `${n[1]} \\cdot (${n[0]} + ${n[2]}) - ${n[3]}`;
-						step1 = `${prod} - ${n[3]}`;
+						taskStr = `${f(n[1])} \\cdot (${f(n[0])} + ${f(n[2])}) - ${f(n[3])}`;
+						step1 = `${f(prod)} - ${f(n[3])}`;
 						res = r;
 					}
 					break;
