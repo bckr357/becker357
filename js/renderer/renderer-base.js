@@ -81,7 +81,7 @@
     const ZEIGE_SCHLUESSEL = ['seiten', 'winkel', 'ecken', 'werte', 'berechneteWerte', 'bezeichnungen'];
     const OPTIONS_SCHLUESSEL = [
         'ansicht', 'stellen', 'einheit', 'formelsatz', 'zeige', 'beschriftungen', 'einzelwerte', 'einzelnamen', 'legende', 'zeichnungsversatz', 'hilfslinien', 'spiegeln',
-        'winkelbeschriftung', 'seitenbeschriftung', 'eckendrehung', 'darstellung', 'hervorhebung', 'hervorhebungen', 'farben', 'stil', 'loesung'
+        'winkelbeschriftung', 'seitenbeschriftung', 'gleicheLaengen', 'eckendrehung', 'darstellung', 'hervorhebung', 'hervorhebungen', 'farben', 'stil', 'loesung'
     ];
 
     // Frühere Optionsnamen: Der Fehlertext nennt den neuen Namen.
@@ -265,13 +265,14 @@
             spiegeln,
             winkelbeschriftung,
             seitenbeschriftung: 'parallel',
+            gleicheLaengen: false,
             eckendrehung: 0,
             ...Object.fromEntries(Object.entries(def.zusatzoptionen || {}).map(([n, z]) => [n, z.standard])),
             ...darstellung, // nur Figuren mit def.darstellungen (Körper); die erste Darstellung ist der Standard
             hervorhebung: 'rolle',
             hervorhebungen: {},
             farben: {},
-            stil: { schriftgroesse: 15, linienbreite: 1.3, winkelradius: 30, seitenabstand: 6 },
+            stil: { schriftgroesse: 15, schriftgewicht: 400, linienbreite: 1.3, winkelradius: 30, seitenabstand: 6 },
             loesung: 0
         };
     }
@@ -391,6 +392,8 @@
             o.seitenbeschriftung = opt.seitenbeschriftung;
         }
 
+        if (opt.gleicheLaengen !== undefined) o.gleicheLaengen = boolWert(opt.gleicheLaengen, 'gleicheLaengen');
+
         if (opt.eckendrehung !== undefined) {
             const n = Array.isArray(def.ecken) ? def.ecken.length : 1;
             o.eckendrehung = zahlWert(opt.eckendrehung, 'eckendrehung', 0, n - 1, true);
@@ -428,6 +431,7 @@
             const s = objektWert(opt.stil, 'stil');
             pruefeSchluessel(s, Object.keys(o.stil), 'stil');
             if (s.schriftgroesse !== undefined) o.stil.schriftgroesse = zahlWert(s.schriftgroesse, 'stil.schriftgroesse', 6, 60);
+            if (s.schriftgewicht !== undefined) o.stil.schriftgewicht = zahlWert(s.schriftgewicht, 'stil.schriftgewicht', 100, 900, true);
             if (s.linienbreite !== undefined) o.stil.linienbreite = zahlWert(s.linienbreite, 'stil.linienbreite', 0.2, 10);
             if (s.winkelradius !== undefined) o.stil.winkelradius = zahlWert(s.winkelradius, 'stil.winkelradius', 5, 200);
             if (s.seitenabstand !== undefined) o.stil.seitenabstand = zahlWert(s.seitenabstand, 'stil.seitenabstand', 0, 100);
@@ -781,7 +785,7 @@
         return spec.farbe ? `color:${spec.farbe};` : '';
     }
 
-    // L = { x, y, drehung, sym, wert: { klar, tex } | null, spec, FS, SW }
+    // L = { x, y, drehung, sym, wert: { klar, tex } | null, spec, FS, FW, SW }
     // modus 'klartext': SVG <text> (ohne DOM und ohne MathJax lauffähig); modus 'tex': foreignObject mit \( … \)
     function beschriftung(modus, L) {
         const { FS, spec } = L;
@@ -806,7 +810,7 @@
             if (spec.marke === 'plakette') innen.push('mtg-r-plakette-html');
             const tex = `\\(${L.sym ? L.sym.tex + (L.wert ? ` = ${L.wert.tex}` : '') : L.wert.tex}\\)`;
             return `${ring}<foreignObject class="mtg-r-fo" x="${koord(L.x - bw / 2)}" y="${koord(L.y - bh / 2)}" width="${bw}" height="${bh}">` +
-                `<div xmlns="http://www.w3.org/1999/xhtml" class="mtg-r-tex ${spec.klasse}" style="${farbStil(spec)}font-size:${FS}px;${drehung}">` +
+                `<div xmlns="http://www.w3.org/1999/xhtml" class="mtg-r-tex ${spec.klasse}" style="${farbStil(spec)}font-size:${FS}px;font-weight:${L.FW};${drehung}">` +
                 `<div class="${innen.join(' ')}">${tex}</div></div></foreignObject>`;
         }
 
@@ -818,14 +822,14 @@
                 `width="${koord(pw)}" height="${koord(ph)}" rx="6" style="${farbStil(spec)}"/>`;
         }
         if (!L.sym) {
-            const t = `<text class="mtg-r-text ${klassen.join(' ')}" x="${x}" y="${y}" style="${farbStil(spec)}font-size:${FS}px">${escapeXml(L.wert.klar)}</text>`;
+            const t = `<text class="mtg-r-text ${klassen.join(' ')}" x="${x}" y="${y}" style="${farbStil(spec)}font-size:${FS}px;font-weight:${L.FW}">${escapeXml(L.wert.klar)}</text>`;
             const roh = ring + plakette + t;
             return L.drehung ? `<g transform="rotate(${koord(L.drehung)} ${x} ${y})">${roh}</g>` : roh;
         }
         const index = L.sym.index ? `<tspan baseline-shift="sub" style="font-size:75%">${escapeXml(L.sym.index)}</tspan>` : '';
         const wert = L.wert ? `<tspan> = ${escapeXml(L.wert.klar)}</tspan>` : '';
         const text = `<text class="mtg-r-text ${klassen.join(' ')}" x="${x}" y="${y}" ` +
-            `style="${farbStil(spec)}font-size:${FS}px">${escapeXml(L.sym.klar)}${index}${wert}</text>`;
+            `style="${farbStil(spec)}font-size:${FS}px;font-weight:${L.FW}">${escapeXml(L.sym.klar)}${index}${wert}</text>`;
         const inhalt = ring + plakette + text;
         return L.drehung ? `<g transform="rotate(${koord(L.drehung)} ${x} ${y})">${inhalt}</g>` : inhalt;
     }
@@ -904,6 +908,7 @@
             beschriftungsgegeben: d.gegeben,
             stellen: o.stellen !== null ? o.stellen : d.stellen,
             FS: o.stil.schriftgroesse,
+            FW: o.stil.schriftgewicht,
             SW: o.stil.linienbreite,
             SG: o.stil.seitenabstand,
             AR: o.stil.winkelradius
@@ -925,7 +930,11 @@
                 klasse,
                 gegeben,
                 farbe: roh ? roh.farbe : null,
-                linie: roh ? (roh.linie || (roh.betont ? roh.farbe : null)) : null,
+                linie: roh
+                    ? (roh.linie || (roh.betont ? roh.farbe : null))
+                    : (o.hervorhebung === 'rolle' && key !== 'figur'
+                        ? (gegeben ? 'var(--mtg-r-gegeben)' : 'var(--mtg-r-berechnet)')
+                        : null),
                 flaeche: roh ? roh.flaeche : null,
                 marke: roh ? roh.marke : null,
                 betont: roh ? roh.betont : false
@@ -943,10 +952,25 @@
         };
         k.wert = key => (k.mitWert(key) ? k.wertAnzeige(key) : null);
         // Wert ohne Name (einzelnamen: false) nur, wenn es einen Wert gibt
-        k.symbol = key => (o.einzelnamen[key] !== false || !k.wert(key) ? SYMBOLE[key] : null);
+        const gleicheLaengenSymbole = {};
+        if (o.gleicheLaengen && Array.isArray(def.seiten)) {
+            const gruppen = [];
+            for (const key of def.seiten) {
+                const wert = k.beschriftungsmasse[key];
+                if (typeof wert !== 'number' || !isFinite(wert)) continue;
+                let gruppe = gruppen.findIndex(w => Math.abs(w - wert) <= 1e-8 * Math.max(1, Math.abs(w), Math.abs(wert)));
+                if (gruppe < 0) gruppe = gruppen.length;
+                if (gruppe === gruppen.length) gruppen.push(wert);
+                const buchstabe = String.fromCharCode(65 + gruppe);
+                gleicheLaengenSymbole[key] = { klar: buchstabe, tex: buchstabe };
+            }
+        }
+        k.symbol = key => (o.einzelnamen[key] !== false || !k.wert(key)
+            ? (gleicheLaengenSymbole[key] || SYMBOLE[key])
+            : null);
         k.klarLaenge = key => klartextVon(k.symbol(key), k.wert(key)).length;
         k.label = (key, x, y, drehung) => k.sichtbar(key)
-            ? beschriftung(modus, { x, y, drehung, sym: k.symbol(key), wert: k.wert(key), spec: k.spec(key), FS: k.FS, SW: k.SW })
+            ? beschriftung(modus, { x, y, drehung, sym: k.symbol(key), wert: k.wert(key), spec: k.spec(key), FS: k.FS, FW: k.FW, SW: k.SW })
             : '';
         return k;
     }
@@ -955,7 +979,7 @@
     // Zeichenroutine für Vielecke
     // -------------------------------------------------------------------------
     function zeichnePolygon(k) {
-        const { def, o, FS, SW, SG, AR } = k;
+        const { def, o, FS, FW, SW, SG, AR } = k;
         const P0 = ordneEcken(def.punkte(k.m, o), o.eckendrehung);
         const n = P0.length;
         // Rechter Winkel: nach dem Wert des Solvers (die gezeichnete Figur kann durch Rundung leicht abweichen)
@@ -971,6 +995,18 @@
         if (fs.flaeche) flaechenStil += `;fill:${fs.flaeche}`;
         if (fs.linie) flaechenStil += `;stroke:${fs.linie}`;
         let out = `<polygon class="mtg-r-flaeche" points="${S.map(q => `${koord(q[0])},${koord(q[1])}`).join(' ')}" style="${flaechenStil}"/>`;
+
+        // Seiten entsprechend der Rollenfarbe hervorheben: gegeben rot, berechnet blau.
+        for (let i = 0; i < n; i++) {
+            const V = S[i];
+            const N = S[(i + 1) % n];
+            const sk = def.seiten[i];
+            const ss = k.spec(sk);
+            if (ss.linie) {
+                out += `<line x1="${koord(V[0])}" y1="${koord(V[1])}" x2="${koord(N[0])}" y2="${koord(N[1])}" ` +
+                    `style="stroke:${ss.linie};stroke-width:${zahl2(SW * (ss.betont ? 1.6 : 1))}"/>`;
+            }
+        }
 
         // Ecken: Winkelbogen, Rechtwinkelpunkt, Eckbuchstabe, Winkel- und Seitenbeschriftung
         for (let i = 0; i < n; i++) {
@@ -1002,7 +1038,7 @@
 
             if (o.zeige.ecken && o.beschriftungen[def.ecken[i]] !== false) {
                 out += `<text class="mtg-r-text mtg-r-neutral" x="${koord(V[0] - 22 * Math.cos(mw))}" y="${koord(V[1] + 22 * Math.sin(mw))}" ` +
-                    `style="font-size:${FS + 4}px">${def.ecken[i]}</text>`;
+                    `style="font-size:${FS}px;font-weight:${FW}">${def.ecken[i]}</text>`;
             }
 
             // Winkelbeschriftung: Position auf dem Bogen, Abstand zum Scheitel automatisch oder vorgegeben
@@ -1013,12 +1049,40 @@
                 const uy = -Math.sin(mp);
                 const tw = schaetzeTextbreite(k.klarLaenge(wk), FS);
                 const hh = FS * 0.6;
-                const brauche = r + 7;
                 let lr = r;
-                for (; lr < 400; lr += 0.5) {
-                    if (Math.hypot(Math.max(Math.abs(lr * ux) - tw / 2, 0), Math.max(Math.abs(lr * uy) - hh, 0)) >= brauche) break;
+                if (wb.abstand === 0) {
+                    const zielAbstand = r / 2 + 3;
+                    const maxBogenAbstand = Math.max(1, r - 7);
+                    lr = zielAbstand;
+                    let besterAbstand = Math.abs(lr - zielAbstand);
+                    for (let kandidat = 0; kandidat <= r; kandidat += 0.5) {
+                        let passt = true;
+                        for (const dx of [-tw / 2, tw / 2]) {
+                            for (const dy of [-hh, hh]) {
+                                const eckeX = kandidat * ux + dx;
+                                const eckeY = kandidat * uy + dy;
+                                if (Math.hypot(eckeX, eckeY) > maxBogenAbstand) {
+                                    passt = false;
+                                    break;
+                                }
+                            }
+                            if (!passt) break;
+                        }
+                        if (passt) {
+                            const abweichung = Math.abs(kandidat - zielAbstand);
+                            if (abweichung < besterAbstand) {
+                                lr = kandidat;
+                                besterAbstand = abweichung;
+                            }
+                        }
+                    }
+                } else {
+                    const brauche = r + 7;
+                    for (; lr < 400; lr += 0.5) {
+                        if (Math.hypot(Math.max(Math.abs(lr * ux) - tw / 2, 0), Math.max(Math.abs(lr * uy) - hh, 0)) >= brauche) break;
+                    }
+                    if (wb.abstand !== null) lr = wb.abstand;
                 }
-                if (wb.abstand !== null) lr = wb.abstand;
                 out += k.label(wk, V[0] + lr * ux, V[1] + lr * uy, 0);
             }
 
@@ -1147,7 +1211,7 @@
         const pos = key => (REIHE.includes(key) ? REIHE.indexOf(key) : REIHE.length);
         const keys = k.def.masse.filter(key => k.istGegeben(key) && k.hatMass(key)).sort((x, y) => pos(x) - pos(y));
         if (!keys.length) return '';
-        let out = `<text class="mtg-r-leg mtg-r-neutral mtg-r-unterstrich" x="${koord(L.x)}" y="${koord(L.y + FS)}" style="font-size:${FS}px;font-weight:700">${escapeXml(L.titel)}</text>`;
+        let out = `<text class="mtg-r-leg mtg-r-neutral mtg-r-unterstrich" x="${koord(L.x)}" y="${koord(L.y + FS)}" style="font-size:${FS}px;font-weight:${k.FW}">${escapeXml(L.titel)}</text>`;
         keys.forEach((key, i) => {
             const y = L.y + FS + (i + 1) * zeile;
             const spec = k.spec(key);
@@ -1156,11 +1220,11 @@
             if (modus === 'tex') {
                 const bw = Math.ceil(klartextVon(sym, w).length * 0.52 * FS + 24);
                 out += `<foreignObject class="mtg-r-fo" x="${koord(L.x)}" y="${koord(y - zeile / 2)}" width="${bw}" height="${koord(zeile)}">` +
-                    `<div xmlns="http://www.w3.org/1999/xhtml" class="mtg-r-tex ${spec.klasse}" style="${farbStil(spec)}font-size:${FS}px;justify-content:flex-start">` +
+                    `<div xmlns="http://www.w3.org/1999/xhtml" class="mtg-r-tex ${spec.klasse}" style="${farbStil(spec)}font-size:${FS}px;font-weight:${k.FW};justify-content:flex-start">` +
                     `<div class="mtg-r-tex-inner" style="padding-left:0">\\(${sym.tex} = ${w.tex}\\)</div></div></foreignObject>`;
             } else {
                 const index = sym.index ? `<tspan baseline-shift="sub" style="font-size:75%">${escapeXml(sym.index)}</tspan>` : '';
-                out += `<text class="mtg-r-leg ${spec.klasse}" x="${koord(L.x)}" y="${koord(y)}" style="${farbStil(spec)}font-size:${FS}px">${escapeXml(sym.klar)}${index}<tspan> = ${escapeXml(w.klar)}</tspan></text>`;
+                out += `<text class="mtg-r-leg ${spec.klasse}" x="${koord(L.x)}" y="${koord(y)}" style="${farbStil(spec)}font-size:${FS}px;font-weight:${k.FW}">${escapeXml(sym.klar)}${index}<tspan> = ${escapeXml(w.klar)}</tspan></text>`;
             }
         });
         return out;

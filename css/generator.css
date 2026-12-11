@@ -997,6 +997,38 @@ textarea {
     border: none;
 }
 
+/* Grafiken in der Präsentation gegenüber der normalen Ansicht 1,5-fach groß darstellen. */
+.presentation-view .figur-loesung {
+    width: 150%;
+    max-width: none !important;
+}
+
+.presentation-view .kongruenz-loesung {
+    width: 702px !important;
+    max-width: 150% !important;
+}
+
+.presentation-view .kongruenz-loesung > div:first-child {
+    flex-basis: 240px !important;
+    width: 240px !important;
+    max-width: 240px !important;
+}
+
+.presentation-view .kongruenz-loesung > div:last-child {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.presentation-view .kongruenz-loesung > div:first-child .figur-loesung {
+    width: 240px;
+    max-width: 240px !important;
+}
+
+.presentation-view .kongruenz-loesung > div:last-child .figur-loesung {
+    width: 450px;
+    max-width: 450px !important;
+}
+
 body.presentation-full-window .site-header {
     display: none !important;
 }

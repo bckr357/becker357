@@ -76,13 +76,14 @@ Alle Optionen sind optional. **Unbekannte oder ungültige Optionen werfen einen 
 | `eckendrehung` | `0` | 0 bis (Eckenzahl − 1): Die Bezeichnung wird kreisförmig verschoben (Dreieck: 1 = BCA, 2 = CAB) und die Figur so gedreht, dass die Kante zwischen den ersten beiden Ecken waagerecht unten liegt. Schüler erkennen die Seiten also nicht an der Lage. Wirkt auf Ecken, Seiten, Winkel und Hilfslinien gleichermaßen und gilt für alle Vielecke (kein Sonderfall im Renderer). |
 | `hilfslinien` | alles `null` | Schalter je Hilfslinie, benannt nach dem Maß: `ha`, `hb`, `hc`, `h`, `e`, `f`. `true` = immer, `false` = nie, `null` = automatisch (gezeichnet, wenn das Maß im Solver-Ergebnis gegeben ist) |
 | `spiegeln` | alles `false` | Beschriftung der Hilfslinie auf die andere Seite, gleiche Schlüssel wie `hilfslinien` |
-| `winkelbeschriftung` | je Winkel `{ position: 0.5, abstand: null }` | `position` 0–1 entlang des Bogens, `abstand` 0–200 px zum Scheitel (`null` = automatisch) |
+| `winkelbeschriftung` | je Winkel `{ position: 0.5, abstand: null }` | `position` 0–1 entlang des Bogens, `abstand` zum Scheitel (`0` = kollisionsfreie Platzierung möglichst nahe am geometrischen Mittelpunkt des Bogens, mit einem optischen Offset von 3 px weiter zum Bogen, positive Werte = fest, `null` = automatische Platzierung außerhalb des Bogens) |
 | `darstellung` | erster Eintrag von `darstellungen` | nur für Figuren, deren Definition `darstellungen` angibt (Körper: `'schraegbild'`, `'netz'`, `'zweitafelbild'`); bei allen anderen Figuren ein Fehler |
 | `seitenbeschriftung` | `'parallel'` | `'parallel'`: Seitenbeschriftung entlang der Seite gedreht; `'waagerecht'`: Beschriftung bleibt waagerecht und rückt aus dem Weg der Seite |
+| `gleicheLaengen` | `false` | Seiten mit gleicher Länge erhalten denselben Großbuchstaben-Namen (Quadrat: alle `A`, Rechteck: `A, B, A, B`). Seiten werden aufeinanderfolgend als `A, B, C, …` gruppiert. |
 | `hervorhebung` | `'rolle'` | `'rolle'`: gegeben/berechnet farbig, eigene Hervorhebungen zusätzlich; `'eigen'`: nur eigene Hervorhebungen; `'keine'`: alles neutral, `hervorhebungen` wird ignoriert |
 | `hervorhebungen` | `{}` | je Maß (und `figur` für die Fläche) eine CSS-Farbe oder `{ farbe, linie, flaeche, marke, betont }`; `marke`: `'ring'`, `'unterstrich'`, `'plakette'` |
 | `farben` | aus CSS | `gegeben`, `berechnet`, `text`, `linie`, `flaeche`, `hilfslinie` (CSS-Farben) |
-| `stil` | `{ schriftgroesse: 15, linienbreite: 1.3, winkelradius: 30, seitenabstand: 6 }` | Schrift und Linien in px |
+| `stil` | `{ schriftgroesse: 15, schriftgewicht: 400, linienbreite: 1.3, winkelradius: 30, seitenabstand: 6 }` | Schriftgröße in px, Schriftgewicht 100–900 und Linien in px |
 | `loesung` | `0` | Index bei mehreren Lösungen |
 
 Regeln:

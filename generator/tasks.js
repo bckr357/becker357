@@ -171,6 +171,11 @@ const zeichneSchraegbild = (typ, masse) => {
 };
 
 function createTask(type, grade = 5, options = {}) {
+	if (options?.mode === 'calculator' && typeof createCalculatorTask === 'function') {
+		const calculatorTask = createCalculatorTask(type, grade, options);
+		if (calculatorTask) return calculatorTask;
+		return createTask(type, grade, { ...options, mode: 'default' });
+	}
 	const isQuizMode = options?.mode === 'quiz';
 	if (typeof grade === 'string') {
 		const parsed = parseInt(grade.replace(/\D/g, ''), 10);
@@ -1838,15 +1843,23 @@ function createTask(type, grade = 5, options = {}) {
 			let v1, v2;
 			if (grade <= 5) {
 				// Natürliche Zahlen: Summand 4- bzw. 5-stellig, Minuend 5-stellig und Subtrahend bis 4-stellig
-				v1 = isAdd ? randInt(111, 9999) : randInt(11111, 99999);
-				v2 = isAdd ? randInt(11111, 99999) : randInt(111, 9999);
-			} else if (isAdd) {
-				// Dezimalzahlen mit unterschiedlich vielen Nachkommastellen (3 und 1)
-				v1 = rnd(10000, 99999) / 1000;
-				v2 = rnd(100, 9999) / 10;
+				v1 = isAdd ? randInt(333, 9999) : randInt(11111, 99999);
+				v2 = isAdd ? randInt(3333, 99999) : randInt(111, 9999);
 			} else {
-				v1 = trueDec(200, 500);               // 1 Nachkommastelle
-				v2 = rnd(5555, 14444) / 100;          // 2 Nachkommastellen
+				if (chance(0.3)) {
+					// Auch ab Klasse 6 kommen in 30 Prozent der Fälle natürliche Zahlen vor.
+					v1 = isAdd ? randInt(333, 9999) : randInt(11111, 99999);
+					v2 = isAdd ? randInt(3333, 99999) : randInt(111, 9999);
+				} else if (isAdd) {
+					// Erste Summand: 3 Nachkommastellen; zweiter Summand: 1 oder 2 Nachkommastellen.
+					v1 = trueDec(10, 99.999, 3);
+					v2 = chance(0.5)
+						? trueDec(10, 999.9, 1)
+						: trueDec(10, 999.99, 2);
+				} else {
+					v1 = trueDec(200, 500);               // 1 Nachkommastelle
+					v2 = trueDec(55.55, 144.44, 2);       // 2 Nachkommastellen
+				}
 			}
 			const task = `${comma(v1)} ${isAdd ? '+' : '-'} ${comma(v2)}`;
 			textDisplay = `Berechne schriftlich: \\( \\quad ${task} \\)`;
@@ -1865,7 +1878,7 @@ function createTask(type, grade = 5, options = {}) {
 				if (grade <= 5) {
 					// 1. Faktor: 3- oder 4-stellig, 2. Faktor: 1- bis 3-stellig
 					v1 = randInt(100, 9999);
-					v2 = randInt(0, 1) * randInt(1, 5) * 100 + randInt(0, 3) * 10 + randInt(1, 4);
+					v2 = randInt(0, 1) * randInt(1, 5) * 100 + randInt(1, 5) * 10 + randInt(1, 4);
 				} else {
 					// Dezimalzahlen mit je 1-2 Nachkommastellen (Produkt: höchstens 4 Stellen);
 					// nur der 2. Faktor enthält ausschließlich die Ziffern 0 bis 6.
@@ -1875,7 +1888,10 @@ function createTask(type, grade = 5, options = {}) {
 						return Number(str);
 					};
 					do {
-						v1 = rnd(11, 499) / Math.pow(10, randInt(1, 2));
+						const places = randInt(1, 2);
+						v1 = places === 1
+							? trueDec(1.1, 49.9, places)
+							: trueDec(0.11, 4.99, places);
 						v2 = digits0to6(2, 3) / Math.pow(10, randInt(1, 2));
 					} while (Number.isInteger(v1) && Number.isInteger(v2));
 				}
@@ -1885,17 +1901,17 @@ function createTask(type, grade = 5, options = {}) {
 			} else {
 				let dividend, divisor;
 				if (grade <= 5) {
-					// 4-stelliger Dividend, einstelliger Divisor: Ergebnis mindestens zweistellig und immer mit Rest
-					do {
-						divisor = randInt(2, 9);
-						dividend = randInt(1000, 9999);
-					} while (dividend % divisor === 0 || Math.floor(dividend / divisor) < 10);
+					divisor = randInt(2, 9);
+					dividend = randInt(1000, 9999);
 				} else {
-					// Ergebnis zuerst würfeln (1-2 Nachkommastellen, nie auf 0 endend), mindestens zweistellig (≥ 10)
 					divisor = rnd(3, 9);
-					const places = randInt(1, 2);
-					const resultScaled = randIntWhere(10 * Math.pow(10, places) + 1, 2999, (n) => n % 10 !== 0);
-					dividend = (resultScaled * divisor) / Math.pow(10, places);
+					const places = randInt(0, 2);
+					const result = places === 0
+						? trueDec(10, 299, 0)
+						: places === 1
+							? trueDec(10.1, 299.9, 1)
+							: trueDec(10.01, 299.99, 2);
+					dividend = result * divisor;
 				}
 				const quotientDigits = String(Math.floor(dividend / divisor)).length + (grade <= 5 ? 0 : 2);
 				task = `${comma(dividend)} : ${divisor}`;
@@ -1975,16 +1991,22 @@ function createTask(type, grade = 5, options = {}) {
 				if (direction === 0) {
 					// Zahl wird größer (Multiplikation)
 					// Wir erzeugen einen Startwert mit 0 bis 2 Nachkommastellen
-					const raw = rnd(1, 5000);
-					const shift = [1, 10, 100][randInt(0, 2)];
-					startValue = raw / shift;
+					const places = randInt(0, 2);
+					startValue = places === 0
+						? trueDec(2, 5000, 0)
+						: places === 1
+							? trueDec(0.2, 499.9, 1)
+							: trueDec(0.02, 49.99, 2);
 					result = toCleanString(startValue * factor);
 				} else {
 					// Zahl wird kleiner (Division)
 					// Wir bestimmen erst das Ergebnis (bis zu 3 Stellen), damit keine unendlichen Brüche entstehen
-					const resRaw = rnd(1, 2000);
-					const resShift = [10, 100, 1000][randInt(0, 2)];
-					const resNum = resRaw / resShift;
+					const places = randInt(1, 3);
+					const resNum = places === 1
+						? trueDec(0.2, 199.9, 1)
+						: places === 2
+							? trueDec(0.02, 19.99, 2)
+							: trueDec(0.002, 1.999, 3);
 					startValue = resNum * factor;
 					result = toCleanString(resNum);
 				}
@@ -3656,7 +3678,7 @@ function createTask(type, grade = 5, options = {}) {
 		}
 		break;
 	}
-		case 'kongruenz': {
+		case 'dreiecke_zeichnen': {
 			// Permutation bleibt: Zuordnung von Seiten-/Winkelnamen wird zufaellig gemischt.
 			const p = fisherYatesShuffle([0, 1, 2]);
 
@@ -3671,7 +3693,8 @@ function createTask(type, grade = 5, options = {}) {
 			const kongruenzsatz = ['SSS', 'SWS', 'WSW', 'SsW'][type];
 			const cm = (x) => formatDecimal(x, 1);
 			// Länge in cm mit genau einer Nachkommastelle (nie ganzzahlig), Grenzen in Zehntel
-			const pickDecNoZeroTenth = (minTenths, maxTenths) => randIntWhere(minTenths, maxTenths, (n) => n % 10 !== 0) / 10;
+			const pickDecNoZeroTenth = (minTenths, maxTenths) =>
+				trueDec(minTenths / 10, maxTenths / 10, 1);
 
 			let givenStr = '';
 			let givenSides = [false, false, false];
@@ -3702,7 +3725,7 @@ function createTask(type, grade = 5, options = {}) {
 				if (givenAngles[0]) parts.push(`\\alpha=${resA[0]}^\\circ`);
 				if (givenAngles[1]) parts.push(`\\beta=${resA[1]}^\\circ`);
 				if (givenAngles[2]) parts.push(`\\gamma=${resA[2]}^\\circ`);
-				return parts.length ? `\\( \\; ${parts.join('; \\; ')} \\)` : '';
+				return parts.length ? `\\( \\; ${parts.join('; \\; \\; ')} \\; \\)` : '';
 			};
 
 			if (type === 0) {
@@ -3795,6 +3818,11 @@ function createTask(type, grade = 5, options = {}) {
 			givenStr = buildGivenStr();
 
 			const reservedHeight = Number(triangleHeight + 0.5).toFixed(1);
+			const gegebeneSeiten = SK.filter((_, i) => givenSides[i]);
+			const untereSeite = kongruenzsatz === 'SsW'
+				? gegebeneSeiten.reduce((kurz, key) => resS[SK.indexOf(key)] < resS[SK.indexOf(kurz)] ? key : kurz)
+				: gegebeneSeiten.reduce((lang, key) => resS[SK.indexOf(key)] > resS[SK.indexOf(lang)] ? key : lang);
+			const eckendrehung = { c: 0, a: 1, b: 2 }[untereSeite];
 			
 			textDisplay = `Skizziere eine Planfigur, zeichne und beschrifte das Dreieck und miss alle Größen: <br>${givenStr}`;
 			textPrint = `Skizziere eine Planfigur, zeichne und beschrifte das Dreieck und miss alle Größen: ${givenStr}${space(reservedHeight)}`;
@@ -3809,10 +3837,52 @@ function createTask(type, grade = 5, options = {}) {
 				einheit: { laenge: 'cm' }
 			}, {
 				stellen: 1,
+				zeige: { werte: false },
 				hilfslinien: { ha: false, hb: false, hc: false },
-				ansicht: { breite: 480, hoehe: 320, rand: 60 }
-			}, '20rem');
-			s = `${skizze}Kongruenzsatz ${kongruenzsatz}, alle Maße:<br>\\[ \\begin{aligned}
+				ansicht: { breite: 480, hoehe: 320, rand: 30 },
+				eckendrehung,
+				seitenbeschriftung: 'waagerecht',
+				hervorhebung: 'keine',
+				farben: { text: '#000000', linie: '#000000', flaeche: 'none', hilfslinie: '#000000' },
+				winkelbeschriftung: {
+					alpha: { position: 0.5, abstand: 25 },
+					beta: { position: 0.5, abstand: 25 },
+					gamma: { position: 0.5, abstand: 25 }
+				},
+				hervorhebungen: { figur: { flaeche: 'none' } },
+				stil: { schriftgroesse: 18, schriftgewicht: 500, winkelradius: 45 }
+			}, '300px');
+			const planfigur = zeichneFigurAlsSvg('MTGTriangleRenderer', {
+				figur: 'dreieck', typ: 'dreieck',
+				masse: { a: 2, b: 2, c: 2 },
+				gegeben: Object.fromEntries([
+					...SK.filter((_, i) => givenSides[i]).map((k) => [k, true]),
+					...AK.filter((_, i) => givenAngles[i]).map((k) => [k, true])
+				]),
+				einheit: { laenge: 'cm' }
+			}, {
+				stellen: 1,
+				zeige: { seiten: true, winkel: true, ecken: true, werte: false, berechneteWerte: false, bezeichnungen: true },
+				hilfslinien: { ha: false, hb: false, hc: false },
+				ansicht: { breite: 240, hoehe: 180, rand: 42 },
+				eckendrehung,
+				seitenbeschriftung: 'waagerecht',
+				hervorhebung: 'rolle',
+				farben: { gegeben: '#b42318', berechnet: '#000000', text: '#000000', linie: '#000000', flaeche: 'none', hilfslinie: '#000000' },
+				winkelbeschriftung: {
+					alpha: { position: 0.5, abstand: 20 },
+					beta: { position: 0.5, abstand: 20 },
+					gamma: { position: 0.5, abstand: 20 }
+				},
+				hervorhebungen: {
+					figur: { flaeche: 'none' },
+				},
+				stil: { schriftgroesse: 18, schriftgewicht: 500, winkelradius: 33 }
+			}, '160px');
+			const kongruenzloesung = `<div class="kongruenz-loesung" style="display:flex;align-items:center;gap:8px;width:468px;max-width:100%;margin:0.4em 0;">` +
+				`<div style="flex:0 0 160px;width:160px;">${planfigur}</div>` +
+				`<div style="flex:1 1 auto;min-width:0;">${skizze}</div></div>`;
+			s = `${kongruenzloesung}Kongruenzsatz ${kongruenzsatz}, alle Maße:<br>\\[ \\begin{aligned}
 				a &= ${cm(resS[0])}\\,\\text{cm}; &\\quad b &= ${cm(resS[1])}\\,\\text{cm}; &\\quad c &= ${cm(resS[2])}\\,\\text{cm} \\\\ \\alpha &= ${resA[0]}^\\circ; &\\quad \\beta &= ${resA[1]}^\\circ; &\\quad \\gamma &= ${resA[2]}^\\circ
 			\\end{aligned} \\]`;
 			break;
@@ -3820,16 +3890,15 @@ function createTask(type, grade = 5, options = {}) {
 
 		case 'vierecke_zeichnen': {
 			// Zeichenaufgabe wie 'kongruenz': Planfigur skizzieren, Viereck aus den gegebenen Stücken zeichnen und
-			// beschriften, alle Größen messen. Der MTGQuadrilateralSolver liefert alle Maße, die Lösung ist die Zeichnung
-			// des MTGQuadrilateralRenderer (gegeben grün, berechnet blau). Nur das allgemeine Trapez (a ∥ c) kennt der
-			// Solver nicht – dort werden die Maße hier berechnet.
+			// beschriften, alle Größen messen. Der MTGQuadrilateralSolver liefert alle Maße und der
+			// MTGQuadrilateralRenderer erzeugt Plan- und Echtfigur.
 			const Quad = holeSolver('MTGQuadrilateralSolver', '../js/solver/quadrilateral-solver.js');
 			const RAD = Math.PI / 180;
 			const cm = (x) => comma(Number(x.toFixed(1)));
 			// Länge mit genau einer Nachkommastelle, nie ganzzahlig (Angabe in Zehntel)
-			const lengthDec = (minTenths, maxTenths) => randIntWhere(minTenths, maxTenths, (n) => n % 10 !== 0) / 10;
+			const lengthDec = (minTenths, maxTenths) =>
+				trueDec(minTenths / 10, maxTenths / 10, 1);
 			const acuteOrObtuse = () => (chance(0.5) ? randInt(50, 80) : randInt(100, 130));
-			const SIDE_KEYS = ['a', 'b', 'c', 'd'];
 			const ANGLE_KEYS = ['alpha', 'beta', 'gamma', 'delta'];
 			const TEX_NAME = { ha: 'h_a', hb: 'h_b' };
 
@@ -3844,9 +3913,7 @@ function createTask(type, grade = 5, options = {}) {
 				},
 				parallelogramm: () => {
 					const a = lengthDec(41, 79), b = lengthDec(25, 49);
-					if (chance(0.5)) return { name: 'das Parallelogramm', typ: 'parallelogramm', eingabe: { a, b, alpha: acuteOrObtuse() } };
-					const ha = lengthDec(Math.ceil(b * 10 * 0.5) + 1, Math.floor(b * 10 * 0.9));   // 0,5 b < h_a < 0,9 b
-					return { name: 'das Parallelogramm', typ: 'parallelogramm', eingabe: { a, b, ha }, hilfslinien: { ha: true } };
+					return { name: 'das Parallelogramm', typ: 'parallelogramm', eingabe: { a, b, alpha: acuteOrObtuse() } };
 				},
 				raute: () => {
 					if (chance(0.5)) return { name: 'die Raute', typ: 'raute', eingabe: { a: lengthDec(31, 59), alpha: acuteOrObtuse() } };
@@ -3868,48 +3935,70 @@ function createTask(type, grade = 5, options = {}) {
 						}
 					}
 					throw new Error('vierecke_zeichnen: kein passendes gleichschenkliges Trapez gefunden');
-				},
-				trapez: () => {
-					// a ∥ c; gegeben a, c, α, β (a > c). Höhe h = (a − c) / (cot α + cot β). Dafür gibt es keine Viereckart im Solver.
-					for (let attempt = 0; attempt < 500; attempt++) {
-						const a = lengthDec(65, 90), c = lengthDec(25, Math.floor(a * 10) - 15);
-						const alpha = randInt(55, 85), beta = randInt(55, 85);
-						const h = (a - c) / (1 / Math.tan(alpha * RAD) + 1 / Math.tan(beta * RAD));
-						const b = h / Math.sin(beta * RAD), d = h / Math.sin(alpha * RAD);
-						if (h >= 2 && h <= 4.5 && b <= 6 && d <= 6) {
-							return {
-								name: 'das Trapez', typ: 'allgemein', eingabe: { a, c, alpha, beta },
-								eigeneMasse: { a, b, c, d, alpha, beta, gamma: 180 - beta, delta: 180 - alpha }
-							};
-						}
-					}
-					throw new Error('vierecke_zeichnen: kein passendes Trapez gefunden');
 				}
 			};
 			const quad = builders[pick(Object.keys(builders))]();
 
 			// Alle Maße vom Solver (Rundung 'exakt': Zeichnung und Beschriftung kommen aus den ungerundeten Werten)
-			const ergebnis = quad.eigeneMasse
-				? { figur: 'viereck', typ: quad.typ, masse: quad.eigeneMasse, gegeben: { ...quad.eingabe }, einheit: { laenge: 'cm' } }
-				: Quad.berechneViereck(quad.typ, quad.eingabe, { einheit: { laenge: 'cm' }, rundung: 'exakt' });
+			const ergebnis = Quad.berechneViereck(quad.typ, quad.eingabe, {
+				einheit: { laenge: 'cm' },
+				rundung: 'exakt'
+			});
 			const m = ergebnis.masse;
 			const zeichenhoehe = Math.max(m.d * Math.sin(m.alpha * RAD), m.b * Math.sin(m.beta * RAD));
 
 			const givenStr = Object.entries(quad.eingabe).map(([key, value]) => (
 				ANGLE_KEYS.includes(key) ? `\\${key} = ${value}^\\circ` : `${TEX_NAME[key] ?? key} = ${cm(value).replace(',', '{,}')}\\,\\text{cm}`
-			)).join(';\\quad ');
-			textDisplay = `Skizziere eine Planfigur, zeichne und beschrifte ${quad.name} und miss alle Größen: <br>\\( ${givenStr} \\)`;
+			)).join('; \\; \\; ');
+			textDisplay = `Skizziere eine Planfigur, zeichne und beschrifte ${quad.name} und miss alle Größen: \\( \\; ${givenStr} \\)`;
 			textPrint = `${textDisplay}${space((zeichenhoehe + 1).toFixed(1))}`;
 
+			const hilfslinien = { h: false, ha: false, hb: false, e: false, f: false, ...quad.hilfslinien };
+			const spiegeln = { h: quad.typ === 'gleichschenkliges-trapez', ha: false, hb: false, e: false, f: false };
 			const skizze = zeichneFigurAlsSvg('MTGQuadrilateralRenderer', ergebnis, {
 				stellen: 1,
-				hilfslinien: { h: false, ha: false, hb: false, e: false, f: false, ...quad.hilfslinien },
-				ansicht: { breite: 480, hoehe: 320, rand: 60 }
-			}, '22rem');
-			// Ohne Renderer: Maße als Text
-			s = skizze || `\\[ \\begin{aligned}
-				${SIDE_KEYS.map((k) => `${k} &= ${cm(m[k]).replace(',', '{,}')}\\,\\text{cm}`).join(';\\quad ')} \\\\
-				${ANGLE_KEYS.map((k) => `\\${k} &= ${comma(Number(m[k].toFixed(1)))}^\\circ`).join(';\\quad ')}
+				zeige: { werte: false },
+				gleicheLaengen: true,
+				hilfslinien,
+				spiegeln,
+				ansicht: { breite: 480, hoehe: 320, rand: 30 },
+				seitenbeschriftung: 'waagerecht',
+				hervorhebung: 'keine',
+				farben: { text: '#000000', linie: '#000000', flaeche: 'none', hilfslinie: '#000000' },
+				winkelbeschriftung: {
+					alpha: { position: 0.5, abstand: 0 },
+					beta:  { position: 0.5, abstand: 0 },
+					gamma: { position: 0.5, abstand: 0 },
+					delta: { position: 0.5, abstand: 0 },
+				},
+				hervorhebungen: { figur: { flaeche: 'none' } },
+				stil: { schriftgroesse: 18, schriftgewicht: 500, winkelradius: 45 }
+			}, '300px');
+			const planfigur = zeichneFigurAlsSvg('MTGQuadrilateralRenderer', ergebnis, {
+				stellen: 1,
+				zeige: { seiten: true, winkel: true, ecken: true, werte: false, berechneteWerte: false, bezeichnungen: true },
+				gleicheLaengen: true,
+				hilfslinien,
+				spiegeln,
+				ansicht: { breite: 240, hoehe: 180, rand: 42 },
+				seitenbeschriftung: 'waagerecht',
+				hervorhebung: 'rolle',
+				farben: { gegeben: '#b42318', berechnet: '#000000', text: '#000000', linie: '#000000', flaeche: 'none', hilfslinie: '#000000' },
+				winkelbeschriftung: {
+					alpha: { position: 0.5, abstand: 0 },
+					beta: { position: 0.5, abstand: 0 },
+					gamma: { position: 0.5, abstand: 0 },
+					delta: { position: 0.5, abstand: 0 }
+				},
+				hervorhebungen: { figur: { flaeche: 'none' } },
+				stil: { schriftgroesse: 18, schriftgewicht: 500, winkelradius: 33 }
+			}, '160px');
+			const viereckloesung = `<div class="kongruenz-loesung" style="display:flex;align-items:center;gap:8px;width:468px;max-width:100%;margin:0.4em 0;">` +
+				`<div style="flex:0 0 160px;width:160px;">${planfigur}</div>` +
+				`<div style="flex:1 1 auto;min-width:0;">${skizze}</div></div>`;
+			s = `${viereckloesung}alle Maße:<br>\\[ \\begin{aligned}
+				a &= ${cm(m.a).replace(',', '{,}')}\\,\\text{cm}; &\\quad b &= ${cm(m.b).replace(',', '{,}')}\\,\\text{cm}; &\\quad c &= ${cm(m.c).replace(',', '{,}')}\\,\\text{cm}; &\\quad d &= ${cm(m.d).replace(',', '{,}')}\\,\\text{cm} \\\\
+				\\alpha &= ${comma(Number(m.alpha.toFixed(1)))}^\\circ; &\\quad \\beta &= ${comma(Number(m.beta.toFixed(1)))}^\\circ; &\\quad \\gamma &= ${comma(Number(m.gamma.toFixed(1)))}^\\circ; &\\quad \\delta &= ${comma(Number(m.delta.toFixed(1)))}^\\circ
 			\\end{aligned} \\]`;
 			break;
 		}

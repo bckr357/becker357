@@ -21,6 +21,24 @@ noInvalidSvg(Triangle.zeichneDreieckAlsSvg({
     einheit: { laenge: 'cm' }
 }), 'dreieck');
 
+const fettGrossSvg = Triangle.zeichneDreieckAlsSvg({
+    figur: 'dreieck',
+    masse: { a: 5, b: 4, c: 3 },
+    gegeben: { a: true, b: true, c: true },
+    einheit: { laenge: 'cm' }
+}, { formelsatz: 'klartext', stil: { schriftgroesse: 17, schriftgewicht: 700 } });
+noInvalidSvg(fettGrossSvg, 'dreieck-fett-gross');
+assert(fettGrossSvg.includes('font-size:17px;font-weight:700'), 'fette, größere Beschriftung fehlt');
+
+const beschriftungOhneWerteSvg = Triangle.zeichneDreieckAlsSvg({
+    figur: 'dreieck',
+    masse: { a: 5, b: 4, c: 3, alpha: 90, beta: 53.13, gamma: 36.87 },
+    gegeben: { a: true, b: true, c: true },
+    einheit: { laenge: 'cm' }
+}, { formelsatz: 'klartext', zeige: { werte: false } });
+noInvalidSvg(beschriftungOhneWerteSvg, 'dreieck-beschriftung-ohne-werte');
+assert(!beschriftungOhneWerteSvg.includes(' = '), 'Beschriftung enthält unerwartete Zahlenwerte');
+
 const dreieckWaagerecht = Triangle.zeichneDreieckAlsSvg({
     figur: 'dreieck',
     masse: { a: 5, b: 4, c: 3 },
@@ -28,6 +46,27 @@ const dreieckWaagerecht = Triangle.zeichneDreieckAlsSvg({
     einheit: { laenge: 'cm' }
 }, { seitenbeschriftung: 'waagerecht', formelsatz: 'klartext' });
 noInvalidSvg(dreieckWaagerecht, 'dreieck-waagerecht');
+
+const winkelInnenSvg = Triangle.zeichneDreieckAlsSvg({
+    figur: 'dreieck',
+    masse: { a: 7, b: 5, c: 6 },
+    gegeben: {},
+    einheit: { laenge: 'cm' }
+}, {
+    formelsatz: 'klartext',
+    zeige: { werte: false },
+    winkelbeschriftung: { alpha: { position: 0.5, abstand: 0 } },
+    stil: { winkelradius: 20 }
+});
+noInvalidSvg(winkelInnenSvg, 'dreieck-winkelbeschriftung-innen');
+const winkelInnenPunkt = winkelInnenSvg.match(/<polygon[^>]*points="([\d.]+),([\d.]+)/);
+const winkelInnenLabel = winkelInnenSvg.match(/<text[^>]*x="([\d.]+)" y="([\d.]+)"[^>]*>α<\/text>/);
+assert(winkelInnenPunkt && winkelInnenLabel, 'Innenliegende Winkelbeschriftung fehlt');
+const winkelInnenAbstand = Math.hypot(
+    Number(winkelInnenLabel[1]) - Number(winkelInnenPunkt[1]),
+    Number(winkelInnenLabel[2]) - Number(winkelInnenPunkt[2])
+);
+assert(winkelInnenAbstand > 0 && winkelInnenAbstand < 13, 'Abstand 0 setzt die Winkelbeschriftung nicht kollisionsfrei innerhalb des Bogens');
 
 const dreieckDrehungen = [
     [1, ['B', 'C', 'A']],
@@ -88,6 +127,29 @@ noInvalidSvg(Quadrilateral.zeichneViereckAlsSvg({
     gegeben: { a: true, b: true },
     einheit: { laenge: 'cm' }
 }, { seitenbeschriftung: 'waagerecht', formelsatz: 'klartext' }), 'viereck-waagerecht');
+
+const rechteckGleicheLaengen = Quadrilateral.zeichneViereckAlsSvg({
+    figur: 'viereck',
+    typ: 'rechteck',
+    masse: { a: 4, b: 3, c: 4, d: 3, alpha: 90, beta: 90, gamma: 90, delta: 90 },
+    gegeben: { a: true, b: true, c: true, d: true },
+    einheit: { laenge: 'cm' }
+}, { formelsatz: 'klartext', gleicheLaengen: true, zeige: { werte: false } });
+noInvalidSvg(rechteckGleicheLaengen, 'rechteck-gleiche-laengen');
+assert(rechteckGleicheLaengen.includes('>A</text>'), 'Rechteck: erste gleiche Seitenlänge fehlt als A');
+assert(rechteckGleicheLaengen.includes('>B</text>'), 'Rechteck: zweite gleiche Seitenlänge fehlt als B');
+assert(!rechteckGleicheLaengen.includes('>a</text>') && !rechteckGleicheLaengen.includes('>b</text>'), 'Rechteck: alte Seitenbuchstaben bleiben neben der Gruppierung erhalten');
+
+const quadratGleicheLaengen = Quadrilateral.zeichneViereckAlsSvg({
+    figur: 'viereck',
+    typ: 'quadrat',
+    masse: { a: 4, b: 4, c: 4, d: 4, alpha: 90, beta: 90, gamma: 90, delta: 90 },
+    gegeben: { a: true, b: true, c: true, d: true },
+    einheit: { laenge: 'cm' }
+}, { formelsatz: 'klartext', gleicheLaengen: true, zeige: { werte: false } });
+noInvalidSvg(quadratGleicheLaengen, 'quadrat-gleiche-laengen');
+assert(quadratGleicheLaengen.includes('>A</text>'), 'Quadrat: Seitenlängen fehlen als gemeinsame Beschriftung A');
+assert(!quadratGleicheLaengen.includes('>a</text>') && !quadratGleicheLaengen.includes('>b</text>'), 'Quadrat: alte Seitenbuchstaben bleiben neben der Gruppierung erhalten');
 
 noInvalidSvg(Solid.zeichneKoerperAlsSvg({
     figur: 'koerper',

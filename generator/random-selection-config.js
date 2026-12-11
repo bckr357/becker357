@@ -9,7 +9,7 @@ window.MTG_RANDOM_SELECTION_CONFIG = {
                     'einheiten',
                     'prozentrechnung',
                     'zehnerpotenzen_multiplizieren_dividieren',
-                    'kongruenz',
+                    'dreiecke_zeichnen',
                     'natuerliche_zahlen_addieren_subtrahieren',
                     'natuerliche_zahlen_multiplizieren_dividieren'
                 ],
@@ -44,7 +44,7 @@ window.MTG_RANDOM_SELECTION_CONFIG = {
                     subtraktionstabellen: 0,
                     multiplikationstabellen: 0,
                     termtabellen: 0,
-                    kongruenz: 0
+                    dreiecke_zeichnen: 0
                 }
             },
             grades: {
@@ -109,7 +109,7 @@ window.MTG_RANDOM_SELECTION_CONFIG = {
                 'einheiten',
                 'prozentrechnung',
                 'zehnerpotenzen_multiplizieren_dividieren',
-                'kongruenz',
+                'dreiecke_zeichnen',
                 'termtabellen',
                 'natuerliche_zahlen_addieren_subtrahieren',
                 'natuerliche_zahlen_multiplizieren_dividieren'
@@ -145,7 +145,7 @@ window.MTG_RANDOM_SELECTION_CONFIG = {
                 subtraktionstabellen: 0,
                 multiplikationstabellen: 0,
                 termtabellen: 0,
-                kongruenz: 0
+                dreiecke_zeichnenruenz: 0
             }
         },
         grades: {
