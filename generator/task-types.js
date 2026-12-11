@@ -107,6 +107,8 @@ const taskTypeDefinitions = {
 	wahrscheinlichkeiten: { shareLinkId: 80, label: 'Wahrscheinlichkeiten', from: 'klasse7', modes: ['default', 'calculator', 'quiz'] },
 	lineare_funktionen_zeichnen: { shareLinkId: 81, label: 'Lineare Funktionen zeichnen', from: 'klasse8', modes: ['default', 'calculator'] },
 	funktionen: { shareLinkId: 82, label: 'Funktionen', from: 'klasse8', modes: ['default', 'calculator'] },
+	vierecke_zeichnen: { shareLinkId: 83, label: 'Vierecke zeichnen', from: 'klasse5', modes: ['default', 'calculator'] },
+	koerperberechnungen: { shareLinkId: 84, label: 'Körperberechnungen', from: 'klasse5', modes: ['calculator'] },
 };
 
 // --------------------------------------------------------------
