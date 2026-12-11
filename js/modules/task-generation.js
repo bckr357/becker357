@@ -36,7 +36,11 @@ window.MTGTaskGenerationModule = {
                 : (options?.mode === 'calculator' || state.taskMode.value === 'calculator')
                     ? 'calculator'
                     : 'standard';
-            const effectiveOptions = { ...options, mode: taskMode };
+            const effectiveOptions = {
+                ...options,
+                mode: taskMode,
+                detailedSolutions: state.detailedSolutions?.value !== false
+            };
             const isQuizMode = taskMode === 'quiz';
             const usesCentralTwoColumns = shouldRenderTwoColumns(type);
             const generated = createTask(type, getNumericGrade(), effectiveOptions);
@@ -134,6 +138,7 @@ window.MTGTaskGenerationModule = {
             const metadata = {
                 grade: selectedGrade?.value ?? null,
                 types: [...activeTypes],
+                detailedSolutions: state.detailedSolutions?.value !== false,
                 taskCount: state.taskCount.value,
                 arrangement: state.taskArrangementMode.value,
                 pages: state.worksheetA5Pages.value,

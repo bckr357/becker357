@@ -21,6 +21,7 @@ window.MTGStateModule = {
         const gtNumber = ref(1);
         const worksheetA5Pages = ref(2);
         const weights = ref(false);
+        const detailedSolutions = ref(true);
         const quizSelectedTypes = ref([]);
         const quizTaskWeights = ref(
             Object.fromEntries(Object.keys(typeLabels).map(type => [type, 1]))
@@ -90,6 +91,7 @@ window.MTGStateModule = {
             gtNumber,
             worksheetA5Pages,
             weights,
+            detailedSolutions,
             quizSelectedTypes,
             quizTaskWeights,
             quizNumber,

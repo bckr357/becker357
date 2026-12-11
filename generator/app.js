@@ -1,4 +1,4 @@
-const { createApp, nextTick, onMounted, onBeforeUnmount, ref, computed, watch } = Vue;
+const { createApp, nextTick, onMounted, onBeforeUnmount, ref, computed, watch, reactive } = Vue;
 
 /* TODO / Roadmap
  - Winkel fixen
@@ -69,6 +69,55 @@ createApp({
         const allTypes = taskCatalog ? taskCatalog.forMode(state.taskMode.value === 'calculator' ? 'calculator' : 'default') : Object.keys(typeLabels);
         const selectedGrade = ref(10);
         const gradeOptions = ['GS', 5, 6, 7, 8, 9, 10];
+        const rightTriangleBuilder = reactive({
+            solver: 'auto',
+            drawing: 'both',
+            targets: 'seiten_winkel',
+            labels: true,
+            vertices: true,
+            angles: true,
+            rightMark: true,
+            angleArcs: true,
+            highlight: true,
+            areaFill: false,
+            helperLines: false
+        });
+        const generalTriangleBuilder = reactive({
+            solver: 'auto',
+            drawing: 'both',
+            targets: 'alle',
+            labels: true,
+            vertices: true,
+            angles: true,
+            angleArcs: true,
+            highlight: true,
+            areaFill: false,
+            helperLines: false
+        });
+        const triangleBuilder = reactive({
+            right: true,
+            drawing: true,
+            solver: 'auto',
+            targets: 'seiten_winkel',
+            labels: true,
+            vertices: true,
+            angles: true,
+            rightMark: true,
+            angleArcs: true,
+            highlight: true,
+            areaFill: false,
+            helperLines: false
+        });
+        const solidBuilder = reactive({
+            body: 'wuerfel',
+            drawing: true,
+            representation: 'schraegbild',
+            target: 'zufaellig',
+            variant: 'gemischt',
+            labels: true,
+            hiddenEdges: true
+        });
+        const dynamicBuilderEntries = ref([]);
         const randomSelectionConfig = ref(window.MTG_RANDOM_SELECTION_CONFIG ?? null);
         const randomSelectionMenuOpen = ref(false);
         const randomSelectionKey = ref('GK');
@@ -109,12 +158,27 @@ createApp({
 
         const visibleTypeKeys = computed(() => {
             const gradeKey = selectedGrade.value === 'GS' ? 'grundschule' : `klasse${selectedGrade.value}`;
-            return taskCatalog
+            const catalogKeys = taskCatalog
                 ? taskCatalog.forGrade(state.taskMode.value === 'calculator' ? 'calculator' : 'default', gradeKey)
+                    .filter(key => !key.endsWith('_baukasten') && key !== 'koerperbaukasten')
                 : allTypes;
+            const numericGrade = selectedGrade.value === 'GS' ? 0 : Number(selectedGrade.value);
+            const dynamicKeys = state.taskMode.value === 'calculator'
+                ? dynamicBuilderEntries.value
+                    .filter(entry => {
+                        if (entry.group === 'right') return numericGrade >= 9;
+                        if (entry.group === 'solid') return numericGrade >= 5;
+                        return numericGrade >= 10;
+                    })
+                    .map(entry => entry.key)
+                : [];
+            return [...catalogKeys, ...dynamicKeys];
         });
 
-        const visibleTypeEntries = computed(() => visibleTypeKeys.value.map(key => [key, typeLabels[key]]));
+        const visibleTypeEntries = computed(() => {
+            const dynamicLabels = Object.fromEntries(dynamicBuilderEntries.value.map(entry => [entry.key, entry.label]));
+            return visibleTypeKeys.value.map(key => [key, dynamicLabels[key] ?? typeLabels[key]]);
+        });
         const quizVisibleTypeKeys = computed(() => {
             const gradeKey = selectedGrade.value === 'GS' ? 'grundschule' : `klasse${selectedGrade.value}`;
             if (state.taskMode.value === 'calculator') {
@@ -213,6 +277,11 @@ createApp({
                     ? metadata.weightsEnabled !== false
                     : data.weightsEnabled !== false;
             }
+            if (typeof metadata.detailedSolutions === 'boolean') {
+                state.detailedSolutions.value = metadata.detailedSolutions;
+            } else if (typeof data?.detailedSolutions === 'boolean') {
+                state.detailedSolutions.value = data.detailedSolutions;
+            }
         };
 
         const createJsonImportHandler = ({ loadTasks, getVisibleKeys, setSelectedTypes, onAfterLoad }) => async event => {
@@ -283,6 +352,144 @@ createApp({
             const allowed = new Set(keys);
             state.quizSelectedTypes.value = state.quizSelectedTypes.value.filter(type => allowed.has(type));
         }, { immediate: true });
+
+        const builderKey = (group, config) => {
+            const parts = [
+                'dreiecksbaukasten',
+                group,
+                config.solver,
+                config.drawing,
+                config.targets,
+                config.labels ? '1' : '0',
+                config.vertices ? '1' : '0',
+                config.angles ? '1' : '0',
+                group === 'right' && config.rightMark ? '1' : '0',
+                config.angleArcs ? '1' : '0',
+                config.highlight ? '1' : '0',
+                config.areaFill ? '1' : '0',
+                config.helperLines ? '1' : '0'
+            ];
+            return parts.join('|');
+        };
+
+        const builderLabel = (group, config) => {
+            const solverLabels = {
+                auto: 'Automatisch',
+                pythagoras: 'Pythagoras',
+                trigonometrie: 'Trigonometrie',
+                sinus: 'Sinussatz',
+                kosinus: 'Kosinussatz',
+                allgemeiner_dreieck_solver: 'Allgemeiner Dreieck-Solver'
+            };
+            const drawingLabels = { zeichnung: 'Zeichnung', skizze: 'Ohne Zeichnung', both: 'Mit/ohne Zeichnung' };
+            const targetLabels = {
+                seite: 'Eine Seite',
+                winkel: 'Ein Winkel',
+                seiten: 'Seiten',
+                winkel_alle: 'Winkel',
+                seiten_winkel: 'Seiten und Winkel',
+                ein_wert: 'Ein Wert',
+                alle: 'Alle Größen'
+            };
+            const groupLabel = group === 'right' ? 'Rechtwinkliges Dreieck' : 'Allgemeines Dreieck';
+            return `${groupLabel}: ${targetLabels[config.targets] ?? config.targets}; ${drawingLabels[config.drawing] ?? config.drawing}; ${solverLabels[config.solver] ?? config.solver}`;
+        };
+
+        const addTriangleBuilderTask = (group) => {
+            const config = group === 'right'
+                ? { ...rightTriangleBuilder }
+                : { ...generalTriangleBuilder };
+            const key = builderKey(group, config);
+            const existing = dynamicBuilderEntries.value.find(entry => entry.key === key);
+            if (!existing) {
+                dynamicBuilderEntries.value.push({
+                    key,
+                    label: builderLabel(group, config),
+                    group,
+                    config
+                });
+                state.taskWeights.value[key] = 1;
+            }
+            if (!state.selectedTypes.value.includes(key)) {
+                state.selectedTypes.value.push(key);
+            }
+            syncShareUrl();
+        };
+
+        const addUnifiedTriangleBuilderTask = () => {
+            const group = triangleBuilder.right ? 'right' : 'general';
+            const config = {
+                ...triangleBuilder,
+                drawing: triangleBuilder.drawing ? 'zeichnung' : 'skizze'
+            };
+            const key = builderKey(group, config);
+            const existing = dynamicBuilderEntries.value.find(entry => entry.key === key);
+            if (!existing) {
+                dynamicBuilderEntries.value.push({
+                    key,
+                    label: builderLabel(group, config),
+                    group,
+                    config
+                });
+                state.taskWeights.value[key] = 1;
+            }
+            if (!state.selectedTypes.value.includes(key)) {
+                state.selectedTypes.value.push(key);
+            }
+            syncShareUrl();
+        };
+
+        const solidBuilderKey = (config) => [
+            'koerperbaukasten',
+            config.body,
+            config.target,
+            config.variant,
+            config.drawing ? 'zeichnung' : 'skizze',
+            config.representation,
+            config.labels ? '1' : '0',
+            config.hiddenEdges ? '1' : '0'
+        ].join('|');
+
+        const solidBuilderLabel = (config) => {
+            const bodyLabels = {
+                wuerfel: 'Würfel', quader: 'Quader', dreiecksprisma: 'Dreiecksprisma',
+                viereckprisma: 'Viereckprisma', pyramide: 'Pyramide', kegel: 'Kegel',
+                zylinder: 'Zylinder', kugel: 'Kugel', hohlzylinder: 'Hohlzylinder',
+                kegelstumpf: 'Kegelstumpf', pyramidenstumpf: 'Pyramidenstumpf'
+            };
+            const targetLabels = {
+                zufaellig: 'zufälliges Ziel',
+                volumen: 'Volumen',
+                oberflaecheninhalt: 'Oberflächeninhalt',
+                masse: 'Masse'
+            };
+            const variantLabels = { gemischt: 'gemischte Varianten', standard: 'Standard', weiterfuehrend: 'weiterführend' };
+            const drawingLabels = { zeichnung: 'Zeichnung', skizze: 'ohne Zeichnung' };
+            return `Körper: ${bodyLabels[config.body]}; ${targetLabels[config.target]}; ${variantLabels[config.variant]}; ${drawingLabels[config.drawing ? 'zeichnung' : 'skizze']}`;
+        };
+
+        const addSolidBuilderTask = () => {
+            const config = { ...solidBuilder };
+            const key = solidBuilderKey(config);
+            const existing = dynamicBuilderEntries.value.find(entry => entry.key === key);
+            if (!existing) {
+                dynamicBuilderEntries.value.push({
+                    key,
+                    label: solidBuilderLabel(config),
+                    group: 'solid',
+                    config
+                });
+                state.taskWeights.value[key] = 1;
+            }
+            if (!state.selectedTypes.value.includes(key)) {
+                state.selectedTypes.value.push(key);
+            }
+            syncShareUrl();
+        };
+
+        watch(selectedGrade, grade => {
+            if (Number(grade) === 9) triangleBuilder.right = true;
+        });
 
         const syncShareUrl = () => {
             const allowed = new Set(activeVisibleTypeKeys.value);
@@ -1237,6 +1444,14 @@ createApp({
             closeRandomSelectionMenu,
             chooseRandomSelection,
             selectAllQuizTypes,
+            rightTriangleBuilder,
+            generalTriangleBuilder,
+            triangleBuilder,
+            solidBuilder,
+            dynamicBuilderEntries,
+            addTriangleBuilderTask,
+            addUnifiedTriangleBuilderTask,
+            addSolidBuilderTask,
             generateRandomWorksheet,
             refreshCurrentView,
             openViewDropdown,

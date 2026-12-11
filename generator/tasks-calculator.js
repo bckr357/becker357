@@ -25,7 +25,19 @@ const calcTriangleMeasure = (key, value) => {
 	return `\\( ${CALC_TRIANGLE_LABELS[key]} = ${calculatorComma(value)}${suffix} \\)`;
 };
 
-const calcTriangleInput = () => {
+const calcTriangleInput = (rightTriangle = false) => {
+	if (rightTriangle) {
+		if (chance(0.5)) {
+			const triples = [
+				[3, 4, 5], [5, 12, 13], [6, 8, 10], [8, 15, 17],
+				[9, 12, 15], [7, 24, 25], [10, 24, 26]
+			];
+			const [a, b, c] = pick(triples);
+			return chance(0.5) ? { a, b, c } : { a, b, gamma: 90 };
+		}
+		const alpha = randInt(25, 65);
+		return { c: randInt(6, 14), alpha, beta: 90 - alpha };
+	}
 	const kind = pick(['sss', 'sws', 'wsw']);
 	if (kind === 'sss') {
 		const a = randInt(6, 14);
@@ -41,7 +53,7 @@ const calcTriangleInput = () => {
 	return { c: randInt(6, 14), alpha, beta };
 };
 
-const calcTriangleRendererOptions = (given, targets, target) => {
+const calcTriangleRendererOptions = (given, targets, target, drawing = {}) => {
 	const beschriftungen = {};
 	const einzelwerte = {};
 	for (const key of CALC_TRIANGLE_MEASURES) {
@@ -52,27 +64,62 @@ const calcTriangleRendererOptions = (given, targets, target) => {
 	}
 	return {
 		stellen: 2,
-		zeige: { berechneteWerte: false },
+		seitenbeschriftung: 'waagerecht',
+		zeige: {
+			seiten: drawing.labels !== false,
+			winkel: drawing.angles !== false,
+			ecken: drawing.vertices !== false,
+			werte: true,
+			berechneteWerte: false,
+			bezeichnungen: true
+		},
 		beschriftungen,
 		einzelwerte,
-		hervorhebung: target ? 'rolle' : 'keine',
-		hervorhebungen: target ? { [target]: { farbe: '#dc2626', betont: true, marke: 'ring' } } : {},
+		farben: {
+			gegeben: '#111827',
+			berechnet: '#111827',
+			text: '#111827',
+			linie: '#111827',
+			flaeche: drawing.areaFill ? '#bfdbfe' : 'none',
+			hilfslinie: '#111827'
+		},
+		hervorhebung: drawing.highlight !== false && target ? 'eigen' : 'keine',
+		hervorhebungen: drawing.highlight !== false && target ? { [target]: { farbe: '#dc2626', betont: true, marke: null } } : {},
 		ansicht: { breite: 520, hoehe: 360, rand: 58 }
 	};
 };
 
-function buildCalculatorTriangleTask(isQuizMode, variant = null) {
+function buildCalculatorTriangleTask(isQuizMode, variant = null, rightTriangle = false, builderConfig = null, detailedSolutions = true) {
 	const Triangle = holeCalculatorSolver('MTGTriangleSolver', '../js/solver/triangle-solver.js');
 	const Renderer = holeCalculatorSolver('MTGTriangleRenderer', '../js/renderer/triangle-renderer.js');
 	const selectedVariant = CALC_TRIANGLE_VARIANTS.includes(variant) ? variant : pick(CALC_TRIANGLE_VARIANTS);
-	const withDrawing = selectedVariant.startsWith('zeichnung');
+	let withDrawing = selectedVariant.startsWith('zeichnung');
+	if (builderConfig?.drawing === 'zeichnung') withDrawing = true;
+	if (builderConfig?.drawing === 'skizze') withDrawing = false;
+	if (builderConfig?.drawing === 'both') withDrawing = chance(0.5);
 	const allMissing = selectedVariant.endsWith('_alle');
 
 	let result;
 	let missing;
 	let input;
 	for (let attempt = 0; attempt < 30; attempt++) {
-		input = calcTriangleInput();
+		input = calcTriangleInput(rightTriangle);
+		if (rightTriangle && builderConfig?.solver === 'pythagoras') {
+			const triples = [
+				[3, 4, 5], [5, 12, 13], [6, 8, 10], [8, 15, 17],
+				[9, 12, 15], [7, 24, 25], [10, 24, 26]
+			];
+			const [a, b, c] = pick(triples);
+			input = chance(0.5) ? { a, b, c } : { a, b, gamma: 90 };
+		} else if (rightTriangle && builderConfig?.solver === 'trigonometrie') {
+			const alpha = randInt(25, 65);
+			input = { c: randInt(6, 14), alpha, beta: 90 - alpha };
+		} else if (builderConfig?.solver === 'sinus') {
+			input = { c: randInt(6, 14), alpha: randInt(35, 75), beta: randInt(30, 120 - 35) };
+		} else if (builderConfig?.solver === 'kosinus') {
+			input = calcTriangleInput(false);
+			if (!('gamma' in input)) input = { a: randInt(6, 14), b: randInt(6, 14), gamma: randInt(30, 120) };
+		}
 		try {
 			result = Triangle.berechneDreieck(input, {
 				rundung: 'exakt',
@@ -86,19 +133,52 @@ function buildCalculatorTriangleTask(isQuizMode, variant = null) {
 		}
 	}
 
-	const targets = allMissing ? missing : [pick(missing)];
+	const missingSides = missing.filter((key) => ['a', 'b', 'c'].includes(key));
+	const missingAngles = missing.filter((key) => ['alpha', 'beta', 'gamma'].includes(key));
+	let targets;
+	switch (builderConfig?.targets) {
+		case 'seite':
+			targets = missingSides.length ? [pick(missingSides)] : [pick(missing)];
+			break;
+		case 'winkel':
+			targets = missingAngles.length ? [pick(missingAngles)] : [pick(missing)];
+			break;
+		case 'ein_wert':
+			targets = [pick(missing)];
+			break;
+		case 'seiten':
+			targets = missingSides.length ? missingSides : [pick(missing)];
+			break;
+		case 'winkel_alle':
+		case 'winkel':
+			targets = missingAngles.length ? missingAngles : [pick(missing)];
+			break;
+		case 'seiten_winkel':
+			targets = [...missingSides, ...missingAngles];
+			break;
+		case 'alle':
+			targets = [...missing];
+			break;
+		default:
+			targets = allMissing ? missing : [pick(missing)];
+	}
 	const target = targets.length === 1 ? targets[0] : null;
 	const given = CALC_TRIANGLE_MEASURES.filter((key) => key in result.gegeben)
 		.map((key) => calcTriangleMeasure(key, result.gegeben[key]));
 	const svg = withDrawing
 		? `<div style="max-width:25rem;width:100%;margin:0.4rem auto;">${Renderer.zeichneAlsSvg(
 			result,
-			calcTriangleRendererOptions(result.gegeben, targets, target)
+			calcTriangleRendererOptions(result.gegeben, targets, target, builderConfig)
 		)}</div>`
 		: '';
-	const request = allMissing
-		? `Berechne alle fehlenden Seiten und Winkel${withDrawing ? ' des Dreiecks' : ''}.`
-		: `Berechne \\( ${CALC_TRIANGLE_LABELS[target]} \\) des Dreiecks.`;
+	const triangleName = rightTriangle ? 'rechtwinkligen Dreiecks' : 'Dreiecks';
+	const request = builderConfig?.targets === 'alle'
+		? `Berechne alle fehlenden Seiten und Winkel sowie Umfang und Flächeninhalt${withDrawing ? ` des ${triangleName}` : ''}.`
+		: allMissing
+			? `Berechne alle fehlenden Seiten und Winkel${withDrawing ? ` des ${triangleName}` : ''}.`
+			: targets.length === 1
+				? `Berechne \\( ${CALC_TRIANGLE_LABELS[target]} \\) des ${triangleName}.`
+				: `Berechne alle fehlenden Seiten oder Winkel${withDrawing ? ` des ${triangleName}` : ''}.`;
 	const rounding = ' Runde Längen und Winkel auf zwei Nachkommastellen.';
 	const sketchInstruction = withDrawing
 		? ''
@@ -108,17 +188,77 @@ function buildCalculatorTriangleTask(isQuizMode, variant = null) {
 		? `<div style="display:flex;flex-direction:column;align-items:center;gap:0.4rem;">${heading}${svg}</div>`
 		: `${sketchInstruction}${request}${rounding}`;
 	const textPrint = withDrawing
-		? `${request}${rounding}<br>${svg}<br>${targets.map(() => `\\(\\underline{\\hspace{3cm}}\\)`).join(' &emsp; ')}`
-		: `${textDisplay}<br>${targets.map(() => `\\(\\underline{\\hspace{3cm}}\\)`).join(' &emsp; ')}`;
+		? `${request}${rounding}<br>${svg}`
+		: textDisplay;
 	const solutionResult = Triangle.berechneDreieck(input, {
 		rundung: 'exakt',
 		stellen: 2,
-		kurzFuer: targets,
 		mehrdeutigErlaubt: false
 	});
-	const solution = `<div class="triangle-solution">${targets.map((key) =>
-		`<div>${solutionResult.kurzLoesungsweg[key]}</div>`
-	).join('')}</div>`;
+	const plainMathText = (text) => String(text || '')
+		.replace(/<[^>]+>/g, '')
+		.replace(/&nbsp;/g, '\\,')
+		.replace(/&amp;/g, '&')
+		.replace(/&lt;/g, '<')
+		.replace(/&gt;/g, '>');
+	const solutionSections = solutionResult.schritte.map((section) => {
+		const elements = section.elemente.map((element) => {
+			if (element.typ === 'text') {
+				return `<p style="margin:.25rem 0;">${element.text}</p>`;
+			}
+			const rows = element.zeilen.map((row, rowIndex) => {
+				const left = plainMathText(row.ausdruck);
+				const label = plainMathText(element.links);
+				return `
+					<tr>
+						<td style="text-align:right;padding:.12rem .45rem;">${rowIndex === 0 && label ? `\\( ${label} \\)` : ''}</td>
+						<td style="text-align:center;padding:.12rem .45rem;">${row.operator === '=' ? '\\( = \\)' : '\\( \\approx \\)'}</td>
+						<td style="text-align:left;padding:.12rem .45rem;">\\( ${left} \\)</td>
+					</tr>
+				`;
+			}).join('');
+			return `<table style="border-collapse:collapse;margin:.15rem 0;">${rows}</table>`;
+		}).join('');
+		return `<section style="margin:.55rem 0;"><h3 style="margin:.2rem 0;">${section.titel}</h3>${elements}</section>`;
+	}).join('');
+	const solvedTriangleSvg = Renderer.zeichneAlsSvg(solutionResult, {
+		stellen: 2,
+		seitenbeschriftung: 'waagerecht',
+		zeige: {
+			seiten: true,
+			winkel: true,
+			ecken: true,
+			werte: true,
+			berechneteWerte: true,
+			bezeichnungen: true
+		},
+		farben: {
+			gegeben: '#111827',
+			berechnet: '#111827',
+			text: '#111827',
+			linie: '#111827',
+			flaeche: 'none',
+			hilfslinie: '#111827'
+		},
+		hervorhebung: 'keine',
+		hervorhebungen: {},
+		ansicht: { breite: 520, hoehe: 360, rand: 58 }
+	});
+	const solution = detailedSolutions
+		? `
+			<div class="triangle-solution">
+				<div style="max-width:25rem;width:100%;margin:.4rem auto;">${solvedTriangleSvg}</div>
+				<h2 style="margin:.5rem 0;">Lösungsweg – ${rightTriangle ? 'rechtwinkliges Dreieck' : 'Dreieck'}</h2>
+				${solutionSections}
+			</div>
+		`
+		: `
+			<div class="triangle-solution triangle-solution--short">
+				<div style="max-width:25rem;width:100%;margin:.4rem auto;">${solvedTriangleSvg}</div>
+				<h2 style="margin:.5rem 0;">Kurzlösungsweg – ${rightTriangle ? 'rechtwinkliges Dreieck' : 'Dreieck'}</h2>
+				${solutionResult.kurzHtml || ''}
+			</div>
+		`;
 	const answer = isQuizMode && target
 		? {
 			kind: 'number',
@@ -379,15 +519,24 @@ const CALC_SOLID_SCENARIOS = {
 };
 
 // Schrägbild als SVG-String. Beschriftet werden nur die Maße aus `zeichne`; berechnete Werte bleiben weg.
-const calcSolidSvg = (Renderer, result, sz) => {
+const calcSolidSvg = (Renderer, result, sz, solidConfig = {}) => {
 	const gegeben = Object.fromEntries(sz.zeichne.map((k) => [k, true]));
 	const mitGegeben = (e) => ({ ...e, gegeben });
 	const ergebnis = mitGegeben(result);
 	if (Array.isArray(result.loesungen)) ergebnis.loesungen = result.loesungen.map(mitGegeben);
-	const lagen = Renderer.lagen(sz.koerper, 'schraegbild').map((l) => l.wert).filter((w) => w !== 'liegend-vorn');
+	const darstellung = solidConfig.representation || 'schraegbild';
+	const lagen = Renderer.lagen(sz.koerper, darstellung).map((l) => l.wert).filter((w) => w !== 'liegend-vorn');
 	const lage = lagen.length ? (chance(0.7) ? lagen[0] : pick(lagen)) : null;
 	const svg = Renderer.zeichneKoerperAlsSvg(ergebnis, {
-		darstellung: 'schraegbild', lage, einheit: { laenge: 'cm' }, zeige: { berechneteWerte: false, bezeichnungen: false }
+		darstellung,
+		lage,
+		einheit: { laenge: 'cm' },
+		verdeckteKanten: solidConfig.hiddenEdges !== false,
+		zeige: {
+			berechneteWerte: false,
+			bezeichnungen: solidConfig.labels !== false,
+			werte: solidConfig.labels !== false
+		}
 	});
 	return `<div style="max-width:420px;width:100%;margin:0.5rem auto;">${svg.replace('<svg ', '<svg style="width:100%;height:auto;display:block;" ')}</div>`;
 };
@@ -434,14 +583,20 @@ function calcSolidDetailedSolution(Solid, sz, result, target, material) {
  * Baut eine Körperaufgabe. spec = { body, zeichnung }. Liefert { textDisplay, textPrint, solution, answer }.
  * Gerechnet wird mit dem MTGSolidSolver (Rundung 'exakt' wie am Taschenrechner, Anzeige auf 2 Nachkommastellen).
  */
-function buildCalculatorSolidTask({ body, zeichnung }, isQuizMode) {
+function buildCalculatorSolidTask({ body, zeichnung, target: configuredTarget = null, variant = 'gemischt', representation = 'schraegbild', labels = true, hiddenEdges = true }, isQuizMode, detailedSolutions = true) {
 	const Solid = holeCalculatorSolver('MTGSolidSolver', '../js/solver/solid-solver.js');
 	const Renderer = zeichnung ? holeCalculatorSolver('MTGKoerperRenderer', '../js/renderer/solid-renderer.js') : null;
 	const meta = CALC_SOLID_BODIES[body];
-	const target = pick(['volumen', 'oberflaecheninhalt', 'masse']);
+	const target = configuredTarget && CALC_SOLID_TARGETS[configuredTarget]
+		? configuredTarget
+		: pick(['volumen', 'oberflaecheninhalt', 'masse']);
 	const ziel = CALC_SOLID_TARGETS[target];
 	const solverOpt = { einheit: { laenge: 'cm' }, rundung: 'exakt', stellen: 2 };
-	const standard = chance(CALC_SOLID_STANDARD_SHARE);
+	const standard = variant === 'standard'
+		? true
+		: variant === 'weiterfuehrend'
+			? false
+			: chance(CALC_SOLID_STANDARD_SHARE);
 
 	let sz, result, material = null;
 	for (let versuch = 0; versuch < 30; versuch++) {
@@ -464,7 +619,11 @@ function buildCalculatorSolidTask({ body, zeichnung }, isQuizMode) {
 	let textDisplay, textPrint;
 	if (zeichnung) {
 		const frage = `${stoffSatz ? `${stoffSatz.trim()} ` : ''}Berechne ${ziel.wort} ${meta.gen}.${rundung}`;
-		const svg = calcSolidSvg(Renderer, result, sz);
+		const svg = calcSolidSvg(Renderer, result, sz, {
+			representation,
+			labels,
+			hiddenEdges
+		});
 		const zusatz = sz.zusatz ? `<div>${sz.zusatz}</div>` : '';
 		textDisplay = box(`${kopf(frage)}${svg}${zusatz}`);
 		textPrint = `${frage}<br>${svg}${zusatz}<br>${blank}`;
@@ -475,15 +634,55 @@ function buildCalculatorSolidTask({ body, zeichnung }, isQuizMode) {
 
 	let solution, answer = null;
 	if (isQuizMode) {
-		const ausfuehrlich = !(sz.alt || sz.extra || (sz.vorzeilen && sz.vorzeilen.length));
-		solution = ausfuehrlich ? calcSolidDetailedSolution(Solid, sz, result, target, material) : calcSolidShortSolution(sz, result, target, material);
+		if (detailedSolutions) {
+			const ausfuehrlich = !(sz.alt || sz.extra || (sz.vorzeilen && sz.vorzeilen.length));
+			solution = ausfuehrlich ? calcSolidDetailedSolution(Solid, sz, result, target, material) : calcSolidShortSolution(sz, result, target, material);
+		} else {
+			solution = calcSolidShortSolution(sz, result, target, material);
+		}
 		answer = { kind: 'number', value: Number(ziel.ergebnis(result).toFixed(2)), unit: ziel.unit };
 	} else {
-		solution = calcSolidShortSolution(sz, result, target, material);
+		solution = detailedSolutions
+			? calcSolidDetailedSolution(Solid, sz, result, target, material)
+			: calcSolidShortSolution(sz, result, target, material);
 	}
 	return { textDisplay, textPrint, solution, answer };
 }
 
+const parseTriangleBuilderKey = (key) => {
+	if (typeof key !== 'string' || !key.startsWith('dreiecksbaukasten|')) return null;
+	const parts = key.split('|');
+	if (parts.length < 13) return null;
+	return {
+		group: parts[1],
+		solver: parts[2],
+		drawing: parts[3],
+		targets: parts[4],
+		labels: parts[5] === '1',
+		vertices: parts[6] === '1',
+		angles: parts[7] === '1',
+		rightMark: parts[8] === '1',
+		angleArcs: parts[9] === '1',
+		highlight: parts[10] === '1',
+		areaFill: parts[11] === '1',
+		helperLines: parts[12] === '1'
+	};
+};
+
+const parseSolidBuilderKey = (key) => {
+	if (typeof key !== 'string' || !key.startsWith('koerperbaukasten|')) return null;
+	const parts = key.split('|');
+	if (parts.length < 8) return null;
+	return {
+		body: parts[1],
+		target: parts[2] === 'zufaellig' ? null : parts[2],
+		variant: parts[3],
+		drawing: parts[4] === 'zeichnung',
+		representation: parts[5],
+		labels: parts[6] === '1',
+		hiddenEdges: parts[7] === '1'
+	};
+};
 
 function createCalculatorTask(type, grade = 5, options = {}) {
 	if (typeof grade === 'string') {
@@ -504,8 +703,25 @@ function createCalculatorTask(type, grade = 5, options = {}) {
 			// Die Konstruktion verwendet bewusst dieselbe Aufgabe wie der Standardmodus.
 			return createTask(type, grade, { ...options, mode: 'default' });
 		}
-		case 'dreiecksberechnungen_zeichnung': {
-			const built = buildCalculatorTriangleTask(isQuizMode, options?.triangleVariant);
+		case 'dreiecksberechnungen_zeichnung_ein_wert':
+		case 'dreiecksberechnungen_zeichnung_alle':
+		case 'dreiecksberechnungen_skizze_ein_wert':
+		case 'dreiecksberechnungen_skizze_alle':
+		case 'rechtwinklige_dreiecke_zeichnung_ein_wert':
+		case 'rechtwinklige_dreiecke_zeichnung_alle':
+		case 'rechtwinklige_dreiecke_skizze_ein_wert':
+		case 'rechtwinklige_dreiecke_skizze_alle': {
+			const triangleVariant = type.includes('zeichnung')
+				? (type.endsWith('_ein_wert') ? 'zeichnung_ein_wert' : 'zeichnung_alle')
+				: (type.endsWith('_ein_wert') ? 'skizze_ein_wert' : 'skizze_alle');
+			const rightTriangle = type.startsWith('rechtwinklige');
+			const built = buildCalculatorTriangleTask(
+				isQuizMode,
+				triangleVariant,
+				rightTriangle,
+				null,
+				options.detailedSolutions !== false
+			);
 			textDisplay = built.textDisplay;
 			textPrint = built.textPrint;
 			s = built.solution;
@@ -518,7 +734,11 @@ function createCalculatorTask(type, grade = 5, options = {}) {
 			const pool = grade <= 7 ? ['dreiecksprisma', 'viereckprisma']
 				: grade === 8 ? ['dreiecksprisma', 'viereckprisma', 'zylinder']
 					: ['dreiecksprisma', 'viereckprisma', 'zylinder', 'pyramide', 'kegel', 'kugel'];
-			const built = buildCalculatorSolidTask({ body: pick(pool), zeichnung: false }, isQuizMode);
+			const built = buildCalculatorSolidTask(
+				{ body: pick(pool), zeichnung: false },
+				isQuizMode,
+				options.detailedSolutions !== false
+			);
 			textDisplay = built.textDisplay;
 			textPrint = built.textPrint;
 			s = built.solution;
@@ -527,10 +747,57 @@ function createCalculatorTask(type, grade = 5, options = {}) {
 		}
 
 		default: {
+			const solidBuilderConfig = parseSolidBuilderKey(type);
+			if (solidBuilderConfig) {
+				const built = buildCalculatorSolidTask(
+					{
+						body: solidBuilderConfig.body,
+						zeichnung: solidBuilderConfig.drawing,
+						target: solidBuilderConfig.target,
+						variant: solidBuilderConfig.variant,
+						representation: solidBuilderConfig.representation,
+						labels: solidBuilderConfig.labels,
+						hiddenEdges: solidBuilderConfig.hiddenEdges
+					},
+					isQuizMode,
+					options.detailedSolutions !== false
+				);
+				textDisplay = built.textDisplay;
+				textPrint = built.textPrint;
+				s = built.solution;
+				answer = built.answer;
+				break;
+			}
+			const triangleBuilderConfig = parseTriangleBuilderKey(type);
+			if (triangleBuilderConfig) {
+				const triangleVariant = triangleBuilderConfig.drawing === 'zeichnung'
+					? (triangleBuilderConfig.targets === 'alle' || triangleBuilderConfig.targets === 'seiten_winkel' ? 'zeichnung_alle' : 'zeichnung_ein_wert')
+					: triangleBuilderConfig.drawing === 'skizze'
+						? (triangleBuilderConfig.targets === 'alle' || triangleBuilderConfig.targets === 'seiten_winkel' ? 'skizze_alle' : 'skizze_ein_wert')
+						: chance(0.5)
+							? (triangleBuilderConfig.targets === 'alle' || triangleBuilderConfig.targets === 'seiten_winkel' ? 'zeichnung_alle' : 'zeichnung_ein_wert')
+							: (triangleBuilderConfig.targets === 'alle' || triangleBuilderConfig.targets === 'seiten_winkel' ? 'skizze_alle' : 'skizze_ein_wert');
+				const built = buildCalculatorTriangleTask(
+					isQuizMode,
+					triangleVariant,
+					triangleBuilderConfig.group === 'right',
+					triangleBuilderConfig,
+					options.detailedSolutions !== false
+				);
+				textDisplay = built.textDisplay;
+				textPrint = built.textPrint;
+				s = built.solution;
+				answer = built.answer;
+				break;
+			}
 			// Einzelne Körperaufgaben: '<körper>berechnung' (ohne Zeichnung) und '<körper>berechnung_zeichnung' (mit Schrägbild)
 			const solidSpec = CALC_SOLID_TYPE_MAP[type];
 			if (!solidSpec) return null;
-			const built = buildCalculatorSolidTask(solidSpec, isQuizMode);
+			const built = buildCalculatorSolidTask(
+				solidSpec,
+				isQuizMode,
+				options.detailedSolutions !== false
+			);
 			textDisplay = built.textDisplay;
 			textPrint = built.textPrint;
 			s = built.solution;

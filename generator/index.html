@@ -72,6 +72,10 @@
                         <input type="checkbox" v-model="weights" name="weights" class="settings-checkbox">
                         <span>Gewichte</span>
                     </label>
+                    <label v-if="taskMode === 'calculator'" class="settings-topbar-label settings-checkbox-option">
+                        <input type="checkbox" v-model="detailedSolutions" name="detailedSolutions" class="settings-checkbox">
+                        <span>Ausführliche Lösungen</span>
+                    </label>
                     <label class="settings-topbar-label">
                         <span>Anzahl</span>
                         <input type="number" v-model.number="taskCount" name="taskCount" min="1" max="200" class="settings-input settings-count-input">
@@ -114,6 +118,113 @@
                         <span>{{ label }}</span>
                     </label>
                 </div>
+            </div>
+            <div v-if="taskMode === 'calculator'" class="triangle-builder-section">
+                <details v-if="selectedGrade === 9 || selectedGrade === '9' || selectedGrade === 10 || selectedGrade === '10'" open>
+                    <summary><strong>Dreiecks-Baukasten</strong></summary>
+                    <div class="triangle-builder-fields">
+                        <label class="triangle-builder-check-main">
+                            <input type="checkbox" v-model="triangleBuilder.right" :disabled="selectedGrade === 9 || selectedGrade === '9'">
+                            Rechtwinkliges Dreieck
+                        </label>
+                        <label class="triangle-builder-check-main">
+                            <input type="checkbox" v-model="triangleBuilder.drawing">
+                            Mit Zeichnung
+                        </label>
+                        <label>Solver
+                            <select v-if="triangleBuilder.right" v-model="triangleBuilder.solver" class="settings-input settings-select">
+                                <option value="auto">Automatisch</option>
+                                <option value="pythagoras">Pythagoras</option>
+                                <option value="trigonometrie">Trigonometrie</option>
+                            </select>
+                            <select v-else v-model="triangleBuilder.solver" class="settings-input settings-select">
+                                <option value="auto">Automatisch</option>
+                                <option value="sinus">Sinussatz</option>
+                                <option value="kosinus">Kosinussatz</option>
+                                <option value="allgemeiner_dreieck_solver">Allgemeiner Dreieck-Solver</option>
+                            </select>
+                        </label>
+                        <label>Gesucht
+                            <select v-if="triangleBuilder.right" v-model="triangleBuilder.targets" class="settings-input settings-select">
+                                <option value="seite">Eine Seite</option>
+                                <option value="winkel">Ein Winkel</option>
+                                <option value="seiten">Seiten</option>
+                                <option value="winkel_alle">Winkel</option>
+                                <option value="seiten_winkel">Seiten und Winkel</option>
+                                <option value="alle">Alle Größen</option>
+                            </select>
+                            <select v-else v-model="triangleBuilder.targets" class="settings-input settings-select">
+                                <option value="ein_wert">Ein Wert</option>
+                                <option value="seite">Eine Seite</option>
+                                <option value="winkel">Ein Winkel</option>
+                                <option value="seiten_winkel">Seiten und Winkel</option>
+                                <option value="alle">Alle Größen</option>
+                            </select>
+                        </label>
+                        <div class="triangle-builder-checks">
+                            <label><input type="checkbox" v-model="triangleBuilder.labels"> Seitenbeschriftung</label>
+                            <label><input type="checkbox" v-model="triangleBuilder.vertices"> Eckenbeschriftung</label>
+                            <label><input type="checkbox" v-model="triangleBuilder.angles"> Winkelbeschriftung</label>
+                            <label v-if="triangleBuilder.right"><input type="checkbox" v-model="triangleBuilder.rightMark"> Rechte-Winkel-Zeichen</label>
+                            <label><input type="checkbox" v-model="triangleBuilder.angleArcs"> Winkelbögen</label>
+                            <label><input type="checkbox" v-model="triangleBuilder.highlight"> Gesuchtes Maß markieren</label>
+                            <label><input type="checkbox" v-model="triangleBuilder.areaFill"> Flächenfüllung</label>
+                            <label><input type="checkbox" v-model="triangleBuilder.helperLines"> Hilfslinien</label>
+                        </div>
+                        <button type="button" class="btn btn--primary settings-compact-btn" @click="addUnifiedTriangleBuilderTask">Hinzufügen</button>
+                    </div>
+                </details>
+                <details open>
+                    <summary><strong>Körper-Baukasten</strong></summary>
+                    <div class="triangle-builder-fields">
+                        <label>Körper
+                            <select v-model="solidBuilder.body" class="settings-input settings-select">
+                                <option value="wuerfel">Würfel</option>
+                                <option value="quader">Quader</option>
+                                <option value="dreiecksprisma">Dreiecksprisma</option>
+                                <option value="viereckprisma">Viereckprisma</option>
+                                <option value="pyramide">Pyramide</option>
+                                <option value="kegel">Kegel</option>
+                                <option value="zylinder">Zylinder</option>
+                                <option value="kugel">Kugel</option>
+                                <option value="hohlzylinder">Hohlzylinder</option>
+                                <option value="kegelstumpf">Kegelstumpf</option>
+                                <option value="pyramidenstumpf">Pyramidenstumpf</option>
+                            </select>
+                        </label>
+                        <label>Gesucht
+                            <select v-model="solidBuilder.target" class="settings-input settings-select">
+                                <option value="zufaellig">Zufälliges Ziel</option>
+                                <option value="volumen">Volumen</option>
+                                <option value="oberflaecheninhalt">Oberflächeninhalt</option>
+                                <option value="masse">Masse</option>
+                            </select>
+                        </label>
+                        <label>Variante
+                            <select v-model="solidBuilder.variant" class="settings-input settings-select">
+                                <option value="gemischt">Gemischte Varianten</option>
+                                <option value="standard">Standard</option>
+                                <option value="weiterfuehrend">Weiterführend</option>
+                            </select>
+                        </label>
+                        <label class="triangle-builder-check-main">
+                            <input type="checkbox" v-model="solidBuilder.drawing">
+                            Mit Zeichnung
+                        </label>
+                        <label v-if="solidBuilder.drawing">Darstellung
+                            <select v-model="solidBuilder.representation" class="settings-input settings-select">
+                                <option value="schraegbild">Schrägbild</option>
+                                <option value="netz">Netz</option>
+                                <option value="zweitafelbild">Zweitafelbild</option>
+                            </select>
+                        </label>
+                        <div v-if="solidBuilder.drawing" class="triangle-builder-checks">
+                            <label><input type="checkbox" v-model="solidBuilder.labels"> Gegebene Maße beschriften</label>
+                            <label><input type="checkbox" v-model="solidBuilder.hiddenEdges"> Verdeckte Kanten zeigen</label>
+                        </div>
+                        <button type="button" class="btn btn--primary settings-compact-btn" @click="addSolidBuilderTask">Hinzufügen</button>
+                    </div>
+                </details>
             </div>
         </div>
     </aside>
