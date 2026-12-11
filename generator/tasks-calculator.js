@@ -6,6 +6,13 @@ const fmt = formatUtils.wrapNegative;
 const comma = (val) => formatUtils.formatNumber(val, { separator: ',' });
 const formatDecimal = (val, maxDecimals = 2) => formatUtils.formatNumber(val, { maxDecimals });
 
+// Solver: Browser → Global (per <script> geladen), Node → require; sonst klare Fehlermeldung.
+const holeSolver = (name, datei) => {
+	if (typeof globalThis !== 'undefined' && globalThis[name]) return globalThis[name];
+	if (typeof require === 'function') return require(datei);
+	throw new Error(`${datei.split('/').pop()} nicht geladen`);
+};
+
 function createCalculatorTask(type, grade = 5, options = {}) {
 	if (typeof grade === 'string') {
 		const parsed = parseInt(grade.replace(/\D/g, ''), 10);
@@ -14,8 +21,9 @@ function createCalculatorTask(type, grade = 5, options = {}) {
 		grade = 5;
 	}
 
+	const isQuizMode = options?.mode === 'quiz';
 	let answer = null;
-	const numericAnswer = value => ({ kind: 'number', value });
+	const numericAnswer = (value, extra = {}) => ({ kind: 'number', value, ...extra });
 
 	let s = '';
 	let textDisplay = '', textPrint = '';
@@ -341,9 +349,7 @@ function createCalculatorTask(type, grade = 5, options = {}) {
 	};
 
 	switch (type) {
-		// Grundgerüst – noch keine Aufgaben implementiert.
-
-		case 'dreiecksberechnungen_zeichnung': {
+				case 'dreiecksberechnungen_zeichnung': {
 			// Umfassender Aufgabentyp: Dreiecksberechnungen anhand maßstäblicher Zeichnungen
 			// Unterstützt: Flächeninhalt, Umfang, fehlende Seiten/Winkel mit Pythagoras, Trigonometrie, Sinussatz, Kosinussatz
 			const unit = 'cm';
@@ -757,6 +763,153 @@ function createCalculatorTask(type, grade = 5, options = {}) {
 			break;
 		}
 
+
+		case 'koerperberechnungen': {
+			// Volumen, Oberflächeninhalt und Masse von Prismen (Dreieck/Viereck als Grundfläche), Pyramide, Kegel, Kugel und Zylinder.
+			// Gerechnet wird mit dem MTGSolidSolver (Rundung 'exakt' wie am Taschenrechner, Anzeige auf 2 Nachkommastellen).
+			// Arbeitsblatt: nur die gesuchten Werte mit Kurzlösungsweg. Quiz: genau ein gesuchter Wert mit ausführlichem Lösungsweg.
+			const Solid = holeSolver('MTGSolidSolver', '../js/solver/solid-solver.js');
+
+			// Standard-Varianten der gegebenen Werte (alle Längen in cm). `aux`: zusätzliche Zeilen, die für A_O gebraucht werden.
+			const triples = [[3, 4, 5], [6, 8, 10], [5, 12, 13], [9, 12, 15], [8, 15, 17]];
+			const bodies = {
+				dreiecksprisma: () => {
+					const [a, b, c] = pick(triples), h = randInt(4, 12);
+					return {
+						koerper: 'prisma', grundflaeche: 'dreieck', masse: { h, a, b, c }, aux: [],
+						text: `Ein gerades Prisma hat als Grundfläche ein rechtwinkliges Dreieck mit den Seitenlängen \\( a = ${a}\\,\\text{cm} \\), \\( b = ${b}\\,\\text{cm} \\) und \\( c = ${c}\\,\\text{cm} \\). Die Prismenhöhe beträgt \\( h = ${h}\\,\\text{cm} \\).`
+					};
+				},
+				viereckprisma: () => {
+					const h = randInt(4, 12), variant = pick(['parallelogramm', 'trapez', 'raute']);
+					if (variant === 'parallelogramm') {
+						const ha = randInt(3, 6), b = ha + randInt(1, 3), a = randInt(5, 10);
+						return {
+							koerper: 'prisma', grundflaeche: 'parallelogramm', masse: { h, a, b, ha }, aux: [],
+							text: `Ein gerades Prisma hat als Grundfläche ein Parallelogramm mit den Seiten \\( a = ${a}\\,\\text{cm} \\) und \\( b = ${b}\\,\\text{cm} \\) und der Höhe \\( h_a = ${ha}\\,\\text{cm} \\). Die Prismenhöhe beträgt \\( h = ${h}\\,\\text{cm} \\).`
+						};
+					}
+					if (variant === 'trapez') {
+						const [p, q] = pick([[3, 4], [6, 8], [5, 12]]);        // (a − c) : 2 = p, Höhe q → Schenkel b ist ganzzahlig
+						const c = randInt(3, 8), a = c + 2 * p;
+						return {
+							koerper: 'prisma', grundflaeche: 'gleichschenkliges-trapez', masse: { h, a, c, hG: q }, aux: ['b'],
+							text: `Ein gerades Prisma hat als Grundfläche ein gleichschenkliges Trapez mit den parallelen Seiten \\( a = ${a}\\,\\text{cm} \\) und \\( c = ${c}\\,\\text{cm} \\) und der Trapezhöhe \\( h_T = ${q}\\,\\text{cm} \\). Die Prismenhöhe beträgt \\( h = ${h}\\,\\text{cm} \\).`
+						};
+					}
+					const [p, q] = pick([[3, 4], [6, 8], [5, 12]]);              // Diagonalen e = 2p, f = 2q → Seite a ganzzahlig
+					return {
+						koerper: 'prisma', grundflaeche: 'raute', masse: { h, e: 2 * p, f: 2 * q }, aux: ['a'],
+						text: `Ein gerades Prisma hat als Grundfläche eine Raute mit den Diagonalen \\( e = ${2 * p}\\,\\text{cm} \\) und \\( f = ${2 * q}\\,\\text{cm} \\). Die Prismenhöhe beträgt \\( h = ${h}\\,\\text{cm} \\).`
+					};
+				},
+				pyramide: () => {
+					const a = randInt(4, 10), b = randInt(3, 8), h = randInt(4, 12);
+					return {
+						koerper: 'pyramide', masse: { a, b, h }, aux: [],
+						text: `Eine gerade Pyramide hat eine rechteckige Grundfläche mit \\( a = ${a}\\,\\text{cm} \\) und \\( b = ${b}\\,\\text{cm} \\). Die Körperhöhe beträgt \\( h = ${h}\\,\\text{cm} \\).`
+					};
+				},
+				kegel: () => {
+					const r = randInt(2, 8), h = randInt(3, 12);
+					return {
+						koerper: 'kegel', masse: { r, h }, aux: [],
+						text: `Ein gerader Kreiskegel hat den Radius \\( r = ${r}\\,\\text{cm} \\) und die Höhe \\( h = ${h}\\,\\text{cm} \\).`
+					};
+				},
+				kugel: () => {
+					const r = randInt(2, 10);
+					return { koerper: 'kugel', masse: { r }, aux: [], text: `Eine Kugel hat den Radius \\( r = ${r}\\,\\text{cm} \\).` };
+				},
+				zylinder: () => {
+					const r = randInt(2, 8), h = randInt(3, 12);
+					return {
+						koerper: 'zylinder', masse: { r, h }, aux: [],
+						text: `Ein Kreiszylinder hat den Radius \\( r = ${r}\\,\\text{cm} \\) und die Höhe \\( h = ${h}\\,\\text{cm} \\).`
+					};
+				}
+			};
+			// Klassenstufen: bis 7 nur Prismen, ab 8 auch Zylinder, ab 9 alle Körper
+			const pool = grade <= 7 ? ['dreiecksprisma', 'viereckprisma']
+				: grade === 8 ? ['dreiecksprisma', 'viereckprisma', 'zylinder']
+					: Object.keys(bodies);
+			const body = bodies[pick(pool)]();
+
+			// Gesuchte Werte: Arbeitsblatt 1 bis 3 Werte, Quiz genau einer
+			const TARGETS = {
+				volumen: { sym: 'V', unit: 'cm³', wort: 'das Volumen \\( V \\)', ergebnis: (r) => r.volumen },
+				oberflaecheninhalt: { sym: 'A_O', unit: 'cm²', wort: 'den Oberflächeninhalt \\( A_O \\)', ergebnis: (r) => r.oberflaecheninhalt },
+				masse: { sym: 'm', unit: 'g', wort: 'die Masse \\( m \\)', ergebnis: (r) => r.koerpermasse }
+			};
+			const targetKeys = isQuizMode
+				? [pick(['volumen', 'oberflaecheninhalt', 'masse'])]
+				: pick([['volumen'], ['oberflaecheninhalt'], ['masse'], ['volumen', 'oberflaecheninhalt'], ['volumen', 'oberflaecheninhalt', 'masse']]);
+			const needsMass = targetKeys.includes('masse');
+
+			// Dichte (Richtwerte, g/cm³)
+			const STOFFE = [['Aluminium', 2.7], ['Beton', 2.4], ['Blei', 11.34], ['Eisen', 7.87], ['Eichenholz', 0.7], ['Fichtenholz', 0.45],
+				['Glas', 2.5], ['Gold', 19.32], ['Granit', 2.7], ['Kupfer', 8.96], ['Messing', 8.4], ['Stahl', 7.85], ['Ziegel', 1.8], ['Zink', 7.14]];
+			const [stoffName, dichte] = pick(STOFFE);
+
+			const solverMasse = needsMass ? { ...body.masse, dichte } : body.masse;
+			const solverOpt = { einheit: { laenge: 'cm' }, rundung: 'exakt', stellen: 2 };
+			const result = body.koerper === 'prisma'
+				? Solid.berechnePrisma(body.grundflaeche, solverMasse, solverOpt)
+				: Solid.berechneKoerper(body.koerper, solverMasse, solverOpt);
+
+			const sought = targetKeys.map((k) => TARGETS[k]);
+			const woerter = sought.map((t) => t.wort);
+			const aufzaehlung = woerter.length === 1 ? woerter[0] : `${woerter.slice(0, -1).join(', ')} und ${woerter[woerter.length - 1]}`;
+			const stoffText = needsMass ? ` Der Körper besteht aus ${stoffName} (Dichte \\( \\rho = ${comma(dichte)}\\,\\text{g/cm}^3 \\)).` : '';
+			textDisplay = `${body.text}${stoffText}<br>Berechne ${aufzaehlung}. Runde auf zwei Nachkommastellen.`;
+			textPrint = `${textDisplay}<br>${sought.map((t) => `\\( ${t.sym} = \\) ${blank(3)} ${t.unit}`).join(' &nbsp; ')}`;
+
+			// --- Lösung ---
+			const plain = (html) => String(html ?? '').replace(/<span[^>]*>/g, '').replace(/<\/span>/g, '');
+			const titelPlain = (sec) => String(sec.titel).replace(/<[^>]+>/g, '');
+			if (isQuizMode) {
+				// Ausführlicher Lösungsweg: nur die Abschnitte, die für den gesuchten Wert gebraucht werden
+				const key = targetKeys[0];
+				const prismExtra = key === 'oberflaecheninhalt' ? /: (Flächeninhalt A|Umfang u|Seite [a-d])$/ : /: Flächeninhalt A$/;
+				const keep = (sec) => {
+					const t = titelPlain(sec);
+					if (body.koerper === 'prisma' && /^Grundfläche \(/.test(t) && prismExtra.test(t)) return true;
+					if (key === 'volumen') return /^Volumen V$/.test(t);
+					if (key === 'oberflaecheninhalt') return /Oberflächeninhalt/.test(t);
+					return /^Volumen V$/.test(t) || /^Masse m$/.test(t);
+				};
+				let sections = result.schritte.filter(keep);
+				if (!sections.some((sec) => /^(Volumen V|Oberflächeninhalt|Masse m)/.test(titelPlain(sec).replace(/\s+A.*$/, '')))) sections = result.schritte;
+				s = Solid.schritteZuHtml('koerper', result.bezeichnung, result.gegeben, sections, {
+					einheit: result.einheit, stellen: 2, given: false, inlineStil: true, titel: 'Ausführlicher Lösungsweg'
+				});
+				const t = TARGETS[key];
+				answer = numericAnswer(Number(t.ergebnis(result).toFixed(2)), { unit: t.unit });
+			} else {
+				// Kurzlösungsweg: nur die Zeilen, die für die gesuchten Werte nötig sind (in dieser Reihenfolge)
+				const AUX = (extra) => [...extra];
+				const needV = { prisma: ['grundflaeche', 'volumen'], pyramide: ['grundflaeche', 'volumen'] }[body.koerper] || ['volumen'];
+				const needO = {
+					prisma: [...AUX(body.aux), 'grundflaeche', 'umfangGrundflaeche', 'mantelflaeche', 'oberflaecheninhalt'],
+					pyramide: ['grundflaeche', 'ha', 'hb', 'mantelflaeche', 'oberflaecheninhalt'],
+					kegel: ['mantellinie', 'grundflaeche', 'mantelflaeche', 'oberflaecheninhalt'],
+					zylinder: ['grundflaeche', 'mantelflaeche', 'oberflaecheninhalt']
+				}[body.koerper] || ['oberflaecheninhalt'];
+				const keys = [];
+				const add = (list) => list.forEach((k) => { if (!keys.includes(k)) keys.push(k); });
+				if (targetKeys.includes('volumen') || needsMass) add(needV);
+				if (targetKeys.includes('oberflaecheninhalt')) add(needO);
+				if (needsMass) add(['koerpermasse']);
+				const resultKeys = new Set(['volumen', 'oberflaecheninhalt', 'koerpermasse']);
+				const lines = keys.filter((k) => result.kurzLoesungsweg[k]).map((k) => {
+					let line = plain(result.kurzLoesungsweg[k]);
+					if (body.koerper === 'prisma' && k === 'grundflaeche') line = line.replace(/^A =/, 'A<sub>G</sub> =');   // Grundfläche des Prismas
+					return resultKeys.has(k) && targetKeys.length > 0 ? `<b>${line}</b>` : line;
+				});
+				s = `<div class="kurzloesung" style="line-height:1.8;">${lines.join('<br>')}</div>`;
+			}
+			break;
+		}
 
 		default:
 			return null;
