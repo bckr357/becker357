@@ -24,6 +24,7 @@
  *   verdeckteKanten   true | false (gestrichelte Kanten zeigen)
  *   zweitafelbild     { abstand: 0.2 } (Abstand beider Ansichten zur Rissachse, Anteil der größten Ausdehnung)
  *   hilfslinien       h r R mantellinie seitenkante ha hb flaechendiagonale raumdiagonale (null = wenn gegeben)
+ *   standardgeometrie true | false (nur Schrägbild): feste Geometrie, Beschriftungswerte bleiben die übergebenen Maße
  *
  * Voraussetzung: renderer-base.js wurde vorher geladen (für das Prisma auch triangle- und quadrilateral-renderer.js).
  */
@@ -691,9 +692,10 @@
         kegelstumpf: ['mantellinie'], pyramide: ['ha', 'hb'], pyramidenstumpf: ['ha', 'hb']
     };
     function pruefeDarstellbar(k) {
-        const fehlt = PFLICHT[k.typ].filter(key => typeof k.m[key] !== 'number');
-        if (k.typ === 'prisma' && typeof k.m.a !== 'number') fehlt.push('Maße der Grundfläche');
-        if (k.o.darstellung === 'netz') for (const key of NETZ_MASSE[k.typ] || []) if (typeof k.m[key] !== 'number') fehlt.push(key);
+        const m = k.originalM;
+        const fehlt = PFLICHT[k.typ].filter(key => typeof m[key] !== 'number');
+        if (k.typ === 'prisma' && typeof m.a !== 'number') fehlt.push('Maße der Grundfläche');
+        if (k.o.darstellung === 'netz') for (const key of NETZ_MASSE[k.typ] || []) if (typeof m[key] !== 'number') fehlt.push(key);
         if (fehlt.length) throw B.fehler(`Dieser Körper lässt sich nicht zeichnen: Es fehlen die Maße ${fehlt.join(', ')}.`);
     }
 
@@ -725,6 +727,7 @@
     };
     const zusatzoptionen = {
         lage: { standard: null, pruefe: v => { if (v !== null && typeof v !== 'string') throw B.fehler('Die Option „lage“ muss ein Text oder null sein.'); return v; } },
+        standardgeometrie: { standard: false, pruefe: v => { if (typeof v !== 'boolean') throw B.fehler('Die Option „standardgeometrie“ muss true oder false sein.'); return v; } },
         schraegbild: {
             standard: { winkel: 45, faktor: 0.5, richtung: 'rechts', kreise: 'schule' },
             pruefe: v => {

@@ -163,6 +163,10 @@ const zeichneSchraegbild = (typ, masse) => {
 		},
 		{
 			darstellung: 'schraegbild',
+			standardgeometrie: true,
+			seitenbeschriftung: 'waagerecht',
+			hervorhebung: 'keine',
+			farben: { text: '#000000', linie: '#000000', hilfslinie: '#000000' },
 			hilfslinien: { ...KOERPER_OHNE_HILFSLINIEN, h: 'h' in masse, r: 'r' in masse },
 			ansicht: { breite: 520, hoehe: 380, rand: 60 }
 		},

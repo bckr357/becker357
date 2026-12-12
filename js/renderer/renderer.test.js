@@ -184,6 +184,46 @@ for (const [typ, masse] of koerperVarianten) {
     }
 }
 
+const standardGeometrieVarianten = [
+    ['wuerfel', { a: 2 }, { a: 7 }],
+    ['quader', { a: 4, b: 3, c: 2 }, { a: 7, b: 5, c: 8 }],
+    ['pyramide', { a: 4, b: 3, h: 5 }, { a: 8, b: 6, h: 9 }],
+    ['kegel', { r: 2, h: 4 }, { r: 5, h: 8 }],
+    ['zylinder', { r: 2, h: 4 }, { r: 5, h: 8 }],
+    ['hohlzylinder', { r: 1.5, R: 2.5, h: 4 }, { r: 3, R: 5, h: 8 }],
+    ['kegelstumpf', { r: 2, R: 3, h: 4 }, { r: 4, R: 6, h: 8 }],
+    ['pyramidenstumpf', { h: 4, a1: 5, b1: 4, a2: 3, b2: 2 }, { h: 8, a1: 9, b1: 7, a2: 5, b2: 3 }],
+    ['prisma', { h: 4, a: 5, b: 4, c: 6 }, { h: 8, a: 9, b: 7, c: 10 }],
+    ['kugel', { r: 2 }, { r: 5 }]
+];
+
+for (const [typ, masse1, masse2] of standardGeometrieVarianten) {
+    const zeichne = masse => Solid.zeichneKoerperAlsSvg({
+        figur: 'koerper',
+        typ,
+        masse,
+        gegeben: Object.fromEntries(Object.keys(masse).map(key => [key, true])),
+        einheit: { laenge: 'cm' }
+    }, {
+        darstellung: 'schraegbild',
+        standardgeometrie: true,
+        seitenbeschriftung: 'waagerecht',
+        hervorhebung: 'keine',
+        farben: { text: '#000000', linie: '#000000', hilfslinie: '#000000' },
+        formelsatz: 'klartext'
+    });
+    const svg1 = zeichne(masse1);
+    const svg2 = zeichne(masse2);
+    noInvalidSvg(svg1, `standardgeometrie-${typ}-1`);
+    noInvalidSvg(svg2, `standardgeometrie-${typ}-2`);
+    const geometrie = svg => svg
+        .replace(/<text\b[^>]*>[\s\S]*?<\/text>/g, '')
+        .replace(/\s+/g, '');
+    assert(geometrie(svg1) === geometrie(svg2), `${typ}: Standardgeometrie unterscheidet sich trotz anderer Maße`);
+    assert(!svg1.includes('mtg-r-gegeben') && !svg1.includes('mtg-r-berechnet'), `${typ}: Beschriftung ist hervorgehoben`);
+    assert(!/<polyline[^>]*transform=/i.test(svg1), `${typ}: Beschriftung oder Geometrie wurde gedreht`);
+}
+
 const viereckTypen = [
     'quadrat',
     'rechteck',

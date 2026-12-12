@@ -900,10 +900,29 @@
                 }))
             };
         }
+        const standardGeometrie = o.standardgeometrie === true && o.darstellung === 'schraegbild';
+        const standardMaske = typ => {
+            if (!standardGeometrie) return d.m;
+            if (typ === 'wuerfel') return { a: 5 };
+            if (typ === 'quader') return { a: 6, b: 4, c: 5 };
+            if (typ === 'pyramide') return { a: 4, b: 4, h: 4 };
+            if (typ === 'kegel') return { r: 3, h: 5 };
+            if (typ === 'zylinder') return { r: 3, h: 6 };
+            if (typ === 'hohlzylinder') return { r: 2, R: 3, h: 6 };
+            if (typ === 'kegelstumpf') return { r: 2, R: 4, h: 5 };
+            if (typ === 'pyramidenstumpf') return { a1: 6, b1: 5, a2: 3, b2: 2.5, h: 5 };
+            if (typ === 'kugel') return { r: 3 };
+            if (typ === 'prisma') {
+                if (typeof d.m.d === 'number') return { h: 5, a: 6, b: 4, c: 6, d: 4, alpha: 90, beta: 90 };
+                return { h: 5, a: 5, b: 4, c: 6 };
+            }
+            return d.m;
+        };
         const k = {
             def, o, modus,
             typ: d.typ,
-            m: d.m,
+            m: standardMaske(d.typ),
+            originalM: d.m,
             beschriftungsmasse: d.m,
             beschriftungsgegeben: d.gegeben,
             stellen: o.stellen !== null ? o.stellen : d.stellen,
