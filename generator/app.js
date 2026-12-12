@@ -69,36 +69,13 @@ createApp({
         const allTypes = taskCatalog ? taskCatalog.forMode(state.taskMode.value === 'calculator' ? 'calculator' : 'default') : Object.keys(typeLabels);
         const selectedGrade = ref(10);
         const gradeOptions = ['GS', 5, 6, 7, 8, 9, 10];
-        const rightTriangleBuilder = reactive({
-            solver: 'auto',
-            drawing: 'both',
-            targets: 'seiten_winkel',
-            labels: true,
-            vertices: true,
-            angles: true,
-            rightMark: true,
-            angleArcs: true,
-            highlight: true,
-            areaFill: false,
-            helperLines: false
-        });
-        const generalTriangleBuilder = reactive({
-            solver: 'auto',
-            drawing: 'both',
-            targets: 'alle',
-            labels: true,
-            vertices: true,
-            angles: true,
-            angleArcs: true,
-            highlight: true,
-            areaFill: false,
-            helperLines: false
-        });
         const triangleBuilder = reactive({
             right: true,
             drawing: true,
+            drawingSize: 400,
             solver: 'auto',
             targets: 'seiten_winkel',
+            detailedSolutions: state.detailedSolutions.value,
             labels: true,
             vertices: true,
             angles: true,
@@ -111,11 +88,16 @@ createApp({
         const solidBuilder = reactive({
             body: 'wuerfel',
             drawing: true,
+            drawingSize: 420,
             representation: 'schraegbild',
             target: 'zufaellig',
             variant: 'gemischt',
+            detailedSolutions: state.detailedSolutions.value,
             labels: true,
-            hiddenEdges: true
+            hiddenEdges: true,
+            materialMode: 'stoff',
+            material: 'Aluminium',
+            density: 2.7
         });
         const dynamicBuilderEntries = ref([]);
         const randomSelectionConfig = ref(window.MTG_RANDOM_SELECTION_CONFIG ?? null);
@@ -367,7 +349,9 @@ createApp({
                 config.angleArcs ? '1' : '0',
                 config.highlight ? '1' : '0',
                 config.areaFill ? '1' : '0',
-                config.helperLines ? '1' : '0'
+                config.helperLines ? '1' : '0',
+                config.detailedSolutions !== false ? '1' : '0',
+                String(Number.isFinite(Number(config.drawingSize)) ? Math.max(100, Math.min(800, Number(config.drawingSize))) : 400)
             ];
             return parts.join('|');
         };
@@ -392,28 +376,9 @@ createApp({
                 alle: 'Alle Größen'
             };
             const groupLabel = group === 'right' ? 'Rechtwinkliges Dreieck' : 'Allgemeines Dreieck';
-            return `${groupLabel}: ${targetLabels[config.targets] ?? config.targets}; ${drawingLabels[config.drawing] ?? config.drawing}; ${solverLabels[config.solver] ?? config.solver}`;
-        };
-
-        const addTriangleBuilderTask = (group) => {
-            const config = group === 'right'
-                ? { ...rightTriangleBuilder }
-                : { ...generalTriangleBuilder };
-            const key = builderKey(group, config);
-            const existing = dynamicBuilderEntries.value.find(entry => entry.key === key);
-            if (!existing) {
-                dynamicBuilderEntries.value.push({
-                    key,
-                    label: builderLabel(group, config),
-                    group,
-                    config
-                });
-                state.taskWeights.value[key] = 1;
-            }
-            if (!state.selectedTypes.value.includes(key)) {
-                state.selectedTypes.value.push(key);
-            }
-            syncShareUrl();
+            const solutionLabel = config.detailedSolutions !== false ? 'ausführliche Lösung' : 'Kurzlösung';
+            const sizeLabel = config.drawing === 'zeichnung' ? `; Zeichnung ${config.drawingSize}px` : '';
+            return `${groupLabel}: ${targetLabels[config.targets] ?? config.targets}; ${drawingLabels[config.drawing] ?? config.drawing}; ${solverLabels[config.solver] ?? config.solver}; ${solutionLabel}${sizeLabel}`;
         };
 
         const addUnifiedTriangleBuilderTask = () => {
@@ -447,7 +412,12 @@ createApp({
             config.drawing ? 'zeichnung' : 'skizze',
             config.representation,
             config.labels ? '1' : '0',
-            config.hiddenEdges ? '1' : '0'
+            config.hiddenEdges ? '1' : '0',
+            config.materialMode,
+            config.material,
+            String(config.density).replace(/\|/g, ''),
+            config.detailedSolutions !== false ? '1' : '0',
+            String(Number.isFinite(Number(config.drawingSize)) ? Math.max(100, Math.min(800, Number(config.drawingSize))) : 420)
         ].join('|');
 
         const solidBuilderLabel = (config) => {
@@ -461,11 +431,15 @@ createApp({
                 zufaellig: 'zufälliges Ziel',
                 volumen: 'Volumen',
                 oberflaecheninhalt: 'Oberflächeninhalt',
-                masse: 'Masse'
+                volumen_oberflaecheninhalt: 'Volumen und Oberflächeninhalt',
+                masse: 'Masse',
+                alles: 'Alles'
             };
             const variantLabels = { gemischt: 'gemischte Varianten', standard: 'Standard', weiterfuehrend: 'weiterführend' };
             const drawingLabels = { zeichnung: 'Zeichnung', skizze: 'ohne Zeichnung' };
-            return `Körper: ${bodyLabels[config.body]}; ${targetLabels[config.target]}; ${variantLabels[config.variant]}; ${drawingLabels[config.drawing ? 'zeichnung' : 'skizze']}`;
+            const solutionLabel = config.detailedSolutions !== false ? 'ausführliche Lösung' : 'Kurzlösung';
+            const sizeLabel = config.drawing ? `; Zeichnung ${config.drawingSize}px` : '';
+            return `Körper: ${bodyLabels[config.body]}; ${targetLabels[config.target]}; ${variantLabels[config.variant]}; ${drawingLabels[config.drawing ? 'zeichnung' : 'skizze']}; ${solutionLabel}${sizeLabel}`;
         };
 
         const addSolidBuilderTask = () => {
@@ -488,7 +462,14 @@ createApp({
         };
 
         watch(selectedGrade, grade => {
-            if (Number(grade) === 9) triangleBuilder.right = true;
+            const numericGrade = Number(grade);
+            if (numericGrade === 9) triangleBuilder.right = true;
+            if (numericGrade === 10) triangleBuilder.right = false;
+        });
+
+        watch(() => triangleBuilder.right, right => {
+            triangleBuilder.solver = 'auto';
+            triangleBuilder.targets = right ? 'seiten_winkel' : 'ein_wert';
         });
 
         const syncShareUrl = () => {
@@ -1444,12 +1425,9 @@ createApp({
             closeRandomSelectionMenu,
             chooseRandomSelection,
             selectAllQuizTypes,
-            rightTriangleBuilder,
-            generalTriangleBuilder,
             triangleBuilder,
             solidBuilder,
             dynamicBuilderEntries,
-            addTriangleBuilderTask,
             addUnifiedTriangleBuilderTask,
             addSolidBuilderTask,
             generateRandomWorksheet,

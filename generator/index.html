@@ -72,10 +72,6 @@
                         <input type="checkbox" v-model="weights" name="weights" class="settings-checkbox">
                         <span>Gewichte</span>
                     </label>
-                    <label v-if="taskMode === 'calculator'" class="settings-topbar-label settings-checkbox-option">
-                        <input type="checkbox" v-model="detailedSolutions" name="detailedSolutions" class="settings-checkbox">
-                        <span>Ausführliche Lösungen</span>
-                    </label>
                     <label class="settings-topbar-label">
                         <span>Anzahl</span>
                         <input type="number" v-model.number="taskCount" name="taskCount" min="1" max="200" class="settings-input settings-count-input">
@@ -120,16 +116,14 @@
                 </div>
             </div>
             <div v-if="taskMode === 'calculator'" class="triangle-builder-section">
-                <details v-if="selectedGrade === 9 || selectedGrade === '9' || selectedGrade === 10 || selectedGrade === '10'" open>
+                <details v-if="Number(selectedGrade) >= 9">
                     <summary><strong>Dreiecks-Baukasten</strong></summary>
-                    <div class="triangle-builder-fields">
-                        <label class="triangle-builder-check-main">
-                            <input type="checkbox" v-model="triangleBuilder.right" :disabled="selectedGrade === 9 || selectedGrade === '9'">
-                            Rechtwinkliges Dreieck
-                        </label>
-                        <label class="triangle-builder-check-main">
-                            <input type="checkbox" v-model="triangleBuilder.drawing">
-                            Mit Zeichnung
+                    <div class="triangle-builder-fields unified-triangle-builder-fields">
+                        <label>Dreieck
+                            <select v-model="triangleBuilder.right" class="settings-input settings-select">
+                                <option v-if="Number(selectedGrade) >= 9" :value="true">Rechtwinkliges Dreieck</option>
+                                <option v-if="Number(selectedGrade) >= 10" :value="false">Allgemeines Dreieck</option>
+                            </select>
                         </label>
                         <label>Solver
                             <select v-if="triangleBuilder.right" v-model="triangleBuilder.solver" class="settings-input settings-select">
@@ -161,7 +155,26 @@
                                 <option value="alle">Alle Größen</option>
                             </select>
                         </label>
-                        <div class="triangle-builder-checks">
+                        <div class="builder-toggle-row">
+                            <button type="button"
+                                class="btn settings-compact-btn triangle-drawing-toggle"
+                                :class="triangleBuilder.drawing ? 'btn--primary' : ''"
+                                :aria-pressed="triangleBuilder.drawing"
+                                @click="triangleBuilder.drawing = !triangleBuilder.drawing">
+                                Mit Zeichnung: {{ triangleBuilder.drawing ? 'An' : 'Aus' }}
+                            </button>
+                            <button type="button"
+                                class="btn settings-compact-btn triangle-detailed-toggle"
+                                :class="triangleBuilder.detailedSolutions ? 'btn--primary' : ''"
+                                :aria-pressed="triangleBuilder.detailedSolutions"
+                                @click="triangleBuilder.detailedSolutions = !triangleBuilder.detailedSolutions">
+                                Ausführliche Lösung: {{ triangleBuilder.detailedSolutions ? 'An' : 'Aus' }}
+                            </button>
+                        </div>
+                        <label v-if="triangleBuilder.drawing">Zeichnungsgröße (px)
+                            <input v-model.number="triangleBuilder.drawingSize" type="number" min="100" max="800" step="10" class="settings-input">
+                        </label>
+                        <div v-if="triangleBuilder.drawing" class="triangle-builder-checks">
                             <label><input type="checkbox" v-model="triangleBuilder.labels"> Seitenbeschriftung</label>
                             <label><input type="checkbox" v-model="triangleBuilder.vertices"> Eckenbeschriftung</label>
                             <label><input type="checkbox" v-model="triangleBuilder.angles"> Winkelbeschriftung</label>
@@ -174,9 +187,9 @@
                         <button type="button" class="btn btn--primary settings-compact-btn" @click="addUnifiedTriangleBuilderTask">Hinzufügen</button>
                     </div>
                 </details>
-                <details open>
+                <details>
                     <summary><strong>Körper-Baukasten</strong></summary>
-                    <div class="triangle-builder-fields">
+                    <div class="triangle-builder-fields solid-builder-fields">
                         <label>Körper
                             <select v-model="solidBuilder.body" class="settings-input settings-select">
                                 <option value="wuerfel">Würfel</option>
@@ -192,14 +205,6 @@
                                 <option value="pyramidenstumpf">Pyramidenstumpf</option>
                             </select>
                         </label>
-                        <label>Gesucht
-                            <select v-model="solidBuilder.target" class="settings-input settings-select">
-                                <option value="zufaellig">Zufälliges Ziel</option>
-                                <option value="volumen">Volumen</option>
-                                <option value="oberflaecheninhalt">Oberflächeninhalt</option>
-                                <option value="masse">Masse</option>
-                            </select>
-                        </label>
                         <label>Variante
                             <select v-model="solidBuilder.variant" class="settings-input settings-select">
                                 <option value="gemischt">Gemischte Varianten</option>
@@ -207,10 +212,52 @@
                                 <option value="weiterfuehrend">Weiterführend</option>
                             </select>
                         </label>
-                        <label class="triangle-builder-check-main">
-                            <input type="checkbox" v-model="solidBuilder.drawing">
-                            Mit Zeichnung
+                        <label>Gesucht
+                            <select v-model="solidBuilder.target" class="settings-input settings-select">
+                                <option value="zufaellig">Zufälliges Ziel</option>
+                                <option value="volumen">Volumen</option>
+                                <option value="oberflaecheninhalt">Oberflächeninhalt</option>
+                                <option value="volumen_oberflaecheninhalt">Volumen + A_O</option>
+                                <option value="masse">Masse</option>
+                                <option value="alles">Alles</option>
+                            </select>
                         </label>
+                        <div v-if="solidBuilder.target === 'masse' || solidBuilder.target === 'alles' || solidBuilder.target === 'zufaellig'" class="solid-builder-material">
+                            <label>Masseangabe
+                                <select v-model="solidBuilder.materialMode" class="settings-input settings-select">
+                                    <option value="stoff">Stoff auswählen</option>
+                                    <option value="dichte">Dichte selbst eintragen</option>
+                                </select>
+                            </label>
+                            <label v-if="solidBuilder.materialMode === 'stoff'">Stoff
+                                <select v-model="solidBuilder.material" class="settings-input settings-select">
+                                    <option>Aluminium</option><option>Beton</option><option>Blei</option><option>Eichenholz</option>
+                                    <option>Eis</option><option>Eisen</option><option>Fichtenholz</option><option>Glas</option>
+                                    <option>Gold</option><option>Granit</option><option>Gummi</option><option>Kupfer</option>
+                                    <option>Messing</option><option>Nickel</option><option>Plexiglas</option><option>Silber</option>
+                                    <option>Stahl</option><option>Titan</option><option>Ziegel</option><option>Zink</option><option>Zinn</option>
+                                </select>
+                            </label>
+                            <label v-else>Dichte in g/cm³
+                                <input v-model.number="solidBuilder.density" type="number" min="0.01" step="0.01" class="settings-input">
+                            </label>
+                        </div>
+                        <div class="builder-toggle-row">
+                            <button type="button"
+                                class="btn settings-compact-btn solid-drawing-toggle"
+                                :class="solidBuilder.drawing ? 'btn--primary' : ''"
+                                :aria-pressed="solidBuilder.drawing"
+                                @click="solidBuilder.drawing = !solidBuilder.drawing">
+                                Mit Zeichnung: {{ solidBuilder.drawing ? 'An' : 'Aus' }}
+                            </button>
+                            <button type="button"
+                                class="btn settings-compact-btn solid-detailed-toggle"
+                                :class="solidBuilder.detailedSolutions ? 'btn--primary' : ''"
+                                :aria-pressed="solidBuilder.detailedSolutions"
+                                @click="solidBuilder.detailedSolutions = !solidBuilder.detailedSolutions">
+                                Ausführliche Lösung: {{ solidBuilder.detailedSolutions ? 'An' : 'Aus' }}
+                            </button>
+                        </div>
                         <label v-if="solidBuilder.drawing">Darstellung
                             <select v-model="solidBuilder.representation" class="settings-input settings-select">
                                 <option value="schraegbild">Schrägbild</option>
@@ -218,9 +265,12 @@
                                 <option value="zweitafelbild">Zweitafelbild</option>
                             </select>
                         </label>
+                        <label v-if="solidBuilder.drawing">Zeichnungsgröße (px)
+                            <input v-model.number="solidBuilder.drawingSize" type="number" min="100" max="800" step="10" class="settings-input">
+                        </label>
                         <div v-if="solidBuilder.drawing" class="triangle-builder-checks">
-                            <label><input type="checkbox" v-model="solidBuilder.labels"> Gegebene Maße beschriften</label>
-                            <label><input type="checkbox" v-model="solidBuilder.hiddenEdges"> Verdeckte Kanten zeigen</label>
+                            <label><input type="checkbox" v-model="solidBuilder.labels">Gegebene Maße</label>
+                            <label><input type="checkbox" v-model="solidBuilder.hiddenEdges">Verdeckte Kanten</label>
                         </div>
                         <button type="button" class="btn btn--primary settings-compact-btn" @click="addSolidBuilderTask">Hinzufügen</button>
                     </div>

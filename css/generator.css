@@ -1672,6 +1672,88 @@ body.presentation-full-window .site-header {
     gap: 4px;
 }
 
+.solid-builder-fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.solid-builder-fields > label,
+.unified-triangle-builder-fields > label {
+    min-width: 0;
+}
+
+.solid-builder-fields select,
+.solid-builder-fields input,
+.unified-triangle-builder-fields select {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    text-overflow: ellipsis;
+}
+
+.unified-triangle-builder-fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.triangle-drawing-toggle {
+    justify-self: start;
+}
+
+.builder-toggle-row {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.builder-toggle-row > .btn {
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.unified-triangle-builder-fields > .triangle-builder-checks,
+.unified-triangle-builder-fields > label,
+.unified-triangle-builder-fields > button {
+    min-width: 0;
+}
+
+.unified-triangle-builder-fields > .triangle-builder-checks {
+    grid-column: 1 / -1;
+}
+
+.solid-builder-fields > .solid-builder-material,
+.solid-builder-fields > .solid-drawing-toggle,
+.solid-builder-fields > .triangle-builder-checks,
+.solid-builder-fields > label {
+    min-width: 0;
+}
+
+.solid-builder-material {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.solid-builder-material > label {
+    display: grid;
+    gap: 4px;
+}
+
+.solid-drawing-toggle {
+    justify-self: start;
+}
+
+@media (max-width: 700px) {
+    .solid-builder-fields,
+    .unified-triangle-builder-fields {
+        grid-template-columns: 1fr;
+    }
+    .solid-builder-material {
+        grid-template-columns: 1fr;
+    }
+}
+
 .triangle-builder-checks {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
