@@ -190,7 +190,8 @@
     const kosinussatz = (k, s1, s2, w, grund) => rw.def(k, {
       abschnitt: TITEL[k], art: 'laenge', text: grund,
       formel: `√({${s1}^2} + {${s2}^2} − 2 · {${s1}} · {${s2}} · cos({${w}}))`,
-      fn: x => Math.sqrt(x[s1] ** 2 + x[s2] ** 2 - 2 * x[s1] * x[s2] * cs(x[w]))
+      fn: x => Math.sqrt(x[s1] ** 2 + x[s2] ** 2 - 2 * x[s1] * x[s2] * cs(x[w])),
+      weg: [{ l: `[[${k}]]²`, r: `{${s1}^2} + {${s2}^2} − 2 · {${s1}} · {${s2}} · cos({${w}})`, umf: '√' }]
     });
     const winkelsumme = (k, andere) => rw.def(k, {
       abschnitt: TITEL[k], art: 'winkel', text: 'Die Winkelsumme im Viereck beträgt 360°.',
@@ -208,7 +209,7 @@
         const hk = hat('ha') ? 'ha' : 'hb', sd = hat('ha') ? 'b' : 'a';
         rw.defWinkel('alpha', {
           abschnitt: TITEL.alpha, fkt: 'sin', formel: `{${hk}} : {${sd}}`, q: x => x[hk] / x[sd],
-          text: `Im rechtwinkligen Dreieck mit der Seite ${sd} als Hypotenuse gilt sin α = ${Base.plain(TITEL[hk]).replace('Höhe ', 'h_')} : ${sd}.`,
+          text: `Im rechtwinkligen Dreieck mit der Seite ${sd} als Hypotenuse gilt sin α = h<sub>${hk.slice(1)}</sub> : ${sd}.`,
           fehler: 'Die Höhe darf nicht größer sein als die zugehörige Seite.'
         });
       }
@@ -247,7 +248,7 @@
         if (!hat('alpha') && hat('e')) {
           rw.defWinkel('alpha', {
             abschnitt: TITEL.alpha, fkt: 'tan', formel: '{f} : {e}', q: x => x.f / x.e, links: 'tan(§/2)',
-            umrechnung: { text: '2 · ', f: w => 2 * w },
+            umrechnung: { text: '2 · ', f: w => 2 * w, umf: '· 2' },
             text: 'Die Diagonale e halbiert den Winkel α. Im rechtwinkligen Teildreieck gilt tan(α/2) = (f : 2) : (e : 2).'
           });
         } else alphaAusHoehe();
@@ -255,11 +256,14 @@
         gleich('gamma', 'alpha', 'Gegenüberliegende Winkel sind gleich groß.');
         gleich('delta', 'beta', 'Gegenüberliegende Winkel sind gleich groß.');
         if (!hat('e')) {
-          rw.def('e', { abschnitt: TITEL.e, text: 'Die Diagonale e halbiert den Winkel α. Im rechtwinkligen Teildreieck gilt cos(α/2) = (e : 2) : a.', formel: '2 · {a} · cos({alpha}/2)', fn: x => 2 * x.a * cs(x.alpha / 2) });
-          rw.def('f', { abschnitt: TITEL.f, text: 'Die Diagonalen stehen senkrecht aufeinander. Im selben Teildreieck gilt sin(α/2) = (f : 2) : a.', formel: '2 · {a} · sin({alpha}/2)', fn: x => 2 * x.a * sn(x.alpha / 2) });
+          rw.def('e', { abschnitt: TITEL.e, text: 'Die Diagonale e halbiert den Winkel α. Im rechtwinkligen Teildreieck gilt cos(α/2) = (e : 2) : a.', formel: '2 · {a} · cos({alpha}/2)', fn: x => 2 * x.a * cs(x.alpha / 2),
+            weg: [{ l: 'cos({alpha}/2)', r: '([[e]] : 2) : {a}', umf: '· {a}' }, { l: '{a} · cos({alpha}/2)', r: '[[e]] : 2', umf: '· 2' }] });
+          rw.def('f', { abschnitt: TITEL.f, text: 'Die Diagonalen stehen senkrecht aufeinander. Im selben Teildreieck gilt sin(α/2) = (f : 2) : a.', formel: '2 · {a} · sin({alpha}/2)', fn: x => 2 * x.a * sn(x.alpha / 2),
+            weg: [{ l: 'sin({alpha}/2)', r: '([[f]] : 2) : {a}', umf: '· {a}' }, { l: '{a} · sin({alpha}/2)', r: '[[f]] : 2', umf: '· 2' }] });
         }
         if (!hat('h')) {
-          rw.def('h', { abschnitt: TITEL.h, text: 'Im rechtwinkligen Dreieck mit der Seite a als Hypotenuse gilt sin α = h : a.', formel: '{a} · sin({alpha})', fn: x => x.a * sn(x.alpha) });
+          rw.def('h', { abschnitt: TITEL.h, text: 'Im rechtwinkligen Dreieck mit der Seite a als Hypotenuse gilt sin α = h : a.', formel: '{a} · sin({alpha})', fn: x => x.a * sn(x.alpha),
+            weg: [{ l: 'sin({alpha})', r: '[[h]] : {a}', umf: '· {a}' }] });
         }
         break;
 
@@ -270,8 +274,10 @@
         ergaenzt('beta', 'alpha', 'Benachbarte Winkel ergänzen sich zu 180°.');
         gleich('gamma', 'alpha', 'Gegenüberliegende Winkel sind gleich groß.');
         gleich('delta', 'beta', 'Gegenüberliegende Winkel sind gleich groß.');
-        if (!hat('ha')) rw.def('ha', { abschnitt: TITEL.ha, text: 'Im rechtwinkligen Dreieck mit der Seite b als Hypotenuse gilt sin α = h_a : b.', formel: '{b} · sin({alpha})', fn: x => x.b * sn(x.alpha) });
-        if (!hat('hb') && opt.alleHoehen) rw.def('hb', { abschnitt: TITEL.hb, text: 'Im rechtwinkligen Dreieck mit der Seite a als Hypotenuse gilt sin α = h_b : a.', formel: '{a} · sin({alpha})', fn: x => x.a * sn(x.alpha) });
+        if (!hat('ha')) rw.def('ha', { abschnitt: TITEL.ha, text: 'Im rechtwinkligen Dreieck mit der Seite b als Hypotenuse gilt sin α = h<sub>a</sub> : b.', formel: '{b} · sin({alpha})', fn: x => x.b * sn(x.alpha),
+          weg: [{ l: 'sin({alpha})', r: '[[ha]] : {b}', umf: '· {b}' }] });
+        if (!hat('hb') && opt.alleHoehen) rw.def('hb', { abschnitt: TITEL.hb, text: 'Im rechtwinkligen Dreieck mit der Seite a als Hypotenuse gilt sin α = h<sub>b</sub> : a.', formel: '{a} · sin({alpha})', fn: x => x.a * sn(x.alpha),
+          weg: [{ l: 'sin({alpha})', r: '[[hb]] : {a}', umf: '· {a}' }] });
         kosinussatz('e', 'a', 'b', 'beta', 'Im Dreieck ABC gilt der Kosinussatz.');
         kosinussatz('f', 'a', 'b', 'alpha', 'Im Dreieck ABD gilt der Kosinussatz (BD = f, AD = b).');
         break;
@@ -283,12 +289,14 @@
         kosinussatz('e', 'a', 'b', 'beta', 'Im Dreieck ABC gilt der Kosinussatz.');
         rw.defWinkel('epsilon', {
           abschnitt: TITEL.alpha, hilfs: true, sym: 'ε', fkt: 'sin', formel: '({b} · sin({beta})) : {e}', q: x => x.b * sn(x.beta) / x.e,
+          weg: [{ l: 'sin([[epsilon]]) : {b}', r: 'sin({beta}) : {e}', umf: '· {b}' }],
           umrechnung: m.alpha / 2 > 90.0001 ? { text: '180° − ', f: w => 180 - w } : undefined,
           text: 'Die Diagonale e halbiert den Winkel α. Für den Winkel ε = α : 2 bei A im Dreieck ABC gilt der Sinussatz.'
         });
         rw.def('alpha', { abschnitt: TITEL.alpha, art: 'winkel', formel: '2 · {epsilon}', fn: x => 2 * x.epsilon });
         winkelsumme('gamma', ['alpha', 'beta', 'delta']);
-        rw.def('f', { abschnitt: TITEL.f, text: 'Die Diagonalen stehen senkrecht aufeinander. Im Teildreieck gilt sin(α/2) = (f : 2) : a.', formel: '2 · {a} · sin({alpha}/2)', fn: x => 2 * x.a * sn(x.alpha / 2) });
+        rw.def('f', { abschnitt: TITEL.f, text: 'Die Diagonalen stehen senkrecht aufeinander. Im Teildreieck gilt sin(α/2) = (f : 2) : a.', formel: '2 · {a} · sin({alpha}/2)', fn: x => 2 * x.a * sn(x.alpha / 2),
+          weg: [{ l: 'sin({alpha}/2)', r: '([[f]] : 2) : {a}', umf: '· {a}' }, { l: '{a} · sin({alpha}/2)', r: '[[f]] : 2', umf: '· 2' }] });
         break;
       }
 
@@ -310,12 +318,14 @@
             });
           }
         } else if (!hat('h')) {
-          rw.def('h', { abschnitt: TITEL.h, text: 'Im rechtwinkligen Teildreieck gilt tan α = h : ((a − c)/2).', formel: '(({a} − {c}) : 2) · tan({alpha})', fn: x => (x.a - x.c) / 2 * Math.tan(x.alpha * R) });
+          rw.def('h', { abschnitt: TITEL.h, text: 'Im rechtwinkligen Teildreieck gilt tan α = h : ((a − c)/2).', formel: '(({a} − {c}) : 2) · tan({alpha})', fn: x => (x.a - x.c) / 2 * Math.tan(x.alpha * R),
+            weg: [{ l: 'tan({alpha})', r: '[[h]] : (({a} − {c}) : 2)', umf: '· (({a} − {c}) : 2)' }] });
         }
         if (Math.abs(cs(m.alpha)) < 1e-6) {
           rw.def('b', { abschnitt: TITEL.b, text: 'Wegen a = c stehen die Schenkel senkrecht auf den Grundseiten.', formel: '{h}', ohneEinges: true, fn: x => x.h });
         } else {
-          rw.def('b', { abschnitt: TITEL.b, text: 'Im rechtwinkligen Teildreieck gilt cos α = ((a − c)/2) : b.', formel: '(({a} − {c}) : 2) : cos({alpha})', fn: x => ((x.a - x.c) / 2) / cs(x.alpha) });
+          rw.def('b', { abschnitt: TITEL.b, text: 'Im rechtwinkligen Teildreieck gilt cos α = ((a − c)/2) : b.', formel: '(({a} − {c}) : 2) : cos({alpha})', fn: x => ((x.a - x.c) / 2) / cs(x.alpha),
+            weg: [{ l: 'cos({alpha})', r: '(({a} − {c}) : 2) : [[b]]', umf: '· [[b]]' }, { l: '[[b]] · cos({alpha})', r: '({a} − {c}) : 2', umf: ': cos({alpha})' }] });
         }
         gleich('d', 'b', 'Im gleichschenkligen Trapez sind die Schenkel gleich lang.');
         gleich('beta', 'alpha', 'Im gleichschenkligen Trapez sind die Basiswinkel gleich groß.');

@@ -1,6 +1,6 @@
 # Solver-Format (MTG)
 
-Alle Solver (Dreieck, Viereck, Körper, weitere) halten sich an dieses Format. Die gemeinsame Logik steckt in `solver-base.js`.
+Alle Solver (Dreieck, Viereck, Körper, Kreisfiguren, weitere) halten sich an dieses Format. Die gemeinsame Logik steckt in `solver-base.js`.
 
 ```
 solver-base.js  →  triangle-solver.js  →  quadrilateral-solver.js  →  solid-solver.js
@@ -27,6 +27,7 @@ solver-base.js  →  triangle-solver.js  →  quadrilateral-solver.js  →  soli
 | `mehrdeutigErlaubt` | `true` | `true`: alle Lösungen liefern; `false`: bei mehreren Lösungen Fehler |
 | `given` | `true` | `false` blendet den „Gegeben“-Block aus |
 | `inlineStil` | `false` | `true` ergänzt Inline-Styles als Rückfall, falls die Seite die CSS-Klassen nicht gestaltet |
+| `formelsatz` | `'html'` | `'tex'`: Gleichungen (Gegeben, Gleichungszeilen, Umformungen, `kurzLoesungsweg`) als TeX in `\( … \)` für MathJax; mit Brüchen, Wurzeln und den Klassen `kg`/`ks`/`kh`/`res` über `\class{…}{…}`. Erklärtexte bleiben HTML. Zellen, die sich nicht umwandeln lassen, bleiben HTML. Die Seite muss danach `MathJax.typesetPromise` aufrufen (MathJax 4, Standardpakete genügen: `\class` wird über `autoload` geladen) |
 
 Dichte (nur Körper): `einheit.dichte` ∈ `'g/cm³'` (Masse in g), `'kg/dm³'`, `'kg/m³'` (kg), `'t/m³'` (t); Standard abhängig von der Längeneinheit (dm → kg/dm³, m → kg/m³, sonst g/cm³). `einheit.masse` und `einheit.dichteVolumen` leitet der Solver daraus ab.
 
@@ -85,8 +86,23 @@ Das allgemeine Viereck nimmt beliebige Angaben aus **allen 10 Werten** (a, b, c,
 - Ergebnis zusätzlich: `diagonale` (`'AC'`/`'BD'`), `diagonaleBezeichnung` (`'A–C'`/`'B–D'`). Der Lösungsweg enthält die Abschnitte „Teildreieck ABC: …“ (jeweils mit dem Dreieck-Lösungsweg), „Teilwinkel …“, „Hilfsdreieck …“; der Kurzlösungsweg nur die benötigten Größen der Teildreiecke.
 - Für andere Solver nutzbar: Der Dreieck-Solver akzeptiert die internen Optionen `symbole` (z. B. `{ a: 'b', alpha: 'α<sub>1</sub>' }`), `kurzFuer` (Größen für den Kurzweg) und `zwischenergebnis` (Umfang/Fläche zählen als Zwischenergebnis, damit mit `zwischenstellen` gerechnet wird); `rw.block({ werte, deps, sektionen, kurzSektionen })` bindet ein Teilergebnis ein, `kurzSektionen` darf eine Funktion der benötigten Größen sein.
 
+## Kreisfiguren (circle-solver.js)
+`berechneKreisfigur(figur, masse, optionen)` mit `figur` ∈ `kreis | kreisring | sektor | bogen` (API-Objekt `MTGCircleSolver`, nur `solver-base.js` nötig; Kurzformen `berechneKreis`, `berechneKreisring`, `berechneSektor`, `berechneBogen`). Ergebnis: `figur: 'kreisfigur'`, `typ`, `kreisfigur`, dazu `darstellbar`/`darstellbarFehlt`.
+
+| Figur | Eingaben (eine Variante) | Kennzahlen |
+|---|---|---|
+| Kreis | `r` \| `d` \| `u` \| `A` | `umfang`, `flaecheninhalt` |
+| Kreisring | `r,R` \| `r,b` \| `R,b` \| `r,A` \| `R,A` \| `b,A` (r innen, R außen, b Ringbreite, A Ringfläche) | `umfang` (Außen- plus Innenumfang), `flaecheninhalt` (Ringfläche) |
+| Sektor | `r,alpha` \| `r,b` \| `r,A` \| `alpha,b` \| `alpha,A` \| `b,A` (b Bogenlänge, A Sektorfläche) | `umfang` (b + 2 · r), `flaecheninhalt` |
+| Bogen | `r,alpha` \| `r,b` \| `alpha,b` | `bogenlaenge`, `sehne` |
+
+Der Mittelpunktswinkel liegt zwischen 0° und 360° (`winkelMax`). Eine gegebene Kennzahl (u, A, b beim Bogen) wird wie ein gegebenes Volumen mit `rw.gegeben(…, { eingabe, ziel: true })` angelegt. Verhältnisgleichungen (Bogen : Umfang = α : 360°) stehen als Äquivalenzumformung (`weg`). Test: `node circle-solver-tests.js` (Rückrechnung aller Varianten, alle Rundungsmodi, beide Formelsätze, Fehlerfälle).
+
 ## Prisma
 `berechneKoerper('prisma', { h, …Maße der Grundfläche }, { grundflaeche: 'raute' })`. Die Grundfläche rechnet der Dreieck- bzw. Viereck-Solver (alle Typen und Varianten dort, z. B. Raute aus e, f). Die Höhe der Grundfläche (Raute, Trapez) heißt im Prisma `hG`, weil `h` die Prismenhöhe ist. Der Lösungsweg enthält den Weg der Grundfläche als Abschnitte „Grundfläche (…): …“.
+
+## TeX-Satz (Option `formelsatz: 'tex'`)
+Die Solver beschreiben Größen weiter als HTML-Zeichenketten. Erst beim Ausgeben (`schritteZuHtml`, `kurzLoesungsweg`) wandelt `solver-base.js` jede Zelle in TeX um: `a : b` wird zum Bruch (äußere Klammern entfallen), `√(…)` zur Wurzel, `x²`, `sin⁻¹`, `60°`, Einheiten (`5 cm` → `5\,\mathrm{cm}`), Indizes (`<sub>`) und Farbklassen (`\class{kg}{…}`); Ergebniszeilen erhalten `\class{res}{\mathbf{…}}`, die Umformung `\mid`. Der Umformungsmodus lässt führende Operatoren und Wörter zu (`| · c`, `| umstellen`). Ergebnisobjekt, `schritte` und Kurzlösungswege als Daten bleiben unverändert; nur `html`, `kurzHtml` und `kurzLoesungsweg` ändern sich. `Base.texAusHtml(html, umformung?)` liefert das TeX einer Zeile oder `null`.
 
 ## Lösungsweg
 ```
@@ -95,10 +111,11 @@ Element  = { typ: 'text', text }                                   // HTML
          | { typ: 'gleichung', links, zeilen: [ { operator, ausdruck, ergebnis } ] }
 ```
 - `operator` ist `'='` oder `'≈'`; `≈` setzt der Solver automatisch; `links`/`ausdruck`/`text` sind HTML.
+- **Äquivalenzumformung (nur ausführlicher Weg):** Eine Zeile darf zusätzlich eine eigene linke Seite `links` (sonst gilt die des Elements; `''` = Fortsetzungszeile) und eine Umformung `umformung` (HTML, erscheint als `| · c` hinter der Gleichung) haben. Gleichungen mit Sinus, Kosinus, Tangens, Sinus-/Kosinussatz, Pythagoras (Kathete, Seitenhöhe, Höhe im Kegel/in der Pyramide) und Flächengleichheit beginnen mit dem Ansatz (erst mit Symbolen, dann mit Werten), es folgen die Umformungen, dann die aufgelöste Gleichung und das Ergebnis. Der Kurzlösungsweg nutzt diese Zeilen nicht und bleibt unverändert.
 - Zeilen je Gleichung: Formel → eingesetzt → (Zwischenschritte) → Ergebnis. Winkel über Umkehrfunktion: erst das Verhältnis (`sin(α) = …`), dann `α = sin⁻¹(…)`.
 - `ergebnis: true` nur auf der letzten Zeile der Endergebnisse, nie bei Zwischenwerten.
 - Ein Abschnitt je gesuchter Größe bzw. Größengruppe, Titel mit Formelzeichen (`Volumen V`). Kurzlösungsweg: Abschnitt „Benötigte Größen“, dann je Endergebnis ein Abschnitt.
-- CSS-Klassen: `lw`, `sec`, `st`, `eq`, `l`, `res` und die Farbklassen — **einheitlich für alle Solver**: `kg` = gegeben, `ks` = berechnet, `kh` = eingesetzter Hilfswert (z. B. Quadrat einer Zahl in einer Zwischenzeile).
+- CSS-Klassen: `lw`, `sec`, `st`, `eq`, `l`, `um` (Spalte der Umformung; optional `.eq td.um{padding-left:1.5em;white-space:nowrap}`), `res` und die Farbklassen — **einheitlich für alle Solver**: `kg` = gegeben, `ks` = berechnet, `kh` = eingesetzter Hilfswert (z. B. Quadrat einer Zahl in einer Zwischenzeile).
 - Markup tabellenbasiert: `<h2 class="lw">`, `<p class="st">Gegeben: …</p>`, `<section class="sec"><h3>…</h3>`, `<table class="eq"><tr><td class="l">…</td><td>…</td><td>…</td></tr>…</table>`.
 - `schritteZuHtml(typ, gegeben, schritte, optionen)` bzw. `schritteZuHtml(typ, bezeichnung, gegeben, schritte, optionen)`. Symbole und Terme erhalten nie eine Einheit; Winkel ohne Leerzeichen (`60°`), sonst festes Leerzeichen. `optionen`: `einheit`, `stellen`, `given`, `inlineStil`, `titel` (Standard „Lösungsweg“), `gegebenInfo`.
 
@@ -117,6 +134,7 @@ rw.defWinkel('beta', { fkt: 'sin', formel: '{h} : {a}', q: v => v.h / v.a, umrec
 rw.block({ werte, sektionen, kurzSektionen });   // fremden Rechenweg einbetten (Prisma)
 return rw.ergebnis({ figur, typ, bezeichnung, ziele: ['volumen', 'oberflaecheninhalt'] });
 ```
+`weg` (bei `def`/`defWinkel`): Ansatz und Umformungen für den ausführlichen Weg, `[{ l, r, umf? }]` mit Vorlagen `{größe}` (Symbol bzw. eingesetzter Wert, `{a^2}` = Quadrat) und `[[größe]]` (gesuchte Größe, bleibt Symbol). Zeile 1 ist der Ansatz; die aufgelöste Zeile folgt automatisch aus `formel`, bei `defWinkel` danach das Verhältnis mit `| sin⁻¹` (bzw. `cos⁻¹`, `tan⁻¹`). Beispiel: `rw.def('c', { …, formel: '{h} : sin({alpha})', weg: [{ l: 'sin({alpha})', r: '{h} : [[c]]', umf: '· [[c]]' }, { l: '[[c]] · sin({alpha})', r: '{h}', umf: ': sin({alpha})' }] })`.
 Weitere Optionen von `def`: `art` (`laenge|flaeche|volumen|winkel|zahl`), `hilfs` (nicht in `masse`), `ohneEinges`, `nurErgebnis`, `pruefe(v)` (liefert Fehlertext), `fehler`. Ist ein Endergebnis gegeben (z. B. Volumen), wird es mit `rw.gegeben('volumen', V, { eingabe: 'V', ziel: true })` angelegt.
 
 ## Neuer Solver – Checkliste

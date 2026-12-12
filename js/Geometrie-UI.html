@@ -49,7 +49,7 @@ select,input[type=text],input[type=number]{width:100%;font:inherit;font-size:.9r
 .ov th,.ov td{border:1px solid var(--line);padding:5px 8px;text-align:left}.ov th{background:var(--accs);color:var(--mut);font-size:.8rem}
 .lw{font-size:1.02rem;margin:.2em 0 .4em}.st{margin:.3em 0}.sec{margin:.8em 0;padding-top:.5em;border-top:1px solid var(--line)}.sec h3{font-size:.92rem;margin:0 0 .3em}
 .eq{border-collapse:collapse;margin:.3em 0;font-size:.95rem}.eq td{padding:1px 4px;vertical-align:top}.eq td.l{text-align:right;white-space:nowrap}
-.res{font-weight:700;background:var(--resbg);padding:0 .3em;border-radius:4px}
+.res{font-weight:700;background:var(--resbg);padding:0 .3em;border-radius:4px}.eq td.um{padding-left:1.5em;white-space:nowrap}
 .kg{color:var(--kg)}.ks{color:var(--ks)}.kh{color:var(--kh)}
 .leg{font-size:.8rem;color:var(--mut)}
 details.card>summary,summary.sm{cursor:pointer;font-weight:600;list-style:none;display:flex;align-items:center;gap:8px}
@@ -63,12 +63,12 @@ details.card[open]>summary{margin-bottom:10px}
 </head>
 <body>
 <div class="wrap">
-<h1>MTG Dreieck und Viereck – Testseite</h1>
+<h1>MTG Geometrie – Testseite</h1>
 <p class="sub">Berechnen mit Lösungsweg und Skizze zeichnen. Solver und Renderer sind getrennt: Die Skizze zeichnet nur das Ergebnis des Solvers.</p>
 <div class="grid">
 <div>
   <div class="card">
-    <div class="seg" id="dom"><button type="button" data-d="dreieck">Dreieck</button><button type="button" data-d="viereck">Viereck</button><button type="button" data-d="koerper">Körper</button></div>
+    <div class="seg" id="dom"><button type="button" data-d="dreieck">Dreieck</button><button type="button" data-d="viereck">Viereck</button><button type="button" data-d="koerper">Körper</button><button type="button" data-d="kreis">Kreis</button></div>
     <div id="typW"><label class="l" for="typ">Figur</label><select id="typ"></select></div>
     <div id="gfW"><label class="l" for="gf">Grundfläche des Prismas</label><select id="gf"></select></div>
     <div id="varW"><label class="l" for="var">Gegebene Größen</label><select id="var"></select></div>
@@ -122,6 +122,7 @@ details.card[open]>summary{margin-bottom:10px}
 <script src="solver/triangle-solver.js"></script>
 <script src="solver/quadrilateral-solver.js"></script>
 <script src="solver/solid-solver.js"></script>
+<script src="solver/circle-solver.js"></script>
 <script src="renderer/renderer-base.js"></script>
 <script src="renderer/triangle-renderer.js"></script>
 <script src="renderer/quadrilateral-renderer.js"></script>
@@ -143,6 +144,7 @@ const DOM={
  koerper:{S:MTGSolidSolver,R:MTGKoerperRenderer,zeichne:'zeichneKoerper',svg:'zeichneKoerperAlsSvg',ecken:'',winkel:[],hl:HLK,
   get seiten(){return KS[st.typ]||[]},get masse(){return [...(KS[st.typ]||[]),...(HLT[st.typ]||[]).filter(k=>k!=='diagonalen')]},hlTyp:t=>HLT[t]||[],
   typen:()=>MTGSolidSolver.typen,rechne:(t,m,o)=>MTGSolidSolver.berechneKoerper(t,m,o)},
+ kreis:{S:MTGCircleSolver,R:null,ecken:'',seiten:[],winkel:[],hl:[],masse:[],typen:()=>MTGCircleSolver.typen,rechne:(t,m,o)=>MTGCircleSolver.berechneKreisfigur(t,m,o),hlTyp:()=>[]},
  viereck:{S:MTGQuadrilateralSolver,R:MTGQuadrilateralRenderer,zeichne:'zeichneViereck',svg:'zeichneViereckAlsSvg',ecken:'ABCD',seiten:['a','b','c','d'],winkel:['alpha','beta','gamma','delta'],hl:['h','ha','hb','e','f'],masse:['a','b','c','d','alpha','beta','gamma','delta','e','f','h','ha','hb'],
   typen:()=>MTGQuadrilateralSolver.typen,rechne:(t,m,o)=>MTGQuadrilateralSolver.berechneViereck(t,m,o),
   hlTyp:t=>({raute:['h','e','f'],drachen:['e','f'],'gleichschenkliges-trapez':['h'],parallelogramm:['ha','hb']})[t]||[]}};
@@ -199,10 +201,12 @@ function build0(){
  $('#rd').value=st.rd;$('#unit').value=st.unit;save()}
 function sammle(){const m={};document.querySelectorAll('[data-k]').forEach(i=>{st.werte[i.dataset.k]=i.value;if(i.value.trim()!=='')m[i.dataset.k]=i.value.trim()});return m}
 let tm;
+const texAn=()=>st.tex!==false;
+function mjSatz(el){if(!window.MathJax||!MathJax.startup)return;MathJax.startup.promise=MathJax.startup.promise.then(()=>MathJax.typesetPromise([el])).catch(()=>{})}
 function rechne(auto){
  const m=sammle();st.rd=$('#rd').value;st.unit=$('#unit').value;st.dia=$('#dia').value;st.du=$('#du').value;save();
  if(!Object.keys(m).length){st.res=null;skizze();$('#out').innerHTML='<div class="card empty">Gib die bekannten Größen ein oder wähle ein Beispiel.</div>';return}
- const o={rundung:st.rd,einheit:{laenge:st.unit}};if(st.dom==='viereck'&&st.typ==='allgemein')o.diagonale=st.dia;
+ const o={rundung:st.rd,einheit:{laenge:st.unit},formelsatz:texAn()?'tex':'html'};if(st.dom==='viereck'&&st.typ==='allgemein')o.diagonale=st.dia;
  if(st.dom==='koerper'){if(st.du!=='auto')o.einheit.dichte=st.du;if(st.typ==='prisma'){o.grundflaeche=st.gf;if(st.gf==='allgemein')o.diagonale=st.dia}}
  try{st.res=D().rechne(st.typ,m,o);st.lsg=Math.min(st.lsg,st.res.loesungen.length-1);zeige()}
  catch(e){st.res=null;skizze();$('#out').innerHTML=`<div class="msg ${auto?'soft':'err'}">${esc(e.message)}</div>`}}
@@ -212,7 +216,8 @@ function zeige(){
  if(L.diagonale)h+=`<div class="msg soft">Geteilt an der Diagonale <b>${L.diagonaleBezeichnung}</b> in die Teildreiecke <b>${L.diagonale==='AC'?'ABC und ACD':'ABD und BCD'}</b>; sie wurden vom Dreieck-Solver berechnet.</div>`;
  (L.hinweise||[]).forEach(t=>h+=`<div class="msg soft">${esc(t)}</div>`);
  const u=L.einheit;let rows;
- if(st.dom==='koerper'){
+ if(st.dom==='kreis'){rows=kreisZeilen(L)}
+ else if(st.dom==='koerper'){
   const FL=['grundflaeche','mantelflaeche','ringflaeche','grundflaecheAussen','grundflaecheInnen','grundflaecheOben','grundflaecheUnten','geometrischesMittel','mantelflaecheAussen','mantelflaecheInnen','grosskreisFlaeche'];
   rows=Object.entries(L.masse).filter(([,v])=>typeof v==='number').map(([k,v])=>[k,LK[k]||Base.plain(lab(sp,k)),v,['alpha','beta','gamma','delta','sektorwinkelGrad'].includes(k)?'°':(FL.includes(k)?u.flaeche:(k==='dichte'?u.dichte:u.laenge))]);
   rows.push(['volumen','Volumen V',L.volumen,u.volumen],['oberflaecheninhalt','Oberflächeninhalt A<sub>O</sub>',L.oberflaecheninhalt,u.flaeche]);
@@ -222,21 +227,69 @@ function zeige(){
   rows.push(['umfang','u',L.umfang,u.laenge],['flaecheninhalt','A',L.flaecheninhalt,u.flaeche]);
  }
  h+=`<details class="card" data-o="uebers" ${op.uebers?'open':''}><summary>Übersichtstabelle</summary>`+'<table class="ov" style="margin:0"><thead><tr><th>Größe</th><th>Wert</th><th>Kurzlösungsweg</th></tr></thead><tbody>'+rows.map(([k,s,v,e])=>`<tr><td>${s}</td><td>${e==='°'?Base.fmtZahl(v,L.rundung.stellen)+'°':Base.fmtWert(v,e,L.rundung.stellen)}</td><td>${k in L.gegeben?'gegeben':((L.kurzLoesungsweg||{})[k]||'–')}</td></tr>`).join('')+'</tbody></table></details>';
- h+=`<details class="card" data-o="weg" ${op.weg?'open':''}><summary>Lösungsweg</summary><div class="chips" style="margin-bottom:8px"><button class="chip" type="button" data-a="html" aria-pressed="${st.ansicht==='html'}">Ausführlich</button><button class="chip" type="button" data-a="kurz" aria-pressed="${st.ansicht==='kurz'}">Kurz</button></div>${st.ansicht==='html'?L.html:L.kurzHtml}<p class="leg"><span class="kg">blau</span> gegeben · <span class="ks">rot</span> berechnet · <span class="kh">grün</span> eingesetzter Hilfswert</p></details>`;
- $('#out').innerHTML=h;skizze()}
+ h+=`<details class="card" data-o="weg" ${op.weg?'open':''}><summary>Lösungsweg</summary><div class="chips" style="margin-bottom:8px"><button class="chip" type="button" data-a="html" aria-pressed="${st.ansicht==='html'}">Ausführlich</button><button class="chip" type="button" data-a="kurz" aria-pressed="${st.ansicht==='kurz'}">Kurz</button><button class="chip" type="button" data-x="tex" aria-pressed="${texAn()}" title="Lösungsweg mit MathJax setzen">MathJax</button></div>${st.ansicht==='html'?L.html:L.kurzHtml}<p class="leg"><span class="kg">blau</span> gegeben · <span class="ks">rot</span> berechnet · <span class="kh">grün</span> eingesetzter Hilfswert</p></details>`;
+ $('#out').innerHTML=h;if(texAn())mjSatz($('#out'));skizze()}
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
  if(t.dataset.d){st.dom=t.dataset.d;st.typ=Object.keys(D().typen())[0];st.gf='dreieck';st.vi=0;st.werte={};sk=sk0();tab=0;st.res=null;build();panel();skizze();$('#out').innerHTML='<div class="card empty">Gib die bekannten Größen ein oder wähle ein Beispiel.</div>'}
  else if(t.dataset.b!==undefined){const b=spec().bsp[+t.dataset.b],sp=spec();
   if(sp.varianten){let best=0,n=-1;sp.varianten.forEach((v,i)=>{if(v.every(k=>k in b.masse)&&v.length>n){best=i;n=v.length}});st.vi=best}
   st.werte={};Object.entries(b.masse).forEach(([k,v])=>st.werte[k]=String(v).replace('.',','));build();rechne(false)}
  else if(t.dataset.l!==undefined){st.lsg=+t.dataset.l;zeige()}
- else if(t.dataset.a){st.ansicht=t.dataset.a;zeige()}});
+ else if(t.dataset.a){st.ansicht=t.dataset.a;zeige()}
+ else if(t.dataset.x){st.tex=!texAn();rechne(false)}});
 $('#typ').addEventListener('change',e=>{st.typ=e.target.value;st.gf='dreieck';st.vi=0;st.werte={};build();panel();rechne(true)});
 $('#gf').addEventListener('change',e=>{st.gf=e.target.value;st.vi=0;const d=st.werte.dichte,h=st.werte.h;st.werte={};if(d)st.werte.dichte=d;if(h)st.werte.h=h;build();rechne(true)});
 $('#stoff').addEventListener('change',e=>{const v=e.target.value;st.werte.dichte=v?String(v).replace('.',','):'';const i=document.querySelector('[data-k="dichte"]');if(i)i.value=st.werte.dichte;rechne(true)});
 $('#var').addEventListener('change',e=>{st.vi=+e.target.value;build();rechne(true)});
 ['#rd','#unit','#dia','#du'].forEach(s=>$(s).addEventListener('change',()=>rechne(true)));
 $('.grid').addEventListener('input',e=>{if(e.target.dataset.k){clearTimeout(tm);tm=setTimeout(()=>rechne(true),350)}});
+
+/* ---------- Kreisfiguren: Beschriftungen und eigene Skizze (kein Renderer nötig) ---------- */
+const KK={r:'Radius r',R:'Außenradius R',b:'Ringbreite b',d:'Durchmesser d',alpha:'Mittelpunktswinkel α',bogenlaenge:'Bogenlänge b',sehne:'Sehne s',kreisumfang:'Kreisumfang u<sub>K</sub>',kreisflaeche:'Kreisfläche A<sub>K</sub>',umfangAussen:'Außenumfang u<sub>a</sub>',umfangInnen:'Innenumfang u<sub>i</sub>',flaecheAussen:'Außenkreisfläche A<sub>a</sub>',flaecheInnen:'Innenkreisfläche A<sub>i</sub>'};
+const KFL=['kreisflaeche','flaecheAussen','flaecheInnen'];
+const KZ={kreis:[['umfang','Umfang u','l'],['flaecheninhalt','Flächeninhalt A','f']],kreisring:[['umfang','Randlänge u (außen + innen)','l'],['flaecheninhalt','Ringfläche A<sub>R</sub>','f']],sektor:[['umfang','Umfang des Sektors u','l'],['flaecheninhalt','Sektorfläche A<sub>S</sub>','f']],bogen:[['bogenlaenge','Bogenlänge b','l'],['sehne','Sehne s','l']]};
+function kreisZeilen(L){const u=L.einheit;
+ const r=Object.entries(L.masse).filter(([,v])=>typeof v==='number').map(([k,v])=>[k,KK[k]||k,v,k==='alpha'?'°':(KFL.includes(k)?u.flaeche:u.laenge)]);
+ (KZ[L.typ]||[]).forEach(([k,t,a])=>{if(typeof L[k]==='number')r.push([k,t,L[k],a==='f'?u.flaeche:u.laenge])});
+ return r}
+function kreisSvg(R,allein){
+ const typ=R.typ,m=R.masse,u=R.einheit,sl=R.rundung.stellen,cx=180,cy=160,PI=Math.PI;
+ const w=k=>m[k]!==undefined?m[k]:R[k],g=k=>k in R.gegeben;
+ const ink=allein?'#1d2433':'currentColor',fl=allein?'#e8f0fc':'var(--resbg)',zr=1.5;
+ const col=k=>allein?`fill="${g(k)?'#1a7f37':'#1f5fbf'}"`:`class="${g(k)?'kg':'ks'}" fill="currentColor"`;
+ const P=(rad,th)=>[cx+rad*Math.sin(th*PI/180),cy-rad*Math.cos(th*PI/180)],f=x=>x.toFixed(1);
+ const T=(x,y,txt,k,anchor)=>`<text x="${f(x)}" y="${f(y)}" text-anchor="${anchor||'middle'}" font-size="13" font-weight="600" font-family="system-ui,sans-serif" ${col(k)}>${esc(Base.plain(txt))}</text>`;
+ const wert=(k,e)=>Base.fmtWert(w(k),e,sl);
+ const ln=(a,b,dash,sw)=>`<line x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}" stroke="${ink}" stroke-width="${sw||zr}" ${dash?'stroke-dasharray="5 4"':''}/>`;
+ const arc=(rad,a1,a2)=>{const p=P(rad,a1),q=P(rad,a2);return `M${f(p[0])} ${f(p[1])}A${f(rad)} ${f(rad)} 0 ${(a2-a1)>180?1:0} 1 ${f(q[0])} ${f(q[1])}`};
+ const Rp=105;let s='';
+ const aussen=th=>{const p=P(Rp+7,th),sn=Math.sin(th*PI/180);return [p[0],p[1]+4,sn>=0?'start':'end']};
+ const punkt=`<circle cx="${cx}" cy="${cy}" r="3" fill="${ink}"/>`;
+ if(typ==='kreis'){
+  s=`<circle cx="${cx}" cy="${cy}" r="${Rp}" style="fill:${fl}" stroke="${ink}" stroke-width="${zr}"/>`+ln([cx,cy],P(Rp,60))+punkt;
+  const t=aussen(60);s+=T(t[0],t[1],'r = '+wert('r',u.laenge),'r',t[2]);
+ }else if(typ==='kreisring'){
+  const rp=Rp*w('r')/w('R'),k=(a)=>`M${cx-a} ${cy}a${a} ${a} 0 1 0 ${2*a} 0a${a} ${a} 0 1 0 ${-2*a} 0Z`;
+  s=`<path fill-rule="evenodd" d="${k(Rp)}${k(rp)}" style="fill:${fl}" stroke="${ink}" stroke-width="${zr}"/>`+punkt+ln([cx,cy],P(Rp,50))+ln([cx,cy],P(rp,130))+ln(P(rp,-90),P(Rp,-90),false,4);
+  let t=aussen(50);s+=T(t[0],t[1],'R = '+wert('R',u.laenge),'R',t[2]);
+  const q=P(rp*.5,130);s+=T(q[0]-6,q[1]+14,'r = '+wert('r',u.laenge),'r','end');
+  t=aussen(-90);s+=T(t[0],t[1],'b = '+wert('b',u.laenge),'b',t[2]);
+ }else{ // sektor und bogen
+  const a=w('alpha'),a1=-a/2,a2=a/2,p1=P(Rp,a1),p2=P(Rp,a2);
+  s=`<circle cx="${cx}" cy="${cy}" r="${Rp}" fill="none" stroke="${allein?'#9aa5b8':'var(--line)'}" stroke-width="1" stroke-dasharray="3 4"/>`;
+  if(typ==='sektor'){
+   s+=`<path d="M${cx} ${cy}L${f(p1[0])} ${f(p1[1])}A${Rp} ${Rp} 0 ${a>180?1:0} 1 ${f(p2[0])} ${f(p2[1])}Z" style="fill:${fl}" stroke="${ink}" stroke-width="${zr}"/>`;
+  }else{
+   s+=ln([cx,cy],p1,true)+ln([cx,cy],p2,true)+ln(p1,p2,true)+`<path d="${arc(Rp,a1,a2)}" fill="none" stroke="${ink}" stroke-width="3.5"/>`;
+  }
+  s+=punkt+`<path d="${arc(typ==='sektor'?28:22,a1,a2)}" fill="none" stroke="${ink}" stroke-width="${zr}"/>`;
+  const unten=typ==='bogen'?a<180:a<50;
+  s+=T(cx,unten?cy+(typ==='sektor'?26:30):cy-(typ==='sektor'?Math.min(Rp*.5,58):42),'α = '+wert('alpha','°'),'alpha');
+  const t=aussen(a2);s+=T(t[0],t[1],'r = '+wert('r',u.laenge),'r',t[2]);
+  s+=T(cx,cy-Rp-9,'b = '+wert('bogenlaenge',u.laenge),'bogenlaenge');
+  if(typ==='bogen'){const my=cy-Rp*Math.cos(a/2*PI/180);s+=T(cx,my+(a<180?16:-8),'s = '+wert('sehne',u.laenge),'sehne')}
+ }
+ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 320" ${allein?'width="360" height="320"':'width="100%"'} ${allein?'':'style="max-width:380px;display:block;margin:0 auto"'} role="img" aria-label="Skizze: ${esc(R.bezeichnung)}">${allein?'<rect width="360" height="320" fill="#fff"/>':''}${s}</svg>`}
 
 /* ---------- Skizze ---------- */
 const zahl=v=>v===''||v==null?NaN:Number(v);
@@ -268,6 +321,7 @@ let marke=0;
 function skizze(){
  const w=$('#skW');if(!st.res){w.hidden=true;return}
  w.hidden=false;const f=$('#skFehler'),m=++marke;
+ if(st.dom==='kreis'){try{$('#skizze').innerHTML=kreisSvg(st.res,false);f.hidden=true}catch(e){f.textContent=e.message;f.hidden=false}return}
  try{D().R[D().zeichne]('#skizze',st.res,opt()).then(()=>{if(m===marke)f.hidden=true},e=>{if(m===marke){f.textContent=e.message;f.hidden=false}})}
  catch(e){f.textContent=e.message;f.hidden=false}}
 const HVROWS=()=>[...D().masse,'figur'];
@@ -285,6 +339,9 @@ const TABS=[
  ['Farben',()=>`<p class="hint" style="margin:0 0 8px">Ohne Haken gelten die Farben der Seite (hell/dunkel).</p><table class="tb">`+FARBEN.map(([k,t])=>`<tr><td>${t}</td><td>${ck('fa.'+k+'.an')}</td><td><input type="color" data-p="fa.${k}.c" value="${gp('fa.'+k+'.c')}"></td></tr>`).join('')+'</table>']];
 let tab=0;
 function panel(){
+ const kr=st.dom==='kreis';
+ ['#setD','#quick','#reset'].forEach(x=>{$(x).hidden=kr});
+ if(kr){$('#kopf').hidden=true;$('#rot').hidden=true;$('#vers').hidden=true;return}
  const kor=st.dom==='koerper',R=D().R;
  if(!kor&&sk.eckendrehung>=D().ecken.length)sk.eckendrehung=0;
  const T=TABS.filter(([,,f])=>f==='k'?kor:(f==='n'?!kor:true));if(tab>=T.length)tab=0;
@@ -308,7 +365,7 @@ $('#skW').addEventListener('input',e=>{const t=e.target,p=t.dataset.p;if(!p)retu
 $('#rot').addEventListener('click',()=>{sk.eckendrehung=(sk.eckendrehung+1)%D().ecken.length;panel();save();skizze()});
 $('#vers').addEventListener('click',()=>{sk.versatz.aktiv=!sk.versatz.aktiv;if(sk.versatz.aktiv)sk.versatz.seed=(Math.random()*2147483646|0)+1;panel();save();skizze()});
 $('#reset').addEventListener('click',()=>{sk=sk0();tab=0;save();panel();skizze()});
-$('#svg').addEventListener('click',()=>{try{const s=D().R[D().svg](st.res,opt()),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'image/svg+xml'}));a.download=st.dom+'.svg';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}catch(e){$('#skFehler').textContent=e.message;$('#skFehler').hidden=false}});
+$('#svg').addEventListener('click',()=>{try{const s=st.dom==='kreis'?kreisSvg(st.res,true):D().R[D().svg](st.res,opt()),a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'image/svg+xml'}));a.download=st.dom+'.svg';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}catch(e){$('#skFehler').textContent=e.message;$('#skFehler').hidden=false}});
 document.addEventListener('change',e=>{if(e.target.id!=='alle'||!e.target.value)return;const v=e.target.value,d=D();[...d.seiten,...d.winkel,...hlRel().filter(k=>k!=='diagonalen')].forEach(k=>sk.be[k]=v);[...d.ecken].forEach(k=>sk.be[k]=v==='aus'?'aus':'beide');save();panel();skizze()});
 document.addEventListener('toggle',e=>{const t=e.target;if(!t.dataset||!t.dataset.o)return;op[t.dataset.o]=t.open;if(t.dataset.o==='sk'&&t.open)skizze()},true);
 /* ---------- Voreinstellungen ---------- */

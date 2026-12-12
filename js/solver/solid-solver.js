@@ -253,6 +253,7 @@
       D('h', {
         abschnitt: 'Höhe h aus der Seitenhöhe h<sub>a</sub>', text: 'Satz des Pythagoras im Dreieck aus h, b/2 und h<sub>a</sub>',
         pruefe: v => (v.ha <= v.b / 2 ? 'Die Seitenhöhe ha muss größer sein als b/2.' : null),
+        weg: [{ l: '[[h]]² + ({b} : 2)²', r: '{ha^2}', umf: '− ({b} : 2)²' }, { l: '[[h]]²', r: '{ha^2} − ({b} : 2)²', umf: '√' }],
         formel: '√({ha^2} − ({b} : 2)²)', zwischen: (v, f) => [`√(${f.fl(v.ha ** 2)} − ${f.fl((v.b / 2) ** 2)})`], fn: v => Math.sqrt(v.ha ** 2 - (v.b / 2) ** 2)
       });
     } else if (variante.includes('hb')) {
@@ -260,6 +261,7 @@
       D('h', {
         abschnitt: 'Höhe h aus der Seitenhöhe h<sub>b</sub>', text: 'Satz des Pythagoras im Dreieck aus h, a/2 und h<sub>b</sub>',
         pruefe: v => (v.hb <= v.a / 2 ? 'Die Seitenhöhe hb muss größer sein als a/2.' : null),
+        weg: [{ l: '[[h]]² + ({a} : 2)²', r: '{hb^2}', umf: '− ({a} : 2)²' }, { l: '[[h]]²', r: '{hb^2} − ({a} : 2)²', umf: '√' }],
         formel: '√({hb^2} − ({a} : 2)²)', zwischen: (v, f) => [`√(${f.fl(v.hb ** 2)} − ${f.fl((v.a / 2) ** 2)})`], fn: v => Math.sqrt(v.hb ** 2 - (v.a / 2) ** 2)
       });
     } else if (variante.includes('s')) {
@@ -267,6 +269,7 @@
       D('h', {
         abschnitt: 'Höhe h aus der Seitenkante s', text: 'Satz des Pythagoras im Dreieck aus h, halber Grundflächendiagonale und s',
         pruefe: v => (v.seitenkante <= Math.hypot(v.a, v.b) / 2 ? 'Die Seitenkante s muss größer sein als die halbe Diagonale der Grundfläche.' : null),
+        weg: [{ l: '[[h]]² + ({a} : 2)² + ({b} : 2)²', r: '{seitenkante^2}', umf: '− ({a} : 2)² − ({b} : 2)²' }, { l: '[[h]]²', r: '{seitenkante^2} − ({a} : 2)² − ({b} : 2)²', umf: '√' }],
         formel: '√({seitenkante^2} − ({a} : 2)² − ({b} : 2)²)',
         zwischen: (v, f) => [`√(${f.fl(v.seitenkante ** 2)} − ${f.fl((v.a / 2) ** 2)} − ${f.fl((v.b / 2) ** 2)})`],
         fn: v => Math.sqrt(v.seitenkante ** 2 - (v.a / 2) ** 2 - (v.b / 2) ** 2)
@@ -309,6 +312,7 @@
       D('h', {
         abschnitt: 'Höhe h aus der Mantellinie s', text: 'Satz des Pythagoras im Achsenschnitt (r, h, s)',
         pruefe: v => (v.mantellinie <= v.r ? 'Die Mantellinie s muss größer sein als der Radius r.' : null),
+        weg: [{ l: '{r^2} + [[h]]²', r: '{mantellinie^2}', umf: '− {r^2}' }, { l: '[[h]]²', r: '{mantellinie^2} − {r^2}', umf: '√' }],
         formel: '√({mantellinie^2} − {r^2})', zwischen: (v, f) => [`√(${f.fl(v.mantellinie ** 2)} − ${f.fl(v.r ** 2)})`], fn: v => Math.sqrt(v.mantellinie ** 2 - v.r ** 2)
       });
     } else {

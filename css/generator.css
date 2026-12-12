@@ -1195,6 +1195,16 @@ body.presentation-full-window .site-header {
     }
 }
 
+@media (max-width: 700px) {
+    .builder-drawing-layout {
+        grid-template-columns: minmax(0, 1fr) !important;
+    }
+
+    .builder-drawing-layout > :last-child {
+        justify-self: center;
+    }
+}
+
 .task-row {
     display: flex;
     align-items: center;
@@ -1221,6 +1231,36 @@ body.presentation-full-window .site-header {
     align-items: center;
 	text-align: center; 
     padding-left: 20px;
+}
+
+.content > .math-q,
+.content > .math-a {
+    width: 100%;
+}
+
+.builder-drawing-layout {
+    box-sizing: border-box;
+}
+
+.builder-drawing-layout-text,
+.builder-drawing-layout-text * {
+    font-family: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    line-height: inherit;
+    text-align: inherit;
+}
+
+.builder-drawing-layout-text {
+    margin: 0;
+}
+
+.builder-drawing-layout > :last-child {
+    justify-self: end;
+}
+
+.worksheet-math {
+    width: 100%;
 }
 
 .presentation-view mjx-container[jax="CHTML"][display="true"],

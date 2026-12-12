@@ -220,10 +220,10 @@
     const rechterIdx = AK.findIndex(k => Math.abs(sol[k] - 90) < 1e-5);
     const rechtwinklig = rechterIdx >= 0 && hat(AK[rechterIdx]);
 
-    const seite = (key, prio, text, formel, fn) => out.push({ key, prio, run: () => rw.def(key, { abschnitt: titelVon(key, S), sym: S(key), art: 'laenge', text, formel, fn }) });
-    const winkelAus = (key, prio, fkt, text, formel, qf) => out.push({
+    const seite = (key, prio, text, formel, fn, weg) => out.push({ key, prio, run: () => rw.def(key, { abschnitt: titelVon(key, S), sym: S(key), art: 'laenge', text, formel, fn, weg }) });
+    const winkelAus = (key, prio, fkt, text, formel, qf, weg) => out.push({
       key, prio,
-      run: () => rw.defWinkel(key, { abschnitt: titelVon(key, S), sym: S(key), fkt, text, formel, q: qf, umrechnung: fkt === 'sin' && sol[key] > 90.0001 ? stumpf : undefined })
+      run: () => rw.defWinkel(key, { abschnitt: titelVon(key, S), sym: S(key), fkt, text, formel, q: qf, weg, umrechnung: fkt === 'sin' && sol[key] > 90.0001 ? stumpf : undefined })
     });
 
     // A0) Rechter Winkel bekannt: Zwei Höhen fallen mit Katheten zusammen
@@ -250,14 +250,16 @@
           out.push({ key: hy, prio: 2, run: () => rw.def(hy, {
             abschnitt: titelVon(hy, S), sym: S(hy), art: 'laenge',
             text: `Berechnung der Höhe ${S(hy)} über die Flächengleichheit (${S(sx)} · ${S(hx)} = ${S(sy)} · ${S(hy)}).`,
-            formel: `({${sx}} · {${hx}}) : {${sy}}`, fn: v => v[sx] * v[hx] / v[sy]
+            formel: `({${sx}} · {${hx}}) : {${sy}}`, fn: v => v[sx] * v[hx] / v[sy],
+            weg: [{ l: `{${sx}} · {${hx}}`, r: `{${sy}} · [[${hy}]]`, umf: `: {${sy}}` }]
           }) });
         }
       }
       for (const [Sd, A] of HP[hx]) {
         if (hat(hx) && hat(A) && !hat(Sd)) {
           seite(Sd, 0, `Berechnung der Seite ${S(Sd)} im rechtwinkligen Teildreieck über sin(${S(A)}) = ${S(hx)} : ${S(Sd)}.`,
-            `{${hx}} : sin({${A}})`, v => v[hx] / sn(v[A]));
+            `{${hx}} : sin({${A}})`, v => v[hx] / sn(v[A]),
+            [{ l: `sin({${A}})`, r: `{${hx}} : [[${Sd}]]`, umf: `· [[${Sd}]]` }, { l: `[[${Sd}]] · sin({${A}})`, r: `{${hx}}`, umf: `: sin({${A}})` }]);
         }
         if (hat(hx) && hat(Sd) && !hat(A)) {
           winkelAus(A, 1, 'sin',
@@ -268,7 +270,8 @@
           out.push({ key: hx, prio: 3, run: () => rw.def(hx, {
             abschnitt: titelVon(hx, S), sym: S(hx), art: 'laenge',
             text: `Berechnung der Höhe ${S(hx)} über das rechtwinklige Teildreieck (${S(hx)} = ${S(Sd)} · sin(${S(A)})).`,
-            formel: `{${Sd}} · sin({${A}})`, fn: v => v[Sd] * sn(v[A])
+            formel: `{${Sd}} · sin({${A}})`, fn: v => v[Sd] * sn(v[A]),
+            weg: [{ l: `sin({${A}})`, r: `[[${hx}]] : {${Sd}}`, umf: `· {${Sd}}` }]
           }) });
         }
       }
@@ -298,7 +301,8 @@
               const si = SK[i], sj = SK[j], aj = AK[j];
               winkelAus(k, 2, 'sin',
                 `Berechnung des Winkels ${S(k)} mithilfe des Sinussatzes.${sol[k] > 90.0001 ? ' Da der Winkel stumpf (> 90°) ist, gilt die Nebenwinkelbeziehung 180° − sin⁻¹(…).' : ''}`,
-                `({${si}} · sin({${aj}})) : {${sj}}`, v => v[si] * sn(v[aj]) / v[sj]);
+                `({${si}} · sin({${aj}})) : {${sj}}`, v => v[si] * sn(v[aj]) / v[sj],
+                [{ l: `sin([[${k}]]) : {${si}}`, r: `sin({${aj}}) : {${sj}}`, umf: `· {${si}}` }]);
               break;
             }
           }
@@ -307,7 +311,9 @@
           const s1 = SK[i], s2 = SK[(i + 1) % 3], s3 = SK[(i + 2) % 3];
           winkelAus(k, 1.5, 'cos', `Berechnung des Winkels ${S(k)} mithilfe des Kosinussatzes.`,
             `({${s2}^2} + {${s3}^2} − {${s1}^2}) : (2 · {${s2}} · {${s3}})`,
-            v => (v[s2] ** 2 + v[s3] ** 2 - v[s1] ** 2) / (2 * v[s2] * v[s3]));
+            v => (v[s2] ** 2 + v[s3] ** 2 - v[s1] ** 2) / (2 * v[s2] * v[s3]),
+            [{ l: `{${s1}^2}`, r: `{${s2}^2} + {${s3}^2} − 2 · {${s2}} · {${s3}} · cos([[${k}]])`, umf: `+ 2 · {${s2}} · {${s3}} · cos([[${k}]]) − {${s1}^2}` },
+              { l: `2 · {${s2}} · {${s3}} · cos([[${k}]])`, r: `{${s2}^2} + {${s3}^2} − {${s1}^2}`, umf: `: (2 · {${s2}} · {${s3}})` }]);
         }
       }
       const sk = SK[i];
@@ -316,17 +322,20 @@
           const hyp = SK[rechterIdx];
           if (sk === hyp) {
             const [c1, c2] = [0, 1, 2].filter(j => j !== rechterIdx).map(j => SK[j]);
-            if (hat(c1) && hat(c2)) seite(sk, 0, `Berechnung der Hypotenuse ${S(sk)} mit dem Satz des Pythagoras.`, `√({${c1}^2} + {${c2}^2})`, v => Math.sqrt(v[c1] ** 2 + v[c2] ** 2));
+            if (hat(c1) && hat(c2)) seite(sk, 0, `Berechnung der Hypotenuse ${S(sk)} mit dem Satz des Pythagoras.`, `√({${c1}^2} + {${c2}^2})`, v => Math.sqrt(v[c1] ** 2 + v[c2] ** 2),
+              [{ l: `[[${sk}]]²`, r: `{${c1}^2} + {${c2}^2}`, umf: '√' }]);
           } else {
             const andere = SK[3 - rechterIdx - i];
-            if (hat(hyp) && hat(andere)) seite(sk, 0, `Berechnung der Kathete ${S(sk)} mit dem Satz des Pythagoras.`, `√({${hyp}^2} − {${andere}^2})`, v => Math.sqrt(v[hyp] ** 2 - v[andere] ** 2));
+            if (hat(hyp) && hat(andere)) seite(sk, 0, `Berechnung der Kathete ${S(sk)} mit dem Satz des Pythagoras.`, `√({${hyp}^2} − {${andere}^2})`, v => Math.sqrt(v[hyp] ** 2 - v[andere] ** 2),
+              [{ l: `[[${sk}]]² + {${andere}^2}`, r: `{${hyp}^2}`, umf: `− {${andere}^2}` }, { l: `[[${sk}]]²`, r: `{${hyp}^2} − {${andere}^2}`, umf: '√' }]);
           }
         }
         if (hat(AK[i])) {
           for (let j = 0; j < 3; j++) {
             if (j !== i && hat(SK[j]) && hat(AK[j])) {
               const sj = SK[j], ai = AK[i], aj = AK[j];
-              seite(sk, 1, `Berechnung der Seite ${S(sk)} mithilfe des Sinussatzes.`, `({${sj}} · sin({${ai}})) : sin({${aj}})`, v => v[sj] * sn(v[ai]) / sn(v[aj]));
+              seite(sk, 1, `Berechnung der Seite ${S(sk)} mithilfe des Sinussatzes.`, `({${sj}} · sin({${ai}})) : sin({${aj}})`, v => v[sj] * sn(v[ai]) / sn(v[aj]),
+                [{ l: `[[${sk}]] : sin({${ai}})`, r: `{${sj}} : sin({${aj}})`, umf: `· sin({${ai}})` }]);
               break;
             }
           }
@@ -335,7 +344,8 @@
         if (hat(s2) && hat(s3) && hat(ai)) {
           seite(sk, 1, `Berechnung der Seite ${S(sk)} mithilfe des Kosinussatzes.`,
             `√({${s2}^2} + {${s3}^2} − 2 · {${s2}} · {${s3}} · cos({${ai}}))`,
-            v => Math.sqrt(v[s2] ** 2 + v[s3] ** 2 - 2 * v[s2] * v[s3] * cs(v[ai])));
+            v => Math.sqrt(v[s2] ** 2 + v[s3] ** 2 - 2 * v[s2] * v[s3] * cs(v[ai])),
+            [{ l: `[[${sk}]]²`, r: `{${s2}^2} + {${s3}^2} − 2 · {${s2}} · {${s3}} · cos({${ai}})`, umf: '√' }]);
         }
       }
     }

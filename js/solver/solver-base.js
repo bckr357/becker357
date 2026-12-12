@@ -39,7 +39,7 @@
   const CSS_BERECHNET = 'ks'; // berechnete Größe
   const CSS_HILFS = 'kh';     // eingesetzter Hilfswert (z. B. Quadrat einer Zahl)
   const CSS_ERGEBNIS = 'res'; // Endergebnis
-  const BASIS_OPTIONEN = ['einheit', 'stellen', 'zwischenstellen', 'rundung', 'given', 'inlineStil', 'mehrdeutigErlaubt'];
+  const BASIS_OPTIONEN = ['einheit', 'stellen', 'zwischenstellen', 'rundung', 'given', 'inlineStil', 'mehrdeutigErlaubt', 'formelsatz'];
 
   const SYMBOLE = {
     a: 'a', b: 'b', c: 'c', d: 'd', e: 'e', f: 'f', h: 'h', r: 'r', R: 'R', s: 's', V: 'V',
@@ -54,7 +54,7 @@
     a: ['Seite a', 'laenge'], b: ['Seite b', 'laenge'], c: ['Seite c', 'laenge'], d: ['Seite d', 'laenge'],
     e: ['Diagonale e', 'laenge'], f: ['Diagonale f', 'laenge'], h: ['Höhe h', 'laenge'],
     ha: ['Höhe h_a', 'laenge'], hb: ['Höhe h_b', 'laenge'], hc: ['Höhe h_c', 'laenge'],
-    s: ['Länge s', 'laenge'], r: ['Radius r', 'laenge'], R: ['Radius R', 'laenge'],
+    s: ['Länge s', 'laenge'], r: ['Radius r', 'laenge'], R: ['Radius R', 'laenge'], u: ['Umfang u', 'laenge'], A: ['Flächeninhalt A', 'flaeche'],
     a1: ['Seite a₁', 'laenge'], b1: ['Seite b₁', 'laenge'], a2: ['Seite a₂', 'laenge'], b2: ['Seite b₂', 'laenge'],
     A1: ['Grundfläche A₁', 'flaeche'], A2: ['Grundfläche A₂', 'flaeche'], V: ['Volumen V', 'volumen'],
     alpha: ['Winkel α', 'winkel'], beta: ['Winkel β', 'winkel'], gamma: ['Winkel γ', 'winkel'], delta: ['Winkel δ', 'winkel'],
@@ -220,8 +220,10 @@
       einheit, stellen, zwischenstellen, rundung,
       mehrdeutigErlaubt: bool('mehrdeutigErlaubt', true),
       given: bool('given', true),
-      inlineStil: bool('inlineStil', false)
+      inlineStil: bool('inlineStil', false),
+      formelsatz: o.formelsatz === undefined ? 'html' : o.formelsatz
     };
+    if (!['html', 'tex'].includes(norm.formelsatz)) throw new Error('Die Option "formelsatz" muss "html" oder "tex" sein.');
     for (const k of erweiterung.erlaubt || []) if (o[k] !== undefined) norm[k] = o[k];
     return norm;
   }
@@ -297,6 +299,27 @@
       return e ? `(${s})${HOCH[e]}` : s;
     });
 
+    // Äquivalenzumformung: Vorlagen mit {größe} (Symbol bzw. eingesetzter Wert) und [[größe]] (gesuchte Größe, bleibt Symbol)
+    const WEGTOKEN = /\{([A-Za-z0-9_]+)(?:\^([23]))?\}|\[\[([A-Za-z0-9_]+)\]\]/g;
+    const wegSym = tpl => String(tpl).replace(WEGTOKEN, (m, k, e, u) => {
+      const key = k || u; pruefeKey(key);
+      return span(klasse(key), q[key].sym + (k && e ? HOCH[e] : ''));
+    });
+    const wegNum = tpl => String(tpl).replace(WEGTOKEN, (m, k, e, u) => {
+      if (u) { pruefeKey(u); return span(klasse(u), q[u].sym); }
+      pruefeKey(k);
+      const s = span(klasse(k), anzeige(k));
+      return e ? `(${s})${HOCH[e]}` : s;
+    });
+    /** Zeilen des Ansatzes und der Umformungen. weg = [{ l, r, umf?, op? }, …]: Zeile 1 ist der Ansatz (erst mit Symbolen, dann mit Werten). */
+    function wegZeilen(weg) {
+      const out = [{ links: wegSym(weg[0].l), operator: '=', ausdruck: wegSym(weg[0].r), ergebnis: false }];
+      for (const r of weg) {
+        out.push({ links: wegNum(r.l), operator: r.op || '=', ausdruck: wegNum(r.r), ergebnis: false, ...(r.umf ? { umformung: wegNum(r.umf) } : {}) });
+      }
+      return out;
+    }
+
     // Hilfswerte für freie Zwischenzeilen (Quadrate usw.), gezeigt mit Zwischenstellen
     const f = {
       zs,
@@ -339,7 +362,8 @@
       werte[key] = wert;
     }
 
-    /** Abgeleitete Größe. spec: { abschnitt, text, formel, fn, art, sym, ziel, hilfs, zwischen, ohneEinges, nurErgebnis, pruefe, fehler } */
+    /** Abgeleitete Größe. spec: { abschnitt, text, formel, fn, art, sym, ziel, hilfs, zwischen, ohneEinges, nurErgebnis, pruefe, fehler,
+     *   weg?: [{ l, r, umf? }] (Ansatz + Äquivalenzumformungen im ausführlichen Weg; die aufgelöste Zeile folgt automatisch aus formel) } */
     function def(key, spec) {
       if (q[key]) throw new Error(`Interner Fehler: Größe "${key}" doppelt definiert.`);
       const art = spec.art || 'laenge';
@@ -362,12 +386,18 @@
         zeilen.push(ergZ);
         kurzZeilen = [ergZ];
       } else {
-        zeilen.push(zeile('=', symbolisch(spec.formel)));
-        if (!spec.ohneEinges) zeilen.push(zeile('=', eingesetzt(spec.formel)));
+        if (spec.weg && spec.weg.length) {
+          // Ansatz, Äquivalenzumformungen, aufgelöste Gleichung (mit eingesetzten Werten)
+          zeilen.push(...wegZeilen(spec.weg));
+          zeilen.push({ links: linksFuer(key), operator: '=', ausdruck: eingesetzt(spec.formel), ergebnis: false });
+        } else {
+          zeilen.push(zeile('=', symbolisch(spec.formel)));
+          if (!spec.ohneEinges) zeilen.push(zeile('=', eingesetzt(spec.formel)));
+        }
         if (spec.zwischen) {
           for (const z of spec.zwischen(v, f)) zeilen.push(typeof z === 'string' ? zeile('=', z) : zeile(z.operator || '=', z.ausdruck));
         }
-        zeilen.push(ergZ);
+        zeilen.push(spec.weg && spec.weg.length ? { ...ergZ, links: '' } : ergZ);
         kurzZeilen = [zeile('=', spec.ohneEinges ? symbolisch(spec.formel) : eingesetzt(spec.formel)), ergZ];
       }
       const elemente = [];
@@ -382,7 +412,7 @@
 
     /**
      * Winkel über Umkehrfunktion. spec: { abschnitt, text, fkt: 'sin'|'cos'|'tan', formel (Verhältnis),
-     *   q(v) (Verhältnis), umrechnung?: { text: '180° − ', f: w => 180 - w }, links?: 'tan(180° − §)' (§ = Winkel), sym, hilfs, fehler }
+     *   q(v) (Verhältnis), umrechnung?: { text: '180° − ', f: w => 180 - w, umf? }, links?: 'tan(180° − §)' (§ = Winkel), weg? (Ansatz wie bei def), sym, hilfs, fehler }
      */
     function defWinkel(key, spec) {
       if (q[key]) throw new Error(`Interner Fehler: Größe "${key}" doppelt definiert.`);
@@ -417,14 +447,32 @@
       const ergZ = ergebnisZeile(key, roh);
       const elemente = [];
       if (spec.text) elemente.push(textSchritt(spec.text));
-      elemente.push({
-        typ: 'gleichung', links: links1,
-        zeilen: [zeile('=', symbolisch(spec.formel)), zeile('=', eingesetzt(spec.formel)), zeile(qOp, qText)]
-      });
-      elemente.push({
-        typ: 'gleichung', links: selbst,
-        zeilen: [zeile('=', `${praefix}${spec.fkt}⁻¹(${qText})`), ergZ]
-      });
+
+      // Ausführlich als Äquivalenzumformung: Ansatz → Werte einsetzen → Umkehrfunktion anwenden
+      const inv = `${spec.fkt}⁻¹`;
+      const zeilen = [];
+      if (spec.weg && spec.weg.length) {
+        zeilen.push(...wegZeilen(spec.weg));
+        zeilen.push({ links: links1, operator: '=', ausdruck: eingesetzt(spec.formel), ergebnis: false });
+      } else {
+        zeilen.push({ links: links1, operator: '=', ausdruck: symbolisch(spec.formel), ergebnis: false });
+        zeilen.push({ links: links1, operator: '=', ausdruck: eingesetzt(spec.formel), ergebnis: false });
+      }
+      const innen = spec.links ? (/^[A-Za-z]+\((.*)\)$/.exec(spec.links) || [])[1] : null; // z. B. '§/2' oder '180° − §'
+      const nebenwinkel = !innen && spec.umrechnung;
+      zeilen.push({ links: links1, operator: qOp, ausdruck: qText, ergebnis: false, umformung: nebenwinkel ? `${inv} (Nebenwinkel)` : inv });
+      if (innen) {
+        const links2 = innen.replace('§', selbst);
+        zeilen.push({ links: links2, operator: '=', ausdruck: `${inv}(${qText})`, ergebnis: false, umformung: spec.umrechnung && spec.umrechnung.umf ? spec.umrechnung.umf : 'umstellen' });
+        zeilen.push({ links: selbst, operator: '=', ausdruck: `${praefix}${inv}(${qText})`, ergebnis: false });
+        zeilen.push({ ...ergZ, links: '' });
+      } else if (praefix) {
+        zeilen.push({ links: selbst, operator: '=', ausdruck: `${praefix}${inv}(${qText})`, ergebnis: false });
+        zeilen.push({ ...ergZ, links: '' });
+      } else {
+        zeilen.push({ ...ergZ, links: selbst });
+      }
+      elemente.push({ typ: 'gleichung', links: links1, zeilen });
       eintraege.push({
         typ: 'def', key, abschnitt: spec.abschnitt, elemente,
         kurz: { typ: 'gleichung', links: selbst, zeilen: [zeile('=', `${praefix}${spec.fkt}⁻¹(${eingesetzt(spec.formel)})`), ergZ] }
@@ -533,7 +581,7 @@
       const k = kurz(p.kurzZiele || p.ziele);
       const geg = p.gegeben || gegebenMap();
       const info = { ...gegebenInfo(), ...(p.gegebenInfo || {}) };
-      const htmlOpt = { einheit: einh, stellen: opt.stellen, given: opt.given, inlineStil: opt.inlineStil, gegebenInfo: info };
+      const htmlOpt = { einheit: einh, stellen: opt.stellen, given: opt.given, inlineStil: opt.inlineStil, formelsatz: opt.formelsatz, gegebenInfo: info };
       const kennzahlen = {};
       for (const z of p.ziele) if (q[z]) kennzahlen[z] = q[z].wert;
       return buildResult({
@@ -543,7 +591,7 @@
         schritte: sch, kurzschritte: k.sektionen,
         html: schritteZuHtml(p.typ, p.bezeichnung, geg, sch, htmlOpt),
         kurzHtml: schritteZuHtml(p.typ, p.bezeichnung, geg, k.sektionen, { ...htmlOpt, titel: 'Kurzlösungsweg' }),
-        kurzLoesungsweg: k.text,
+        kurzLoesungsweg: opt.formelsatz === 'tex' ? Object.fromEntries(Object.entries(k.text).map(([key, t]) => [key, texKurzzeile(t)])) : k.text,
         hinweise: p.hinweise || [],
         extra: p.extra
       });
@@ -566,12 +614,202 @@
   }
 
   /* ---------------------------------------------------------------- */
+  /* TeX-Satz (Option formelsatz: 'tex')                               */
+  /* ---------------------------------------------------------------- */
+  // Wandelt die HTML-Formelzeilen der Solver (span-Klassen, <sub>, Unicode-Zeichen, „:“ als Bruch) in TeX für MathJax um.
+  // Gelingt die Umwandlung einer Zelle nicht, bleibt sie unverändert als HTML stehen.
+  const TEX_GRIECHISCH = { 'α': '\\alpha', 'β': '\\beta', 'γ': '\\gamma', 'δ': '\\delta', 'ε': '\\varepsilon', 'ψ': '\\psi', 'φ': '\\varphi', 'ρ': '\\rho', 'π': '\\pi', 'θ': '\\theta', 'λ': '\\lambda', 'σ': '\\sigma', 'ω': '\\omega', 'Δ': '\\Delta' };
+  const TEX_BRUCH = { '½': '\\frac{1}{2}', '⅓': '\\frac{1}{3}', '⅔': '\\frac{2}{3}', '¼': '\\frac{1}{4}', '¾': '\\frac{3}{4}' };
+  const TEX_EINHEIT = /^(?:(?:mm|cm|dm|m|km)[²³]?|(?:g|kg|t)(?:\/(?:cm|dm|m)³)?)$/;
+  const TEX_FKT = ['sin', 'cos', 'tan'];
+
+  function texBaum(html) {
+    const wurzel = { kinder: [] };
+    const stack = [wurzel];
+    const re = /<span class="([^"]+)">|<\/span>|<sub>|<\/sub>|<[^>]*>|[^<]+/g;
+    let m;
+    while ((m = re.exec(html))) {
+      const t = m[0];
+      const oben = stack[stack.length - 1];
+      if (m[1]) { const n = { typ: 'span', klasse: m[1], kinder: [] }; oben.kinder.push(n); stack.push(n); }
+      else if (t === '<sub>') { const n = { typ: 'sub', kinder: [] }; oben.kinder.push(n); stack.push(n); }
+      else if (t === '</span>' || t === '</sub>') { if (stack.length < 2) throw new Error('tex'); stack.pop(); }
+      else if (t[0] === '<') throw new Error('tex');
+      else oben.kinder.push({ typ: 'text', text: t });
+    }
+    if (stack.length !== 1) throw new Error('tex');
+    return wurzel;
+  }
+
+  function texEinheit(u) {
+    const exp = /[²³]$/.test(u) ? (u.endsWith('²') ? '2' : '3') : '';
+    const basis = u.replace(/[²³]$/, '');
+    return `\\mathrm{${basis}}${exp ? `^{${exp}}` : ''}`;
+  }
+
+  function texTokens(knoten, umf, out) {
+    for (const k of knoten) {
+      if (k.typ === 'span') {
+        out.push({ t: 'a', tex: `\\class{${k.klasse}}{${texAusKnoten(k.kinder, umf)}}` });
+      } else if (k.typ === 'sub') {
+        const roh = k.kinder.map(x => { if (x.typ !== 'text') throw new Error('tex'); return x.text; }).join('');
+        if (!/^[A-Za-z0-9]+$/.test(roh)) throw new Error('tex');
+        out.push({ t: 'sub', tex: roh.length > 1 && /[A-Za-z]{2,}/.test(roh) ? `\\mathrm{${roh}}` : roh });
+      } else {
+        texText(k.text, umf, out);
+      }
+    }
+    return out;
+  }
+
+  function texText(text, umf, out) {
+    let i = 0;
+    while (i < text.length) {
+      const c = text[i];
+      const rest = text.slice(i);
+      let m;
+      if (/\s/.test(c)) { i++; continue; }
+      if ((m = /^\d+(?:,\d+)?/.exec(rest))) {
+        let tex = m[0].replace(',', '{,}');
+        i += m[0].length;
+        const nach = text.slice(i);
+        let u;
+        if (nach[0] === '°') { tex += '^{\\circ}'; i++; }
+        else if ((u = /^\u00A0([a-z]+(?:\/[a-z]+)?[²³]?)/.exec(nach)) && TEX_EINHEIT.test(u[1])) { tex += `\\,${texEinheit(u[1])}`; i += u[0].length; }
+        out.push({ t: 'a', tex, zahl: true });
+        continue;
+      }
+      if ((m = /^[A-Za-z]+/.exec(rest))) {
+        const w = m[0];
+        if (TEX_FKT.includes(w)) { out.push({ t: 'fn', name: w }); i += w.length; continue; }
+        if (umf && w.length >= 4) { out.push({ t: 'a', tex: `\\text{${w}}` }); i += w.length; continue; }
+        out.push({ t: 'a', tex: w[0], buchstabe: true });
+        i += 1;
+        continue;
+      }
+      if (TEX_GRIECHISCH[c]) { out.push({ t: 'a', tex: TEX_GRIECHISCH[c], buchstabe: true }); i++; continue; }
+      if (TEX_BRUCH[c]) { out.push({ t: 'a', tex: TEX_BRUCH[c] }); i++; continue; }
+      if (c === '∠') { out.push({ t: 'a', tex: '\\angle', buchstabe: true }); i++; continue; }
+      if (c === '²' || c === '³') { out.push({ t: 'sup', tex: c === '²' ? '2' : '3' }); i++; continue; }
+      if (rest.startsWith('⁻¹')) { out.push({ t: 'sup', tex: '-1' }); i += 2; continue; }
+      if (c === '°') { out.push({ t: 'sup', tex: '\\circ' }); i++; continue; }
+      if (c >= '₀' && c <= '₉') { out.push({ t: 'sub', tex: String(c.charCodeAt(0) - 0x2080) }); i++; continue; }
+      if ('·:/+−-'.includes(c)) { out.push({ t: 'op', v: c === '-' ? '−' : c }); i++; continue; }
+      if (c === '=' || c === '≈') { out.push({ t: 'rel', v: c }); i++; continue; }
+      if (c === '(' || c === ')') { out.push({ t: c }); i++; continue; }
+      if (c === '√') { out.push({ t: 'sqrt' }); i++; continue; }
+      throw new Error('tex');
+    }
+    return out;
+  }
+
+  function texParse(tokens, umf) {
+    let p = 0;
+    const peek = () => tokens[p];
+    const next = () => tokens[p++];
+    const istOp = (t, ...vs) => t && t.t === 'op' && vs.includes(t.v);
+
+    function gruppe() {
+      if (!peek() || peek().t !== '(') throw new Error('tex');
+      next();
+      const innen = summe();
+      if (!peek() || peek().t !== ')') throw new Error('tex');
+      next();
+      return { tex: `\\left(${innen.tex}\\right)`, innen: innen.tex };
+    }
+    function faktor() {
+      const t = next();
+      if (!t) throw new Error('tex');
+      let f;
+      if (t.t === 'sqrt') {
+        if (peek() && peek().t === '(') f = { tex: `\\sqrt{${gruppe().innen}}` };
+        else if (umf) f = { tex: '\\sqrt{\\,\\,\\,}' };
+        else throw new Error('tex');
+      } else if (t.t === '(') {
+        p--;
+        f = gruppe();
+      } else if (t.t === 'fn') {
+        let sup = '';
+        while (peek() && peek().t === 'sup') sup += `^{${next().tex}}`;
+        if (peek() && peek().t === '(') f = { tex: `\\${t.name}${sup}${gruppe().tex}` };
+        else if (umf) f = { tex: `\\${t.name}${sup}` };
+        else throw new Error('tex');
+      } else if (t.t === 'a') {
+        f = { tex: t.tex, buchstabe: !!t.buchstabe };
+      } else throw new Error('tex');
+      while (peek() && (peek().t === 'sup' || peek().t === 'sub')) {
+        const x = next();
+        f = { tex: `${f.tex}${x.t === 'sup' ? '^' : '_'}{${x.tex}}` };
+      }
+      return f;
+    }
+    function term() {
+      let f;
+      if (istOp(peek(), '−')) { next(); f = { tex: `-${faktor().tex}` }; } else f = faktor();
+      for (;;) {
+        const t = peek();
+        if (istOp(t, '·')) { next(); f = { tex: `${f.tex}\\cdot ${faktor().tex}` }; }
+        else if (istOp(t, ':', '/')) {
+          next();
+          const g = faktor();
+          f = umf ? { tex: `${f.tex}\\mathbin{:}${g.tex}` } : { tex: `\\frac{${f.innen ?? f.tex}}{${g.innen ?? g.tex}}` };
+        } else if (t && t.t === 'a' && t.buchstabe) { f = { tex: `${f.tex} ${faktor().tex}` }; }
+        else break;
+      }
+      return f;
+    }
+    function summe() {
+      let r;
+      if (umf && istOp(peek(), '·', ':', '+', '−', '/')) {
+        const op = next().v;
+        const tex = { '·': '\\cdot\\,', ':': ':\\,', '/': '/\\,', '+': '+\\,', '−': '-' }[op];
+        if (!peek()) return { tex: tex.replace(/\\,$/, '') };
+        r = { tex: tex + summe().tex };
+        return r;
+      }
+      r = term();
+      while (istOp(peek(), '+', '−')) {
+        const op = next().v;
+        r = { tex: `${r.tex} ${op === '+' ? '+' : '-'} ${term().tex}` };
+      }
+      return r;
+    }
+    let tex = summe().tex;
+    while (peek() && peek().t === 'rel') {
+      const rel = next().v === '≈' ? '\\approx' : '=';
+      tex += ` ${rel} ${summe().tex}`;
+    }
+    if (p !== tokens.length) throw new Error('tex');
+    return tex;
+  }
+
+  function texAusKnoten(kinder, umf) { return texParse(texTokens(kinder, umf, []), umf); }
+
+  /** HTML-Formel → TeX (ohne Trennzeichen) oder null, wenn sich die Zeile nicht umwandeln lässt. */
+  function texAusHtml(html, umf = false) {
+    try {
+      const s = String(html ?? '');
+      if (/\\\(/.test(s)) return null;
+      return texAusKnoten(texBaum(s).kinder, umf);
+    } catch (e) { return null; }
+  }
+  const texZelle = (html, o = {}) => {
+    if (html === '' || html === undefined || html === null) return '';
+    const tex = texAusHtml(html, o.umf);
+    if (tex === null) return null;
+    const mitErg = o.ergebnis ? `\\class{res}{\\mathbf{${tex}}}` : tex;
+    return `\\(${o.umf ? '\\mid\\;' : ''}${mitErg}\\)`;
+  };
+  /** Ganze Kurzzeile (z. B. „A = … ≈ …“) als TeX; bleibt HTML, wenn nicht umwandelbar. */
+  const texKurzzeile = html => { const z = texZelle(html); return z === null || z === '' ? html : z; };
+
+  /* ---------------------------------------------------------------- */
   /* HTML                                                              */
   /* ---------------------------------------------------------------- */
   const INLINE_STILE = {
     lw: 'font-size:1.15em;margin:0 0 .5em', sec: 'margin:.8em 0', st: 'margin:.3em 0',
     eq: 'border-collapse:collapse;margin:.3em 0', l: 'text-align:right;padding-right:.4em;white-space:nowrap',
-    res: 'font-weight:700', kg: 'color:#1d4ed8', ks: 'color:#b91c1c', kh: 'color:#15803d'
+    um: 'padding-left:1.5em;white-space:nowrap', res: 'font-weight:700', kg: 'color:#1d4ed8', ks: 'color:#b91c1c', kh: 'color:#15803d'
   };
 
   // Aufruf: schritteZuHtml(typ, gegeben, schritte, optionen) oder schritteZuHtml(typ, bezeichnung, gegeben, schritte, optionen)
@@ -581,21 +819,35 @@
     else { [gegeben, schritte, optionen = {}] = rest; bezeichnung = optionen.bezeichnung || typ; }
     const einheit = optionen.einheit || EINHEIT_DEFAULT;
     const info = optionen.gegebenInfo || {};
+    const tex = optionen.formelsatz === 'tex';
 
     const gegebenText = Object.entries(gegeben || {}).map(([k, v]) => {
       const art = (info[k] && info[k].art) || artFuerFeld(k);
       const sym = (info[k] && info[k].sym) ?? SYMBOLE[k] ?? k;
       const wert = typeof v === 'number' ? fmtWert(v, einheitFuerArt(art, einheit), 10) : String(v);
-      return `${span(CSS_GEGEBEN, sym)} = ${span(CSS_GEGEBEN, wert)}`;
+      const zeile = `${span(CSS_GEGEBEN, sym)} = ${span(CSS_GEGEBEN, wert)}`;
+      return tex ? texKurzzeile(zeile) : zeile;
     }).join(', ');
 
     const body = (schritte || []).map(sec => {
       const inhalt = (sec.elemente || []).map(el => {
         if (el.typ === 'text') return `<p class="st">${el.text}</p>`;
         if (el.typ === 'gleichung') {
+          // Äquivalenzumformung: Zeilen dürfen eine eigene linke Seite (links) und die Umformung hinter dem senkrechten Strich (umformung) haben.
+          const mitUmf = el.zeilen.some(z => z.umformung);
           const rows = el.zeilen.map((z, i) => {
-            const rhs = z.ergebnis ? `<span class="${CSS_ERGEBNIS}">${z.ausdruck}</span>` : z.ausdruck;
-            return `<tr><td class="l">${i === 0 ? el.links : ''}</td><td>${z.operator}</td><td>${rhs}</td></tr>`;
+            let links = z.links !== undefined ? z.links : (i === 0 ? el.links : '');
+            let op = z.operator;
+            let rhs = z.ergebnis ? `<span class="${CSS_ERGEBNIS}">${z.ausdruck}</span>` : z.ausdruck;
+            let umfText = z.umformung ? `| ${z.umformung}` : '';
+            if (tex) { // MathJax: jede Zelle einzeln als \( … \); Zellen, die sich nicht umwandeln lassen, bleiben HTML
+              const l = texZelle(links); if (l !== null) links = l;
+              op = `\\(${z.operator === '≈' ? '\\approx' : '='}\\)`;
+              const r = texZelle(z.ausdruck, { ergebnis: z.ergebnis }); if (r !== null) rhs = r;
+              if (z.umformung) { const u = texZelle(z.umformung, { umf: true }); if (u !== null) umfText = u; }
+            }
+            const umf = mitUmf ? `<td class="um">${umfText}</td>` : '';
+            return `<tr><td class="l">${links}</td><td>${op}</td><td>${rhs}</td>${umf}</tr>`;
           }).join('');
           return `<table class="eq">${rows}</table>`;
         }
@@ -607,7 +859,7 @@
     const block = (gegebenText && optionen.given !== false) ? `<p class="st">Gegeben: ${gegebenText}</p>` : '';
     const html = `<h2 class="lw">${optionen.titel || 'Lösungsweg'} – ${bezeichnung}</h2>${block}${body}`;
     if (!optionen.inlineStil) return html;
-    return html.replace(/ class="(lw|sec|st|eq|l|res|kg|ks|kh)"/g, (m, c) => `${m} style="${INLINE_STILE[c]}"`);
+    return html.replace(/ class="(lw|sec|st|eq|l|um|res|kg|ks|kh)"/g, (m, c) => `${m} style="${INLINE_STILE[c]}"`);
   }
 
   /* ---------------------------------------------------------------- */
@@ -644,6 +896,6 @@
     artFuerFeld, einheitFuerArt, feldName, zahlAus,
     normalisiereMasse, normalizeOptions, validateVariants,
     eq, textSchritt, abschnitt, mitErgebnis,
-    neuerRechenweg, schritteZuHtml, buildResult, buildSolutionSet, braucht
+    neuerRechenweg, schritteZuHtml, buildResult, buildSolutionSet, braucht, texAusHtml
   };
 });

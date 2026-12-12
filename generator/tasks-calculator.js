@@ -18,39 +18,44 @@ const holeCalculatorSolver = (name, datei) => {
 const CALC_TRIANGLE_MEASURES = ['a', 'b', 'c', 'alpha', 'beta', 'gamma'];
 const CALC_TRIANGLE_VARIANTS = ['zeichnung_ein_wert', 'zeichnung_alle', 'skizze_ein_wert', 'skizze_alle'];
 const CALC_TRIANGLE_LABELS = { a: 'a', b: 'b', c: 'c', alpha: '\\alpha', beta: '\\beta', gamma: '\\gamma' };
+let calcLengthUnit = 'cm';
+const calcRandomLength = () => randInt(21, 149) / 10;
+const calcRandomTriangleLeg = () => randInt(21, 105) / 10;
+const calcRandomLengthUnit = () => pick(['cm', 'dm', 'm']);
 
 const calcTriangleMeasure = (key, value) => {
 	const isAngle = ['alpha', 'beta', 'gamma'].includes(key);
-	const suffix = isAngle ? '^\\circ' : '\\,\\text{cm}';
+	const suffix = isAngle ? '^\\circ' : `\\,\\text{${calcLengthUnit}}`;
 	return `\\( ${CALC_TRIANGLE_LABELS[key]} = ${calculatorComma(value)}${suffix} \\)`;
 };
 
 const calcTriangleInput = (rightTriangle = false) => {
 	if (rightTriangle) {
 		if (chance(0.5)) {
-			const triples = [
-				[3, 4, 5], [5, 12, 13], [6, 8, 10], [8, 15, 17],
-				[9, 12, 15], [7, 24, 25], [10, 24, 26]
-			];
-			const [a, b, c] = pick(triples);
-			return chance(0.5) ? { a, b, c } : { a, b, gamma: 90 };
+			const a = calcRandomTriangleLeg();
+			const b = calcRandomTriangleLeg();
+			return chance(0.5)
+				? { a, b, c: Math.round(Math.sqrt(a * a + b * b) * 10) / 10 }
+				: { a, b, gamma: 90 };
 		}
 		const alpha = randInt(25, 65);
-		return { c: randInt(6, 14), alpha, beta: 90 - alpha };
+		return { c: calcRandomLength(), alpha, beta: 90 - alpha };
 	}
 	const kind = pick(['sss', 'sws', 'wsw']);
 	if (kind === 'sss') {
-		const a = randInt(6, 14);
-		const b = randInt(6, 14);
-		const c = randInt(Math.abs(a - b) + 2, Math.min(16, a + b - 2));
+		const a = calcRandomTriangleLeg();
+		const b = calcRandomTriangleLeg();
+		const minTenths = Math.ceil((Math.abs(a - b) + 0.1) * 10);
+		const maxTenths = Math.floor((a + b - 0.1) * 10);
+		const c = randInt(Math.max(21, minTenths), Math.min(149, maxTenths)) / 10;
 		return { a, b, c };
 	}
 	if (kind === 'sws') {
-		return { a: randInt(6, 14), b: randInt(6, 14), gamma: randInt(30, 120) };
+		return { a: calcRandomLength(), b: calcRandomLength(), gamma: randInt(30, 120) };
 	}
 	const alpha = randInt(30, 65);
 	const beta = randInt(30, 145 - alpha);
-	return { c: randInt(6, 14), alpha, beta };
+	return { c: calcRandomLength(), alpha, beta };
 };
 
 const calcTriangleRendererOptions = (given, targets, target, drawing = {}) => {
@@ -86,11 +91,12 @@ const calcTriangleRendererOptions = (given, targets, target, drawing = {}) => {
 		},
 		hervorhebung: drawing.highlight !== false && target ? 'eigen' : 'keine',
 		hervorhebungen: drawing.highlight !== false && target ? { [target]: { farbe: '#dc2626', betont: true, marke: null } } : {},
-		ansicht: { breite: 520, hoehe: 360, rand: 58 }
+		ansicht: { breite: 520, hoehe: 360, rand: 24 }
 	};
 };
 
 function buildCalculatorTriangleTask(isQuizMode, variant = null, rightTriangle = false, builderConfig = null, detailedSolutions = true) {
+	calcLengthUnit = calcRandomLengthUnit();
 	const Triangle = holeCalculatorSolver('MTGTriangleSolver', '../js/solver/triangle-solver.js');
 	const Renderer = holeCalculatorSolver('MTGTriangleRenderer', '../js/renderer/triangle-renderer.js');
 	const selectedVariant = CALC_TRIANGLE_VARIANTS.includes(variant) ? variant : pick(CALC_TRIANGLE_VARIANTS);
@@ -106,24 +112,23 @@ function buildCalculatorTriangleTask(isQuizMode, variant = null, rightTriangle =
 	for (let attempt = 0; attempt < 30; attempt++) {
 		input = calcTriangleInput(rightTriangle);
 		if (rightTriangle && builderConfig?.solver === 'pythagoras') {
-			const triples = [
-				[3, 4, 5], [5, 12, 13], [6, 8, 10], [8, 15, 17],
-				[9, 12, 15], [7, 24, 25], [10, 24, 26]
-			];
-			const [a, b, c] = pick(triples);
+			const a = calcRandomTriangleLeg();
+			const b = calcRandomTriangleLeg();
 			input = ['seite', 'seiten'].includes(builderConfig?.targets)
 				? { a, b, gamma: 90 }
-				: chance(0.5) ? { a, b, c } : { a, b, gamma: 90 };
+				: chance(0.5)
+					? { a, b, c: Math.round(Math.sqrt(a * a + b * b) * 10) / 10 }
+					: { a, b, gamma: 90 };
 		} else if (rightTriangle && builderConfig?.solver === 'trigonometrie') {
 			const alpha = randInt(25, 65);
 			input = ['seite', 'seiten'].includes(builderConfig?.targets) || ['winkel', 'winkel_alle'].includes(builderConfig?.targets)
-				? { c: randInt(6, 14), alpha, gamma: 90 }
-				: { c: randInt(6, 14), alpha, beta: 90 - alpha };
+				? { c: calcRandomLength(), alpha, gamma: 90 }
+				: { c: calcRandomLength(), alpha, beta: 90 - alpha };
 		} else if (builderConfig?.solver === 'sinus') {
-			input = { c: randInt(6, 14), alpha: randInt(35, 75), beta: randInt(30, 120 - 35) };
+			input = { c: calcRandomLength(), alpha: randInt(35, 75), beta: randInt(30, 120 - 35) };
 		} else if (builderConfig?.solver === 'kosinus') {
 			input = calcTriangleInput(false);
-			if (!('gamma' in input)) input = { a: randInt(6, 14), b: randInt(6, 14), gamma: randInt(30, 120) };
+			if (!('gamma' in input)) input = { a: calcRandomLength(), b: calcRandomLength(), gamma: randInt(30, 120) };
 		}
 		if (rightTriangle && ['seite', 'seiten', 'winkel', 'winkel_alle'].includes(builderConfig?.targets)
 			&& ['a', 'b', 'c'].every((key) => key in input)) {
@@ -205,9 +210,10 @@ function buildCalculatorTriangleTask(isQuizMode, variant = null, rightTriangle =
 	const sketchInstruction = withDrawing
 		? ''
 		: `Zeichne zunächst eine Skizze und trage die gegebenen Maße ein.<br>Gegeben: ${given.join(', ')}<br>`;
-	const heading = `<div style="font-weight:600;font-size:1.05rem;">${request}</div>`;
-	const taskAndDrawing = `<div style="display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:1rem;width:100%;">
-		<div style="flex:1 1 240px;min-width:0;">${heading}${rounding}</div>
+	const rounding = '<br>Runde Ergebnisse auf zwei Nachkommastellen.';
+	const heading = `<div>${request}</div>`;
+	const taskAndDrawing = `<div class="builder-drawing-layout" style="display:grid;grid-template-columns:minmax(0,1fr) ${drawingSize}px;align-items:start;gap:1rem;width:100%;">
+		<div class="builder-drawing-layout-text" style="min-width:0;">${heading}${rounding}</div>
 		${svg}
 	</div>`;
 	const textDisplay = withDrawing
@@ -219,34 +225,11 @@ function buildCalculatorTriangleTask(isQuizMode, variant = null, rightTriangle =
 	const solutionResult = Triangle.berechneDreieck(input, {
 		rundung: 'exakt',
 		stellen: 2,
-		mehrdeutigErlaubt: false
+		mehrdeutigErlaubt: false,
+		given: false,
+		inlineStil: true,
+		formelsatz: 'tex'
 	});
-	const plainMathText = (text) => String(text || '')
-		.replace(/<[^>]+>/g, '')
-		.replace(/&nbsp;/g, '\\,')
-		.replace(/&amp;/g, '&')
-		.replace(/&lt;/g, '<')
-		.replace(/&gt;/g, '>');
-	const solutionSections = solutionResult.schritte.map((section) => {
-		const elements = section.elemente.map((element) => {
-			if (element.typ === 'text') {
-				return `<p style="margin:.25rem 0;">${element.text}</p>`;
-			}
-			const rows = element.zeilen.map((row, rowIndex) => {
-				const left = plainMathText(row.ausdruck);
-				const label = plainMathText(element.links);
-				return `
-					<tr>
-						<td style="text-align:right;padding:.12rem .45rem;">${rowIndex === 0 && label ? `\\( ${label} \\)` : ''}</td>
-						<td style="text-align:center;padding:.12rem .45rem;">${row.operator === '=' ? '\\( = \\)' : '\\( \\approx \\)'}</td>
-						<td style="text-align:left;padding:.12rem .45rem;">\\( ${left} \\)</td>
-					</tr>
-				`;
-			}).join('');
-			return `<table style="border-collapse:collapse;margin:.15rem 0;">${rows}</table>`;
-		}).join('');
-		return `<section style="margin:.55rem 0;"><h3 style="margin:.2rem 0;">${section.titel}</h3>${elements}</section>`;
-	}).join('');
 	const solvedTriangleSvg = Renderer.zeichneAlsSvg(solutionResult, {
 		stellen: 2,
 		seitenbeschriftung: 'waagerecht',
@@ -269,14 +252,13 @@ function buildCalculatorTriangleTask(isQuizMode, variant = null, rightTriangle =
 		},
 		hervorhebung: 'keine',
 		hervorhebungen: {},
-		ansicht: { breite: 520, hoehe: 360, rand: 58 }
+		ansicht: { breite: 520, hoehe: 360, rand: 24 }
 	});
 	const solution = detailedSolutions
 		? `
 			<div class="triangle-solution">
 				<div style="max-width:25rem;width:100%;margin:.4rem auto;">${solvedTriangleSvg}</div>
-				<h2 style="margin:.5rem 0;">Lösungsweg – ${rightTriangle ? 'rechtwinkliges Dreieck' : 'Dreieck'}</h2>
-				${solutionSections}
+				${solutionResult.html || ''}
 			</div>
 		`
 		: `
@@ -290,7 +272,7 @@ function buildCalculatorTriangleTask(isQuizMode, variant = null, rightTriangle =
 		? {
 			kind: 'number',
 			value: Number(result.masse[target].toFixed(2)),
-			...(['alpha', 'beta', 'gamma'].includes(target) ? { unit: '°' } : { unit: 'cm' })
+			...(['alpha', 'beta', 'gamma'].includes(target) ? { unit: '°' } : { unit: calcLengthUnit })
 		}
 		: null;
 
@@ -334,7 +316,7 @@ const CALC_SOLID_TARGETS = {
 };
 
 // Maßangabe als Formel: calcVal('h_a', 4) → \( h_a = 4\,\text{cm} \)
-const calcVal = (sym, value, unit = 'cm', exp = '') => `\\( ${sym} = ${calculatorComma(value)}\\,\\text{${unit}}${exp ? `^{${exp}}` : ''} \\)`;
+const calcVal = (sym, value, unit = null, exp = '') => `\\( ${sym} = ${calculatorComma(value)}\\,\\text{${unit ?? calcLengthUnit}}${exp ? `^{${exp}}` : ''} \\)`;
 
 // Zeilen der Kurzlösung (Schlüssel von result.kurzLoesungsweg) je gesuchtem Wert; Masse = Volumen-Zeilen + Massenzeile
 const calcLines = (volumen, oberflaeche, masse = null) => ({ volumen, oberflaecheninhalt: oberflaeche, masse });
@@ -349,33 +331,33 @@ const calcLines = (volumen, oberflaeche, masse = null) => ({ volumen, oberflaech
 //   alt / extra                  weiterführende Variante bzw. zusätzlich angegebene Werte (dann kein ausführlicher Solver-Weg)
 const CALC_SOLID_SCENARIOS = {
 	wuerfel: (target, std) => {
-		const a = randInt(2, 9);
+		const a = calcRandomLength();
 		if (std || target === 'volumen') {
 			return { koerper: 'wuerfel', masse: { a }, zeichne: ['a'], zusatz: '', satz: `Ein Würfel hat die Kantenlänge ${calcVal('a', a)}.`,
 				zeilen: calcLines(['volumen'], ['oberflaecheninhalt']) };
 		}
 		const V = a ** 3;
-		return { koerper: 'wuerfel', alt: true, masse: { V }, zeichne: [], zusatz: `Der Würfel hat das Volumen ${calcVal('V', V, 'cm', 3)}.`,
-			satz: `Ein Würfel hat das Volumen ${calcVal('V', V, 'cm', 3)}.`, zeilen: calcLines([], ['a', 'oberflaecheninhalt'], []) };
+		return { koerper: 'wuerfel', alt: true, masse: { V }, zeichne: [], zusatz: `Der Würfel hat das Volumen ${calcVal('V', V, null, 3)}.`,
+			satz: `Ein Würfel hat das Volumen ${calcVal('V', V, null, 3)}.`, zeilen: calcLines([], ['a', 'oberflaecheninhalt'], []) };
 	},
 
 	quader: (target, std) => {
-		const a = randInt(3, 10), b = randInt(2, 8), c = randInt(2, 9);
+		const a = calcRandomLength(), b = calcRandomLength(), c = calcRandomLength();
 		if (std || target === 'volumen') {
 			return { koerper: 'quader', masse: { a, b, c }, zeichne: ['a', 'b', 'c'], zusatz: '',
 				satz: `Ein Quader hat die Kantenlängen ${calcVal('a', a)}, ${calcVal('b', b)} und ${calcVal('c', c)}.`,
 				zeilen: calcLines(['volumen'], ['grundflaeche', 'umfangGrundflaeche', 'mantelflaeche', 'oberflaecheninhalt']) };
 		}
 		const V = a * b * c;
-		return { koerper: 'quader', alt: true, masse: { a, b, V }, zeichne: ['a', 'b'], zusatz: `Der Quader hat das Volumen ${calcVal('V', V, 'cm', 3)}.`,
-			satz: `Ein Quader hat die Kantenlängen ${calcVal('a', a)} und ${calcVal('b', b)} sowie das Volumen ${calcVal('V', V, 'cm', 3)}.`,
+		return { koerper: 'quader', alt: true, masse: { a, b, V }, zeichne: ['a', 'b'], zusatz: `Der Quader hat das Volumen ${calcVal('V', V, null, 3)}.`,
+			satz: `Ein Quader hat die Kantenlängen ${calcVal('a', a)} und ${calcVal('b', b)} sowie das Volumen ${calcVal('V', V, null, 3)}.`,
 			zeilen: calcLines([], ['grundflaeche', 'c', 'umfangGrundflaeche', 'mantelflaeche', 'oberflaecheninhalt'], []) };
 	},
 
 	dreiecksprisma: (target, std) => {
-		const [x, y, z] = pick(geoUtils.pythagoreanTriples(17));
-		const [a, b] = chance(0.5) ? [x, y] : [y, x];
-		const h = randInt(4, 12);
+		const a = calcRandomTriangleLeg(), b = calcRandomTriangleLeg();
+		const z = Math.round(Math.sqrt(a * a + b * b) * 10) / 10;
+		const h = calcRandomLength();
 		const grundflaeche = 'dreieck';
 		const rechtwinklig = 'Die Grundfläche ist ein rechtwinkliges Dreieck (\\( \\gamma = 90^\\circ \\)).';
 		const normal = calcLines(['grundflaeche', 'volumen'], ['grundflaeche', 'umfangGrundflaeche', 'mantelflaeche', 'oberflaecheninhalt']);
@@ -390,21 +372,22 @@ const CALC_SOLID_SCENARIOS = {
 	},
 
 	viereckprisma: (target, std) => {
-		const h = randInt(4, 12), variant = pick(['parallelogramm', 'trapez', 'raute']);
+		const h = calcRandomLength(), variant = pick(['parallelogramm', 'trapez', 'raute']);
 		const nurO = target === 'oberflaecheninhalt';
 		const praefix = 'Ein gerades Prisma hat als Grundfläche';
 		const prismenhoehe = `Die Prismenhöhe beträgt ${calcVal('h', h)}.`;
 		if (variant === 'parallelogramm') {
-			const ha = randInt(3, 6), b = ha + randInt(1, 3), a = randInt(5, 10);
+			const ha = calcRandomLength(), b = calcRandomLength(), a = calcRandomLength();
 			return { koerper: 'prisma', grundflaeche: 'parallelogramm', masse: { h, a, b, ha }, zeichne: ['h', 'a', 'b'],
 				zusatz: `Die Grundfläche ist ein Parallelogramm mit der Höhe ${calcVal('h_a', ha)}.`,
 				satz: `${praefix} ein Parallelogramm mit den Seiten ${calcVal('a', a)} und ${calcVal('b', b)} und der Höhe ${calcVal('h_a', ha)}. ${prismenhoehe}`,
 				zeilen: calcLines(['grundflaeche', 'volumen'], ['grundflaeche', 'umfangGrundflaeche', 'mantelflaeche', 'oberflaecheninhalt']) };
 		}
 		if (variant === 'trapez') {
-			// (a − c) : 2 = p, Trapezhöhe q → Schenkel b ist ganzzahlig
-			const [p, q, b] = pick(geoUtils.tripleOrders(15, (k1, k2) => k1 <= 6 && k2 <= 12));
-			const c = randInt(3, 8), a = c + 2 * p;
+			const c = randInt(21, 129) / 10;
+			const a = Math.min(14.9, Math.max(c + 0.1, Math.round((c + calcRandomLength()) * 10) / 10));
+			const q = calcRandomLength();
+			const b = Math.round(Math.sqrt(((a - c) / 2) ** 2 + q * q) * 10) / 10;
 			const alt = nurO && !std, mitB = nurO && std;
 			const gf = ['grundflaeche', 'umfangGrundflaeche', 'mantelflaeche', 'oberflaecheninhalt'];
 			return { koerper: 'prisma', grundflaeche: 'gleichschenkliges-trapez', alt, extra: mitB, masse: { h, a, c, hG: q },
@@ -415,13 +398,15 @@ const CALC_SOLID_SCENARIOS = {
 		// Raute: Standard für V und m: Diagonalen e, f oder Seite a mit Höhe; für A_O: Seite a mit Höhe (weiterführend: Diagonalen)
 		const mode = nurO ? (std ? 'ahG' : 'ef') : pick(['ef', 'ahG']);
 		if (mode === 'ef') {
-			const [p, q] = pick(geoUtils.tripleOrders(10, (k1, k2) => k1 <= 8 && k2 <= 8));
-			return { koerper: 'prisma', grundflaeche: 'raute', alt: nurO, masse: { h, e: 2 * p, f: 2 * q }, zeichne: ['h'],
-				zusatz: `Die Grundfläche ist eine Raute mit den Diagonalen ${calcVal('e', 2 * p)} und ${calcVal('f', 2 * q)}.`,
-				satz: `${praefix} eine Raute mit den Diagonalen ${calcVal('e', 2 * p)} und ${calcVal('f', 2 * q)}. ${prismenhoehe}`,
+			const e = calcRandomLength(), f = calcRandomLength();
+			return { koerper: 'prisma', grundflaeche: 'raute', alt: nurO, masse: { h, e, f }, zeichne: ['h'],
+				zusatz: `Die Grundfläche ist eine Raute mit den Diagonalen ${calcVal('e', e)} und ${calcVal('f', f)}.`,
+				satz: `${praefix} eine Raute mit den Diagonalen ${calcVal('e', e)} und ${calcVal('f', f)}. ${prismenhoehe}`,
 				zeilen: calcLines(['grundflaeche', 'volumen'], ['a', 'umfangGrundflaeche', 'grundflaeche', 'mantelflaeche', 'oberflaecheninhalt']) };
 		}
-		const a = randInt(4, 9), hG = randInt(2, a - 1);
+		const a = calcRandomLength();
+		const maxHGTenths = Math.floor((a - 0.1) * 10);
+		const hG = maxHGTenths >= 21 ? randInt(21, maxHGTenths) / 10 : calcRandomLength();
 		return { koerper: 'prisma', grundflaeche: 'raute', masse: { h, a, hG }, zeichne: ['h', 'a'],
 			zusatz: `Die Grundfläche ist eine Raute mit der Höhe ${calcVal('h_G', hG)}.`,
 			satz: `${praefix} eine Raute mit der Seitenlänge ${calcVal('a', a)} und der Höhe ${calcVal('h_G', hG)}. ${prismenhoehe}`,
@@ -429,63 +414,46 @@ const CALC_SOLID_SCENARIOS = {
 	},
 
 	pyramide: (target, std) => {
-		// Gerade Pyramide mit rechteckiger Grundfläche; Höhe und Seitenhöhen so gewählt, dass alles ganzzahlig bleibt
-		let d = null;
-		for (let i = 0; i < 60; i++) {
-			const h = randInt(4, 16);
-			const opts = geoUtils.legPartners(h, 25).filter(([p]) => p >= 2 && p <= 8);   // [halbe Grundkante, Seitenhöhe]
-			if (!opts.length) continue;
-			const [pb, ha] = pick(opts);
-			const quadratisch = chance(0.25);
-			let pa = pb, hb = ha;
-			if (!quadratisch) {
-				const anderePaare = opts.filter(([pa2]) => pa2 !== pb);
-				if (!anderePaare.length) continue;
-				[pa, hb] = chance(0.4) ? anderePaare[0] : pick(anderePaare);
-			}
-			d = { h, a: 2 * pa, b: 2 * pb, ha, hb };
-			break;
-		}
-		if (!d) {
-			const h = 12, pb = 5, pa = 9;
-			d = { h, a: 2 * pa, b: 2 * pb, ha: 15, hb: 13 };
-		}
-		const { h, a, b, ha, hb } = d;
-		const quadratisch = a === b;
+		const h = calcRandomLength();
+		const a = calcRandomLength();
+		const quadratisch = chance(0.3);
+		const b = quadratisch ? a : calcRandomLength();
+		const ha = Math.min(14.9, Math.round(Math.sqrt(h * h + (b / 2) ** 2) * 10) / 10);
+		const hb = Math.min(14.9, Math.round(Math.sqrt(h * h + (a / 2) ** 2) * 10) / 10);
 		const kopf = quadratisch
 			? `Eine Pyramide hat eine quadratische Grundfläche mit der Seitenlänge ${calcVal('a', a)}.`
 			: `Eine Pyramide hat eine rechteckige Grundfläche mit ${calcVal('a', a)} und ${calcVal('b', b)}.`;
 		const nurO = target === 'oberflaecheninhalt';
 		if (nurO && std) {   // Seitenhöhen gegeben → keine Zwischenrechnung nötig
-			return { koerper: 'pyramide', extra: true, masse: quadratisch ? { a, ha } : { a, b, ha }, zeichne: quadratisch ? ['a', 'ha'] : ['a', 'b', 'ha', 'hb'], zusatz: '',
+			return { koerper: 'pyramide', extra: true, masse: quadratisch ? { a, b: a, ha } : { a, b, ha }, zeichne: quadratisch ? ['a', 'ha'] : ['a', 'b', 'ha', 'hb'], zusatz: '',
 				satz: quadratisch
 					? `${kopf} Die Seitenhöhe beträgt ${calcVal('h_a', ha)}.`
 					: `${kopf} Die Seitenhöhen betragen ${calcVal('h_a', ha)} und ${calcVal('h_b', hb)}.`,
 				zeilen: calcLines(['grundflaeche', 'volumen'], ['grundflaeche', 'mantelflaeche', 'oberflaecheninhalt']) };
 		}
 		if (nurO) {          // weiterführend: Seitenhöhen über den Satz des Pythagoras
-			return { koerper: 'pyramide', alt: true, masse: quadratisch ? { a, h } : { a, b, h }, zeichne: quadratisch ? ['a', 'h'] : ['a', 'b', 'h'], zusatz: '',
+			return { koerper: 'pyramide', alt: true, masse: quadratisch ? { a, b: a, h } : { a, b, h }, zeichne: quadratisch ? ['a', 'h'] : ['a', 'b', 'h'], zusatz: '',
 				satz: `${kopf} Die Körperhöhe beträgt ${calcVal('h', h)}.`,
 				zeilen: calcLines(['grundflaeche', 'volumen'], ['grundflaeche', 'ha', 'hb', 'mantelflaeche', 'oberflaecheninhalt']) };
 		}
 		if (std) {
-			return { koerper: 'pyramide', masse: quadratisch ? { a, h } : { a, b, h }, zeichne: quadratisch ? ['a', 'h'] : ['a', 'b', 'h'], zusatz: '',
+			return { koerper: 'pyramide', masse: quadratisch ? { a, b: a, h } : { a, b, h }, zeichne: quadratisch ? ['a', 'h'] : ['a', 'b', 'h'], zusatz: '',
 				satz: `${kopf} Die Körperhöhe beträgt ${calcVal('h', h)}.`,
 				zeilen: calcLines(['grundflaeche', 'volumen'], ['grundflaeche', 'ha', 'hb', 'mantelflaeche', 'oberflaecheninhalt']) };
 		}
-		return { koerper: 'pyramide', alt: true, masse: quadratisch ? { a, ha } : { a, b, ha }, zeichne: quadratisch ? ['a', 'ha'] : ['a', 'b', 'ha'], zusatz: '',   // weiterführend: Höhe aus der Seitenhöhe
+		return { koerper: 'pyramide', alt: true, masse: quadratisch ? { a, b: a, ha } : { a, b, ha }, zeichne: quadratisch ? ['a', 'ha'] : ['a', 'b', 'ha'], zusatz: '',   // weiterführend: Höhe aus der Seitenhöhe
 			satz: `${kopf} Die Seitenhöhe der Seitenfläche über der Kante \\( a \\) beträgt ${calcVal('h_a', ha)}.`,
 			zeilen: calcLines(['h', 'grundflaeche', 'volumen'], ['grundflaeche', 'mantelflaeche', 'oberflaecheninhalt']) };
 	},
 
 	kegel: (target, std) => {
-		const [r3, h3, s3] = pick(geoUtils.tripleOrders(20, (r, h) => r >= 3 && r <= 12 && h <= 15));
-		const r = randInt(2, 8), h = randInt(3, 12);
+		const r = randInt(21, 105) / 10, h = randInt(21, 105) / 10;
+		const s = Math.round(Math.sqrt(r * r + h * h) * 10) / 10;
 		const nurO = target === 'oberflaecheninhalt';
 		const frei = { koerper: 'kegel', masse: { r, h }, zeichne: ['r', 'h'], zusatz: '',
 			satz: `Ein gerader Kreiskegel hat den Radius ${calcVal('r', r)} und die Höhe ${calcVal('h', h)}.` };
-		const mitS = { koerper: 'kegel', masse: { r: r3, s: s3 }, zeichne: ['r', 'mantellinie'], zusatz: '',
-			satz: `Ein gerader Kreiskegel hat den Radius ${calcVal('r', r3)} und die Mantellinie ${calcVal('s', s3)}.` };
+		const mitS = { koerper: 'kegel', masse: { r, s }, zeichne: ['r', 'mantellinie'], zusatz: '',
+			satz: `Ein gerader Kreiskegel hat den Radius ${calcVal('r', r)} und die Mantellinie ${calcVal('s', s)}.` };
 		if (nurO && std) return { ...mitS, zeilen: calcLines(['volumen'], ['grundflaeche', 'mantelflaeche', 'oberflaecheninhalt']) };
 		if (nurO) return { ...frei, alt: true, zeilen: calcLines(['volumen'], ['mantellinie', 'grundflaeche', 'mantelflaeche', 'oberflaecheninhalt']) };
 		if (std) return { ...frei, zeilen: calcLines(['volumen'], ['mantellinie', 'grundflaeche', 'mantelflaeche', 'oberflaecheninhalt']) };
@@ -493,7 +461,7 @@ const CALC_SOLID_SCENARIOS = {
 	},
 
 	zylinder: (target, std) => {
-		const r = randInt(2, 8), h = randInt(3, 12);
+		const r = randInt(21, 105) / 10, h = randInt(21, 105) / 10;
 		const zeilen = calcLines(['volumen'], ['grundflaeche', 'mantelflaeche', 'oberflaecheninhalt']);
 		if (std) {
 			return { koerper: 'zylinder', masse: { r, h }, zeichne: ['r', 'h'], zusatz: '', zeilen,
@@ -505,7 +473,7 @@ const CALC_SOLID_SCENARIOS = {
 	},
 
 	kugel: (target, std) => {
-		const r = randInt(2, 10);
+		const r = calcRandomLength();
 		const zeilen = calcLines(['volumen'], ['oberflaecheninhalt']);
 		if (std) return { koerper: 'kugel', masse: { r }, zeichne: ['r'], zusatz: '', zeilen, satz: `Eine Kugel hat den Radius ${calcVal('r', r)}.` };
 		return { koerper: 'kugel', alt: true, masse: { r }, zeichne: [], zeilen, vorzeilen: [`r = d : 2 = ${calculatorComma(2 * r)} cm : 2 = ${calculatorComma(r)} cm`],
@@ -513,7 +481,9 @@ const CALC_SOLID_SCENARIOS = {
 	},
 
 	hohlzylinder: () => {
-		const r = randInt(2, 5), R = r + randInt(1, 3), h = randInt(3, 10);
+		const r = randInt(21, 100) / 10;
+		const R = randInt(Math.ceil((r + 0.1) * 10), 149) / 10;
+		const h = calcRandomLength();
 		return { koerper: 'hohlzylinder', masse: { r, R, h }, zeichne: ['r', 'R', 'h'], zusatz: '',
 			satz: `Ein Hohlzylinder hat den Innenradius ${calcVal('r', r)}, den Außenradius ${calcVal('R', R)} und die Höhe ${calcVal('h', h)}.`,
 			zeilen: calcLines(['grundflaecheAussen', 'grundflaecheInnen', 'ringflaeche', 'volumen'],
@@ -521,9 +491,10 @@ const CALC_SOLID_SCENARIOS = {
 	},
 
 	kegelstumpf: (target, std) => {
-		// R − r = d, Höhe h, Mantellinie s bilden ein pythagoreisches Tripel
-		const [d, h, s] = pick(geoUtils.tripleOrders(15, (k1, k2) => k1 <= 8 && k2 <= 12));
-		const r = randInt(2, 6), R = r + d;
+		const r = randInt(21, 100) / 10;
+		const R = randInt(Math.ceil((r + 0.1) * 10), 149) / 10;
+		const h = calcRandomLength();
+		const s = Math.round(Math.sqrt((R - r) ** 2 + h * h) * 10) / 10;
 		const nurO = target === 'oberflaecheninhalt';
 		const basis = ['grundflaecheOben', 'grundflaecheUnten'];
 		const kopf = 'Ein gerader Kreiskegelstumpf hat den oberen Radius';
@@ -538,9 +509,10 @@ const CALC_SOLID_SCENARIOS = {
 	},
 
 	pyramidenstumpf: (target, std) => {
-		// (a₁ − a₂) : 2 = p, Höhe h, Seitenhöhe h_a bilden ein pythagoreisches Tripel
-		const [p, h, ha] = pick(geoUtils.tripleOrders(15, (k1, k2) => k1 <= 5 && k2 <= 12));
-		const a2 = randInt(2, 6), a1 = a2 + 2 * p;
+		const a2 = randInt(21, 120) / 10;
+		const a1 = Math.min(14.9, Math.max(a2 + 0.1, Math.round((a2 + calcRandomLength() * 0.25) * 10) / 10));
+		const h = calcRandomLength();
+		const ha = Math.round(Math.sqrt(h * h + ((a1 - a2) / 2) ** 2) * 10) / 10;
 		const nurO = target === 'oberflaecheninhalt';
 		const basis = ['grundflaecheUnten', 'grundflaecheOben'];
 		const kopf = `Ein gerader Pyramidenstumpf hat quadratische Grundflächen mit den Seitenlängen ${calcVal('a_1', a1)} und ${calcVal('a_2', a2)}.`;
@@ -567,7 +539,8 @@ const calcSolidSvg = (Renderer, result, sz, solidConfig = {}) => {
 	const svg = Renderer.zeichneKoerperAlsSvg(ergebnis, {
 		darstellung,
 		lage,
-		einheit: { laenge: 'cm' },
+		einheit: { laenge: calcLengthUnit },
+		ansicht: { breite: 520, hoehe: 360, rand: 24 },
 		verdeckteKanten: solidConfig.hiddenEdges !== false,
 		stil: { schriftgroesse: 18, schriftgewicht: 500 },
 		zeige: {
@@ -630,7 +603,7 @@ function calcSolidDetailedSolution(Solid, sz, result, target, material) {
 	let sections = result.schritte.filter(keep);
 	if (!sections.some((sec) => /^(Volumen V|Oberflächeninhalt|Masse m)/.test(titelPlain(sec).replace(/\s+A.*$/, '')))) sections = result.schritte;
 	const html = Solid.schritteZuHtml('koerper', result.bezeichnung, result.gegeben, sections, {
-		einheit: result.einheit, stellen: 2, given: false, inlineStil: true, titel: 'Ausführlicher Lösungsweg'
+		einheit: result.einheit, stellen: 2, given: false, inlineStil: true, formelsatz: 'tex', titel: 'Ausführlicher Lösungsweg'
 	});
 	const dichte = targets.includes('masse')
 		? `<div style="margin-bottom:0.4rem;">${material.custom ? 'Gegebene Dichte' : `Dichte von ${material.name} (Tafelwerk)`}: \\( \\rho = ${calculatorComma(material.dichte)}\\,\\text{g/cm}^3 \\)</div>`
@@ -643,6 +616,7 @@ function calcSolidDetailedSolution(Solid, sz, result, target, material) {
  * Gerechnet wird mit dem MTGSolidSolver (exakt wie am Taschenrechner, Anzeige auf 2 Nachkommastellen).
  */
 function buildCalculatorSolidTask({ body, zeichnung, target: configuredTarget = null, variant = 'gemischt', representation = 'schraegbild', labels = true, hiddenEdges = true, drawingSize = 420, materialMode = 'stoff', material: configuredMaterial = 'Aluminium', density = 2.7 }, isQuizMode, detailedSolutions = true) {
+	calcLengthUnit = calcRandomLengthUnit();
 	const Solid = holeCalculatorSolver('MTGSolidSolver', '../js/solver/solid-solver.js');
 	const Renderer = zeichnung ? holeCalculatorSolver('MTGKoerperRenderer', '../js/renderer/solid-renderer.js') : null;
 	const meta = CALC_SOLID_BODIES[body];
@@ -659,7 +633,7 @@ function buildCalculatorSolidTask({ body, zeichnung, target: configuredTarget = 
 	const scenarioTarget = requestedTargets.includes('oberflaecheninhalt')
 		? 'oberflaecheninhalt'
 		: requestedTargets[0];
-	const solverOpt = { einheit: { laenge: 'cm' }, rundung: 'exakt', stellen: 2 };
+	const solverOpt = { einheit: { laenge: calcLengthUnit }, rundung: 'exakt', stellen: 2, formelsatz: 'tex' };
 	const standard = variant === 'standard'
 		? true
 		: variant === 'weiterfuehrend'
@@ -691,7 +665,7 @@ function buildCalculatorSolidTask({ body, zeichnung, target: configuredTarget = 
 			? ` Die Dichte beträgt ${calcVal('\\rho', material.dichte, 'g/cm', 3)}.`
 			: ` ${meta.nom} besteht aus ${material.name}. Entnimm die Dichte dem Tafelwerk.`)
 		: '';
-	const kopf = (text) => `<div style="font-weight:600;font-size:1.05rem;">${text}</div>`;
+	const kopf = (text) => `<div>${text}</div>`;
 
 	let textDisplay, textPrint;
 	if (zeichnung) {
@@ -703,8 +677,8 @@ function buildCalculatorSolidTask({ body, zeichnung, target: configuredTarget = 
 			drawingSize
 		});
 		const zusatz = sz.zusatz ? `<div>${sz.zusatz}</div>` : '';
-		textDisplay = `<div style="display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:1rem;width:100%;">
-			<div style="flex:1 1 240px;min-width:0;">${kopf(frage)}${zusatz}</div>
+		textDisplay = `<div class="builder-drawing-layout" style="display:grid;grid-template-columns:minmax(0,1fr) ${drawingSize}px;align-items:start;gap:1rem;width:100%;">
+			<div class="builder-drawing-layout-text" style="min-width:0;">${kopf(frage)}${zusatz}</div>
 			${svg}
 		</div>`;
 		textPrint = textDisplay;
