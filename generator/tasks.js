@@ -237,7 +237,7 @@ function createTask(type, grade = 5, options = {}) {
 		}
 
 		case 'termtabellen': {
-			const useNaturalNumbers = grade <= 7;
+			const useNaturalNumbers = grade <= 6;
 			const useMultiplicationDots = grade <= 8;
 			const formatLinearExpr = (a, b) => {
 				if (useMultiplicationDots) {
@@ -3918,11 +3918,11 @@ function createTask(type, grade = 5, options = {}) {
 				quadrat: () => ({ name: 'das Quadrat', typ: 'quadrat', eingabe: { a: lengthDec(31, 69) } }),
 				rechteck: () => {
 					let a, b;
-					do { a = lengthDec(41, 79); b = lengthDec(25, 49); } while (Math.abs(a - b) < 0.5);
+					do { a = lengthDec(41, 79); b = lengthDec(31, 49); } while (Math.abs(a - b) < 0.5);
 					return { name: 'das Rechteck', typ: 'rechteck', eingabe: { a, b } };
 				},
 				parallelogramm: () => {
-					const a = lengthDec(41, 79), b = lengthDec(25, 49);
+					const a = lengthDec(41, 79), b = lengthDec(31, 49);
 					return { name: 'das Parallelogramm', typ: 'parallelogramm', eingabe: { a, b, alpha: acuteOrObtuse() } };
 				},
 				raute: () => {
@@ -3931,14 +3931,14 @@ function createTask(type, grade = 5, options = {}) {
 				},
 				'gleichschenkliges-trapez': () => {
 					for (let attempt = 0; attempt < 500; attempt++) {
-						const a = lengthDec(61, 89), c = lengthDec(25, Math.floor(a * 10) - 20);
+						const a = lengthDec(61, 89), c = lengthDec(31, Math.floor(a * 10) - 20);
 						if (chance(0.5)) {            // a, c, α
 							const alpha = randInt(55, 80), b = (a - c) / (2 * Math.cos(alpha * RAD));
 							if (b >= 2 && b <= 5 && b * Math.sin(alpha * RAD) <= 4.5) {
 								return { name: 'das gleichschenklige Trapez', typ: 'gleichschenkliges-trapez', eingabe: { a, c, alpha } };
 							}
 						} else {                      // a, c, Höhe h
-							const h = lengthDec(21, 44), b = Math.hypot((a - c) / 2, h);
+							const h = lengthDec(25, 44), b = Math.hypot((a - c) / 2, h);
 							if (b >= 2 && b <= 5.5) {
 								return { name: 'das gleichschenklige Trapez', typ: 'gleichschenkliges-trapez', eingabe: { a, c, h }, hilfslinien: { h: true } };
 							}
