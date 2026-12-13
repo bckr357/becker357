@@ -3886,8 +3886,14 @@ function createTask(type, grade = 5, options = {}) {
 			const kongruenzloesung = `<div class="kongruenz-loesung" style="display:flex;align-items:center;gap:8px;width:468px;max-width:100%;margin:0.4em 0;">` +
 				`<div style="flex:0 0 160px;width:160px;">${planfigur}</div>` +
 				`<div style="flex:1 1 auto;min-width:0;">${skizze}</div></div>`;
+			const formatSeite = (index, bezeichnung) => givenSides[index]
+				? `${bezeichnung} &= ${cm(resS[index])}\\,\\text{cm}`
+				: `\\boldsymbol{${bezeichnung}} &= \\boldsymbol{${cm(resS[index])}\\,\\mathrm{cm}}`;
+			const formatWinkel = (index, bezeichnung) => givenAngles[index]
+				? `${bezeichnung} &= ${resA[index]}^\\circ`
+				: `\\boldsymbol{${bezeichnung}} &= \\boldsymbol{${resA[index]}^\\circ}`;
 			s = `${kongruenzloesung}Kongruenzsatz ${kongruenzsatz}, alle Maße:<br>\\[ \\begin{aligned}
-				a &= ${cm(resS[0])}\\,\\text{cm}; &\\quad b &= ${cm(resS[1])}\\,\\text{cm}; &\\quad c &= ${cm(resS[2])}\\,\\text{cm} \\\\ \\alpha &= ${resA[0]}^\\circ; &\\quad \\beta &= ${resA[1]}^\\circ; &\\quad \\gamma &= ${resA[2]}^\\circ
+				${formatSeite(0, 'a')}; &\\quad ${formatSeite(1, 'b')}; &\\quad ${formatSeite(2, 'c')} \\\\ ${formatWinkel(0, '\\alpha')}; &\\quad ${formatWinkel(1, '\\beta')}; &\\quad ${formatWinkel(2, '\\gamma')}
 			\\end{aligned} \\]`;
 			break;
 		}
@@ -4000,9 +4006,16 @@ function createTask(type, grade = 5, options = {}) {
 			const viereckloesung = `<div class="kongruenz-loesung" style="display:flex;align-items:center;gap:8px;width:468px;max-width:100%;margin:0.4em 0;">` +
 				`<div style="flex:0 0 160px;width:160px;">${planfigur}</div>` +
 				`<div style="flex:1 1 auto;min-width:0;">${skizze}</div></div>`;
+			const istGegeben = (key) => Object.prototype.hasOwnProperty.call(quad.eingabe, key);
+			const formatVierecksseite = (key, bezeichnung) => istGegeben(key)
+				? `${bezeichnung} &= ${cm(m[key]).replace(',', '{,}')}\\,\\text{cm}`
+				: `\\boldsymbol{${bezeichnung}} &= \\boldsymbol{${cm(m[key]).replace(',', '{,}')}\\,\\mathrm{cm}}`;
+			const formatViereckswinkel = (key, bezeichnung) => istGegeben(key)
+				? `${bezeichnung} &= ${comma(Number(m[key].toFixed(1)))}^\\circ`
+				: `\\boldsymbol{${bezeichnung}} &= \\boldsymbol{${comma(Number(m[key].toFixed(1)))}^\\circ}`;
 			s = `${viereckloesung}alle Maße:<br>\\[ \\begin{aligned}
-				a &= ${cm(m.a).replace(',', '{,}')}\\,\\text{cm}; &\\quad b &= ${cm(m.b).replace(',', '{,}')}\\,\\text{cm}; &\\quad c &= ${cm(m.c).replace(',', '{,}')}\\,\\text{cm}; &\\quad d &= ${cm(m.d).replace(',', '{,}')}\\,\\text{cm} \\\\
-				\\alpha &= ${comma(Number(m.alpha.toFixed(1)))}^\\circ; &\\quad \\beta &= ${comma(Number(m.beta.toFixed(1)))}^\\circ; &\\quad \\gamma &= ${comma(Number(m.gamma.toFixed(1)))}^\\circ; &\\quad \\delta &= ${comma(Number(m.delta.toFixed(1)))}^\\circ
+				${formatVierecksseite('a', 'a')}; &\\quad ${formatVierecksseite('b', 'b')}; &\\quad ${formatVierecksseite('c', 'c')}; &\\quad ${formatVierecksseite('d', 'd')} \\\\
+				${formatViereckswinkel('alpha', '\\alpha')}; &\\quad ${formatViereckswinkel('beta', '\\beta')}; &\\quad ${formatViereckswinkel('gamma', '\\gamma')}; &\\quad ${formatViereckswinkel('delta', '\\delta')}
 			\\end{aligned} \\]`;
 			break;
 		}
@@ -4196,11 +4209,19 @@ function createTask(type, grade = 5, options = {}) {
 		}
 
 		textDisplay = `${s1}.<br> ${sFrage}`;
-		s = htmlUtils.buildSolutionTable([
+		if (reverseQuestion) {
+			s = htmlUtils.buildSolutionTable([
 			[`${menge1} ${sz.einheit1}`, `${de(wert1)} ${sz.einheit2}`],
 			[`1 ${einheitSingular}`, `${de(einzelwert)} ${sz.einheit2}`],
-			[`${menge2} ${sz.einheit1}`, `${de(wert2)} ${sz.einheit2}`]
-		]);
+			[`<b>${menge2} ${sz.einheit1}</b>`, `${de(wert2)} ${sz.einheit2}`]
+			]);
+		} else { 
+			s = htmlUtils.buildSolutionTable([
+			[`${menge1} ${sz.einheit1}`, `${de(wert1)} ${sz.einheit2}`],
+			[`1 ${einheitSingular}`, `${de(einzelwert)} ${sz.einheit2}`],
+			[`${menge2} ${sz.einheit1}`, `<b>${de(wert2)} ${sz.einheit2}</b>`]
+			]);
+		}	
 		if (isQuizMode) {
 			answer = { kind: 'number', value: reverseQuestion ? menge2 : wert2 };
 		}
