@@ -2226,9 +2226,9 @@ function createTask(type, grade = 5, options = {}) {
 
 			// Einheitlicher Abweichungskorridor für alle Zahlen und beide Modi.
 			const maxOffset = (value) => {
-				if (value < 10) return 1.5;
-				if (value < 50) return 3;
-				if (value <= 100) return 5;
+				if (value < 10) return 0.4;
+				if (value < 50) return 2;
+				if (value <= 100) return 3;
 				return 10;
 			};
 
