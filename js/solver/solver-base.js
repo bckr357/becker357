@@ -583,11 +583,24 @@
       const info = { ...gegebenInfo(), ...(p.gegebenInfo || {}) };
       const htmlOpt = { einheit: einh, stellen: opt.stellen, given: opt.given, inlineStil: opt.inlineStil, formelsatz: opt.formelsatz, gegebenInfo: info };
       const kennzahlen = {};
+      const masswerte = { ...(p.masseZusatz || {}), ...masse(p.ziele) };
       for (const z of p.ziele) if (q[z]) kennzahlen[z] = q[z].wert;
+      const groessen = Object.entries({ ...masswerte, ...kennzahlen }).map(([schluessel, wert]) => {
+        const g = q[schluessel];
+        const eingabe = g?.eingabe || schluessel;
+        const meta = p.groessenZusatz?.[schluessel] || info[eingabe];
+        const art = g?.art || meta?.art || artFuerFeld(schluessel);
+        return {
+          schluessel, wert, art, einheit: einheitFuerArt(art, einh),
+          symbol: g?.sym || meta?.symbol || meta?.sym || SYMBOLE[schluessel] || schluessel,
+          bezeichnung: meta?.bezeichnung || feldName(eingabe, p.labels),
+          gegeben: Object.hasOwn(geg, eingabe), ziel: Object.hasOwn(kennzahlen, schluessel)
+        };
+      });
       return buildResult({
         figur: p.figur, typ: p.typ, bezeichnung: p.bezeichnung, einheit: einh,
         rundung: { modus: opt.rundung, stellen: opt.stellen, zwischenstellen: opt.zwischenstellen },
-        gegeben: geg, masse: { ...(p.masseZusatz || {}), ...masse(p.ziele) }, kennzahlen,
+        gegeben: geg, masse: masswerte, kennzahlen, groessen,
         schritte: sch, kurzschritte: k.sektionen,
         html: schritteZuHtml(p.typ, p.bezeichnung, geg, sch, htmlOpt),
         kurzHtml: schritteZuHtml(p.typ, p.bezeichnung, geg, k.sektionen, { ...htmlOpt, titel: 'Kurzlösungsweg' }),
@@ -869,7 +882,7 @@
     if (!p.figur) throw new Error('buildResult: "figur" ist Pflichtfeld.');
     const typ = p.typ || p.figur;
     const r = {
-      figur: p.figur, typ, [p.figur]: typ,
+      figur: p.figur, typ, groessen: p.groessen || [],
       bezeichnung: p.bezeichnung, einheit: p.einheit, rundung: p.rundung,
       gegeben: { ...p.gegeben }, masse: { ...p.masse }
     };

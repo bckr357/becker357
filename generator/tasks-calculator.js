@@ -58,7 +58,8 @@ const calcTriangleInput = (rightTriangle = false) => {
 	return { c: calcRandomLength(), alpha, beta };
 };
 
-const calcTriangleRendererOptions = (given, targets, target, drawing = {}) => {
+const calcTriangleRendererOptions = (given, targets, target, drawing) => {
+	drawing = drawing ?? {};
 	const beschriftungen = {};
 	const einzelwerte = {};
 	for (const key of CALC_TRIANGLE_MEASURES) {
@@ -135,7 +136,8 @@ function buildCalculatorTriangleTask(isQuizMode, variant = null, rightTriangle =
 			input = { a: input.a, b: input.b, gamma: 90 };
 		}
 		try {
-			result = Triangle.berechneDreieck(input, {
+			result = Triangle.berechne('dreieck', input, {
+				einheit: { laenge: calcLengthUnit },
 				rundung: 'exakt',
 				stellen: 2,
 				mehrdeutigErlaubt: false
@@ -222,7 +224,8 @@ function buildCalculatorTriangleTask(isQuizMode, variant = null, rightTriangle =
 	const textPrint = withDrawing
 		? taskAndDrawing
 		: textDisplay;
-	const solutionResult = Triangle.berechneDreieck(input, {
+	const solutionResult = Triangle.berechne('dreieck', input, {
+		einheit: { laenge: calcLengthUnit },
 		rundung: 'exakt',
 		stellen: 2,
 		mehrdeutigErlaubt: false,
@@ -290,8 +293,6 @@ function buildCalculatorTriangleTask(isQuizMode, variant = null, rightTriangle =
 
 const CALC_SOLID_STANDARD_SHARE = 0.7;
 const CALC_SOLID_MASS_RANGE_G = [5, 25000];   // Masse soll in einem handlichen Bereich liegen
-const CALC_SOLID_MATERIALS = ['Aluminium', 'Beton', 'Blei', 'Eichenholz', 'Eis', 'Eisen', 'Fichtenholz', 'Glas', 'Gold', 'Granit',
-	'Gummi', 'Kupfer', 'Messing', 'Nickel', 'Plexiglas', 'Silber', 'Stahl', 'Titan', 'Ziegel', 'Zink', 'Zinn'];
 
 const CALC_SOLID_BODIES = {
 	wuerfel: { nom: 'Der Würfel', gen: 'des Würfels' },
@@ -530,22 +531,24 @@ const CALC_SOLID_SCENARIOS = {
 // Schrägbild als SVG-String. Beschriftet werden nur die Maße aus `zeichne`; berechnete Werte bleiben weg.
 const calcSolidSvg = (Renderer, result, sz, solidConfig = {}) => {
 	const gegeben = Object.fromEntries(sz.zeichne.map((k) => [k, true]));
-	const mitGegeben = (e) => ({ ...e, gegeben });
-	const ergebnis = mitGegeben(result);
-	if (Array.isArray(result.loesungen)) ergebnis.loesungen = result.loesungen.map(mitGegeben);
+	const loesung = result.loesungen[0];
+	const ergebnis = {
+		...loesung,
+		gegeben,
+		groessen: loesung.groessen.map(g => ({ ...g, gegeben: Object.hasOwn(gegeben, g.schluessel) }))
+	};
 	const darstellung = solidConfig.representation || 'schraegbild';
 	const lagen = Renderer.lagen(sz.koerper, darstellung).map((l) => l.wert).filter((w) => w !== 'liegend-vorn');
 	const lage = lagen.length
 		? (solidConfig.standardGeometry ? lagen[0] : (chance(0.7) ? lagen[0] : pick(lagen)))
 		: null;
-	const svg = Renderer.zeichneKoerperAlsSvg(ergebnis, {
+	const svg = Renderer.zeichneAlsSvg(ergebnis, {
 		darstellung,
 		lage,
 		standardgeometrie: solidConfig.standardGeometry !== false,
 		seitenbeschriftung: 'waagerecht',
 		hervorhebung: 'keine',
 		farben: { text: '#000000', linie: '#000000', hilfslinie: '#000000' },
-		einheit: { laenge: calcLengthUnit },
 		ansicht: { breite: 520, hoehe: 360, rand: 24 },
 		verdeckteKanten: solidConfig.hiddenEdges !== false,
 		stil: { schriftgroesse: 18, schriftgewicht: 500 },
@@ -639,7 +642,7 @@ function buildCalculatorSolidTask({ body, zeichnung, target: configuredTarget = 
 	const scenarioTarget = requestedTargets.includes('oberflaecheninhalt')
 		? 'oberflaecheninhalt'
 		: requestedTargets[0];
-	const solverOpt = { einheit: { laenge: calcLengthUnit }, rundung: 'exakt', stellen: 2, formelsatz: 'tex' };
+	const solverOpt = { einheit: { laenge: calcLengthUnit, dichte: 'g/cm³' }, rundung: 'exakt', stellen: 2, formelsatz: 'tex' };
 	const standard = variant === 'standard'
 		? true
 		: variant === 'weiterfuehrend'
@@ -655,14 +658,12 @@ function buildCalculatorSolidTask({ body, zeichnung, target: configuredTarget = 
 				if (!Number.isFinite(dichte) || dichte <= 0) throw new Error('Die Dichte muss eine Zahl größer als 0 sein.');
 				material = { name: 'angegebene Dichte', dichte, custom: true };
 			} else {
-				const name = CALC_SOLID_MATERIALS.includes(configuredMaterial)
-					? configuredMaterial
-					: pick(CALC_SOLID_MATERIALS);
-				material = { name, dichte: Solid.stoffe.find((s) => s.name === name).dichte };
+				const stoff = Solid.stoffe.find(s => s.name === configuredMaterial) ?? pick(Solid.stoffe);
+				material = { name: stoff.name, dichte: Solid.stoffdichte(stoff, solverOpt.einheit.dichte) };
 			}
 		}
 		const eingabe = material ? { ...sz.masse, dichte: material.dichte } : sz.masse;
-		result = sz.grundflaeche ? Solid.berechnePrisma(sz.grundflaeche, eingabe, solverOpt) : Solid.berechneKoerper(sz.koerper, eingabe, solverOpt);
+		result = Solid.berechne(sz.koerper, eingabe, sz.grundflaeche ? { ...solverOpt, grundflaeche: sz.grundflaeche } : solverOpt);
 		if (!material || material.custom || (result.koerpermasse >= CALC_SOLID_MASS_RANGE_G[0] && result.koerpermasse <= CALC_SOLID_MASS_RANGE_G[1])) break;
 	}
 

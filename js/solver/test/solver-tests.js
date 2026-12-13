@@ -1,9 +1,11 @@
 /* Tests für alle MTG-Solver – Aufruf: node solver-tests.js */
 'use strict';
-const Base = require('./solver-base.js');
-const Tri = require('./triangle-solver.js');
-const Quad = require('./quadrilateral-solver.js');
-const Solid = require('./solid-solver.js');
+import '../solver-base.js';
+import '../triangle-solver.js';
+import '../quadrilateral-solver.js';
+import '../solid-solver.js';
+
+const { MTGSolverBase: Base, MTGTriangleSolver: Tri, MTGQuadrilateralSolver: Quad, MTGSolidSolver: Solid } = globalThis;
 
 let fehler = 0, gesamt = 0;
 const ok = (bedingung, text) => { gesamt++; if (!bedingung) { fehler++; console.log('FEHLER:', text); } };
@@ -41,7 +43,7 @@ for (const [fig, typ, masse, extra] of FAELLE) {
   const exakt = rechne(fig, typ, masse, { rundung: 'exakt', ...extra });
   for (const modus of ['exakt', 'durchgehend', 'zwischen']) {
     const r = rechne(fig, typ, masse, { rundung: modus, ...extra });
-    ok(r.figur === fig && r.typ === (typ || fig) && r[fig] === r.typ, `${name} [${modus}]: figur/typ/Domänenfeld`);
+    ok(r.figur === fig && r.typ === (typ || fig) && Array.isArray(r.groessen), `${name} [${modus}]: figur/typ/groessen`);
     ok(r.loesungen.length === r.anzahlLoesungen && r.eindeutig === (r.anzahlLoesungen === 1), `${name}: loesungen/eindeutig`);
     ok(!/undefined|NaN|\[object/.test(r.html + r.kurzHtml), `${name} [${modus}]: kaputtes HTML`);
     ok(r.kurzHtml.length > 0 && r.kurzschritte.length > 0, `${name}: Kurzlösungsweg vorhanden`);
@@ -103,7 +105,7 @@ ok(Solid.berechneKoerper('prisma', { h: 5, a: 5, b: 6, alpha: 50 }, { grundflaec
   ok(Solid.berechneKoerper('prisma', { h: 5, a: 3, b: 4, c: 5, dichte: 2.7 }, { grundflaeche: 'dreieck' }).koerpermasse === 81, 'Prisma mit Dichte');
   ok(Solid.berechneKoerper('quader', { a: 2, b: 3, V: 24, dichte: 1 }).koerpermasse === 24, 'Masse bei gegebenem Volumen');
   ok(!Object.hasOwn(Solid.berechneKoerper('wuerfel', { a: 3 }), 'koerpermasse'), 'ohne Dichte keine Masse');
-  ok(Solid.stoffe.some(s => s.name === 'Gold' && s.dichte === 19.32), 'Stoffliste enthält Gold');
+  ok(Solid.stoffe.some(s => s.name === 'Gold' && s.dichte === 19.3), 'Stoffliste enthält Gold');
   wirft(() => Solid.berechneKoerper('wuerfel', { a: 2, dichte: -1 }), 'größer als 0', 'negative Dichte');
   wirft(() => Solid.berechneKoerper('wuerfel', { a: 2, dichte: 1 }, { einheit: { dichte: 'g/l' } }), 'Dichteeinheit', 'unbekannte Dichteeinheit');
   wirft(() => Solid.berechneKoerper('kugel', { r: 0.1, dichte: 7850 }, { einheit: { laenge: 'm', dichte: 'kg/m³' } }), 'Rundung', 'Volumen rundet auf 0');
@@ -190,4 +192,15 @@ ok(Solid.berechneKoerper('wuerfel', { a: 2 }, { einheit: { laenge: 'm' } }).html
 }
 
 console.log(fehler === 0 ? `Alle ${gesamt} Prüfungen bestanden.` : `${fehler} von ${gesamt} Prüfungen fehlgeschlagen.`);
+const aluminium = Solid.stoffe.find(s => s.name === 'Aluminium');
+const dichte = Solid.stoffdichte(aluminium, 'kg/m³');
+const wuerfel = Solid.berechne('wuerfel', { a: 1, dichte }, { einheit: { laenge: 'm' } });
+ok(wuerfel.koerpermasse === 2700, 'Stoffdichte in kg/m³');
+const stumpf = Solid.berechne('pyramidenstumpf', { h: 4, A1: 25, A2: 9 });
+ok(stumpf.groessen.find(g => g.schluessel === 'grundflaecheUnten').gegeben, 'A1 ist als gegebene Grundfläche markiert');
+ok(stumpf.groessen.find(g => g.schluessel === 'grundflaecheOben').einheit === 'cm²', 'Einheit der oberen Grundfläche');
+const wasserstoff = Solid.stoffe.find(s => s.name === 'Wasserstoff');
+ok(wasserstoff.einheit === 'kg/m³' && wasserstoff.dichte === 0.0899, 'Gasdichte hat die Einheit der Wertetafel');
+ok(Math.abs(Solid.stoffdichte(wasserstoff, 'g/cm³') - 0.0000899) < 1e-14, 'Gasdichte in g/cm³');
+ok(Solid.stoffe.find(s => s.name === 'Benzin').dichte === 0.68, 'Untere Grenze bei Benzin');
 process.exit(fehler === 0 ? 0 : 1);

@@ -142,59 +142,52 @@ details.card[open]>summary{margin-bottom:10px}
 <script src="renderer/triangle-renderer.js"></script>
 <script src="renderer/quadrilateral-renderer.js"></script>
 <script src="renderer/solid-renderer.js"></script>
+<script src="renderer/circle-renderer.js"></script>
 <script>window.MathJax={tex:{inlineMath:[['\\(','\\)']]},output:{font:'mathjax-stix2'}};</script>
 <script defer src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
 <script>
 (function(){
 'use strict';
 const $=s=>document.querySelector(s),Base=MTGSolverBase;
-const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
 const sub=s=>String(s).replace(/_([A-Za-z0-9]+)/g,'<sub>$1</sub>');
 const HLK=['h','r','R','mantellinie','seitenkante','ha','hb','flaechendiagonale','raumdiagonale','diagonalen'];
 const KS={wuerfel:['a'],quader:['a','b','c'],pyramide:['a','b'],pyramidenstumpf:['a1','b1','a2','b2'],prisma:['a','b','c','d','h']};
 const HLT={wuerfel:['flaechendiagonale','raumdiagonale'],quader:['flaechendiagonale','raumdiagonale'],pyramide:['h','ha','hb','seitenkante','diagonalen'],pyramidenstumpf:['h','ha','hb','seitenkante','diagonalen'],kegel:['h','r','mantellinie'],zylinder:['h','r'],hohlzylinder:['h','R','r'],kegelstumpf:['h','R','r','mantellinie'],kugel:['r']};
 const DOM={
- dreieck:{S:MTGTriangleSolver,R:MTGTriangleRenderer,zeichne:'zeichneDreieck',svg:'zeichneDreieckAlsSvg',ecken:'ABC',seiten:['a','b','c'],winkel:['alpha','beta','gamma'],hl:['ha','hb','hc'],masse:['a','b','c','alpha','beta','gamma','ha','hb','hc'],
-  typen:()=>MTGTriangleSolver.typen,rechne:(t,m,o)=>MTGTriangleSolver.berechneDreieck(m,o),hlTyp:()=>['ha','hb','hc']},
- koerper:{S:MTGSolidSolver,R:MTGKoerperRenderer,zeichne:'zeichneKoerper',svg:'zeichneKoerperAlsSvg',ecken:'',winkel:[],hl:HLK,
-  get seiten(){return KS[st.typ]||[]},get masse(){return [...(KS[st.typ]||[]),...(HLT[st.typ]||[]).filter(k=>k!=='diagonalen')]},hlTyp:t=>HLT[t]||[],
-  typen:()=>MTGSolidSolver.typen,rechne:(t,m,o)=>MTGSolidSolver.berechneKoerper(t,m,o)},
- kreis:{S:MTGCircleSolver,R:null,ecken:'',seiten:[],winkel:[],hl:[],masse:[],typen:()=>MTGCircleSolver.typen,rechne:(t,m,o)=>MTGCircleSolver.berechneKreisfigur(t,m,o),hlTyp:()=>[]},
- viereck:{S:MTGQuadrilateralSolver,R:MTGQuadrilateralRenderer,zeichne:'zeichneViereck',svg:'zeichneViereckAlsSvg',ecken:'ABCD',seiten:['a','b','c','d'],winkel:['alpha','beta','gamma','delta'],hl:['h','ha','hb','e','f'],masse:['a','b','c','d','alpha','beta','gamma','delta','e','f','h','ha','hb'],
-  typen:()=>MTGQuadrilateralSolver.typen,rechne:(t,m,o)=>MTGQuadrilateralSolver.berechneViereck(t,m,o),
+ dreieck:{S:MTGTriangleSolver,R:MTGTriangleRenderer,ecken:'ABC',seiten:['a','b','c'],winkel:['alpha','beta','gamma'],hl:['ha','hb','hc'],masse:['a','b','c','alpha','beta','gamma','ha','hb','hc'],
+  typen:()=>MTGTriangleSolver.typen,hlTyp:()=>['ha','hb','hc']},
+ koerper:{S:MTGSolidSolver,R:MTGKoerperRenderer,ecken:'',winkel:[],hl:HLK,
+  get seiten(){return KS[previewActive?previewTyp:st.typ]||[]},get masse(){return [...this.seiten,...(HLT[previewActive?previewTyp:st.typ]||[]).filter(k=>k!=='diagonalen')]},hlTyp:t=>HLT[t]||[],
+  typen:()=>MTGSolidSolver.typen},
+ kreis:{S:MTGCircleSolver,R:MTGCircleRenderer,ecken:'',
+  get seiten(){return KREISMASSE[st.typ].filter(k=>k!=='alpha')},get winkel(){return KREISMASSE[st.typ].includes('alpha')?['alpha']:[]},
+  hl:[],get masse(){return KREISMASSE[st.typ]},typen:()=>MTGCircleSolver.typen,hlTyp:()=>[]},
+ viereck:{S:MTGQuadrilateralSolver,R:MTGQuadrilateralRenderer,ecken:'ABCD',seiten:['a','b','c','d'],winkel:['alpha','beta','gamma','delta'],hl:['h','ha','hb','e','f'],masse:['a','b','c','d','alpha','beta','gamma','delta','e','f','h','ha','hb'],
+  typen:()=>MTGQuadrilateralSolver.typen,
   hlTyp:t=>({raute:['h','e','f'],drachen:['e','f'],'gleichschenkliges-trapez':['h'],parallelogramm:['ha','hb']})[t]||[]}};
 const LB={a:'Seite a',b:'Seite b',c:'Seite c',d:'Seite d',alpha:'Winkel α',beta:'Winkel β',gamma:'Winkel γ',delta:'Winkel δ',A:'Ecke A',B:'Ecke B',C:'Ecke C',D:'Ecke D',e:'Diagonale e',f:'Diagonale f',h:'Höhe h',ha:'Höhe h<sub>a</sub>',hb:'Höhe h<sub>b</sub>',hc:'Höhe h<sub>c</sub>',figur:'Fläche und Umriss',a1:'Seite a<sub>1</sub>',b1:'Seite b<sub>1</sub>',a2:'Seite a<sub>2</sub>',b2:'Seite b<sub>2</sub>',r:'Radius r',R:'Radius R',mantellinie:'Mantellinie s',seitenkante:'Seitenkante s',flaechendiagonale:'Flächendiagonale d<sub>F</sub>',raumdiagonale:'Raumdiagonale d<sub>R</sub>',diagonalen:'Diagonalen der Grundfläche'};
-const LK={grundflaeche:'Grundfläche A<sub>G</sub>',mantelflaeche:'Mantelfläche A<sub>M</sub>',mantellinie:'Mantellinie s',seitenkante:'Seitenkante s',durchmesser:'Durchmesser d',umfangGrundkreis:'Umfang des Grundkreises u',umfangGrundflaeche:'Umfang der Grundfläche u',flaechendiagonale:'Flächendiagonale d<sub>F</sub>',raumdiagonale:'Raumdiagonale d<sub>R</sub>',sektorwinkelGrad:'Sektorwinkel α (Netz)',ringflaeche:'Ringfläche A<sub>R</sub>',grundflaecheAussen:'Grundfläche außen A<sub>A</sub>',grundflaecheInnen:'Grundfläche innen A<sub>I</sub>',grundflaecheOben:'Obere Grundfläche A<sub>2</sub>',grundflaecheUnten:'Untere Grundfläche A<sub>1</sub>',geometrischesMittel:'√(A<sub>1</sub> · A<sub>2</sub>)',umfangGrundkreisAussen:'Umfang außen u<sub>A</sub>',umfangGrundkreisInnen:'Umfang innen u<sub>I</sub>',mantelflaecheAussen:'Mantel außen A<sub>MA</sub>',mantelflaecheInnen:'Mantel innen A<sub>MI</sub>',grosskreisUmfang:'Großkreisumfang u',grosskreisFlaeche:'Großkreisfläche A<sub>K</sub>',hG:'Höhe der Grundfläche h<sub>G</sub>',dichte:'Dichte ρ'};
-const ALLM=['a','b','c','d','alpha','beta','gamma','delta','e','f','h','ha','hb','hc','figur','a1','b1','a2','b2','r','R','mantellinie','seitenkante','flaechendiagonale','raumdiagonale'];
+const KREISMASSE={kreis:['r'],kreisring:['R','r','b'],sektor:['r','alpha','bogenlaenge'],bogen:['r','alpha','bogenlaenge','sehne']};
+Object.assign(LB,{bogenlaenge:'Bogenlänge b',sehne:'Sehne s'});
+const ALLM=Object.keys(LB).filter(k=>!['A','B','C','D','diagonalen'].includes(k));
 const QUICK=[['legende.aktiv','Legende'],['zeige.ecken','Eckenbuchstaben'],['zeige.seiten','Seiten'],['zeige.winkel','Winkel'],['zeige.werte','Zahlenwerte'],['zeige.berechneteWerte','berechnete Werte'],['zeige.bezeichnungen','Namen nicht gegebener Maße']];
 const FARBEN=[['gegeben','gegeben','#1a7f37'],['berechnet','berechnet','#1f5fbf'],['text','Text','#1d2433'],['linie','Linie','#1d2433'],['flaeche','Fläche','#e8f0fc'],['hilfslinie','Hilfslinie','#1d2433']];
-const SKEY='mtg-test-figuren-3',PKEY='mtg-test-presets',DKEY='mtg-test-default';
+const SKEY='mtg-geo-state-v2',PKEY='mtg-geo-presets-v2',DKEY='mtg-geo-default-v2';
 const op={sk:true,set:true,uebers:true,weg:true};
-const st={dom:'dreieck',typ:'dreieck',gf:'dreieck',du:'auto',vi:0,werte:{},dia:'auto',lsg:0,ansicht:'html',res:null,rd:'zwischen',unit:'cm',drawingMode:'standard'};
-const STANDARD_SOLIDS=[
- {id:'wuerfel',name:'Würfel',typ:'wuerfel',masse:{a:5}},
- {id:'quader',name:'Quader',typ:'quader',masse:{a:6,b:4,c:5}},
- {id:'dreiecksprisma',name:'Dreiecksprisma',typ:'prisma',masse:{h:5,a:5,b:4,c:6}},
- {id:'viereckprisma',name:'Viereckprisma',typ:'prisma',masse:{h:5,a:6,b:4,c:6,d:4,alpha:90,beta:90}},
- {id:'pyramide',name:'Pyramide',typ:'pyramide',masse:{a:6,b:4,h:5}},
- {id:'kegel',name:'Kegel',typ:'kegel',masse:{r:3,h:5}},
- {id:'zylinder',name:'Zylinder',typ:'zylinder',masse:{r:3,h:6}},
- {id:'kugel',name:'Kugel',typ:'kugel',masse:{r:3}},
- {id:'hohlzylinder',name:'Hohlzylinder',typ:'hohlzylinder',masse:{r:2,R:3,h:6}},
- {id:'kegelstumpf',name:'Kegelstumpf',typ:'kegelstumpf',masse:{r:2,R:4,h:5}},
- {id:'pyramidenstumpf',name:'Pyramidenstumpf',typ:'pyramidenstumpf',masse:{a1:6,b1:5,a2:3,b2:2.5,h:5}}
-];
+const st={dom:'dreieck',typ:'dreieck',gf:'dreieck',du:'auto',stoff:'',vi:0,werte:{},dia:'auto',lsg:0,ansicht:'html',res:null,rd:'zwischen',unit:'cm',drawingMode:'standard'};
+const STANDARD_SOLIDS=MTGKoerperRenderer.standardkoerper();
+const standardErgebnisse=new Map();
 let stdTyp='wuerfel';
 let previewActive=false;
 let previewTyp='wuerfel';
 function sk0(){const d=DOM.dreieck.R.standardoptionen();const hv={},be={};ALLM.forEach(k=>hv[k]={an:false,farbe:'#d97706',marke:'',betont:false,fuell:false,fuellfarbe:'#ffe08a'});
  Object.keys(LB).forEach(k=>be[k]='beide');const fa={};FARBEN.forEach(([k,,c])=>fa[k]={an:false,c});const hl={},spg={};['h','ha','hb','hc','e','f',...HLK].forEach(k=>{hl[k]='auto';spg[k]=false});
  const wb={};['alpha','beta','gamma','delta'].forEach(k=>wb[k]={position:.5,abstand:''});
- return{kd:{darstellung:'schraegbild',lage:'',kreise:'schule',winkel:45,faktor:0.5,richtung:'rechts',verdeckt:true,abstand:0.2},legende:{aktiv:false,x:16,y:16,titel:'Gegeben'},zeige:{...d.zeige},eckendrehung:0,gleicheLaengen:true,versatz:{aktiv:false,seed:1},formelsatz:'mathjax',stellen:'',einheit:'auto',seitenbeschriftung:'parallel',hervorhebung:'rolle',hl,sp:spg,wb,be,ansicht:{...d.ansicht},stil:{...d.stil},hv,fa}}
+ return{kd:{darstellung:'schraegbild',lage:'',kreise:'schule',winkel:45,faktor:0.5,richtung:'rechts',verdeckt:true,abstand:0.2},legende:{aktiv:false,x:16,y:16,titel:'Gegeben'},zeige:{...d.zeige},eckendrehung:0,gleicheLaengen:true,versatz:{aktiv:false,seed:1},formelsatz:'tex',stellen:'',einheit:'auto',seitenbeschriftung:'parallel',hervorhebung:'rolle',hl,sp:spg,wb,be,ansicht:{...d.ansicht},stil:{...d.stil},hv,fa}}
 let sk=sk0();
 function mix(a,b){const o={...a};if(b&&typeof b==='object')for(const k of Object.keys(a))if(b[k]!==undefined)o[k]=(a[k]&&typeof a[k]==='object')?mix(a[k],b[k]):b[k];return o}
 try{const s=JSON.parse(localStorage.getItem(SKEY)||'null');if(s){sk=mix(sk,s.sk||{});Object.assign(st,s.st||{},{res:null,lsg:0})}}catch(e){}
-const save=()=>{try{localStorage.setItem(SKEY,JSON.stringify({sk,st:{dom:st.dom,typ:st.typ,gf:st.gf,du:st.du,vi:st.vi,werte:st.werte,dia:st.dia,rd:st.rd,unit:st.unit,drawingMode:st.drawingMode}}))}catch(e){}};
+const save=()=>{try{localStorage.setItem(SKEY,JSON.stringify({sk,st:{dom:st.dom,typ:st.typ,gf:st.gf,du:st.du,stoff:st.stoff,vi:st.vi,werte:st.werte,dia:st.dia,rd:st.rd,unit:st.unit,drawingMode:st.drawingMode}}))}catch(e){}};
 const gp=p=>p.split('.').reduce((o,k)=>o[k],sk);
 function sp_(p,v){const k=p.split('.'),l=k.pop();k.reduce((o,x)=>o[x],sk)[l]=v}
 const ck=p=>`<input type="checkbox" data-p="${p}" ${gp(p)?'checked':''}>`;
@@ -222,47 +215,47 @@ function build0(){
  if(vs){if(st.vi>=vs.length)st.vi=0;$('#var').innerHTML=vs.map((v,i)=>`<option value="${i}" ${i===st.vi?'selected':''}>${v.map(k=>Base.plain(lab(sp,k))).join(', ')}</option>`).join('')}
  const kor=st.dom==='koerper',pr=kor&&st.typ==='prisma';
  if(kor){
-  const previewMap={dreiecksprisma:'dreiecksprisma',viereckprisma:'viereckprisma'};
-  if(st.typ==='prisma')stdTyp=previewMap[st.gf]||'dreiecksprisma';
+  if(st.typ==='prisma')stdTyp=st.gf==='dreieck'?'dreiecksprisma':'viereckprisma';
   else if(STANDARD_SOLIDS.some(item=>item.typ===st.typ))stdTyp=STANDARD_SOLIDS.find(item=>item.typ===st.typ).id;
  }
  $('#gfW').hidden=!pr;$('#stoffW').hidden=!kor;$('#duW').hidden=!kor;
  if(pr){const G=MTGSolidSolver.grundflaechenTypen;$('#gf').innerHTML=Object.keys(G).map(k=>`<option value="${k}" ${k===st.gf?'selected':''}>${esc(G[k].bezeichnung)}</option>`).join('')}
- if(kor){$('#stoff').innerHTML='<option value="">– kein Stoff gewählt –</option>'+MTGSolidSolver.stoffe.map(x=>`<option value="${x.dichte}">${esc(x.name)} (${String(x.dichte).replace('.',',')} g/cm³)</option>`).join('');$('#du').value=st.du}
+ if(kor){$('#stoff').innerHTML='<option value="">– kein Stoff gewählt –</option>'+MTGSolidSolver.stoffe.map(x=>`<option value="${esc(x.name)}">${esc(x.name)} (${String(x.dichte).replace('.',',')} ${x.einheit})</option>`).join('');$('#du').value=st.du;$('#stoff').value=st.stoff}
  $('#diaW').hidden=!((st.dom==='viereck'&&st.typ==='allgemein')||(pr&&st.gf==='allgemein'));$('#dia').value=st.dia;
  const felder=vs?vs[Math.min(st.vi,vs.length-1)]:sp.felder;
  $('#fields').innerHTML=[...felder,...(kor?['dichte']:[])].map(k=>`<label>${lab(sp,k)}<input type="text" inputmode="decimal" autocomplete="off" data-k="${k}" value="${esc(st.werte[k]??'')}"></label>`).join('');
  $('#hint').textContent=sp.hinweis;
  $('#bsp').innerHTML=sp.bsp.map((b,i)=>`<button class="chip" type="button" data-b="${i}">${esc(b.name==='Beispiel'?'Beispiel einsetzen':b.name)}</button>`).join('');
- $('#rd').value=st.rd;$('#unit').value=st.unit;save();skizze()}
+ $('#rd').value=st.rd;$('#unit').value=st.unit}
 function sammle(){const m={};document.querySelectorAll('[data-k]').forEach(i=>{st.werte[i.dataset.k]=i.value;if(i.value.trim()!=='')m[i.dataset.k]=i.value.trim()});return m}
-let tm;
+let rechenTimer, skizzenTimer;
 const texAn=()=>st.tex!==false;
 function mjSatz(el){if(!window.MathJax||!MathJax.startup)return;MathJax.startup.promise=MathJax.startup.promise.then(()=>MathJax.typesetPromise([el])).catch(()=>{})}
 function rechne(auto){
- const m=sammle();st.rd=$('#rd').value;st.unit=$('#unit').value;st.dia=$('#dia').value;st.du=$('#du').value;save();
- if(!Object.keys(m).length){st.res=null;skizze();$('#out').innerHTML='<div class="card empty">Gib die bekannten Größen ein oder wähle ein Beispiel.</div>';return}
- const o={rundung:st.rd,einheit:{laenge:st.unit},formelsatz:texAn()?'tex':'html'};if(st.dom==='viereck'&&st.typ==='allgemein')o.diagonale=st.dia;
- if(st.dom==='koerper'){if(st.du!=='auto')o.einheit.dichte=st.du;if(st.typ==='prisma'){o.grundflaeche=st.gf;if(st.gf==='allgemein')o.diagonale=st.dia}}
- try{st.res=D().rechne(st.typ,m,o);st.lsg=Math.min(st.lsg,st.res.loesungen.length-1);zeige()}
+ clearTimeout(rechenTimer);
+ st.rd=$('#rd').value;st.unit=$('#unit').value;st.dia=$('#dia').value;st.du=$('#du').value;
+ const o={rundung:st.rd,einheit:{laenge:st.unit},formelsatz:texAn()?'tex':'html'};
+ if(st.dom==='viereck'&&st.typ==='allgemein')o.diagonale=st.dia;
+ if(st.dom==='koerper'){
+  if(st.du!=='auto')o.einheit.dichte=st.du;
+  if(st.typ==='prisma'){o.grundflaeche=st.gf;if(st.gf==='allgemein')o.diagonale=st.dia}
+  const stoff=MTGSolidSolver.stoffe.find(x=>x.name===st.stoff);
+  if(stoff){
+   const { dichte }=Base.normalizeOptions({einheit:o.einheit}).einheit;
+   $('[data-k="dichte"]').value=Base.fmtZahl(MTGSolidSolver.stoffdichte(stoff,dichte),8);
+  }
+ }
+ const m=sammle();save();
+ if(!Object.keys(m).length){st.res=null;st.lsg=0;skizze();$('#out').innerHTML='<div class="card empty">Gib die bekannten Größen ein oder wähle ein Beispiel.</div>';return}
+ try{st.res=D().S.berechne(st.typ,m,o);st.lsg=Math.min(st.lsg,st.res.loesungen.length-1);zeige()}
  catch(e){st.res=null;skizze();$('#out').innerHTML=`<div class="msg ${auto?'soft':'err'}">${esc(e.message)}</div>`}}
 function zeige(){
- const R=st.res,L=R.loesungen[st.lsg],sp=spec();let h='';
+ const R=st.res,L=R.loesungen[st.lsg];let h='';
  if(R.anzahlLoesungen>1)h+=`<div class="msg soft">Mit diesen Angaben gibt es <b>${R.anzahlLoesungen} Lösungen</b>.</div><div class="chips" style="margin-bottom:10px">`+R.loesungen.map((l,i)=>`<button class="chip" type="button" data-l="${i}" aria-pressed="${i===st.lsg}">Lösung ${i+1}: ${l.flaecheninhalt!==undefined?'A = '+Base.fmtZahl(l.flaecheninhalt,l.rundung.stellen)+' '+Base.plain(l.einheit.flaeche):'A<sub>O</sub> = '+Base.fmtZahl(l.oberflaecheninhalt,l.rundung.stellen)+' '+Base.plain(l.einheit.flaeche)}</button>`).join('')+'</div>';
  if(L.diagonale)h+=`<div class="msg soft">Geteilt an der Diagonale <b>${L.diagonaleBezeichnung}</b> in die Teildreiecke <b>${L.diagonale==='AC'?'ABC und ACD':'ABD und BCD'}</b>; sie wurden vom Dreieck-Solver berechnet.</div>`;
  (L.hinweise||[]).forEach(t=>h+=`<div class="msg soft">${esc(t)}</div>`);
- const u=L.einheit;let rows;
- if(st.dom==='kreis'){rows=kreisZeilen(L)}
- else if(st.dom==='koerper'){
-  const FL=['grundflaeche','mantelflaeche','ringflaeche','grundflaecheAussen','grundflaecheInnen','grundflaecheOben','grundflaecheUnten','geometrischesMittel','mantelflaecheAussen','mantelflaecheInnen','grosskreisFlaeche'];
-  rows=Object.entries(L.masse).filter(([,v])=>typeof v==='number').map(([k,v])=>[k,LK[k]||Base.plain(lab(sp,k)),v,['alpha','beta','gamma','delta','sektorwinkelGrad'].includes(k)?'°':(FL.includes(k)?u.flaeche:(k==='dichte'?u.dichte:u.laenge))]);
-  rows.push(['volumen','Volumen V',L.volumen,u.volumen],['oberflaecheninhalt','Oberflächeninhalt A<sub>O</sub>',L.oberflaecheninhalt,u.flaeche]);
-  if(L.koerpermasse!==undefined)rows.push(['koerpermasse','Masse m',L.koerpermasse,u.masse]);
- }else{
-  rows=ALLM.filter(k=>typeof L.masse[k]==='number').map(k=>[k,lab(sp,k),L.masse[k],Base.einheitFuerArt(Base.artFuerFeld(k),u)]);
-  rows.push(['umfang','u',L.umfang,u.laenge],['flaecheninhalt','A',L.flaecheninhalt,u.flaeche]);
- }
- h+=`<details class="card" data-o="uebers" ${op.uebers?'open':''}><summary>Übersichtstabelle</summary>`+'<table class="ov" style="margin:0"><thead><tr><th>Größe</th><th>Wert</th><th>Kurzlösungsweg</th></tr></thead><tbody>'+rows.map(([k,s,v,e])=>`<tr><td>${s}</td><td>${e==='°'?Base.fmtZahl(v,L.rundung.stellen)+'°':Base.fmtWert(v,e,L.rundung.stellen)}</td><td>${k in L.gegeben?'gegeben':((L.kurzLoesungsweg||{})[k]||'–')}</td></tr>`).join('')+'</tbody></table></details>';
+ const rows=L.groessen.map(g=>`<tr><td>${esc(g.bezeichnung)}${g.bezeichnung===g.symbol?'':' <span>('+g.symbol+')</span>'}</td><td>${esc(Base.fmtWert(g.wert,g.einheit,L.rundung.stellen))}</td><td>${g.gegeben?'gegeben':(L.kurzLoesungsweg[g.schluessel]||'–')}</td></tr>`).join('');
+ h+=`<details class="card" data-o="uebers" ${op.uebers?'open':''}><summary>Übersichtstabelle</summary>`+'<table class="ov" style="margin:0"><thead><tr><th>Größe</th><th>Wert</th><th>Kurzlösungsweg</th></tr></thead><tbody>'+rows+'</tbody></table></details>';
  h+=`<details class="card" data-o="weg" ${op.weg?'open':''}><summary>Lösungsweg</summary><div class="chips" style="margin-bottom:8px"><button class="chip" type="button" data-a="html" aria-pressed="${st.ansicht==='html'}">Ausführlich</button><button class="chip" type="button" data-a="kurz" aria-pressed="${st.ansicht==='kurz'}">Kurz</button><button class="chip" type="button" data-x="tex" aria-pressed="${texAn()}" title="Lösungsweg mit MathJax setzen">MathJax</button></div>${st.ansicht==='html'?L.html:L.kurzHtml}<p class="leg"><span class="kg">blau</span> gegeben · <span class="ks">rot</span> berechnet · <span class="kh">grün</span> eingesetzter Hilfswert</p></details>`;
  $('#out').innerHTML=h;if(texAn())mjSatz($('#out'));skizze()}
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
@@ -271,69 +264,29 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
  else if(t.dataset.d){st.dom=t.dataset.d;st.typ=Object.keys(D().typen())[0];st.gf='dreieck';st.vi=0;st.werte={};sk=sk0();tab=0;st.res=null;build();panel();skizze();$('#out').innerHTML='<div class="card empty">Gib die bekannten Größen ein oder wähle ein Beispiel.</div>'}
  else if(t.dataset.b!==undefined){const b=spec().bsp[+t.dataset.b],sp=spec();
   if(sp.varianten){let best=0,n=-1;sp.varianten.forEach((v,i)=>{if(v.every(k=>k in b.masse)&&v.length>n){best=i;n=v.length}});st.vi=best}
-  st.werte={};Object.entries(b.masse).forEach(([k,v])=>st.werte[k]=String(v).replace('.',','));build();rechne(false)}
+  st.werte={};st.stoff='';st.lsg=0;Object.entries(b.masse).forEach(([k,v])=>st.werte[k]=String(v).replace('.',','));build();rechne(false)}
  else if(t.dataset.l!==undefined){st.lsg=+t.dataset.l;zeige()}
  else if(t.dataset.a){st.ansicht=t.dataset.a;zeige()}
  else if(t.dataset.x){st.tex=!texAn();rechne(false)}});
-$('#typ').addEventListener('change',e=>{st.typ=e.target.value;st.gf='dreieck';st.vi=0;st.werte={};build();panel();rechne(true)});
-$('#gf').addEventListener('change',e=>{st.gf=e.target.value;st.vi=0;const d=st.werte.dichte,h=st.werte.h;st.werte={};if(d)st.werte.dichte=d;if(h)st.werte.h=h;build();rechne(true)});
-$('#stoff').addEventListener('change',e=>{const v=e.target.value;st.werte.dichte=v?String(v).replace('.',','):'';const i=document.querySelector('[data-k="dichte"]');if(i)i.value=st.werte.dichte;rechne(true)});
-$('#var').addEventListener('change',e=>{st.vi=+e.target.value;build();rechne(true)});
+$('#typ').addEventListener('change',e=>{st.typ=e.target.value;st.gf='dreieck';st.vi=0;st.werte={};st.stoff='';st.lsg=0;build();panel();rechne(true)});
+$('#gf').addEventListener('change',e=>{sammle();st.gf=e.target.value;st.vi=0;st.lsg=0;const d=st.werte.dichte,h=st.werte.h;st.werte={};if(d)st.werte.dichte=d;if(h)st.werte.h=h;build();panel();rechne(true)});
+$('#stoff').addEventListener('change',e=>{
+ st.stoff=e.target.value;
+ if(!st.stoff)$('[data-k="dichte"]').value='';
+ rechne(true);
+});
+$('#var').addEventListener('change',e=>{sammle();st.vi=+e.target.value;st.lsg=0;build();rechne(true)});
 ['#rd','#unit','#dia','#du'].forEach(s=>$(s).addEventListener('change',()=>rechne(true)));
-$('.grid').addEventListener('input',e=>{if(e.target.dataset.k){clearTimeout(tm);tm=setTimeout(()=>rechne(true),350)}});
-
-/* ---------- Kreisfiguren: Beschriftungen und eigene Skizze (kein Renderer nötig) ---------- */
-const KK={r:'Radius r',R:'Außenradius R',b:'Ringbreite b',d:'Durchmesser d',alpha:'Mittelpunktswinkel α',bogenlaenge:'Bogenlänge b',sehne:'Sehne s',kreisumfang:'Kreisumfang u<sub>K</sub>',kreisflaeche:'Kreisfläche A<sub>K</sub>',umfangAussen:'Außenumfang u<sub>a</sub>',umfangInnen:'Innenumfang u<sub>i</sub>',flaecheAussen:'Außenkreisfläche A<sub>a</sub>',flaecheInnen:'Innenkreisfläche A<sub>i</sub>'};
-const KFL=['kreisflaeche','flaecheAussen','flaecheInnen'];
-const KZ={kreis:[['umfang','Umfang u','l'],['flaecheninhalt','Flächeninhalt A','f']],kreisring:[['umfang','Randlänge u (außen + innen)','l'],['flaecheninhalt','Ringfläche A<sub>R</sub>','f']],sektor:[['umfang','Umfang des Sektors u','l'],['flaecheninhalt','Sektorfläche A<sub>S</sub>','f']],bogen:[['bogenlaenge','Bogenlänge b','l'],['sehne','Sehne s','l']]};
-function kreisZeilen(L){const u=L.einheit;
- const r=Object.entries(L.masse).filter(([,v])=>typeof v==='number').map(([k,v])=>[k,KK[k]||k,v,k==='alpha'?'°':(KFL.includes(k)?u.flaeche:u.laenge)]);
- (KZ[L.typ]||[]).forEach(([k,t,a])=>{if(typeof L[k]==='number')r.push([k,t,L[k],a==='f'?u.flaeche:u.laenge])});
- return r}
-function kreisSvg(R,allein){
- const typ=R.typ,m=R.masse,u=R.einheit,sl=R.rundung.stellen,cx=180,cy=160,PI=Math.PI;
- const w=k=>m[k]!==undefined?m[k]:R[k],g=k=>k in R.gegeben;
- const ink=allein?'#1d2433':'currentColor',fl=allein?'#e8f0fc':'var(--resbg)',zr=1.5;
- const col=k=>allein?`fill="${g(k)?'#1a7f37':'#1f5fbf'}"`:`class="${g(k)?'kg':'ks'}" fill="currentColor"`;
- const P=(rad,th)=>[cx+rad*Math.sin(th*PI/180),cy-rad*Math.cos(th*PI/180)],f=x=>x.toFixed(1);
- const T=(x,y,txt,k,anchor)=>`<text x="${f(x)}" y="${f(y)}" text-anchor="${anchor||'middle'}" font-size="13" font-weight="600" font-family="system-ui,sans-serif" ${col(k)}>${esc(Base.plain(txt))}</text>`;
- const wert=(k,e)=>Base.fmtWert(w(k),e,sl);
- const ln=(a,b,dash,sw)=>`<line x1="${f(a[0])}" y1="${f(a[1])}" x2="${f(b[0])}" y2="${f(b[1])}" stroke="${ink}" stroke-width="${sw||zr}" ${dash?'stroke-dasharray="5 4"':''}/>`;
- const arc=(rad,a1,a2)=>{const p=P(rad,a1),q=P(rad,a2);return `M${f(p[0])} ${f(p[1])}A${f(rad)} ${f(rad)} 0 ${(a2-a1)>180?1:0} 1 ${f(q[0])} ${f(q[1])}`};
- const Rp=105;let s='';
- const aussen=th=>{const p=P(Rp+7,th),sn=Math.sin(th*PI/180);return [p[0],p[1]+4,sn>=0?'start':'end']};
- const punkt=`<circle cx="${cx}" cy="${cy}" r="3" fill="${ink}"/>`;
- if(typ==='kreis'){
-  s=`<circle cx="${cx}" cy="${cy}" r="${Rp}" style="fill:${fl}" stroke="${ink}" stroke-width="${zr}"/>`+ln([cx,cy],P(Rp,60))+punkt;
-  const t=aussen(60);s+=T(t[0],t[1],'r = '+wert('r',u.laenge),'r',t[2]);
- }else if(typ==='kreisring'){
-  const rp=Rp*w('r')/w('R'),k=(a)=>`M${cx-a} ${cy}a${a} ${a} 0 1 0 ${2*a} 0a${a} ${a} 0 1 0 ${-2*a} 0Z`;
-  s=`<path fill-rule="evenodd" d="${k(Rp)}${k(rp)}" style="fill:${fl}" stroke="${ink}" stroke-width="${zr}"/>`+punkt+ln([cx,cy],P(Rp,50))+ln([cx,cy],P(rp,130))+ln(P(rp,-90),P(Rp,-90),false,4);
-  let t=aussen(50);s+=T(t[0],t[1],'R = '+wert('R',u.laenge),'R',t[2]);
-  const q=P(rp*.5,130);s+=T(q[0]-6,q[1]+14,'r = '+wert('r',u.laenge),'r','end');
-  t=aussen(-90);s+=T(t[0],t[1],'b = '+wert('b',u.laenge),'b',t[2]);
- }else{ // sektor und bogen
-  const a=w('alpha'),a1=-a/2,a2=a/2,p1=P(Rp,a1),p2=P(Rp,a2);
-  s=`<circle cx="${cx}" cy="${cy}" r="${Rp}" fill="none" stroke="${allein?'#9aa5b8':'var(--line)'}" stroke-width="1" stroke-dasharray="3 4"/>`;
-  if(typ==='sektor'){
-   s+=`<path d="M${cx} ${cy}L${f(p1[0])} ${f(p1[1])}A${Rp} ${Rp} 0 ${a>180?1:0} 1 ${f(p2[0])} ${f(p2[1])}Z" style="fill:${fl}" stroke="${ink}" stroke-width="${zr}"/>`;
-  }else{
-   s+=ln([cx,cy],p1,true)+ln([cx,cy],p2,true)+ln(p1,p2,true)+`<path d="${arc(Rp,a1,a2)}" fill="none" stroke="${ink}" stroke-width="3.5"/>`;
-  }
-  s+=punkt+`<path d="${arc(typ==='sektor'?28:22,a1,a2)}" fill="none" stroke="${ink}" stroke-width="${zr}"/>`;
-  const unten=typ==='bogen'?a<180:a<50;
-  s+=T(cx,unten?cy+(typ==='sektor'?26:30):cy-(typ==='sektor'?Math.min(Rp*.5,58):42),'α = '+wert('alpha','°'),'alpha');
-  const t=aussen(a2);s+=T(t[0],t[1],'r = '+wert('r',u.laenge),'r',t[2]);
-  s+=T(cx,cy-Rp-9,'b = '+wert('bogenlaenge',u.laenge),'bogenlaenge');
-  if(typ==='bogen'){const my=cy-Rp*Math.cos(a/2*PI/180);s+=T(cx,my+(a<180?16:-8),'s = '+wert('sehne',u.laenge),'sehne')}
- }
- return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 320" ${allein?'width="360" height="320"':'width="100%"'} ${allein?'':'style="max-width:380px;display:block;margin:0 auto"'} role="img" aria-label="Skizze: ${esc(R.bezeichnung)}">${allein?'<rect width="360" height="320" fill="#fff"/>':''}${s}</svg>`}
+$('.grid').addEventListener('input',e=>{
+ if(!e.target.dataset.k)return;
+ if(e.target.dataset.k==='dichte'){st.stoff='';$('#stoff').value=''}
+ clearTimeout(rechenTimer);rechenTimer=setTimeout(()=>rechne(true),350);
+});
 
 /* ---------- Skizze ---------- */
 const zahl=v=>v===''||v==null?NaN:Number(v);
 const hlAlle=()=>D().hl, hlRel=()=>previewActive?(HLT[previewTyp]||[]):D().hlTyp(st.typ);
-const seitenRel=()=>previewActive?(KS[previewTyp]||[]):D().seiten;
-const masseRel=()=>previewActive?[...(KS[previewTyp]||[]),...(HLT[previewTyp]||[]).filter(k=>k!=='diagonalen')]:D().masse;
+const masseRel=()=>D().masse;
 function opt(){
  const d=D(),o={ansicht:{breite:zahl(sk.ansicht.breite),hoehe:zahl(sk.ansicht.hoehe),rand:zahl(sk.ansicht.rand)},eckendrehung:sk.eckendrehung,formelsatz:sk.formelsatz,zeige:{...sk.zeige},
   zeichnungsversatz:{aktiv:sk.versatz.aktiv,seed:sk.versatz.seed},seitenbeschriftung:sk.seitenbeschriftung,hervorhebung:sk.hervorhebung,loesung:st.lsg,
@@ -342,7 +295,7 @@ function opt(){
  const kor=st.dom==='koerper';
  if(st.dom==='viereck')o.gleicheLaengen=sk.gleicheLaengen;
  for(const k of d.hl){o.hilfslinien[k]=sk.hl[k]==='auto'?null:sk.hl[k]==='an';if(!kor)o.spiegeln[k]=!!sk.sp[k]}
- if(kor){const K=sk.kd,lg=d.R.lagen(st.typ,K.darstellung).map(x=>x.wert);Object.assign(o,{darstellung:K.darstellung,lage:lg.includes(K.lage)?K.lage:null,standardgeometrie:st.drawingMode==='standard',schraegbild:{winkel:zahl(K.winkel),faktor:zahl(K.faktor),richtung:K.richtung,kreise:K.kreise},verdeckteKanten:!!K.verdeckt,zweitafelbild:{abstand:zahl(K.abstand)}});delete o.eckendrehung;delete o.zeichnungsversatz}
+ if(kor){const K=sk.kd,lg=d.R.lagen(previewActive?previewTyp:st.typ,K.darstellung).map(x=>x.wert);Object.assign(o,{darstellung:K.darstellung,lage:lg.includes(K.lage)?K.lage:null,standardgeometrie:st.drawingMode==='standard',schraegbild:{winkel:zahl(K.winkel),faktor:zahl(K.faktor),richtung:K.richtung,kreise:K.kreise},verdeckteKanten:!!K.verdeckt,zweitafelbild:{abstand:zahl(K.abstand)}});delete o.eckendrehung;delete o.zeichnungsversatz}
  for(const k of d.winkel){const w=sk.wb[k];o.winkelbeschriftung[k]={position:zahl(w.position),abstand:String(w.abstand).trim()===''?null:zahl(w.abstand)}}
  for(const k of d.ecken)o.beschriftungen[k]=sk.be[k]!=='aus';
  for(const k of d.masse){o.beschriftungen[k]=sk.be[k]!=='aus';o.einzelwerte[k]=sk.be[k]!=='name';o.einzelnamen[k]=sk.be[k]!=='wert'}
@@ -358,80 +311,65 @@ function opt(){
  if(Object.keys(fa).length)o.farben=fa;
  return o}
 let marke=0;
-function standardDrawingSvg(){
- const entry=STANDARD_SOLIDS.find(item=>item.id===stdTyp)||STANDARD_SOLIDS[0];
- let masse={...entry.masse};
- let gegeben={};
- const loesung=st.res.loesungen[st.lsg]||st.res.loesungen[0];
- if(loesung){
-  Object.keys(masse).forEach(key=>{
-   if(typeof loesung.masse[key]==='number')masse[key]=loesung.masse[key];
-  });
-  gegeben={...(loesung.gegeben||{})};
+function zeichnungsdaten(){
+ const loesung=st.res.loesungen[st.lsg];
+ if(st.dom!=='koerper'||st.drawingMode!=='standard')return [loesung,{...opt(),loesung:0}];
+ const entry=STANDARD_SOLIDS.find(item=>item.id===stdTyp);
+ const gleicheFigur=loesung.typ===entry.typ&&(entry.typ!=='prisma'||
+  (loesung.grundflaechenart==='dreieck')===(entry.id==='dreiecksprisma'));
+ let daten=loesung;
+ if(!gleicheFigur||!loesung.darstellbar){
+  if(!standardErgebnisse.has(entry.id)){
+   const rechteck=entry.id==='viereckprisma';
+   const masse=rechteck?{a:entry.masse.a,b:entry.masse.b,h:entry.masse.h}:entry.masse;
+   const o=entry.typ==='prisma'?{grundflaeche:rechteck?'rechteck':'dreieck'}:{};
+   standardErgebnisse.set(entry.id,MTGSolidSolver.berechne(entry.typ,masse,o).loesungen[0]);
+  }
+  daten=standardErgebnisse.get(entry.id);
  }
- const result={
-  figur:'koerper',
-  typ:entry.typ,
-  masse,
-  gegeben,
-  einheit:{laenge:loesung?.einheit?.laenge||'',rundung:{stellen:loesung?.rundung?.stellen||2}}
- };
- const originalTyp=st.typ;
- const originalGf=st.gf;
- st.typ=entry.typ;
- if(entry.typ==='prisma')st.gf=entry.id==='viereckprisma'?'parallelogramm':'dreieck';
- let optionen;
- previewActive=true;
- previewTyp=entry.typ;
- try{optionen=opt()}finally{previewActive=false;st.typ=originalTyp;st.gf=originalGf}
- const lagen=MTGKoerperRenderer.lagen(entry.typ,optionen.darstellung).map(item=>item.wert);
- optionen.lage=lagen.includes(sk.kd.lage)?sk.kd.lage:null;
- optionen.standardgeometrie=true;
- return MTGKoerperRenderer.zeichneKoerperAlsSvg(result,optionen);
+ previewActive=true;previewTyp=entry.typ;
+ try{
+  const optionen=opt();
+  optionen.loesung=0;
+  if(daten!==loesung){optionen.zeige.werte=false;optionen.hervorhebung='eigen';optionen.legende.aktiv=false}
+  return [daten,optionen];
+ }finally{previewActive=false}
 }
 function skizze(){
- const w=$('#skW');if(!st.res){w.hidden=true;return}
- w.hidden=false;const f=$('#skFehler'),m=++marke;
- if(st.dom==='kreis'){try{$('#skizze').innerHTML=kreisSvg(st.res,false);f.hidden=true}catch(e){f.textContent=e.message;f.hidden=false}return}
- if(st.dom==='koerper'&&st.drawingMode==='standard'){
-  try{
-    const svg=standardDrawingSvg();
-   $('#skizze').innerHTML=svg;
-   f.hidden=true;
-  }catch(e){f.textContent=e.message;f.hidden=false}
-  return;
- }
- try{D().R[D().zeichne]('#skizze',st.res,opt()).then(()=>{if(m===marke)f.hidden=true},e=>{if(m===marke){f.textContent=e.message;f.hidden=false}})}
- catch(e){f.textContent=e.message;f.hidden=false}}
+ clearTimeout(skizzenTimer);
+ const w=$('#skW'),f=$('#skFehler'),m=++marke;
+ w.hidden=!st.res;
+ if(!st.res){MTGRendererBase.leere('#skizze');f.hidden=true;return}
+ const fehler=e=>{if(m===marke){MTGRendererBase.leere('#skizze');f.textContent=e.message;f.hidden=false}};
+ try{
+  const [daten,optionen]=zeichnungsdaten();
+  D().R.zeichne('#skizze',daten,optionen).then(()=>{if(m===marke)f.hidden=true},fehler);
+ }catch(e){fehler(e)}
+}
+const massLabel=k=>st.dom==='kreis'&&k==='b'?'Ringbreite b':LB[k];
 const HVROWS=()=>[...masseRel(),'figur'];
 const ZUST=[['beide','Name und Wert'],['name','nur Name'],['wert','nur Wert'],['aus','aus']],ZE=[['beide','an'],['aus','aus']];
 const TABS=[
- ['Einzeln',()=>{const d=D(),row=(k,zl)=>`<tr><td>${LB[k]}</td><td>${se('be.'+k,zl||ZUST)}</td></tr>`;
+ ['Einzeln',()=>{const d=D(),row=(k,zl)=>`<tr><td>${massLabel(k)}</td><td>${se('be.'+k,zl||ZUST)}</td></tr>`;
   const tab=(t,ks,zl)=>`<div><b style="font-size:.82rem;color:var(--mut)">${t}</b><table class="tb">${ks.map(k=>row(k,zl)).join('')}</table></div>`;
   return `<p class="hint" style="margin:0 0 8px">Jede Beschriftung einzeln (auch bei gegebenen Werten): Name und Wert, nur Name, nur Wert oder aus. Ob nicht gegebene Maße überhaupt benannt oder berechnete Werte gezeigt werden, regeln die Schalter über der Zeichnung.</p><div class="og" style="margin-bottom:10px"><label>Alle Beschriftungen auf<select id="alle"><option value="">– wählen –</option>${ZUST.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label></div><div class="og" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr))">${d.ecken.length?tab('Ecken',[...d.ecken],ZE):''}${tab('Seiten',d.seiten)}${d.winkel.length&&previewActive?'':(d.winkel.length?tab('Winkel',d.winkel):'')}${hlRel().filter(k=>k!=='diagonalen').length?tab(st.dom==='koerper'?'Hilfslinien':'Höhen und Diagonalen',hlRel().filter(k=>k!=='diagonalen')):''}</div>`}],
- ['Hilfslinien',()=>{const r=hlRel();return r.length?`<table class="tb"><tr><th>Linie</th><th>zeichnen</th>${st.dom==='koerper'?'':'<th>Beschriftung</th>'}</tr>`+r.map(k=>`<tr><td>${LB[k]}</td><td>${se('hl.'+k,[['auto','wenn gegeben'],['an','immer'],['aus','nie']])}</td>${st.dom==='koerper'?'':`<td><label>${ck('sp.'+k)} auf die andere Seite</label></td>`}</tr>`).join('')+'</table>':'<p class="hint">Für diese Figur gibt es keine Hilfslinien.</p>'}],
- ['Winkel',()=>`<div class="og">`+D().winkel.map(k=>`<label>${LB[k]}: Lage auf dem Bogen (0–1)${nu('wb.'+k+'.position',0,1,.05)}</label><label>${LB[k]}: Abstand in px (leer = automatisch)${nu('wb.'+k+'.abstand',0,200,1)}</label>`).join('')+'</div>','n'],
+ ['Hilfslinien',()=>{const r=hlRel();return r.length?`<table class="tb"><tr><th>Linie</th><th>zeichnen</th>${st.dom==='koerper'?'':'<th>Beschriftung</th>'}</tr>`+r.map(k=>`<tr><td>${massLabel(k)}</td><td>${se('hl.'+k,[['auto','wenn gegeben'],['an','immer'],['aus','nie']])}</td>${st.dom==='koerper'?'':`<td><label>${ck('sp.'+k)} auf die andere Seite</label></td>`}</tr>`).join('')+'</table>':'<p class="hint">Für diese Figur gibt es keine Hilfslinien.</p>'}],
+ ['Winkel',()=>`<div class="og">`+D().winkel.map(k=>`<label>${massLabel(k)}: Lage auf dem Bogen (0–1)${nu('wb.'+k+'.position',0,1,.05)}</label><label>${massLabel(k)}: Abstand in px (leer = automatisch)${nu('wb.'+k+'.abstand',0,200,1)}</label>`).join('')+'</div>','n'],
  ['Legende',()=>`<p class="hint" style="margin:0 0 8px">Zeigt alle gegebenen Maße untereinander auf der Zeichenfläche (ohne Rahmen), unabhängig von den Einzelschaltern. Ein- und ausschalten mit dem Schalter „Legende“ über der Zeichnung.</p><div class="og"><label>Titel<input type="text" data-p="legende.titel" value="${esc(gp('legende.titel'))}"></label><label>Position X (px)${nu('legende.x',0,4000,5)}</label><label>Position Y (px)${nu('legende.y',0,4000,5)}</label></div>`],
- ['Hervorhebung',()=>`<div class="og" style="margin-bottom:10px"><label>Hervorhebung${se('hervorhebung',[['rolle','nach Rolle (gegeben/berechnet)'],['eigen','nur eigene'],['keine','keine']])}</label></div><table class="tb"><tr><th>Maß</th><th>an</th><th>Farbe</th><th>Marke</th><th>fett</th></tr>`+HVROWS().map(k=>`<tr><td>${LB[k]}</td><td>${ck('hv.'+k+'.an')}</td><td><input type="color" data-p="hv.${k}.farbe" value="${gp('hv.'+k+'.farbe')}"></td><td>${se('hv.'+k+'.marke',[['','–'],['ring','Ring'],['unterstrich','Unterstrich'],['plakette','Plakette']])}</td><td>${ck('hv.'+k+'.betont')}</td></tr>`).join('')+`<tr><td>Füllung</td><td>${ck('hv.figur.fuell')}</td><td colspan="3"><input type="color" data-p="hv.figur.fuellfarbe" value="${gp('hv.figur.fuellfarbe')}"></td></tr></table>`],
- ['Darstellung',()=>`<div class="og"><label>Formelsatz${se('formelsatz',[['mathjax','MathJax (TeX)'],['klartext','Klartext']])}</label><label>Nachkommastellen (leer = wie Solver)${nu('stellen',0,10,1)}</label><label>Einheit der Zeichnung${se('einheit',[['auto','wie Solver'],['none','ohne'],['mm','mm'],['cm','cm'],['dm','dm'],['m','m'],['km','km']])}</label><label>Seitenbeschriftung${se('seitenbeschriftung',[['parallel','parallel zur Seite'],['waagerecht','waagerecht']])}</label><label style="flex-direction:row;align-items:center;gap:8px">${ck('gleicheLaengen')} gleiche Längen mit gleichen Buchstaben</label><label>Breite${nu('ansicht.breite',100,4000,10)}</label><label>Höhe${nu('ansicht.hoehe',100,4000,10)}</label><label>Rand${nu('ansicht.rand',0,1000,1)}</label><label>Schriftgröße${nu('stil.schriftgroesse',6,60,1)}</label><label>Schriftgewicht${nu('stil.schriftgewicht',100,900,100)}</label><label>Linienbreite${nu('stil.linienbreite',.2,10,.1)}</label><label>Winkelradius${nu('stil.winkelradius',5,200,1)}</label><label>Seitenabstand${nu('stil.seitenabstand',0,100,1)}</label></div>`],
+ ['Hervorhebung',()=>`<div class="og" style="margin-bottom:10px"><label>Hervorhebung${se('hervorhebung',[['rolle','nach Rolle (gegeben/berechnet)'],['eigen','nur eigene'],['keine','keine']])}</label></div><table class="tb"><tr><th>Maß</th><th>an</th><th>Farbe</th><th>Marke</th><th>fett</th></tr>`+HVROWS().map(k=>`<tr><td>${massLabel(k)}</td><td>${ck('hv.'+k+'.an')}</td><td><input type="color" data-p="hv.${k}.farbe" value="${gp('hv.'+k+'.farbe')}"></td><td>${se('hv.'+k+'.marke',[['','–'],['ring','Ring'],['unterstrich','Unterstrich'],['plakette','Plakette']])}</td><td>${ck('hv.'+k+'.betont')}</td></tr>`).join('')+`<tr><td>Füllung</td><td>${ck('hv.figur.fuell')}</td><td colspan="3"><input type="color" data-p="hv.figur.fuellfarbe" value="${gp('hv.figur.fuellfarbe')}"></td></tr></table>`],
+ ['Darstellung',()=>`<div class="og"><label>Formelsatz${se('formelsatz',[['tex','MathJax (TeX)'],['html','Klartext']])}</label><label>Nachkommastellen (leer = wie Solver)${nu('stellen',0,10,1)}</label><label>Einheit der Zeichnung${se('einheit',[['auto','wie Solver'],['none','ohne'],['mm','mm'],['cm','cm'],['dm','dm'],['m','m'],['km','km']])}</label><label>Seitenbeschriftung${se('seitenbeschriftung',[['parallel','parallel zur Seite'],['waagerecht','waagerecht']])}</label><label style="flex-direction:row;align-items:center;gap:8px">${ck('gleicheLaengen')} gleiche Längen mit gleichen Buchstaben</label><label>Breite${nu('ansicht.breite',100,4000,10)}</label><label>Höhe${nu('ansicht.hoehe',100,4000,10)}</label><label>Rand${nu('ansicht.rand',0,1000,1)}</label><label>Schriftgröße${nu('stil.schriftgroesse',6,60,1)}</label><label>Schriftgewicht${nu('stil.schriftgewicht',100,900,100)}</label><label>Linienbreite${nu('stil.linienbreite',.2,10,.1)}</label><label>Winkelradius${nu('stil.winkelradius',5,200,1)}</label><label>Seitenabstand${nu('stil.seitenabstand',0,100,1)}</label></div>`],
  ['Schrägbild & Zweitafelbild',()=>`<div class="og"><label>Winkel der Tiefenkanten (°)${nu('kd.winkel',10,80,1)}</label><label>Verkürzungsfaktor${nu('kd.faktor',0.1,1,0.05)}</label><label>Tiefe zeigt nach${se('kd.richtung',[['rechts','rechts oben'],['links','links oben']])}</label><label>Kreise im Schrägbild${se('kd.kreise',[['schule','Schule: Ellipsen achsenparallel (90°)'],['kavalier','Kavalier: wie die Kanten (45°)']])}</label><label>Abstand zur Rissachse (Anteil)${nu('kd.abstand',0.02,0.6,0.02)}</label><label style="flex-direction:row;align-items:center;gap:8px">${ck('kd.verdeckt')} verdeckte Kanten gestrichelt zeigen</label></div><p class="hint">Im Modus „Maßstäblich“ werden die eingegebenen Maße gezeichnet. Im Modus „Standard“ werden feste Körperproportionen verwendet. Im Zweitafelbild liegt der Aufriss oben, der Grundriss unten.</p>`,'k'],
  ['Farben',()=>`<p class="hint" style="margin:0 0 8px">Ohne Haken gelten die Farben der Seite (hell/dunkel).</p><table class="tb">`+FARBEN.map(([k,t])=>`<tr><td>${t}</td><td>${ck('fa.'+k+'.an')}</td><td><input type="color" data-p="fa.${k}.c" value="${gp('fa.'+k+'.c')}"></td></tr>`).join('')+'</table>']];
 let tab=0;
 function panel(){
  const kr=st.dom==='kreis';
- ['#setD','#quick','#reset'].forEach(x=>{$(x).hidden=kr});
- if(kr){$('#kopf').hidden=true;$('#rot').hidden=true;$('#vers').hidden=true;return}
  const kor=st.dom==='koerper',R=D().R;
- if(!kor&&sk.eckendrehung>=D().ecken.length)sk.eckendrehung=0;
- const originalTyp=st.typ,originalGf=st.gf;
+ if(!kor&&!kr&&sk.eckendrehung>=D().ecken.length)sk.eckendrehung=0;
  if(kor&&st.drawingMode==='standard'){
-  const entry=STANDARD_SOLIDS.find(item=>item.id===stdTyp)||STANDARD_SOLIDS[0];
-  st.typ=entry.typ;
-  if(entry.typ==='prisma')st.gf=entry.id==='viereckprisma'?'parallelogramm':'dreieck';
   previewActive=true;
-  previewTyp=entry.typ;
+  previewTyp=STANDARD_SOLIDS.find(item=>item.id===stdTyp).typ;
  }
- const T=TABS.filter(([,,f])=>f==='k'?kor:(f==='n'?!kor:true));if(tab>=T.length)tab=0;
+ const T=TABS.filter(([,,f])=>f==='k'?kor:(f==='n'?!kor&&!kr:true));if(tab>=T.length)tab=0;
  document.querySelectorAll('[data-drawing-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.drawingMode===st.drawingMode?'true':'false'));
  let kopf='';
  if(kor){
@@ -447,29 +385,24 @@ function panel(){
    (lg.length>1?`<label class="inl">Lage<select data-p="kd.lage">${lg.map((x,i)=>`<option value="${i?x.wert:''}" ${(K.lage||lg[0].wert)===x.wert?'selected':''}>${esc(x.bezeichnung)}</option>`).join('')}</select></label>`:'');
  }
  $('#kopf').innerHTML=kopf;$('#kopf').hidden=!kor;
- $('#quick').innerHTML=QUICK.filter(([p])=>!(kor&&p==='zeige.winkel')).map(([p,t])=>`<button class="chip" type="button" data-q="${p}" aria-pressed="${!!gp(p)}">${t}</button>`).join('');
+ $('#quick').innerHTML=QUICK.filter(([p])=>!(kor&&p==='zeige.winkel')&&!(kr&&p==='zeige.ecken')).map(([p,t])=>`<button class="chip" type="button" data-q="${p}" aria-pressed="${!!gp(p)}">${t}</button>`).join('');
  $('#tabs').innerHTML=T.map(([t],i)=>`<button type="button" role="tab" data-t="${i}" aria-selected="${i===tab}">${t}</button>`).join('');
  $('#panes').innerHTML=T.map(([,f],i)=>`<div class="pane" role="tabpanel" ${i===tab?'':'hidden'}>${f()}</div>`).join('');
  previewActive=false;
- st.typ=originalTyp;
- st.gf=originalGf;
- $('#rot').hidden=kor;$('#vers').hidden=kor;
- if(!kor){const e=D().ecken,r=sk.eckendrehung;$('#rot').textContent='Bezeichnung drehen: '+e.slice(r)+e.slice(0,r);
+ $('#rot').hidden=kor||kr;$('#vers').hidden=kor||kr;
+ if(!kor&&!kr){const e=D().ecken,r=sk.eckendrehung;$('#rot').textContent='Bezeichnung drehen: '+e.slice(r)+e.slice(0,r);
   const vm=R.versatzMoeglich(st.typ),vb=$('#vers');vb.disabled=!vm;vb.title=vm?'':'Bei diesem Typ ergibt Verzerren keinen Sinn (alle Winkel sind rechte Winkel und alle Seiten gleich lang).';vb.setAttribute('aria-pressed',vm&&sk.versatz.aktiv)}}
 $('#skW').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
  if(t.dataset.q){sp_(t.dataset.q,!gp(t.dataset.q));panel()}
  else if(t.dataset.t!==undefined){tab=+t.dataset.t;panel();return}
  else return;save();skizze()});
-$('#skW').addEventListener('input',e=>{const t=e.target,p=t.dataset.p;if(!p)return;sp_(p,t.type==='checkbox'?t.checked:t.value);if(p==='kd.darstellung')panel();save();clearTimeout(tm);tm=setTimeout(skizze,t.type==='number'?250:0)});
+$('#skW').addEventListener('input',e=>{const t=e.target,p=t.dataset.p;if(!p)return;sp_(p,t.type==='checkbox'?t.checked:t.value);if(p==='kd.darstellung')panel();save();clearTimeout(skizzenTimer);skizzenTimer=setTimeout(skizze,t.type==='number'?250:0)});
 $('#rot').addEventListener('click',()=>{sk.eckendrehung=(sk.eckendrehung+1)%D().ecken.length;panel();save();skizze()});
 $('#vers').addEventListener('click',()=>{sk.versatz.aktiv=!sk.versatz.aktiv;if(sk.versatz.aktiv)sk.versatz.seed=(Math.random()*2147483646|0)+1;panel();save();skizze()});
 $('#reset').addEventListener('click',()=>{sk=sk0();tab=0;save();panel();skizze()});
 $('#svg').addEventListener('click',()=>{try{
- const s=st.dom==='kreis'
-  ?kreisSvg(st.res,true)
-  :(st.dom==='koerper'&&st.drawingMode==='standard'
-   ?standardDrawingSvg()
-   :D().R[D().svg](st.res,opt()));
+ const [daten,optionen]=zeichnungsdaten();
+ const s=D().R.zeichneAlsSvg(daten,optionen);
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'image/svg+xml'}));a.download=st.dom+'.svg';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }catch(e){$('#skFehler').textContent=e.message;$('#skFehler').hidden=false}});
 document.addEventListener('change',e=>{
@@ -492,10 +425,18 @@ document.addEventListener('toggle',e=>{const t=e.target;if(!t.dataset||!t.datase
 const lade=()=>{try{return JSON.parse(localStorage.getItem(PKEY)||'{}')}catch(e){return {}}};
 const stdName=()=>{try{return localStorage.getItem(DKEY)||''}catch(e){return ''}};
 function liste(sel){const p=lade(),d=stdName();$('#plist').innerHTML=Object.keys(p).length?Object.keys(p).sort().map(n=>`<option value="${esc(n)}" ${n===sel?'selected':''}>${n===d?'★ ':''}${esc(n)}</option>`).join(''):'<option value="">(noch nichts gespeichert)</option>';$('#pndef').hidden=!(d&&p[d])}
-function paket(){sammle();const m=$('#pwerte').checked;return{version:1,dom:st.dom,typ:st.typ,gf:st.gf,du:st.du,vi:st.vi,dia:st.dia,rd:st.rd,unit:st.unit,drawingMode:st.drawingMode,werte:m?{...st.werte}:null,sk:JSON.parse(JSON.stringify(sk))}}
-function anwenden(P){if(!P||!DOM[P.dom])throw new Error('Das ist keine gültige Voreinstellung.');
- st.dom=P.dom;st.typ=P.typ;st.gf=P.gf||'dreieck';st.du=P.du||'auto';st.vi=P.vi||0;st.dia=P.dia||'auto';st.rd=P.rd||'zwischen';st.unit=P.unit??'cm';st.drawingMode=P.drawingMode||'standard';if(P.werte)st.werte={...P.werte};
- sk=mix(sk0(),P.sk||{});tab=0;build();panel();if(P.werte)rechne(true);else{skizze()}save()}
+function paket(){sammle();const m=$('#pwerte').checked;return{version:2,dom:st.dom,typ:st.typ,gf:st.gf,du:st.du,stoff:m?st.stoff:'',vi:st.vi,dia:st.dia,rd:st.rd,unit:st.unit,drawingMode:st.drawingMode,werte:m?{...st.werte}:null,sk:JSON.parse(JSON.stringify(sk))}}
+function anwenden(P){
+ if(!P||!Object.hasOwn(DOM,P.dom)||!Object.hasOwn(DOM[P.dom].typen(),P.typ)||
+  (P.typ==='prisma'&&!Object.hasOwn(MTGSolidSolver.grundflaechenTypen,P.gf)))throw new Error('Das ist keine gültige Voreinstellung.');
+ sammle();
+ const selbeEingabe=st.dom===P.dom&&st.typ===P.typ&&st.gf===(P.gf||'dreieck')&&st.vi===(P.vi||0);
+ if(P.werte){st.werte={...P.werte};st.stoff=P.stoff||''}
+ else if(!selbeEingabe){st.werte={};st.stoff=''}
+ st.dom=P.dom;st.typ=P.typ;st.gf=P.gf||'dreieck';st.du=P.du||'auto';st.vi=P.vi||0;
+ st.dia=P.dia||'auto';st.rd=P.rd||'zwischen';st.unit=P.unit??'cm';st.drawingMode=P.drawingMode||'standard';st.lsg=0;
+ sk=mix(sk0(),P.sk||{});tab=0;build();panel();rechne(true);
+}
 $('#psave').addEventListener('click',()=>{const n=$('#pn').value.trim();if(!n){$('#pn').focus();return}const p=lade();p[n]=paket();try{localStorage.setItem(PKEY,JSON.stringify(p))}catch(e){}liste(n)});
 $('#pload').addEventListener('click',()=>{const p=lade()[$('#plist').value];if(p){$('#pn').value=$('#plist').value;anwenden(p)}});
 $('#pdel').addEventListener('click',()=>{const n=$('#plist').value,p=lade();if(n&&n in p&&confirm('Voreinstellung „'+n+'“ löschen?')){delete p[n];try{localStorage.setItem(PKEY,JSON.stringify(p))}catch(e){}liste()}});
@@ -503,7 +444,7 @@ $('#pfile').addEventListener('click',()=>{const n=$('#pn').value.trim()||'vorein
 $('#pdef').addEventListener('click',()=>{const n=$('#plist').value;if(!n||!(n in lade()))return;try{localStorage.setItem(DKEY,n)}catch(e){}liste(n)});
 $('#pndef').addEventListener('click',()=>{try{localStorage.removeItem(DKEY)}catch(e){}liste($('#plist').value)});
 $('#alles').addEventListener('click',()=>{if(!confirm('Alle Eingaben löschen und alle Einstellungen auf die Grundwerte zurücksetzen?'))return;
- sk=sk0();tab=0;st.typ=Object.keys(D().typen())[0];st.gf='dreieck';st.drawingMode='standard';st.vi=0;st.werte={};st.dia='auto';st.rd='zwischen';st.unit='cm';st.du='auto';st.lsg=0;st.res=null;$('#pn').value='';
+ sk=sk0();tab=0;st.typ=Object.keys(D().typen())[0];st.gf='dreieck';st.drawingMode='standard';st.vi=0;st.werte={};st.dia='auto';st.rd='zwischen';st.unit='cm';st.du='auto';st.stoff='';st.lsg=0;st.res=null;$('#pn').value='';
  build();panel();skizze();$('#out').innerHTML='<div class="card empty">Gib die bekannten Größen ein oder wähle ein Beispiel.</div>';save()});
 $('#pimp').addEventListener('click',()=>$('#pin').click());
 $('#pin').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{anwenden(JSON.parse(t))}catch(x){$('#out').innerHTML=`<div class="msg err">${esc(x.message)}</div>`}}).finally(()=>{e.target.value=''})});

@@ -121,14 +121,34 @@
     kugel: { zeichenmasse: ['r'], bezeichnung: 'Kugel', felder: ['r'], varianten: [['r']], hinweis: 'Radius r genügt.', beispiel: { r: 3 } }
   };
 
-  // Dichten in g/cm³ (= kg/dm³ = t/m³), übliche Richtwerte bei etwa 20 °C
+  // Wertetafel: bei Spannweiten gilt die Untergrenze.
+  const SOLID_LIQUID_DENSITY_UNIT = 'g/cm³';
+  const GAS_DENSITY_UNIT = 'kg/m³';
   const STOFFE = [
-    ['Aluminium', 2.70], ['Beton', 2.4], ['Blei', 11.34], ['Diamant', 3.51], ['Eis', 0.92], ['Eisen', 7.87], ['Fichtenholz', 0.45],
-    ['Glas', 2.5], ['Gold', 19.32], ['Granit', 2.7], ['Gummi', 1.2], ['Kork', 0.24], ['Kupfer', 8.96], ['Messing', 8.4],
-    ['Nickel', 8.90], ['Eichenholz', 0.7], ['Platin', 21.45], ['Plexiglas', 1.19], ['PVC', 1.4], ['Quecksilber', 13.55],
-    ['Sand (trocken)', 1.6], ['Silber', 10.49], ['Stahl', 7.85], ['Styropor', 0.03], ['Titan', 4.51], ['Wasser', 1.0],
-    ['Ziegel', 1.8], ['Zink', 7.14], ['Zinn', 7.29]
-  ].map(([name, dichte]) => ({ name, dichte }));
+    // Feste Stoffe bei 25 °C, sofern beim Stoff keine andere Temperatur steht.
+    ['Aluminium', 2.70], ['Beton', 2.3], ['Blei', 11.34], ['Diamant', 3.51],
+    ['Eis (bei 0 °C)', 0.917], ['Eisen', 7.86], ['Glas (Fensterglas)', 2.4], ['Glas (Quarzglas)', 2.20],
+    ['Gold', 19.3], ['Graphit', 2.26], ['Hartgummi', 1.2], ['Holz (Eiche)', 0.5],
+    ['Holz (Kiefer)', 0.3], ['Konstantan', 8.8], ['Kork', 0.2], ['Kupfer', 8.96],
+    ['Lehm', 1.5], ['Magnesium', 1.74], ['Papier', 0.7], ['Porzellan', 2.2],
+    ['Silber', 10.50], ['Stahl', 7.8], ['Zink', 7.14], ['Zinn', 7.28],
+    // Flüssigkeiten bei 25 °C.
+    ['Aceton', 0.79], ['Benzin', 0.68], ['Dieselkraftstoff', 0.84], ['Erdöl', 0.7],
+    ['Glycerin', 1.26], ['Petroleum', 0.76], ['Quecksilber', 13.53], ['Spiritus', 0.83],
+    ['Wasser (destilliert)', 0.997], ['Wasser (Meerwasser)', 1.02],
+    // Gase bei 101,3 kPa und 0 °C.
+    ['Ammoniak', 0.77, GAS_DENSITY_UNIT], ['Chlor', 3.214, GAS_DENSITY_UNIT],
+    ['Erdgas', 0.73, GAS_DENSITY_UNIT], ['Helium', 0.179, GAS_DENSITY_UNIT],
+    ['Kohlenstoffdioxid', 1.977, GAS_DENSITY_UNIT], ['Luft', 1.29, GAS_DENSITY_UNIT],
+    ['Propan', 2.01, GAS_DENSITY_UNIT], ['Sauerstoff', 1.429, GAS_DENSITY_UNIT],
+    ['Stickstoff', 1.251, GAS_DENSITY_UNIT], ['Wasserstoff', 0.0899, GAS_DENSITY_UNIT]
+  ].map(([name, dichte, einheit = SOLID_LIQUID_DENSITY_UNIT]) => ({ name, dichte, einheit }));
+
+  function stoffdichte(stoff, einheit) {
+    if (!Object.hasOwn(Base.DICHTEEINHEITEN, einheit)) throw new Error('Unbekannte Dichteeinheit.');
+    if (stoff.einheit === GAS_DENSITY_UNIT) return einheit === GAS_DENSITY_UNIT ? stoff.dichte : stoff.dichte / 1000;
+    return einheit === GAS_DENSITY_UNIT ? stoff.dichte * 1000 : stoff.dichte;
+  }
 
   /** Masse m = ρ · V; rechnet das Volumen bei Bedarf in die Volumeneinheit der Dichte um. */
   function ergaenzeMasse(rw, opt, dichte) {
@@ -494,7 +514,7 @@
       if (gf !== 'allgemein') throw new Error('Die Option "diagonale" gilt nur für ein allgemeines Viereck als Grundfläche.');
       subOpt.diagonale = opt.diagonale;
     }
-    const sub = gf === 'dreieck' ? Tri.berechneDreieck(basis, subOpt) : Q.berechneViereck(gf, basis, subOpt);
+    const sub = gf === 'dreieck' ? Tri.berechne(gf, basis, subOpt) : Q.berechne(gf, basis, subOpt);
 
     return sub.loesungen.map(s => {
       const rw = neuerRechenweg(opt), D = dfn(rw);
@@ -533,7 +553,11 @@
       }
       const masseZusatz = {};
       for (const [k, w] of Object.entries(s.masse)) masseZusatz[gf !== 'dreieck' && k === 'h' ? 'hG' : k] = w;
-      return { rw, ziele: ZIELE, gegeben, gegebenInfo: info, masseZusatz, extra: { grundflaechenart: gf, grundflaechenBezeichnung: s.bezeichnung, grundflaechenMasse: s.masse } };
+      const groessenZusatz = Object.fromEntries(s.groessen.map(g => [
+        g.schluessel === 'h' && gf !== 'dreieck' ? 'hG' : g.schluessel,
+        g.schluessel === 'h' && gf !== 'dreieck' ? { ...g, symbol: 'h<sub>G</sub>', bezeichnung: 'H?he der Grundfl?che' } : g
+      ]));
+      return { rw, ziele: ZIELE, gegeben, gegebenInfo: info, masseZusatz, groessenZusatz, extra: { grundflaechenart: gf, grundflaechenBezeichnung: s.bezeichnung, grundflaechenMasse: s.masse } };
     });
   }
 
@@ -574,7 +598,7 @@
       }
       const erg = r.rw.ergebnis({
         figur: 'koerper', typ: koerper, bezeichnung: meta.bezeichnung, ziele,
-        gegeben: r.gegeben, gegebenInfo: r.gegebenInfo, masseZusatz: r.masseZusatz, hinweise: r.hinweise, extra: r.extra
+        gegeben: r.gegeben, gegebenInfo: r.gegebenInfo, labels: meta.labels, groessenZusatz: r.groessenZusatz, masseZusatz: r.masseZusatz, hinweise: r.hinweise, extra: r.extra
       });
       // Für Renderer: sind alle Maße zum Zeichnen vorhanden (z. B. nicht bei Pyramidenstumpf aus A₁, A₂)?
       return Object.assign(erg, darstellbarkeit(koerper, erg));
@@ -588,6 +612,7 @@
     schritteZuHtml,
     typen: KOERPER_META,
     stoffe: STOFFE,
+    stoffdichte,
     get grundflaechenNamen() { return grundflaechenNamen(); },
     get grundflaechenTypen() { return grundflaechenTypen(); }
   };

@@ -231,11 +231,7 @@
                             </label>
                             <label v-if="solidBuilder.materialMode === 'stoff'">Stoff
                                 <select v-model="solidBuilder.material" class="settings-input settings-select">
-                                    <option>Aluminium</option><option>Beton</option><option>Blei</option><option>Eichenholz</option>
-                                    <option>Eis</option><option>Eisen</option><option>Fichtenholz</option><option>Glas</option>
-                                    <option>Gold</option><option>Granit</option><option>Gummi</option><option>Kupfer</option>
-                                    <option>Messing</option><option>Nickel</option><option>Plexiglas</option><option>Silber</option>
-                                    <option>Stahl</option><option>Titan</option><option>Ziegel</option><option>Zink</option><option>Zinn</option>
+                                    <option v-for="stoff in solidMaterials" :key="stoff.name" :value="stoff.name">{{ stoff.name }}</option>
                                 </select>
                             </label>
                             <label v-else>Dichte in g/cm³

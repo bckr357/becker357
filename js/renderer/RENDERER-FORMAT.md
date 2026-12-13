@@ -1,5 +1,9 @@
 # Renderer-Format (MTG)
 
+Für alle Figurenfamilien gilt `Renderer.zeichne(ziel, ergebnis, optionen)` bzw. `Renderer.zeichneAlsSvg(ergebnis, optionen)`. `formelsatz` verwendet dieselben Werte wie der Solver: `'tex'` (MathJax) oder `'html'` (SVG-Text im DOM). Der eigenständige SVG-Export nutzt SVG-Text. `MTGRendererBase.leere(ziel)` leert die Zeichnung und verwirft ausstehende Render-Aufrufe.
+
+`MTGCircleRenderer` unterstützt Kreis, Kreisring, Kreissektor und Kreisbogen. Er verwendet Rollenfarben, Beschriftungen, Legende und Export der Renderer-Basis. Für Körper liefert `MTGKoerperRenderer.standardkoerper()` die gemeinsamen Vorlagenmaße.
+
 Dieses Dokument legt fest, wie jeder Figurenrenderer aufgebaut sein muss. Es gilt für `triangle-renderer.js`, `quadrilateral-renderer.js` und alle künftigen Renderer und kann den bisherigen Abschnitt „Renderer“ in `SOLVER-FORMAT.md` ersetzen.
 
 **Grundidee:** Alles, was nicht von der Figur abhängt, steht in `renderer-base.js`. Ein Renderer besteht nur aus einer *Figurdefinition* (Geometrie, Bezeichnungen, Hilfslinien) und einer kurzen Hülle. Dadurch haben alle Renderer dieselbe API, dieselben Optionen, dieselben Fehlermeldungen und dasselbe Aussehen.
@@ -11,9 +15,11 @@ Dieses Dokument legt fest, wie jeder Figurenrenderer aufgebaut sein muss. Es gil
 | `renderer-base.js` | gemeinsame Grundlage | `MTGRendererBase` |
 | `triangle-renderer.js` | Dreieck | `MTGTriangleRenderer` |
 | `quadrilateral-renderer.js` | Viereck (alle Typen) | `MTGQuadrilateralRenderer` |
+| `solid-renderer.js` | Körper | `MTGKoerperRenderer` |
+| `circle-renderer.js` | Kreisfiguren | `MTGCircleRenderer` |
 | `<figur>-renderer.js` | künftige Renderer | `MTG<Figur>Renderer` |
 
-Im Browser kommt `renderer-base.js` **vor** den Renderern. In Node lädt jeder Renderer die Base selbst per `require('./renderer-base.js')`.
+Im Browser kommt `renderer-base.js` **vor** den Renderern. Die Node-Tests importieren die Basis und danach die Renderer.
 
 ```html
 <script src="renderer-base.js"></script>
@@ -66,7 +72,7 @@ Alle Optionen sind optional. **Unbekannte oder ungültige Optionen werfen einen 
 | `ansicht` | `{ breite: 640, hoehe: 460, rand: 78 }` | Größe der Zeichenfläche (`viewBox`) und Rand |
 | `stellen` | `null` | Nachkommastellen, ganze Zahl 0–10 (überflüssige Nullen entfallen, Dezimalkomma); `null` = `rundung.stellen` des Solver-Ergebnisses, sonst 2 |
 | `einheit` | `null` | `{ laenge, flaeche, volumen }`; kurzer Text ohne Sonderzeichen. Vielecke zeigen nur Längen; `flaeche` und `volumen` haben dort noch keine Wirkung (vorgesehen für Körper) |
-| `formelsatz` | `'mathjax'` | `'mathjax'` (TeX per MathJax, Klartext als Rückfall) oder `'klartext'` |
+| `formelsatz` | `'tex'` | `'tex'` (TeX per MathJax, Klartext als Rückfall) oder `'html'` |
 | `zeige` | alles `true` | `seiten`, `winkel` (Bögen und Winkelbeschriftung), `ecken` (Buchstaben), `werte` (Zahlenwerte überhaupt), `berechneteWerte`, `bezeichnungen` (auch nicht gegebene Maße beschriften) |
 | `beschriftungen` | alle `true` | Einzelne Beschriftungen je Maß- oder Eckschlüssel, z. B. `a`, `b`, `c`, `alpha`, `beta`, `gamma`, `ha`, `hb`, `hc`, `A`, `B`, `C` |
 | `einzelwerte` | alle `true` | Je Maß (Schlüssel wie `beschriftungen`, ohne Ecken): `false` zeigt nur den Namen ohne Zahlenwert. Zusammen mit `beschriftungen.<maß>: false` (ganz aus) ergibt das drei Zustände je Beschriftung: mit Wert, nur Name, aus. Die globalen Schalter `zeige.werte`, `zeige.berechneteWerte` und `zeige.bezeichnungen` bleiben die Obergrenze: Eine Einzeloption kann nur ausblenden, nie etwas zeigen, was global ausgeschaltet ist. |
@@ -161,7 +167,7 @@ Jeder Schlüssel in `masse` und `hilfslinienSchluessel` braucht ein Symbol in `M
 3. `punkte(m)` schreiben (A bei (0|0), gegen den Uhrzeigersinn, Maße unstimmig → `throw new Error('…')` mit deutscher Meldung). Der Solver kann durch Rundung („alles auf 2 Stellen“) beinahe entartete Figuren liefern; `punkte` muss diese noch zeichnen (relative Toleranz, keine absolute) und nur deutlich unstimmige Maße ablehnen.
 4. Figurdefinition ausfüllen (Tabelle oben); Die Typen in `typen` müssen mit `figur`/`typ` im Solver-Ergebnis übereinstimmen.
 5. Hilfslinien als Daten angeben, nicht als Code.
-6. Mit einem Ergebnis je Typ testen: `…AlsSvg` im Node-Aufruf (keine `NaN` im SVG, Eckpunkte stimmen), dann im Browser mit MathJax und mit `formelsatz: 'klartext'`.
+6. Mit einem Ergebnis je Typ testen: `…AlsSvg` im Node-Aufruf (keine `NaN` im SVG, Eckpunkte stimmen), dann im Browser mit MathJax und mit `formelsatz: 'html'`.
 7. Eintrag in der Tabelle in Abschnitt 1 und in der Oberfläche ergänzen.
 
 Beispiel (Skelett eines Rechteck-Renderers):
@@ -209,7 +215,7 @@ return Basis.erzeugeRenderer({
 | `farben.neutral` (Dreieck) | `farben.text` |
 | `farben.fuellung` (Viereck) | `farben.flaeche` |
 | Dreieck: `hervorhebungen.dreieck` | `hervorhebungen.figur` |
-| Dreieck: `formelsatz: true/false` | `formelsatz: 'mathjax'` / `'klartext'` |
+| Dreieck: `formelsatz: true/false` | `formelsatz: 'tex'` / `'html'` |
 | Solver-Ergebnis Viereck: `viereck: '<typ>'` | `figur: 'viereck'`, `typ: '<typ>'` (alt wird übergangsweise gelesen) |
 | Dreieck: `STANDARD_OPTIONEN` (Konstante) | `standardoptionen()` (Funktion) |
 | Klassen `mtg-tri-*`, `mtg-quad-*`, `mtg-fo-*`; Style-IDs der Einzelrenderer | `mtg-r-*`, `#mtg-renderer-css` |
@@ -247,7 +253,6 @@ return Basis.erzeugeRenderer({
 
 ## 10. Offene Punkte
 
-- **Solver umstellen:** `MTGQuadrilateralSolver.berechneViereck` soll `figur: 'viereck'` und `typ: '<typ>'` liefern statt `viereck: '<typ>'`. Danach kann `veralteteTypkennung` aus `quadrilateral-renderer.js` gelöscht werden. Der Dreieck-Solver liefert bereits `figur: 'dreieck'` und `typ: 'dreieck'`. `buildResult` in `solver-base.js` schreibt zusätzlich weiterhin das Feld `<figur>: '<typ>'` (beim Dreieck `dreieck: 'dreieck'`); der Renderer liest es nicht.
 - **Versatz bei Vierecken:** Das Verfahren ist allgemein (Vielecke, rechte Winkel bleiben erhalten) und wurde bisher nur am Dreieck getestet; beim Viereck mit konkaven Ecken prüfen.
 - **Überlagerte Beschriftungen:** Bei stumpfen Dreiecken mit eingeschalteten Höhen können sich Beschriftungen von Höhen, Seiten und Winkeln überdecken (z. B. `hb` mit `c`). Die Lage wird nicht gegeneinander geprüft; Abhilfe: `spiegeln`, `winkelbeschriftung.<winkel>.abstand` oder weniger Hilfslinien.
 - **Höhen auf Katheten:** Beim rechtwinkligen Dreieck fallen zwei Höhen mit Katheten zusammen. Der Fußpunkt liegt dann auf einer Ecke; die Höhe wird weder gezeichnet noch beschriftet (der Wert steht schon an der Kathete).

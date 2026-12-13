@@ -149,7 +149,7 @@ const zeichneSchraegbild = (typ, masse) => {
 	let ergebnis;
 	try {
 		ergebnis = Solid
-			? Solid.berechneKoerper(typ, masse, { einheit: { laenge: 'cm' }, rundung: 'exakt' })
+			? Solid.berechne(typ, masse, { einheit: { laenge: 'cm' }, rundung: 'exakt' })
 			: null;
 	} catch (e) {
 		console.warn('MTGSolidSolver konnte den Körper nicht berechnen:', e.message);
@@ -3706,7 +3706,7 @@ function createTask(type, grade = 5, options = {}) {
 			let s1, s2, s3, a1, a2, a3, triangleHeight;
 			const loeseUndLies = (masse, gegeben) => {
 				try {
-					const loesung = Tri.berechneDreieck(masse, { rundung: 'exakt' }).loesungen[0];
+					const loesung = Tri.berechne('dreieck', masse, { rundung: 'exakt' }).loesungen[0];
 					// Solver-Format: Maße stehen unter `masse` (ältere Solver lieferten sie flach im Ergebnis)
 					const sol = loesung.masse || loesung;
 					const grundseitenIndex = [0, 1, 2].filter(i => gegeben[i]).reduce(
@@ -3950,7 +3950,7 @@ function createTask(type, grade = 5, options = {}) {
 			const quad = builders[pick(Object.keys(builders))]();
 
 			// Alle Maße vom Solver (Rundung 'exakt': Zeichnung und Beschriftung kommen aus den ungerundeten Werten)
-			const ergebnis = Quad.berechneViereck(quad.typ, quad.eingabe, {
+			const ergebnis = Quad.berechne(quad.typ, quad.eingabe, {
 				einheit: { laenge: 'cm' },
 				rundung: 'exakt'
 			});

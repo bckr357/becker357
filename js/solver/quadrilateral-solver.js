@@ -452,7 +452,7 @@
     }
     const gruende = [];
     const loeseTri = known => {
-      try { return { sols: Tri.berechneDreieck(known, { rundung: 'exakt', zwischenergebnis: true }).loesungen }; }
+      try { return { sols: Tri.berechne('dreieck', known, { rundung: 'exakt', zwischenergebnis: true }).loesungen }; }
       catch (e) { return nichtLoesbar(e.message) ? null : { fehler: e.message }; }
     };
     const start = { V: { ...geg }, schritte: [], geloest: [false, false], aussenFertig: false, score: 0 };
@@ -624,7 +624,7 @@
         const known = {};
         for (const [tk, qk] of Object.entries(tri.map)) if (st.ein.includes(qk)) known[tk] = rw.wert(qk);
         const o = { ...triOpt, symbole: triSymbole(tri) };
-        const res = Tri.berechneDreieck(known, o);
+        const res = Tri.berechne('dreieck', known, o);
         const ref = { ...st.ref.masse };
         const sol = naechste(res.loesungen, ref);
         const idx = res.loesungen.indexOf(sol);
@@ -641,7 +641,7 @@
           kurzText: Object.fromEntries(Object.entries(rueck).map(([qk, tk]) => [qk, sol.kurzLoesungsweg?.[tk] || '–'])),
           kurzSektionen: noetig => {
             const tks = Object.keys(werte).filter(k => noetig.has(k)).map(k => rueck[k]);
-            const r2 = Tri.berechneDreieck(known, { ...o, kurzFuer: tks });
+            const r2 = Tri.berechne('dreieck', known, { ...o, kurzFuer: tks });
             return sektionen((r2.loesungen[idx] || r2.loesungen[0]).kurzschritte, titel);
           }
         });
@@ -653,7 +653,7 @@
         for (const [tk, qk] of h.ein) known[tk] = rw.wert(qk);
         const symbole = { ...h.symbole, [h.winkelTri]: SYMQ[wk], umfang: 'u<sub>h</sub>', flaecheninhalt: 'A<sub>h</sub>' };
         const o = { ...triOpt, symbole };
-        const res = Tri.berechneDreieck(known, o);
+        const res = Tri.berechne('dreieck', known, o);
         const sol = naechste(res.loesungen, st.ref.masse);
         const idx = res.loesungen.indexOf(sol);
         const titel = `Hilfsdreieck ${h.name} (für ${SYMQ[st.ziel]})`;
@@ -662,7 +662,7 @@
           sektionen: [uebergabe(titel, known, st.ein), ...sektionen(sol.schritte, titel)],
           kurzText: { [st.ziel]: sol.kurzLoesungsweg?.[h.aus] || '–' },
           kurzSektionen: () => {
-            const r2 = Tri.berechneDreieck(known, { ...o, kurzFuer: [h.aus] });
+            const r2 = Tri.berechne('dreieck', known, { ...o, kurzFuer: [h.aus] });
             return sektionen((r2.loesungen[idx] || r2.loesungen[0]).kurzschritte, titel);
           }
         });
@@ -757,7 +757,7 @@
       throw new Error('Die Angaben führen zu zwei verschiedenen Vierecken. Gib weitere Angaben an oder erlaube mehrere Lösungen.');
     }
     const loesungen = passend.map(p => baueRechenweg(viereck, p, v, opt).ergebnis({
-      figur: FIGUR, typ: viereck, bezeichnung: TYPEN[viereck].bezeichnung, ziele: ['umfang', 'flaecheninhalt']
+      figur: FIGUR, typ: viereck, bezeichnung: TYPEN[viereck].bezeichnung, labels: LABELS, ziele: ['umfang', 'flaecheninhalt']
     }));
     return buildSolutionSet(loesungen);
   }

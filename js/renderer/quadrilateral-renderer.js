@@ -89,7 +89,6 @@
         hilfslinienSchluessel: ['h', 'ha', 'hb', 'e', 'f'],
         typen: NAMEN,
         // Übergangsweise: ältere Solver-Ergebnisse { viereck: '<typ>' } werden weiter gelesen
-        veralteteTypkennung: e => (Object.prototype.hasOwnProperty.call(NAMEN, e.viereck) ? e.viereck : null),
         punkte,
         // Zeichnung verziehen (Schüleransicht): Quadrat bleibt unverändert; Rechteck und Parallelogramm bleiben Parallelogramme,
         // die Raute bleibt gleichseitig; rechte Winkel bleiben in jedem Fall rechte Winkel.

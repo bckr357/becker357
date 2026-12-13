@@ -32,6 +32,8 @@
     // Symbole: Klartext (klar, optional index) und TeX (tex) jedes Maßes
     // -------------------------------------------------------------------------
     const SYMBOLE = {
+        bogenlaenge: { klar: 'b', tex: 'b' },
+        sehne: { klar: 's', tex: 's' },
         a: { klar: 'a', tex: 'a' },
         b: { klar: 'b', tex: 'b' },
         c: { klar: 'c', tex: 'c' },
@@ -254,7 +256,7 @@
             ansicht: { breite: 640, hoehe: 460, rand: 78 },
             stellen: null, // null = Stellenzahl des Solver-Ergebnisses (rundung.stellen), sonst 2
             einheit: null,
-            formelsatz: 'mathjax',
+            formelsatz: 'tex',
             zeige: { seiten: true, winkel: true, ecken: true, werte: true, berechneteWerte: true, bezeichnungen: true },
             beschriftungen,
             einzelwerte,
@@ -314,8 +316,8 @@
         }
 
         if (opt.formelsatz !== undefined) {
-            if (opt.formelsatz !== 'mathjax' && opt.formelsatz !== 'klartext') {
-                throw fehler('Die Option „formelsatz“ muss \'mathjax\' oder \'klartext\' sein (früher true/false).');
+            if (opt.formelsatz !== 'tex' && opt.formelsatz !== 'html') {
+                throw fehler('Die Option formelsatz muss tex oder html sein.');
             }
             o.formelsatz = opt.formelsatz;
         }
@@ -452,7 +454,7 @@
             if (e.typ === undefined) return typen.length === 1 ? typen[0] : null;
             return Object.prototype.hasOwnProperty.call(def.typen, e.typ) ? e.typ : null;
         }
-        return def.veralteteTypkennung ? def.veralteteTypkennung(e) : null;
+        return null;
     }
 
     function keinErgebnisText(def, e) {
@@ -478,13 +480,16 @@
             e = ergebnis.loesungen[o.loesung];
             if (!istObjekt(e)) throw fehler('Die gewählte Lösung im Ergebnis ist kein Objekt.');
             const typLoesung = erkenneTyp(def, e);
-            if (typLoesung && typLoesung !== typ) throw fehler('Die Lösung im Ergebnis hat nicht dieselbe Typkennung.');
+            if (typLoesung !== typ) throw fehler('Die Lösung im Ergebnis hat nicht dieselbe Typkennung.');
         } else if (o.loesung !== 0) {
             throw fehler('Das Ergebnis enthält nur eine Lösung („loesung“ muss 0 sein).');
         }
 
-        const m = e.masse;
+        let m = e.masse;
         if (!istObjekt(m)) throw fehler('Im Ergebnis fehlt das Feld „masse“.');
+        if (Array.isArray(e.groessen)) {
+            m = { ...m, ...Object.fromEntries(e.groessen.map(g => [g.schluessel, g.wert])) };
+        }
         const pflichtmasse = typeof def.pflichtmasse === 'function'
             ? def.pflichtmasse(typ)
             : (def.pflichtmasse || []);
@@ -524,7 +529,7 @@
         const rundungRoh = istObjekt(e.rundung) ? e.rundung : (istObjekt(ergebnis.rundung) ? ergebnis.rundung : {});
         const stellen = Number.isInteger(rundungRoh.stellen) && rundungRoh.stellen >= 0 && rundungRoh.stellen <= 10 ? rundungRoh.stellen : 2;
 
-        return { typ, bezeichnung: def.typen[typ], m, gegeben: new Set(Object.keys(gegebenRoh)), laenge, stellen };
+        return { typ, bezeichnung: def.typen[typ], m, gegeben: new Set([...Object.keys(gegebenRoh), ...(e.groessen || []).filter(g => g.gegeben).map(g => g.schluessel)]), laenge, stellen };
     }
 
     // -------------------------------------------------------------------------
@@ -900,28 +905,10 @@
                 }))
             };
         }
-        const standardGeometrie = o.standardgeometrie === true && o.darstellung === 'schraegbild';
-        const standardMaske = typ => {
-            if (!standardGeometrie) return d.m;
-            if (typ === 'wuerfel') return { a: 5 };
-            if (typ === 'quader') return { a: 6, b: 4, c: 5 };
-            if (typ === 'pyramide') return { a: 4, b: 4, h: 4 };
-            if (typ === 'kegel') return { r: 3, h: 5 };
-            if (typ === 'zylinder') return { r: 3, h: 6 };
-            if (typ === 'hohlzylinder') return { r: 2, R: 3, h: 6 };
-            if (typ === 'kegelstumpf') return { r: 2, R: 4, h: 5 };
-            if (typ === 'pyramidenstumpf') return { a1: 6, b1: 5, a2: 3, b2: 2.5, h: 5 };
-            if (typ === 'kugel') return { r: 3 };
-            if (typ === 'prisma') {
-                if (typeof d.m.d === 'number') return { h: 5, a: 6, b: 4, c: 6, d: 4, alpha: 90, beta: 90 };
-                return { h: 5, a: 5, b: 4, c: 6 };
-            }
-            return d.m;
-        };
         const k = {
             def, o, modus,
             typ: d.typ,
-            m: standardMaske(d.typ),
+            m: def.zeichenmasse ? def.zeichenmasse(d.typ, d.m, o) : d.m,
             originalM: d.m,
             beschriftungsmasse: d.m,
             beschriftungsgegeben: d.gegeben,
@@ -1073,7 +1060,7 @@
                     const zielAbstand = r / 2 + 3;
                     const maxBogenAbstand = Math.max(1, r - 7);
                     lr = zielAbstand;
-                    let besterAbstand = Math.abs(lr - zielAbstand);
+                    let besterAbstand = Infinity;
                     for (let kandidat = 0; kandidat <= r; kandidat += 0.5) {
                         let passt = true;
                         for (const dx of [-tw / 2, tw / 2]) {
@@ -1280,6 +1267,12 @@
         return el;
     }
 
+    function leere(ziel) {
+        const el = loeseZiel(ziel);
+        el.__mtgRenderMarke = ++zaehler;
+        el.replaceChildren();
+    }
+
     function holeMathJax() {
         const MJ = typeof globalThis !== 'undefined' ? globalThis.MathJax : undefined;
         return MJ && typeof MJ.typesetPromise === 'function' ? MJ : null;
@@ -1303,6 +1296,9 @@
             const temp = el.ownerDocument.createElement('div');
             temp.innerHTML = markup;
             const svg = temp.firstElementChild;
+            for (const klasse of [...el.classList]) {
+                if (klasse.startsWith('mtg-r-svg--')) el.classList.remove(klasse);
+            }
             for (const klasse of svg.getAttribute('class').split(/\s+/)) el.classList.add(klasse);
             for (const name of ['viewBox', 'role', 'aria-label', 'style']) {
                 if (svg.hasAttribute(name)) el.setAttribute(name, svg.getAttribute(name));
@@ -1328,7 +1324,7 @@
         const setze = modus => setzeMarkup(el, baueSvg(def, d, o, modus, false));
         const vorhandenes = rueckfall => (el.tagName.toLowerCase() === 'svg' ? el : el.querySelector('svg.mtg-r-svg')) || rueckfall;
 
-        if (o.formelsatz === 'klartext') return setze('klartext');
+        if (o.formelsatz === 'html') return setze('klartext');
 
         let MJ = holeMathJax();
         if (!MJ) {
@@ -1441,7 +1437,7 @@
     return {
         VERSION,
         SYMBOLE,
-        BAUSTEINE,
+        BAUSTEINE, leere,
         CSS,
         erzeugeRenderer,
         registriereRenderer,

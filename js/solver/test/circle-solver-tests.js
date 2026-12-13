@@ -1,6 +1,9 @@
 /* circle-solver-tests.js – Rückrechnungstest für den Kreis-Solver. Aufruf: node circle-solver-tests.js */
 'use strict';
-const C = require('./circle-solver.js');
+import '../solver-base.js';
+import '../circle-solver.js';
+
+const C = globalThis.MTGCircleSolver;
 const PI = Math.PI;
 let fehler = 0, zaehler = 0;
 const ok = (bed, text) => { zaehler++; if (!bed) { fehler++; console.log('FEHLER:', text); } };

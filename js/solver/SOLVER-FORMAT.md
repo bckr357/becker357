@@ -13,7 +13,7 @@ solver-base.js  →  triangle-solver.js  →  quadrilateral-solver.js  →  soli
 - Jeder Solver exportiert `typen` (Metadaten für Oberflächen): je Typ `bezeichnung`, `felder`, `varianten` (vollständige Eingabesätze), `labels`, `hinweis`, `beispiel`, ggf. `beispiele`. Das Viereck exportiert zusätzlich `eckenhinweis`. (Das alte Feld `name` ist entfallen.)
 
 ## Einstieg
-`berechne<Gegenstand>(masse, optionen)`; bei mehreren Typen steht die Typkennung vorn: `berechneViereck(viereck, masse, optionen)`, `berechneKoerper(koerper, masse, optionen)`.
+`Solver.berechne(typ, masse, optionen)` gilt für alle vier Solver. Beim Dreieck ist `typ` immer `'dreieck'`. Mit `Solver.typen` lassen sich Eingabefelder und Varianten ermitteln.
 - `masse`: flaches Objekt, Längen > 0, Winkel in Grad (`alpha`, `beta`, `gamma`, `delta`). Aliase (`α`, `al`, `h_a`, `a_1`, `A_1`) und Texte wie `"3,5 cm"` werden angenommen; im Ergebnis stehen nur kanonische Schlüssel.
 - Ungültige Eingaben: `throw new Error('<deutsche, schülertaugliche Meldung>')`, nie `null`/stilles Ignorieren. Unbekannte Optionen und Eingabefelder werden abgelehnt. Mehrere Varianten gleichzeitig oder überzählige Angaben sind „überbestimmt“.
 
@@ -58,6 +58,7 @@ Gegebene Werte werden nie gerundet (sie stehen so da, wie eingegeben); π bleibt
 | `<domäne>` | Zusätzlich Typkennung unter dem Domänennamen (`viereck: 'raute'`, `koerper: 'kegel'`) |
 | `rundung` | `{ modus, stellen, zwischenstellen }` (tatsächlich verwendet) |
 | `gegeben` | tatsächlich verwendete Eingaben, kanonische Schlüssel |
+| `groessen` | Metadaten je sichtbarer Ergebnisgröße: `schluessel`, `wert`, `art`, `einheit`, `symbol`, `bezeichnung`, `gegeben` und `ziel`. Bei Eingabealiasen bezieht sich `gegeben` auf die zugehörige Ergebnisgröße. |
 | `masse` | alle Maße (gegeben + berechnet) ohne Kennzahlen und Hilfsgrößen, keine doppelten Schlüssel |
 | `<kennzahlen>` | Dreieck/Viereck `umfang`, `flaecheninhalt`; Körper `volumen`, `oberflaecheninhalt` (+ `koerpermasse` bei gegebener Dichte). Nicht berechenbare Kennzahlen fehlen (kein `null`). |
 | `hinweise` | Liste deutscher Hinweise (z. B. „Oberfläche aus A₁, A₂ nicht berechenbar“) |

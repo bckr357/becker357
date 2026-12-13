@@ -1430,6 +1430,7 @@ createApp({
             selectAllQuizTypes,
             triangleBuilder,
             solidBuilder,
+            solidMaterials: MTGSolidSolver.stoffe,
             dynamicBuilderEntries,
             addUnifiedTriangleBuilderTask,
             addSolidBuilderTask,

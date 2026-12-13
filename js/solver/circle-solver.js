@@ -285,7 +285,7 @@
     }
     const v = normalisiereMasse(roh, { bezeichnung: meta.bezeichnung, felder: meta.felder, labels: meta.labels, winkelMax: { alpha: 360 } });
     const rw = FIGUREN[figur](v, opt, meta);
-    const erg = rw.ergebnis({ figur: 'kreisfigur', typ: figur, bezeichnung: meta.bezeichnung, ziele: meta.ziele });
+    const erg = rw.ergebnis({ figur: 'kreisfigur', typ: figur, bezeichnung: meta.bezeichnung, labels: meta.labels, ziele: meta.ziele });
     return buildSolutionSet([Object.assign(erg, darstellbarkeit(figur, erg))]);
   }
 

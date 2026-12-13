@@ -746,6 +746,26 @@
         }
     };
 
+    const standardkoerper = [
+        { id: 'wuerfel', masse: { a: 5 } },
+        { id: 'quader', masse: { a: 6, b: 4, c: 5 } },
+        { id: 'dreiecksprisma', typ: 'prisma', name: 'Dreiecksprisma', masse: { h: 5, a: 5, b: 4, c: 6 } },
+        { id: 'viereckprisma', typ: 'prisma', name: 'Vierecksprisma', masse: { h: 5, a: 6, b: 4, c: 6, d: 4, alpha: 90, beta: 90 } },
+        { id: 'pyramide', masse: { a: 4, b: 4, h: 4 } },
+        { id: 'kegel', masse: { r: 3, h: 5 } },
+        { id: 'zylinder', masse: { r: 3, h: 6 } },
+        { id: 'kugel', masse: { r: 3 } },
+        { id: 'hohlzylinder', masse: { r: 2, R: 3, h: 6 } },
+        { id: 'kegelstumpf', masse: { r: 2, R: 4, h: 5 } },
+        { id: 'pyramidenstumpf', masse: { a1: 6, b1: 5, a2: 3, b2: 2.5, h: 5 } }
+    ].map(({ id, typ = id, name = TYPEN[typ], masse }) => ({ id, typ, name, masse }));
+
+    function zeichenmasse(typ, masse, optionen) {
+        if (!optionen.standardgeometrie || optionen.darstellung !== 'schraegbild') return masse;
+        const id = typ === 'prisma' ? (typeof masse.d === 'number' ? 'viereckprisma' : 'dreiecksprisma') : typ;
+        return standardkoerper.find(e => e.id === id).masse;
+    }
+
     const renderer = Basis.erzeugeRenderer({
         figur: 'koerper',
         name: 'Koerper',
@@ -755,8 +775,10 @@
         typen: TYPEN,
         darstellungen: ['schraegbild', 'netz', 'zweitafelbild'],
         zusatzoptionen,
+        zeichenmasse,
         zeichne
     });
     renderer.lagen = lagen;
+    renderer.standardkoerper = () => standardkoerper.map(e => ({ ...e, masse: { ...e.masse } }));
     return renderer;
 });
