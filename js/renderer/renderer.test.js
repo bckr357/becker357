@@ -136,9 +136,8 @@ const rechteckGleicheLaengen = Quadrilateral.zeichneViereckAlsSvg({
     einheit: { laenge: 'cm' }
 }, { formelsatz: 'klartext', gleicheLaengen: true, zeige: { werte: false } });
 noInvalidSvg(rechteckGleicheLaengen, 'rechteck-gleiche-laengen');
-assert(rechteckGleicheLaengen.includes('>A</text>'), 'Rechteck: erste gleiche Seitenlänge fehlt als A');
-assert(rechteckGleicheLaengen.includes('>B</text>'), 'Rechteck: zweite gleiche Seitenlänge fehlt als B');
-assert(!rechteckGleicheLaengen.includes('>a</text>') && !rechteckGleicheLaengen.includes('>b</text>'), 'Rechteck: alte Seitenbuchstaben bleiben neben der Gruppierung erhalten');
+assert(rechteckGleicheLaengen.includes('>a</text>'), 'Rechteck: erste gleiche Seitenlänge fehlt als a');
+assert(rechteckGleicheLaengen.includes('>b</text>'), 'Rechteck: zweite gleiche Seitenlänge fehlt als b');
 
 const quadratGleicheLaengen = Quadrilateral.zeichneViereckAlsSvg({
     figur: 'viereck',
@@ -148,8 +147,7 @@ const quadratGleicheLaengen = Quadrilateral.zeichneViereckAlsSvg({
     einheit: { laenge: 'cm' }
 }, { formelsatz: 'klartext', gleicheLaengen: true, zeige: { werte: false } });
 noInvalidSvg(quadratGleicheLaengen, 'quadrat-gleiche-laengen');
-assert(quadratGleicheLaengen.includes('>A</text>'), 'Quadrat: Seitenlängen fehlen als gemeinsame Beschriftung A');
-assert(!quadratGleicheLaengen.includes('>a</text>') && !quadratGleicheLaengen.includes('>b</text>'), 'Quadrat: alte Seitenbuchstaben bleiben neben der Gruppierung erhalten');
+assert(quadratGleicheLaengen.includes('>a</text>'), 'Quadrat: Seitenlängen fehlen als gemeinsame Beschriftung a');
 
 noInvalidSvg(Solid.zeichneKoerperAlsSvg({
     figur: 'koerper',

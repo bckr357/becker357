@@ -980,7 +980,7 @@
                 let gruppe = gruppen.findIndex(w => Math.abs(w - wert) <= 1e-8 * Math.max(1, Math.abs(w), Math.abs(wert)));
                 if (gruppe < 0) gruppe = gruppen.length;
                 if (gruppe === gruppen.length) gruppen.push(wert);
-                const buchstabe = String.fromCharCode(65 + gruppe);
+                const buchstabe = String.fromCharCode(97 + gruppe);
                 gleicheLaengenSymbole[key] = { klar: buchstabe, tex: buchstabe };
             }
         }
