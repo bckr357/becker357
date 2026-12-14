@@ -661,7 +661,7 @@ const ALLOWED_CSS_PROPS = new Set([
     'color', 'background-color',
     'font-weight', 'font-style', 'font-size', 'line-height', 'font-variant-numeric',
     'text-align', 'text-decoration', 'vertical-align', 'white-space',
-    'display',
+    'display', 'flex', 'align-items', 'gap',
     'width', 'height', 'min-width', 'max-width', 'min-height', 'max-height',
     'margin', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
     'padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
@@ -669,20 +669,32 @@ const ALLOWED_CSS_PROPS = new Set([
     'border-color', 'border-style', 'border-width', 'border-collapse', 'border-radius'
 ]);
 
+const ALLOWED_SVG_CSS_PROPS = new Set([
+    'fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity',
+    'stroke-linecap', 'stroke-linejoin', 'stroke-dasharray'
+]);
+
+const RENDERER_COLOR_PROPS = new Set([
+    '--mtg-r-text', '--mtg-r-linie', '--mtg-r-hilfslinie', '--mtg-r-flaeche',
+    '--mtg-r-gegeben', '--mtg-r-berechnet'
+]);
+
 // Erlaubte Zeichen in Werten: keine Anführungszeichen, Backslashes, Doppelpunkte, '@', '!' usw.
 const SAFE_CSS_VALUE = /^[\w\s.,%#()+\-/*]*$/;
 
 /** Gibt den bereinigten style-String zurück (nur Whitelist-Properties), sonst ''. */
-const sanitizeStyleValue = (styleValue) => {
+const sanitizeStyleValue = (styleValue, { isSvg = false, isRendererSvg = false } = {}) => {
     const kept = [];
     String(styleValue ?? '').split(';').forEach(decl => {
         const idx = decl.indexOf(':');
         if (idx < 0) return;
         const prop = decl.slice(0, idx).trim().toLowerCase();
         const val = decl.slice(idx + 1).trim();
-        if (!val || !ALLOWED_CSS_PROPS.has(prop) || !SAFE_CSS_VALUE.test(val)) return;
-        const lower = val.toLowerCase();
-        if (lower.includes('url(') || lower.includes('image-set(') || lower.includes('expression(')) return;
+        const allowed = ALLOWED_CSS_PROPS.has(prop)
+            || (isSvg && ALLOWED_SVG_CSS_PROPS.has(prop))
+            || (isRendererSvg && RENDERER_COLOR_PROPS.has(prop));
+        if (!allowed || !val || !SAFE_CSS_VALUE.test(val)) return;
+        if (/\/\*|(?:url|image-set|expression)\s*\(/i.test(val)) return;
         kept.push(`${prop}: ${val}`);
     });
     return kept.join('; ');
@@ -692,7 +704,7 @@ const IMPORT_ALLOWED_TAGS = new Set([
     'br', 'b', 'strong', 'i', 'em', 'u', 'sup', 'sub', 'span', 'div', 'p',
     'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th',
     // Zahlenstrahl / Grafik-Inhalte, die Aufgaben-Lösungen enthalten können
-    'svg', 'line', 'polygon', 'text', 'path', 'circle', 'rect', 'g', 'defs', 'use', 'marker'
+    'svg', 'line', 'polygon', 'polyline', 'text', 'tspan', 'path', 'circle', 'ellipse', 'rect', 'g', 'defs', 'use', 'marker'
 ]);
 
 // Diese Tags werden samt Inhalt entfernt; alle anderen nicht erlaubten Tags
@@ -703,7 +715,7 @@ const IMPORT_DROP_TAGS = new Set([
 ]);
 
 const IMPORT_ALLOWED_ATTRIBUTES = new Set([
-    'class', 'colspan', 'rowspan', 'style', 'title',
+    'class', 'colspan', 'rowspan', 'style', 'title', 'role',
     // SVG-Präsentationsattribute (Zahlenstrahl etc.). Keine Event-Handler,
     // kein href/xlink:href (keine javascript:-URIs).
     'width', 'height', 'viewbox', 'xmlns',
@@ -713,8 +725,10 @@ const IMPORT_ALLOWED_ATTRIBUTES = new Set([
     'fill-opacity', 'stroke-opacity', 'stroke-linecap', 'stroke-linejoin',
     'stroke-dasharray', 'preserveaspectratio',
     'points', 'd',
-    'font-size', 'font-weight', 'text-anchor', 'dominant-baseline'
+    'font-size', 'font-weight', 'text-anchor', 'dominant-baseline', 'baseline-shift'
 ]);
+
+const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 
 /** Bereinigt importiertes HTML. Benötigt einen DOM (Browser); wirft sonst einen Error. */
 const sanitizeImportedHtml = (input) => {
@@ -745,6 +759,9 @@ const sanitizeImportedHtml = (input) => {
             return;
         }
 
+        const isSvg = node.namespaceURI === SVG_NAMESPACE;
+        const isRendererSvg = isSvg && tagName === 'svg' && node.classList.contains('mtg-r-svg');
+
         [...node.attributes].forEach(attr => {
             const name = attr.name.toLowerCase();
             const allowed = IMPORT_ALLOWED_ATTRIBUTES.has(name)
@@ -756,13 +773,21 @@ const sanitizeImportedHtml = (input) => {
                 return;
             }
             if (name === 'style') {
-                const safeStyle = sanitizeStyleValue(attr.value);
+                const safeStyle = sanitizeStyleValue(attr.value, { isSvg, isRendererSvg });
                 if (safeStyle) node.setAttribute('style', safeStyle);
                 else node.removeAttribute('style');
             }
         });
 
         [...node.childNodes].forEach(walk);
+
+        // Renderer-SVGs bleiben auch beim erneuten Export eigenständig. Importierte Stylesheets werden oben entfernt.
+        const rendererCss = isRendererSvg && globalThis.MTGRendererBase?.CSS;
+        if (rendererCss) {
+            const style = document.createElementNS(SVG_NAMESPACE, 'style');
+            style.textContent = rendererCss;
+            node.prepend(style);
+        }
     };
 
     [...template.content.childNodes].forEach(walk);

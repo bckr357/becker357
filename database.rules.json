@@ -31,7 +31,7 @@
             },
             "progress": {
               "$taskType": {
-                ".write": "auth != null && auth.token.role == 'student' && auth.token.schoolId == $schoolId && auth.token.studentId == $studentId",
+                ".write": "auth != null && auth.token.schoolId == $schoolId && ((auth.token.role == 'student' && auth.token.studentId == $studentId) || (auth.token.role == 'teacher' && !newData.exists() && (auth.token.allClasses == true || auth.token.classIds[root.child('institutions').child($schoolId).child('students').child($studentId).child('profile').child('classId').val()] == true)))",
                 ".validate": "newData.hasChildren(['attempted','correct','wrong','streak','bestStreak','lastSeen']) && newData.child('attempted').isNumber() && newData.child('correct').isNumber() && newData.child('wrong').isNumber() && newData.child('streak').isNumber() && newData.child('bestStreak').isNumber() && newData.child('attempted').val() == newData.child('correct').val() + newData.child('wrong').val()"
               }
             },
@@ -44,7 +44,7 @@
             "assignmentProgress": {
               "$assignmentId": {
                 "$taskType": {
-                  ".write": "auth != null && auth.token.role == 'student' && auth.token.schoolId == $schoolId && auth.token.studentId == $studentId",
+                  ".write": "auth != null && auth.token.schoolId == $schoolId && ((auth.token.role == 'student' && auth.token.studentId == $studentId) || (auth.token.role == 'teacher' && !newData.exists() && (auth.token.allClasses == true || auth.token.classIds[root.child('institutions').child($schoolId).child('students').child($studentId).child('profile').child('classId').val()] == true)))",
                   ".validate": "newData.hasChildren(['attempted','correct','wrong','lastSeen']) && newData.child('attempted').isNumber() && newData.child('correct').isNumber() && newData.child('wrong').isNumber() && newData.child('lastSeen').isNumber() && newData.child('attempted').val() == newData.child('correct').val() + newData.child('wrong').val()"
                 }
               }

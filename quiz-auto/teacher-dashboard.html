@@ -4,144 +4,57 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Lehrer-Dashboard</title>
+  <script>
+    const systemTheme = matchMedia('(prefers-color-scheme: dark)');
+    let savedDashboardTheme;
+    try { savedDashboardTheme = localStorage.getItem('quiz-auto-theme'); } catch {}
+    document.documentElement.dataset.theme = savedDashboardTheme === 'light' || savedDashboardTheme === 'dark'
+      ? savedDashboardTheme
+      : (systemTheme.matches ? 'dark' : 'light');
+  </script>
   <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
   <script src="../generator/task-types.js"></script>
   <link rel="stylesheet" href="../css/base.css">
-  <style>
-    :root { color-scheme:light; }
-    body { margin:0; background:#f1f5f9; color:#0f172a; font-family:system-ui,-apple-system,sans-serif; }
-    .wrap { max-width:1200px; margin:0 auto; padding:24px 20px 80px; }
-    header { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:18px; }
-    header h1 { margin:0; font-size:1.55rem; }
-    .panel { background:#fff; border:1px solid #dbe3ec; border-radius:14px; padding:18px; margin-bottom:18px; box-shadow:0 6px 18px rgba(15,23,42,.025); }
-    .login-row,.toolbar,.task-row,.actions { display:flex; flex-wrap:wrap; align-items:end; gap:10px; padding: 10px 0;}
-    .login-row { max-width:620px; }
-    input, select { min-height:42px; border:1px solid #b8c2d1; border-radius:8px; padding:8px 10px; box-sizing:border-box; }
-    button { min-height:42px; border:0; border-radius:8px; padding:8px 14px; font-weight:700; cursor:pointer; }
-    .primary { background:#0284c7; color:#fff; }
-    .secondary { background:#e2e8f0; color:#0f172a; }
-    .danger { background:#dc2626; color:#fff; }
-    .tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
-    .tabs button { background:#e2e8f0; color:#334155; }
-    .tabs button.active { background:#0284c7; color:#fff; }
-    .tabs .secondary { margin-left:auto; }
-    .tab-panel { display:none; }
-    .tab-panel.active { display:block; }
-    .table-wrap { overflow-x:auto; }
-    table { width:100%; border-collapse:collapse; background:#fff; }
-    th,td { padding:.7rem; border-bottom:1px solid #e2e8f0; text-align:left; }
-    th { background:#f8fafc; font-size:.88rem; }
-    .toolbar select { min-width:220px; }
-    .toolbar .code-switch { display:flex; align-items:center; gap:8px; min-height:42px; font-weight:700; }
-    .toolbar .code-switch input { min-height:auto; width:18px; height:18px; }
-    th.sortable { cursor:pointer; user-select:none; }
-    th.sortable:hover { background:#eff6ff; }
-    .sort-indicator { display:inline-block; min-width:1em; margin-left:.25rem; color:#64748b; }
-    .empty { color:#64748b; }
-    .late { color:#dc2626; font-weight:800; }
-    .complete { color:#15803d; font-weight:800; }
-    .error { color:#b91c1c; font-weight:700; }
-    .online { color:#15803d; font-weight:800; }
-    .offline { color:#64748b; }
-    .task-grid { display:grid; grid-template-columns:minmax(220px,1fr) 110px 210px auto; gap:12px; align-items:end; }
-    .task-grid label, .student-task-grid label { display:grid; gap:6px; font-size:.9rem; font-weight:700; }
-    .task-grid input, .task-grid select, .student-task-grid input { width:100%; box-sizing:border-box; }
-    .task-row, .student-task-row { display:grid; grid-template-columns:minmax(180px,1fr) 100px 190px auto; gap:12px; align-items:end; border-top:1px solid #e2e8f0; padding-top:12px; margin-top:12px; }
-    .task-row label, .student-task-row label { display:grid; gap:6px; font-weight:700; }
-    .checkbox-label { display:flex!important; grid-template-columns:none!important; flex-direction:row; align-items:center; gap:8px!important; }
-    .student-editor { margin-top:18px; }
-    .success { color:#15803d; font-weight:700; }
-    .student-management-grid { display:grid; grid-template-columns:minmax(180px,1fr) minmax(180px,1fr) minmax(180px,1fr) 110px 120px auto; gap:12px; align-items:end; }
-    .student-management-grid label { display:grid; gap:6px; font-weight:700; }
-    .danger { background:#dc2626; color:#fff; }
-    .metrics { display:flex; flex-wrap:wrap; gap:12px; margin-bottom:12px; }
-    .metric { background:#eff6ff; border-radius:10px; padding:10px 14px; font-weight:800; }
-    .task-actions { display:flex; flex-wrap:wrap; gap:8px; }
-    .task-progress { display:grid; gap:2px; margin:4px 0; }
-    .task-progress strong { font-size:.9rem; }
-    .task-progress span { color:#475569; white-space:nowrap; }
-    .muted { color:#64748b; }
-    .progress-backdrop { position:fixed; inset:0; z-index:1000; background:rgba(15,23,42,.55); display:flex; align-items:center; justify-content:center; padding:20px; }
-    .progress-dialog { width:min(760px,100%); max-height:80vh; overflow:auto; background:#fff; border-radius:14px; padding:18px; box-shadow:0 24px 60px rgba(15,23,42,.28); }
-    .progress-dialog header { margin-bottom:12px; }
-    .progress-bar { height:10px; background:#e2e8f0; border-radius:999px; overflow:hidden; }
-    .progress-fill { height:100%; background:#0284c7; }
-    .progress-fill.complete { background:#16a34a; }
-    .card-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
-    .card-grid label,.task-grid label,.student-task-row label { display:grid; gap:6px; font-size:.9rem; font-weight:700; }
-    .student-picker { position:relative; max-width:520px; }
-    .student-picker summary { list-style:none; min-height:42px; display:flex; align-items:center; justify-content:space-between; box-sizing:border-box; border:1px solid #b8c2d1; border-radius:8px; padding:8px 10px; background:#fff; cursor:pointer; font-weight:700; }
-    .student-picker summary::-webkit-details-marker { display:none; }
-    .student-picker summary::after { content:"▾"; color:#64748b; margin-left:12px; }
-    .student-picker[open] summary::after { content:"▴"; }
-    .student-picker-panel { position:absolute; z-index:20; width:100%; margin-top:6px; box-sizing:border-box; max-height:280px; overflow:auto; border:1px solid #dbe3ec; border-radius:10px; background:#fff; box-shadow:0 12px 30px rgba(15,23,42,.14); padding:10px; }
-    .student-picker-actions { display:flex; gap:8px; margin-bottom:8px; }
-    .student-picker-actions button { min-height:34px; padding:6px 10px; }
-    .student-picker-list { display:grid; gap:4px; }
-    .student-picker-list .checkbox-label { min-height:38px; padding:5px 8px; border-radius:7px; }
-    .student-picker-list .checkbox-label:hover { background:#f1f5f9; }
-    .student-picker-list input { width:18px; height:18px; min-height:auto; }
-    .metric { background:#eff6ff; border:1px solid #dbeafe; }
-    .leaderboard-layout { display:grid; gap:16px; }
-    .leaderboard-controls { display:flex; flex-wrap:wrap; align-items:end; gap:10px; }
-    .leaderboard-controls label { display:grid; gap:6px; font-weight:700; }
-    .leaderboard-list { display:grid; gap:10px; }
-    .leaderboard-entry { display:grid; grid-template-columns:54px minmax(180px,1fr) 110px 100px 110px; align-items:center; gap:12px; padding:12px 14px; border:1px solid #dbe3ec; border-radius:12px; background:#fff; transition:background-color .35s ease,border-color .35s ease,box-shadow .35s ease; }
-    .leaderboard-entry:first-child { border-color:#f59e0b; background:#fffbeb; }
-    .leaderboard-entry.leaderboard-rising { border-color:#22c55e; box-shadow:0 8px 22px rgba(34,197,94,.18); animation:leaderboard-rank-glow .9s ease-out; }
-    @keyframes leaderboard-rank-glow {
-      0% { background:#dcfce7; transform:translateY(-4px); }
-      55% { background:#f0fdf4; }
-      100% { background:#fff; }
-    }
-    .leaderboard-move,
-    .leaderboard-enter-active,
-    .leaderboard-leave-active { transition:all .65s cubic-bezier(.22,1,.36,1); }
-    .leaderboard-enter-from { opacity:0; transform:translateY(-16px) scale(.985); }
-    .leaderboard-leave-to { opacity:0; transform:translateX(24px); }
-    .leaderboard-leave-active { position:absolute; }
-    .leaderboard-rank { font-size:1.35rem; font-weight:900; text-align:center; }
-    .leaderboard-name { font-weight:800; }
-    .leaderboard-score { font-size:1.15rem; font-weight:900; color:#0369a1; }
-    .leaderboard-metrics { color:#475569; font-size:.9rem; }
-    .leaderboard-rule { background:#f8fafc; border-left:4px solid #0284c7; border-radius:8px; padding:10px 12px; color:#475569; }
-    @media (max-width:760px) {
-      .leaderboard-entry { grid-template-columns:44px minmax(120px,1fr) 90px; }
-      .leaderboard-entry .leaderboard-metrics:nth-last-child(1),
-      .leaderboard-entry .leaderboard-metrics:nth-last-child(2) { display:none; }
-    }
-  </style>
-  <link rel="stylesheet" href="./quiz-auto.css?v=20261202-dark2">
+  <link rel="stylesheet" href="./teacher-dashboard.css">
 </head>
 <body>
-<div id="app" class="wrap">
-  <header>
+<div id="app" class="wrap" v-cloak>
+  <header class="dashboard-header">
     <h1>Lehrer-Dashboard</h1>
+    <div class="header-actions">
+      <button class="theme-toggle" type="button" @click="toggleDarkMode" :aria-label="themeToggleLabel" :title="themeToggleLabel">
+        <span aria-hidden="true">{{ isDarkMode ? '☀️' : '🌙' }}</span>
+      </button>
+      <button v-if="loggedIn" type="button" @click="logout">Abmelden</button>
+    </div>
   </header>
 
-  <section v-if="!loggedIn" class="panel">
+  <section v-if="!loggedIn" class="panel login-panel">
     <h2>Anmeldung</h2>
-    <div class="login-row">
-      <input v-model="email" type="email" placeholder="Lehrer-E-Mail">
-      <input v-model="password" type="password" placeholder="Passwort" @keyup.enter="login">
-      <button class="primary" type="button" @click="login">Anmelden</button>
-    </div>
+    <form class="login-form" @submit.prevent="login">
+      <label class="field">Lehrer-E-Mail
+        <input v-model="email" type="email" autocomplete="username">
+      </label>
+      <label class="field">Passwort
+        <input v-model="password" type="password" autocomplete="current-password">
+      </label>
+      <button class="primary" type="submit">Anmelden</button>
+    </form>
     <p v-if="error" class="error">{{ error }}</p>
   </section>
 
   <section v-else>
     <nav class="tabs" aria-label="Dashboard-Bereiche">
-      <button type="button" :class="{active:activeTab==='overview'}" @click="activeTab='overview'">Übersicht</button>
-      <button type="button" :class="{active:activeTab==='leaderboard'}" @click="openLeaderboard">Leaderboard</button>
-      <button type="button" :class="{active:activeTab==='tasks'}" @click="activeTab='tasks'">Aufgaben</button>
-      <button type="button" :class="{active:activeTab==='students'}" @click="activeTab='students'">Schüler bearbeiten</button>
-      <button class="secondary" type="button" @click="logout">Abmelden</button>
+      <button type="button" :aria-pressed="activeTab==='overview'" @click="activeTab='overview'">Übersicht</button>
+      <button type="button" :aria-pressed="activeTab==='leaderboard'" @click="openLeaderboard">Leaderboard</button>
+      <button type="button" :aria-pressed="activeTab==='tasks'" @click="activeTab='tasks'">Aufgaben</button>
+      <button type="button" :aria-pressed="activeTab==='students'" @click="activeTab='students'">Schüler bearbeiten</button>
     </nav>
 
     <div v-if="activeTab==='students'" class="panel">
       <h2>Schülerdaten bearbeiten</h2>
       <div class="student-management-grid">
-        <label>Klasse filtern
+        <label class="field">Klasse filtern
           <select v-model="studentPageClassId" @change="changeStudentClassFilter">
             <option value="">Alle Klassen</option>
             <option v-for="classItem in classes" :key="classItem.classId" :value="classItem.classId">
@@ -149,7 +62,7 @@
             </option>
           </select>
         </label>
-        <label>Schüler
+        <label class="field">Schüler
           <select v-model="managedStudentId" @change="loadManagedStudent">
             <option value="">Schüler auswählen</option>
             <option v-for="student in studentPageStudents" :key="student.studentId" :value="student.studentId">
@@ -157,17 +70,17 @@
             </option>
           </select>
         </label>
-        <label>Name
+        <label class="field">Name
           <input type="text" v-model="managedStudent.displayName">
         </label>
-        <label>Klasse
+        <label class="field">Klasse
           <select v-model="managedStudent.classId">
             <option v-for="classItem in classes" :key="classItem.classId" :value="classItem.classId">
               {{ classItem.name || classItem.classId }}
             </option>
           </select>
         </label>
-        <label>Stufe
+        <label class="field">Stufe
           <input type="number" min="1" v-model.number="managedStudent.grade">
         </label>
         <label class="checkbox-label">
@@ -175,7 +88,7 @@
           Aktiv
         </label>
       </div>
-      <div class="task-row">
+      <div class="form-actions">
         <button class="primary" type="button" @click="saveManagedStudent">Schüler speichern</button>
         <span v-if="studentMessage" :class="studentMessageError ? 'error' : 'success'">{{ studentMessage }}</span>
       </div>
@@ -184,25 +97,29 @@
     <div v-if="activeTab==='overview'" class="panel">
       <h2>Schülerübersicht</h2>
       <div class="toolbar">
-        <label for="class-select">Klasse</label>
-        <select id="class-select" v-model="selectedClassId" @change="changeOverviewClass">
-          <option value="">Alle freigegebenen Klassen</option>
-          <option v-for="classItem in classes" :key="classItem.classId" :value="classItem.classId">
-            {{ classItem.name || classItem.classId }} ({{ classItem.classId }})
-          </option>
-        </select>
-        <label for="presence-filter">Anwesenheit</label>
-        <select id="presence-filter" v-model="presenceFilter">
-          <option value="all">Alle Schüler</option>
-          <option value="online">Nur online</option>
-          <option value="offline">Nur offline</option>
-        </select>
-        <label class="code-switch">
+        <label class="field">Klasse
+          <select v-model="selectedClassId" @change="changeOverviewClass">
+            <option value="">Alle freigegebenen Klassen</option>
+            <option v-for="classItem in classes" :key="classItem.classId" :value="classItem.classId">
+              {{ classItem.name || classItem.classId }} ({{ classItem.classId }})
+            </option>
+          </select>
+        </label>
+        <label class="field">Anwesenheit
+          <select v-model="presenceFilter">
+            <option value="all">Alle Schüler</option>
+            <option value="online">Nur online</option>
+            <option value="offline">Nur offline</option>
+          </select>
+        </label>
+        <label class="checkbox-label">
           <input type="checkbox" v-model="showPersonalCodes">
           Codes anzeigen
         </label>
-        <button type="button" @click="exportRows">CSV exportieren</button>
-        <button type="button" @click="printView">Drucken</button>
+        <div class="toolbar-actions">
+          <button type="button" @click="exportRows">CSV exportieren</button>
+          <button type="button" @click="printView">Drucken</button>
+        </div>
       </div>
       <div class="table-wrap"><table>
         <thead><tr>
@@ -231,7 +148,7 @@
       </table></div>
     </div>
     <div v-if="activeTab==='leaderboard'" class="panel">
-      <header>
+      <header class="panel-header">
         <h2>Leaderboard</h2>
         <button type="button" :class="showAllLeaderboard ? 'secondary' : 'primary'" @click="showAllLeaderboard=!showAllLeaderboard">
           {{ showAllLeaderboard ? 'Top anzeigen' : 'Alle anzeigen' }}
@@ -239,24 +156,20 @@
       </header>
       <div class="leaderboard-layout">
         <div class="leaderboard-controls">
-          <label>Klasse
+          <label class="field">Klasse
             <select v-model="selectedClassId" @change="changeLeaderboardClass">
               <option v-for="classItem in classes" :key="classItem.classId" :value="classItem.classId">
                 {{ classItem.name || classItem.classId }} ({{ classItem.classId }})
               </option>
             </select>
           </label>
-          <label>Tag
+          <label class="field">Tag
             <input type="date" v-model="leaderboardDate" @change="loadLeaderboard">
           </label>
-          <label>Anzahl angezeigt
+          <label class="field">Anzahl Plätze
             <input type="number" min="1" step="1" v-model.number="leaderboardLimit" @change="normalizeLeaderboardLimit">
           </label>
         </div>
-<!--         <div class="leaderboard-rule">
-          max. 60 P. für die Zielerreichung pro Auftrag, max. 30 P. für die Quote, max. 10 P. für die längste Serie
-          Damit sind höchstens 100 Punkte pro erteiltem Auftrag möglich. Gewertet werden nur erteilte Aufträge der ausgewählten Klasse und Ergebnisse, die für deren Zielerreichung zählen. Nur die eingestellte Anzahl wird angezeigt.
-        </div> -->
         <p v-if="leaderboardError" class="error">{{ leaderboardError }}</p>
         <div v-if="leaderboard.length === 0" class="empty">An diesem Tag gibt es noch keine gewerteten Ergebnisse.</div>
         <transition-group v-else name="leaderboard" tag="div" class="leaderboard-list" :aria-label="showAllLeaderboard ? 'Alle Teilnehmer des Leaderboards' : 'Ausgewählte Anzahl des Leaderboards'">
@@ -264,8 +177,10 @@
             <div class="leaderboard-rank">{{ index + 1 }}.</div>
             <div class="leaderboard-name">{{ entry.name }}</div>
             <div class="leaderboard-score">{{ entry.score }} Pkt.</div>
-            <div class="leaderboard-metrics">{{ entry.correct }} / {{ entry.attempted }} richtig</div>
-            <div class="leaderboard-metrics">{{ entry.accuracyPercent }} % · 🔥 {{ entry.longestStreak }}</div>
+            <div class="leaderboard-metrics">
+              <span>{{ entry.correct }} / {{ entry.attempted }} richtig</span>
+              <span>{{ entry.accuracyPercent }} % · 🔥 {{ entry.longestStreak }}</span>
+            </div>
           </div>
         </transition-group>
       </div>
@@ -273,35 +188,26 @@
     <div v-if="activeTab==='tasks'" class="panel">
       <h2>Aufgaben verwalten</h2>
       <div class="task-grid">
-        <label>Klasse
+        <label class="field">Klasse
           <select v-model="selectedClassId" @change="loadTaskSettings">
             <option v-for="classItem in classes" :key="classItem.classId" :value="classItem.classId">
               {{ classItem.name || classItem.classId }} ({{ classItem.classId }})
             </option>
           </select>
         </label>
-        <label class="checkbox-label">
-          <input type="checkbox" v-model="classTask.enabled">
-          Aktiv
-        </label>
-        <label>Aufgabentyp
+        <label class="field">Aufgabentyp
           <select v-model="classTask.taskType" @change="loadSelectedClassTask">
             <option v-for="type in availableTaskTypes" :key="type.key" :value="type.key">{{ type.label }}</option>
           </select>
         </label>
-        <label>Ziel (richtige Lösungen)
+        <label class="field">Ziel (richtige Lösungen)
           <input type="number" min="1" v-model.number="classTask.target">
         </label>
-      </div>
-      <div class="task-row">
-        <label>Abgabedatum
+        <label class="field">Abgabedatum
           <input type="datetime-local" v-model="classTask.dueLocal">
         </label>
-        <button class="primary" type="button" @click="saveClassTask">Für ausgewählte Schüler speichern</button>
-        <span v-if="settingsMessage" :class="settingsMessageError ? 'error' : 'success'">{{ settingsMessage }}</span>
       </div>
-      <div class="student-editor">
-        <h3>Schüler auswählen</h3>
+      <div class="task-options">
         <details class="student-picker">
           <summary>{{ taskRecipientLabel }}</summary>
           <div class="student-picker-panel">
@@ -317,10 +223,18 @@
             </div>
           </div>
         </details>
+        <label class="checkbox-label">
+          <input type="checkbox" v-model="classTask.enabled">
+          Aufgabe aktiv
+        </label>
+      </div>
+      <div class="form-actions">
+        <button class="primary" type="button" @click="saveClassTask">Für ausgewählte Schüler speichern</button>
+        <span v-if="settingsMessage" :class="settingsMessageError ? 'error' : 'success'">{{ settingsMessage }}</span>
       </div>
 
-      <h3>Erteilte Aufträge dieser Klasse</h3>
-      <table>
+      <h3 class="section-heading">Erteilte Aufträge dieser Klasse</h3>
+      <div class="table-wrap"><table>
         <thead><tr><th>Aufgabentyp</th><th>Status</th><th>Ziel</th><th>Abgabedatum</th><th>Klassenfortschritt</th><th>Aktionen</th></tr></thead>
         <tbody>
           <tr v-if="assignedClassTasks.length === 0">
@@ -328,7 +242,7 @@
           </tr>
           <tr v-for="task in assignedClassTasks" :key="task.taskType">
             <td>{{ task.label }}</td>
-            <td>{{ task.enabled ? 'Aktiv' : 'Inaktiv' }}</td>
+            <td :class="task.enabled ? 'online' : 'offline'">{{ task.enabled ? 'Aktiv' : 'Inaktiv' }}</td>
             <td>{{ task.target }}</td>
             <td>{{ task.dueAt ? formatDate(task.dueAt) : 'Kein Termin' }}</td>
             <td>
@@ -345,23 +259,23 @@
             </td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
 
     </div>
   </section>
   <div v-if="progressTask" class="progress-backdrop" @click.self="closeProgress">
     <div class="progress-dialog" role="dialog" aria-modal="true" :aria-label="'Fortschritt: ' + progressTask.label">
-      <header>
+      <header class="panel-header">
         <h2>Fortschritt: {{ progressTask.label }}</h2>
         <button type="button" class="secondary" @click="closeProgress">Schließen</button>
       </header>
-      <div class="card-grid" style="margin-bottom:16px">
+      <div class="card-grid">
         <div class="metric">Klasse: {{ progressTask.correct }} / {{ progressTask.totalTarget }} richtig</div>
         <div class="metric">Gesamtfortschritt: {{ progressTask.percent }} %</div>
         <div class="metric">{{ progressTask.students.length }} beteiligte Schüler</div>
       </div>
       <div v-if="progressTask.students.length === 0" class="empty">Keine Schüler mit diesem Auftrag gefunden.</div>
-      <table v-else>
+      <div v-else class="table-wrap"><table>
         <thead><tr><th>Schüler</th><th>Richtige Aufgaben</th><th>Ziel</th><th>Fortschritt</th></tr></thead>
         <tbody>
           <tr v-for="student in progressTask.students" :key="student.studentId">
@@ -374,15 +288,25 @@
             </td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
     </div>
   </div>
 </div>
-<script type="module" src="./presence.js?v=20261208-leaderboard"></script>
+<script type="module" src="./presence.js?v=20261214-class-task-delete"></script>
 <script type="module">
   const { createApp, ref, computed, watch, onMounted, onBeforeUnmount } = Vue;
   createApp({
     setup() {
+      const isDarkMode = ref(document.documentElement.dataset.theme === 'dark');
+      const themeToggleLabel = computed(() => isDarkMode.value ? 'Hellen Modus aktivieren' : 'Dunklen Modus aktivieren');
+
+      function toggleDarkMode() {
+        isDarkMode.value = !isDarkMode.value;
+        const theme = isDarkMode.value ? 'dark' : 'light';
+        document.documentElement.dataset.theme = theme;
+        try { localStorage.setItem('quiz-auto-theme', theme); } catch {}
+      }
+
       const email=ref(''); const password=ref(''); const error=ref('');
       const loggedIn=ref(false); const rows=ref([]);
       const classes=ref([]); const selectedClassId=ref('');
@@ -701,7 +625,7 @@
               .map(student=>student.studentId);
           }
         } else {
-          classTask.value.enabled=false;
+          classTask.value.enabled=true;
           classTask.value.target=10;
           classTask.value.dueLocal='';
           taskRecipients.value=classStudents.value.map(student=>student.studentId);
@@ -938,6 +862,7 @@
         }
       });
       return {
+        isDarkMode,themeToggleLabel,toggleDarkMode,
         email,password,error,loggedIn,rows,classes,selectedClassId,
         classStudents,taskRecipients,taskRecipientLabel,settingsMessage,availableTaskTypes,classTask,
         settingsMessageError,

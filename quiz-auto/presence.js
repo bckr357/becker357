@@ -11,6 +11,7 @@ import {
   getDatabase,
   ref,
   set,
+  update,
   get,
   runTransaction,
   onValue,
@@ -726,7 +727,7 @@ export async function getClassLeaderboard(classId, dateKey) {
       }
       const streakBonus = Math.min(10, longestAssignmentStreak);
 
-      assignmentPoints += Math.round(completion * 60 + accuracy * 30 + streakBonus);
+      assignmentPoints += Math.round(completion * 50 + accuracy * 40 + streakBonus);
       totalAttempted += values.attempted;
       totalCorrect += values.correct;
     }
@@ -945,28 +946,29 @@ export async function clearClassTaskSetting(classId, taskType) {
   if (!claimsMatch(session.claims, SCHOOL_ID, classId) || session.claims.role !== "teacher") {
     throw new Error("Keine Berechtigung für diese Klasse.");
   }
+  const schoolPath = `institutions/${SCHOOL_ID}`;
+  const settingPath = `classTaskSettings/${classId}/${taskType}`;
   const [settingSnap, membersSnap] = await Promise.all([
-    get(ref(db, `institutions/${SCHOOL_ID}/classTaskSettings/${classId}/${taskType}`)),
-    get(ref(db, `institutions/${SCHOOL_ID}/classes/${classId}/memberIds`))
+    get(ref(db, `${schoolPath}/${settingPath}`)),
+    get(ref(db, `${schoolPath}/classes/${classId}/memberIds`))
   ]);
-  const setting = settingSnap.val() || {};
+  const setting = settingSnap.val();
+  if (!setting) return;
+
   const memberIds = Object.keys(membersSnap.val() || {});
-  const recipientIds = Array.isArray(setting.assignedStudentIds)
-    ? setting.assignedStudentIds.map(String)
-    : memberIds;
-  await Promise.all(recipientIds.map(studentId => {
-    const removals = [
-      remove(ref(db, `institutions/${SCHOOL_ID}/studentTaskSettings/${studentId}/${taskType}`)),
-      remove(ref(db, `institutions/${SCHOOL_ID}/students/${studentId}/progress/${taskType}`))
-    ];
-    if (setting.assignmentId) {
-      removals.push(remove(ref(db,
-        `institutions/${SCHOOL_ID}/students/${studentId}/assignmentProgress/${setting.assignmentId}/${taskType}`
-      )));
-    }
-    return Promise.all(removals);
-  }));
-  await remove(ref(db, `institutions/${SCHOOL_ID}/classTaskSettings/${classId}/${taskType}`));
+  const assignedStudentIds = setting.assignedStudentIds;
+  const recipients = Array.isArray(assignedStudentIds)
+    ? new Set(assignedStudentIds.map(String))
+    : new Set(Object.keys(assignedStudentIds || {}).filter(studentId => assignedStudentIds[studentId]));
+  const assignmentId = setting.assignmentId ?? `legacy-${taskType}`;
+  const removals = { [settingPath]: null };
+  for (const studentId of memberIds) {
+    if (assignedStudentIds != null && !recipients.has(studentId)) continue;
+    removals[`studentTaskSettings/${studentId}/${taskType}`] = null;
+    removals[`students/${studentId}/progress/${taskType}`] = null;
+    removals[`students/${studentId}/assignmentProgress/${assignmentId}/${taskType}`] = null;
+  }
+  await update(ref(db, schoolPath), removals);
 }
 
 export async function setStudentTaskSetting(studentId, classId, taskType, setting) {
