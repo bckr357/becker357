@@ -810,8 +810,7 @@
     if (html === '' || html === undefined || html === null) return '';
     const tex = texAusHtml(html, o.umf);
     if (tex === null) return null;
-    const mitErg = o.ergebnis ? `\\class{res}{\\mathbf{${tex}}}` : tex;
-    return `\\(${o.umf ? '\\mid\\;' : ''}${mitErg}\\)`;
+    return `\\(${o.umf ? '\\mid\\;' : ''}${tex}\\)`;
   };
   /** Ganze Kurzzeile (z. B. „A = … ≈ …“) als TeX; bleibt HTML, wenn nicht umwandelbar. */
   const texKurzzeile = html => { const z = texZelle(html); return z === null || z === '' ? html : z; };
@@ -822,7 +821,8 @@
   const INLINE_STILE = {
     lw: 'font-size:1.15em;margin:0 0 .5em', sec: 'margin:.8em 0', st: 'margin:.3em 0',
     eq: 'border-collapse:collapse;margin:.3em 0', l: 'text-align:right;padding-right:.4em;white-space:nowrap',
-    um: 'padding-left:1.5em;white-space:nowrap', res: 'font-weight:700', kg: 'color:#1d4ed8', ks: 'color:#b91c1c', kh: 'color:#15803d'
+    um: 'padding-left:1.5em;white-space:nowrap', res: 'display:inline-block;border-bottom:3px double currentColor',
+    leg: 'margin:.3em 0 .65em;font-size:.85em', kg: 'color:#1d4ed8', ks: 'color:#b91c1c'
   };
 
   // Aufruf: schritteZuHtml(typ, gegeben, schritte, optionen) oder schritteZuHtml(typ, bezeichnung, gegeben, schritte, optionen)
@@ -851,14 +851,15 @@
           const rows = el.zeilen.map((z, i) => {
             let links = z.links !== undefined ? z.links : (i === 0 ? el.links : '');
             let op = z.operator;
-            let rhs = z.ergebnis ? `<span class="${CSS_ERGEBNIS}">${z.ausdruck}</span>` : z.ausdruck;
+            let rhs = z.ausdruck;
             let umfText = z.umformung ? `| ${z.umformung}` : '';
             if (tex) { // MathJax: jede Zelle einzeln als \( … \); Zellen, die sich nicht umwandeln lassen, bleiben HTML
               const l = texZelle(links); if (l !== null) links = l;
               op = `\\(${z.operator === '≈' ? '\\approx' : '='}\\)`;
-              const r = texZelle(z.ausdruck, { ergebnis: z.ergebnis }); if (r !== null) rhs = r;
+              const r = texZelle(z.ausdruck); if (r !== null) rhs = r;
               if (z.umformung) { const u = texZelle(z.umformung, { umf: true }); if (u !== null) umfText = u; }
             }
+            if (z.ergebnis) rhs = span(CSS_ERGEBNIS, rhs);
             const umf = mitUmf ? `<td class="um">${umfText}</td>` : '';
             return `<tr><td class="l">${links}</td><td>${op}</td><td>${rhs}</td>${umf}</tr>`;
           }).join('');
@@ -870,9 +871,12 @@
     }).join('');
 
     const block = (gegebenText && optionen.given !== false) ? `<p class="st">Gegeben: ${gegebenText}</p>` : '';
-    const html = `<h2 class="lw">${optionen.titel || 'Lösungsweg'} – ${bezeichnung}</h2>${block}${body}`;
+    const legende = body ? `<p class="leg">${span(CSS_GEGEBEN, 'Blau')}: gegebene Werte · ${span(CSS_BERECHNET, 'Rot')}: berechnete Größen</p>` : '';
+    const html = `<h2 class="lw">${optionen.titel || 'Lösungsweg'} – ${bezeichnung}</h2>${block}${legende}${body}`;
     if (!optionen.inlineStil) return html;
-    return html.replace(/ class="(lw|sec|st|eq|l|um|res|kg|ks|kh)"/g, (m, c) => `${m} style="${INLINE_STILE[c]}"`);
+    return html
+      .replace(/ class="(lw|sec|st|eq|l|um|res|leg|kg|ks)"/g, (m, c) => `${m} style="${INLINE_STILE[c]}"`)
+      .replace(/\\class\{(kg|ks)\}/g, (_, c) => `\\style{${INLINE_STILE[c]}}`);
   }
 
   /* ---------------------------------------------------------------- */

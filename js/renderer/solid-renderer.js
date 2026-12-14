@@ -24,7 +24,7 @@
  *   verdeckteKanten   true | false (gestrichelte Kanten zeigen)
  *   zweitafelbild     { abstand: 0.2 } (Abstand beider Ansichten zur Rissachse, Anteil der größten Ausdehnung)
  *   hilfslinien       h r R mantellinie seitenkante ha hb flaechendiagonale raumdiagonale (null = wenn gegeben)
- *   standardgeometrie true | false (nur Schrägbild): feste Geometrie, Beschriftungswerte bleiben die übergebenen Maße
+ *   standardgeometrie true | false: feste Geometrie, Beschriftungswerte bleiben die übergebenen Maße
  *
  * Voraussetzung: renderer-base.js wurde vorher geladen (für das Prisma auch triangle- und quadrilateral-renderer.js).
  */
@@ -476,13 +476,13 @@
                 let dy = e.p[1] - c[1];
                 const l = Math.hypot(dx, dy) || 1;
                 dx /= l; dy /= l;
-                out.push(`<text class="mtg-r-text mtg-r-neutral" x="${B.koord(e.p[0] + dx * k.FS * 0.85)}" y="${B.koord(e.p[1] + dy * k.FS * 0.85)}" style="font-size:${k.FS}px;font-weight:600">${B.escapeXml(e.namen.join('='))}</text>`);
+                k.freitext(e.namen.join('='), e.p[0] + dx * k.FS * 0.85, e.p[1] + dy * k.FS * 0.85, k.FS, 600);
             }
         }
         for (const t of sz.texte) {
             if (t.art === 'text') {
                 const p = S[t.i];
-                out.push(`<text class="mtg-r-text mtg-r-neutral" x="${B.koord(p[0])}" y="${B.koord(p[1])}" style="font-size:${k.FS * 0.85}px">${B.escapeXml(t.inhalt)}</text>`);
+                k.freitext(t.inhalt, p[0], p[1], k.FS * 0.85);
             } else if (t.art === 'seite') {
                 const a = S[t.ia];
                 const b = S[t.ib];
@@ -505,8 +505,10 @@
                     if (rot > 90) rot -= 180;
                     if (rot <= -90) rot += 180;
                 }
-                const extra = waag ? Math.abs(nx) * k.klarLaenge(t.key) * k.FS * 0.28 : 0;
-                out.push(k.label(t.key, mx + nx * (abstand + extra), my + ny * (abstand + extra), rot));
+                const extra = waag && o.linienbeschriftung[t.key]?.position == null
+                    ? Math.abs(nx) * k.klarLaenge(t.key) * k.FS * 0.28 : 0;
+                const p = k.linienparameter(t.key, 0.5, abstand + extra);
+                k.label(t.key, a[0] + (b[0] - a[0]) * p.t + nx * p.abstand, a[1] + (b[1] - a[1]) * p.t + ny * p.abstand, rot);
             }
         }
         return out.join('');
@@ -695,7 +697,7 @@
         const m = k.originalM;
         const fehlt = PFLICHT[k.typ].filter(key => typeof m[key] !== 'number');
         if (k.typ === 'prisma' && typeof m.a !== 'number') fehlt.push('Maße der Grundfläche');
-        if (k.o.darstellung === 'netz') for (const key of NETZ_MASSE[k.typ] || []) if (typeof m[key] !== 'number') fehlt.push(key);
+        if (k.o.darstellung === 'netz') for (const key of NETZ_MASSE[k.typ] || []) if (typeof k.m[key] !== 'number') fehlt.push(key);
         if (fehlt.length) throw B.fehler(`Dieser Körper lässt sich nicht zeichnen: Es fehlen die Maße ${fehlt.join(', ')}.`);
     }
 
@@ -746,11 +748,35 @@
         }
     };
 
+    function viereckmasse(punkte) {
+        const kanten = punkte.map(([x, y], i) => {
+            const [nx, ny] = punkte[(i + 1) % punkte.length];
+            return [nx - x, ny - y];
+        });
+        const [a, b, c, d] = kanten.map(([x, y]) => Math.hypot(x, y));
+        const innenwinkel = ([x, y], [nx, ny]) =>
+            Math.atan2(Math.abs(x * ny - y * nx), -(x * nx + y * ny)) / RAD;
+        return { a, b, c, d, alpha: innenwinkel(kanten[3], kanten[0]), beta: innenwinkel(kanten[0], kanten[1]) };
+    }
+
+    const standardprismen = [
+        ['dreieck', 'Dreieck', { a: 5, b: 4, c: 6 }],
+        ['quadrat', 'Quadrat', viereckmasse([[0, 0], [5, 0], [5, 5], [0, 5]])],
+        ['rechteck', 'Rechteck', viereckmasse([[0, 0], [6, 0], [6, 4], [0, 4]])],
+        ['raute', 'Raute', viereckmasse([[0, 0], [5, 0], [8, 4], [3, 4]])],
+        ['parallelogramm', 'Parallelogramm', viereckmasse([[0, 0], [6, 0], [8, 4], [2, 4]])],
+        ['drachen', 'Drachen', viereckmasse([[0, 0], [4, 0], [4, 3], [28 / 25, 96 / 25]])],
+        ['gleichschenkliges-trapez', 'Gleichschenkliges Trapez', viereckmasse([[0, 0], [8, 0], [6, 4], [2, 4]])],
+        ['allgemein', 'Allgemeines Viereck', viereckmasse([[0, 0], [7, 0], [6, 4], [1, 3]])]
+    ].map(([grundflaechenart, bezeichnung, masse]) => ({
+        id: `prisma-${grundflaechenart}`, typ: 'prisma', name: `Prisma mit Grundfläche: ${bezeichnung}`,
+        grundflaechenart, masse: { h: 5, ...masse }
+    }));
+
     const standardkoerper = [
         { id: 'wuerfel', masse: { a: 5 } },
         { id: 'quader', masse: { a: 6, b: 4, c: 5 } },
-        { id: 'dreiecksprisma', typ: 'prisma', name: 'Dreiecksprisma', masse: { h: 5, a: 5, b: 4, c: 6 } },
-        { id: 'viereckprisma', typ: 'prisma', name: 'Vierecksprisma', masse: { h: 5, a: 6, b: 4, c: 6, d: 4, alpha: 90, beta: 90 } },
+        ...standardprismen,
         { id: 'pyramide', masse: { a: 4, b: 4, h: 4 } },
         { id: 'kegel', masse: { r: 3, h: 5 } },
         { id: 'zylinder', masse: { r: 3, h: 6 } },
@@ -758,12 +784,35 @@
         { id: 'hohlzylinder', masse: { r: 2, R: 3, h: 6 } },
         { id: 'kegelstumpf', masse: { r: 2, R: 4, h: 5 } },
         { id: 'pyramidenstumpf', masse: { a1: 6, b1: 5, a2: 3, b2: 2.5, h: 5 } }
-    ].map(({ id, typ = id, name = TYPEN[typ], masse }) => ({ id, typ, name, masse }));
+    ].map(({ id, typ = id, name = TYPEN[typ], ...daten }) => ({ id, typ, name, ...daten }));
 
-    function zeichenmasse(typ, masse, optionen) {
-        if (!optionen.standardgeometrie || optionen.darstellung !== 'schraegbild') return masse;
-        const id = typ === 'prisma' ? (typeof masse.d === 'number' ? 'viereckprisma' : 'dreiecksprisma') : typ;
-        return standardkoerper.find(e => e.id === id).masse;
+    function zeichenmasse(daten, optionen) {
+        const { typ, m } = daten;
+        if (!optionen.standardgeometrie) return m;
+        const grundflaechenart = typ === 'prisma'
+            ? daten.grundflaechenart ?? (typeof m.d === 'number' ? 'rechteck' : 'dreieck')
+            : undefined;
+        const vorlage = standardkoerper.find(e => e.typ === typ && e.grundflaechenart === grundflaechenart)?.masse;
+        if (!vorlage) return m;
+        const { a, b, a1, a2, b1, b2, h, r, R } = vorlage;
+        switch (typ) {
+            case 'pyramide':
+                return { ...vorlage, ha: Math.hypot(h, b / 2), hb: Math.hypot(h, a / 2) };
+            case 'pyramidenstumpf':
+                return { ...vorlage, ha: Math.hypot(h, (b1 - b2) / 2), hb: Math.hypot(h, (a1 - a2) / 2) };
+            case 'zylinder':
+                return { ...vorlage, umfangGrundkreis: 2 * Math.PI * r };
+            case 'hohlzylinder':
+                return { ...vorlage, umfangGrundkreisAussen: 2 * Math.PI * R, umfangGrundkreisInnen: 2 * Math.PI * r };
+            case 'kegel': {
+                const mantellinie = Math.hypot(h, r);
+                return { ...vorlage, mantellinie, sektorwinkelGrad: 360 * r / mantellinie };
+            }
+            case 'kegelstumpf':
+                return { ...vorlage, mantellinie: Math.hypot(h, R - r) };
+            default:
+                return vorlage;
+        }
     }
 
     const renderer = Basis.erzeugeRenderer({

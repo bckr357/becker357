@@ -2,7 +2,7 @@
 
 Für alle Figurenfamilien gilt `Renderer.zeichne(ziel, ergebnis, optionen)` bzw. `Renderer.zeichneAlsSvg(ergebnis, optionen)`. `formelsatz` verwendet dieselben Werte wie der Solver: `'tex'` (MathJax) oder `'html'` (SVG-Text im DOM). Der eigenständige SVG-Export nutzt SVG-Text. `MTGRendererBase.leere(ziel)` leert die Zeichnung und verwirft ausstehende Render-Aufrufe.
 
-`MTGCircleRenderer` unterstützt Kreis, Kreisring, Kreissektor und Kreisbogen. Er verwendet Rollenfarben, Beschriftungen, Legende und Export der Renderer-Basis. Für Körper liefert `MTGKoerperRenderer.standardkoerper()` die gemeinsamen Vorlagenmaße.
+`MTGCircleRenderer` unterstützt Kreis, Kreisring, Kreissektor und Kreisbogen. Er verwendet Rollenfarben, Beschriftungen, Legende und Export der Renderer-Basis. Für Körper liefert `MTGKoerperRenderer.standardkoerper()` die gemeinsamen Vorlagenmaße. Bei Prismen bestimmt `grundflaechenart` die Standardvorlage. Körper verwenden Vorlagen bei `standardgeometrie: true`, Dreiecke bei `standardgeometrie: 'allgemein'` oder `'rechtwinklig'`. Die Beschriftung übernimmt die Maße des Solver-Ergebnisses.
 
 Dieses Dokument legt fest, wie jeder Figurenrenderer aufgebaut sein muss. Es gilt für `triangle-renderer.js`, `quadrilateral-renderer.js` und alle künftigen Renderer und kann den bisherigen Abschnitt „Renderer“ in `SOLVER-FORMAT.md` ersetzen.
 
@@ -83,6 +83,7 @@ Alle Optionen sind optional. **Unbekannte oder ungültige Optionen werfen einen 
 | `hilfslinien` | alles `null` | Schalter je Hilfslinie, benannt nach dem Maß: `ha`, `hb`, `hc`, `h`, `e`, `f`. `true` = immer, `false` = nie, `null` = automatisch (gezeichnet, wenn das Maß im Solver-Ergebnis gegeben ist) |
 | `spiegeln` | alles `false` | Beschriftung der Hilfslinie auf die andere Seite, gleiche Schlüssel wie `hilfslinien` |
 | `winkelbeschriftung` | je Winkel `{ position: 0.5, abstand: null }` | `position` 0–1 entlang des Bogens, `abstand` zum Scheitel (`0` = kollisionsfreie Platzierung möglichst nahe am geometrischen Mittelpunkt des Bogens, mit einem optischen Offset von 3 px weiter zum Bogen, positive Werte = fest, `null` = automatische Platzierung außerhalb des Bogens) |
+| `linienbeschriftung` | `{}` | Pro Seite, Kante oder Hilfslinie, etwa `{ c: { position: -0.3, abstand: 0 } }`. Sobald einer der Werte gesetzt ist, liegt der Anker an der oberen linken Ecke des Labels. `position` reicht vom ersten Linienende (`-1`) über die Mitte (`0`) zum zweiten Linienende (`1`). `abstand` ist der Abstand quer zur Linie in SVG-Pixeln (−200 bis 200). Bei `0` liegt der Anker auf der Linie. Negative Werte wechseln die Seite. Beide Werte sind unabhängig und können einzeln weggelassen oder auf `null` gesetzt werden. |
 | `darstellung` | erster Eintrag von `darstellungen` | nur für Figuren, deren Definition `darstellungen` angibt (Körper: `'schraegbild'`, `'netz'`, `'zweitafelbild'`); bei allen anderen Figuren ein Fehler |
 | `seitenbeschriftung` | `'parallel'` | `'parallel'`: Seitenbeschriftung entlang der Seite gedreht; `'waagerecht'`: Beschriftung bleibt waagerecht und rückt aus dem Weg der Seite |
 | `gleicheLaengen` | `false` | Seiten mit gleicher Länge erhalten denselben Großbuchstaben-Namen (Quadrat: alle `A`, Rechteck: `A, B, A, B`). Seiten werden aufeinanderfolgend als `A, B, C, …` gruppiert. |

@@ -82,7 +82,7 @@
     const FARB_SCHLUESSEL = ['gegeben', 'berechnet', 'text', 'linie', 'flaeche', 'hilfslinie'];
     const ZEIGE_SCHLUESSEL = ['seiten', 'winkel', 'ecken', 'werte', 'berechneteWerte', 'bezeichnungen'];
     const OPTIONS_SCHLUESSEL = [
-        'ansicht', 'stellen', 'einheit', 'formelsatz', 'zeige', 'beschriftungen', 'einzelwerte', 'einzelnamen', 'legende', 'zeichnungsversatz', 'hilfslinien', 'spiegeln',
+        'ansicht', 'stellen', 'einheit', 'formelsatz', 'zeige', 'beschriftungen', 'einzelwerte', 'einzelnamen', 'legende', 'zeichnungsversatz', 'hilfslinien', 'spiegeln', 'linienbeschriftung',
         'winkelbeschriftung', 'seitenbeschriftung', 'gleicheLaengen', 'eckendrehung', 'darstellung', 'hervorhebung', 'hervorhebungen', 'farben', 'stil', 'loesung'
     ];
 
@@ -260,6 +260,7 @@
             zeige: { seiten: true, winkel: true, ecken: true, werte: true, berechneteWerte: true, bezeichnungen: true },
             beschriftungen,
             einzelwerte,
+            linienbeschriftung: {},
             einzelnamen,
             legende: { aktiv: false, x: 16, y: 16, titel: 'Gegeben' },
             zeichnungsversatz: { aktiv: false, seed: 0 },
@@ -371,6 +372,21 @@
             }
             if (v.aktiv !== undefined) o.zeichnungsversatz.aktiv = boolWert(v.aktiv, `${name}.aktiv`);
             if (v.seed !== undefined) o.zeichnungsversatz.seed = zahlWert(v.seed, `${name}.seed`, 0, 2147483647, true);
+        }
+
+        if (opt.linienbeschriftung !== undefined) {
+            const name = 'linienbeschriftung';
+            const linien = objektWert(opt[name], name);
+            pruefeSchluessel(linien, (def.masse || []).filter(key => !def.winkel?.includes(key)), name);
+            for (const [key, eintrag] of Object.entries(linien)) {
+                const pfad = `${name}.${key}`;
+                const q = objektWert(eintrag, pfad);
+                pruefeSchluessel(q, ['position', 'abstand'], pfad);
+                o[name][key] = {
+                    position: q.position == null ? null : zahlWert(q.position, `${pfad}.position`, -1, 1),
+                    abstand: q.abstand == null ? null : zahlWert(q.abstand, `${pfad}.abstand`, -200, 200)
+                };
+            }
         }
 
         if (opt.winkelbeschriftung !== undefined) {
@@ -529,7 +545,7 @@
         const rundungRoh = istObjekt(e.rundung) ? e.rundung : (istObjekt(ergebnis.rundung) ? ergebnis.rundung : {});
         const stellen = Number.isInteger(rundungRoh.stellen) && rundungRoh.stellen >= 0 && rundungRoh.stellen <= 10 ? rundungRoh.stellen : 2;
 
-        return { typ, bezeichnung: def.typen[typ], m, gegeben: new Set([...Object.keys(gegebenRoh), ...(e.groessen || []).filter(g => g.gegeben).map(g => g.schluessel)]), laenge, stellen };
+        return { typ, grundflaechenart: e.grundflaechenart ?? ergebnis.grundflaechenart, bezeichnung: def.typen[typ], m, gegeben: new Set([...Object.keys(gegebenRoh), ...(e.groessen || []).filter(g => g.gegeben).map(g => g.schluessel)]), laenge, stellen };
     }
 
     // -------------------------------------------------------------------------
@@ -795,8 +811,16 @@
     function beschriftung(modus, L) {
         const { FS, spec } = L;
         const klar = klartextVon(L.sym, L.wert);
-        const x = koord(L.x);
-        const y = koord(L.y);
+        const bw = schaetzeTextbreite(klar.length, FS);
+        const bh = FS * 1.2;
+        const x = koord(L.obenLinks ? L.x + 3 : L.x);
+        const y = koord(L.obenLinks ? L.y + bh / 2 : L.y);
+        const links = koord(L.obenLinks ? L.x : L.x - bw / 2);
+        const oben = koord(L.obenLinks ? L.y : L.y - bh / 2);
+        const textanker = L.obenLinks ? 'text-anchor:start;' : '';
+        const drehen = inhalt => L.drehung
+            ? `<g transform="rotate(${koord(L.drehung)} ${koord(L.x)} ${koord(L.y)})">${inhalt}</g>`
+            : inhalt;
         const klassen = [spec.klasse];
         if (spec.betont) klassen.push('mtg-r-betont');
         if (spec.marke === 'unterstrich') klassen.push('mtg-r-unterstrich');
@@ -810,33 +834,35 @@
         if (modus === 'tex') {
             const bw = Math.ceil(klar.length * 0.52 * FS + 24);
             const bh = Math.ceil(FS * 2.4);
-            const drehung = L.drehung ? `transform:rotate(${koord(L.drehung)}deg);` : '';
+            const ausrichtung = L.obenLinks ? 'justify-content:flex-start;align-items:flex-start;' : '';
             const innen = ['mtg-r-tex-inner', ...klassen.slice(1)];
             if (spec.marke === 'plakette') innen.push('mtg-r-plakette-html');
             const tex = `\\(${L.sym ? L.sym.tex + (L.wert ? ` = ${L.wert.tex}` : '') : L.wert.tex}\\)`;
-            return `${ring}<foreignObject class="mtg-r-fo" x="${koord(L.x - bw / 2)}" y="${koord(L.y - bh / 2)}" width="${bw}" height="${bh}">` +
-                `<div xmlns="http://www.w3.org/1999/xhtml" class="mtg-r-tex ${spec.klasse}" style="${farbStil(spec)}font-size:${FS}px;font-weight:${L.FW};${drehung}">` +
+            const inhalt = `${ring}<foreignObject class="mtg-r-fo" x="${L.obenLinks ? links : koord(L.x - bw / 2)}" y="${L.obenLinks ? oben : koord(L.y - bh / 2)}" width="${bw}" height="${bh}">` +
+                `<div xmlns="http://www.w3.org/1999/xhtml" class="mtg-r-tex ${spec.klasse}" style="${farbStil(spec)}font-size:${FS}px;font-weight:${L.FW};${ausrichtung}">` +
                 `<div class="${innen.join(' ')}">${tex}</div></div></foreignObject>`;
+            return drehen(inhalt);
         }
 
+        const hintergrund = `<rect class="mtg-r-label-bg" x="${links}" y="${oben}" width="${koord(bw)}" height="${koord(bh)}" rx="2" fill="white" fill-opacity="0.8"/>`;
         let plakette = '';
         if (spec.marke === 'plakette') {
             const pw = schaetzeTextbreite(klar.length, FS) + 8;
             const ph = FS * 1.6;
-            plakette = `<rect class="mtg-r-plakette-svg ${spec.klasse}" x="${koord(L.x - pw / 2)}" y="${koord(L.y - ph / 2)}" ` +
+            plakette = `<rect class="mtg-r-plakette-svg ${spec.klasse}" x="${L.obenLinks ? links : koord(L.x - pw / 2)}" y="${L.obenLinks ? oben : koord(L.y - ph / 2)}" ` +
                 `width="${koord(pw)}" height="${koord(ph)}" rx="6" style="${farbStil(spec)}"/>`;
         }
         if (!L.sym) {
-            const t = `<text class="mtg-r-text ${klassen.join(' ')}" x="${x}" y="${y}" style="${farbStil(spec)}font-size:${FS}px;font-weight:${L.FW}">${escapeXml(L.wert.klar)}</text>`;
-            const roh = ring + plakette + t;
-            return L.drehung ? `<g transform="rotate(${koord(L.drehung)} ${x} ${y})">${roh}</g>` : roh;
+            const t = `<text class="mtg-r-text ${klassen.join(' ')}" x="${x}" y="${y}" style="${textanker}${farbStil(spec)}font-size:${FS}px;font-weight:${L.FW}">${escapeXml(L.wert.klar)}</text>`;
+            const roh = hintergrund + ring + plakette + t;
+            return drehen(roh);
         }
         const index = L.sym.index ? `<tspan baseline-shift="sub" style="font-size:75%">${escapeXml(L.sym.index)}</tspan>` : '';
         const wert = L.wert ? `<tspan> = ${escapeXml(L.wert.klar)}</tspan>` : '';
         const text = `<text class="mtg-r-text ${klassen.join(' ')}" x="${x}" y="${y}" ` +
-            `style="${farbStil(spec)}font-size:${FS}px;font-weight:${L.FW}">${escapeXml(L.sym.klar)}${index}${wert}</text>`;
-        const inhalt = ring + plakette + text;
-        return L.drehung ? `<g transform="rotate(${koord(L.drehung)} ${x} ${y})">${inhalt}</g>` : inhalt;
+            `style="${textanker}${farbStil(spec)}font-size:${FS}px;font-weight:${L.FW}">${escapeXml(L.sym.klar)}${index}${wert}</text>`;
+        const inhalt = hintergrund + ring + plakette + text;
+        return drehen(inhalt);
     }
 
     // -------------------------------------------------------------------------
@@ -869,10 +895,14 @@
         '.mtg-r-unterstrich{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px}',
         '.mtg-r-fo{overflow:visible}',
         '.mtg-r-tex{display:flex;align-items:center;justify-content:center;width:100%;height:100%;box-sizing:border-box;' +
-            'line-height:1.15;white-space:nowrap;pointer-events:none;visibility:hidden}',
+            'line-height:1;white-space:nowrap;pointer-events:none;visibility:hidden}',
         '.mtg-r-svg[data-mtg-fertig] .mtg-r-tex{visibility:visible}',
         '.mtg-r-tex-inner{display:inline-flex;align-items:center;justify-content:center;padding:1px 5px;border-radius:6px}',
-        '.mtg-r-plakette-html{background:color-mix(in srgb,currentColor 14%,var(--mtg-r-grund));border:1.5px solid currentColor;box-shadow:0 1px 4px rgba(0,0,0,.12)}'
+        '.mtg-r-labels .mtg-r-tex-inner{padding:1px;border-radius:3px;background:rgba(255,255,255,.8)}',
+        '.mtg-r-labels .mtg-r-neutral{color:var(--mtg-r-label-text,#1d2433)}',
+        '.mtg-r-labels .mtg-r-gegeben{color:var(--mtg-r-label-gegeben,#1a7f37)}',
+        '.mtg-r-labels .mtg-r-berechnet{color:var(--mtg-r-label-berechnet,#1756a4)}',
+        '.mtg-r-plakette-html,.mtg-r-labels .mtg-r-plakette-html{background:color-mix(in srgb,currentColor 14%,#fff);border:1.5px solid currentColor;box-shadow:0 1px 4px rgba(0,0,0,.12)}'
     ].join('\n');
 
     function stilEinfuegen(doc) {
@@ -908,7 +938,7 @@
         const k = {
             def, o, modus,
             typ: d.typ,
-            m: def.zeichenmasse ? def.zeichenmasse(d.typ, d.m, o) : d.m,
+            m: def.zeichenmasse ? def.zeichenmasse(d, o) : d.m,
             originalM: d.m,
             beschriftungsmasse: d.m,
             beschriftungsgegeben: d.gegeben,
@@ -975,9 +1005,23 @@
             ? (gleicheLaengenSymbole[key] || SYMBOLE[key])
             : null);
         k.klarLaenge = key => klartextVon(k.symbol(key), k.wert(key)).length;
-        k.label = (key, x, y, drehung) => k.sichtbar(key)
-            ? beschriftung(modus, { x, y, drehung, sym: k.symbol(key), wert: k.wert(key), spec: k.spec(key), FS: k.FS, FW: k.FW, SW: k.SW })
-            : '';
+        k.labels = [];
+        k.label = (key, x, y, drehung) => {
+            if (!k.sichtbar(key)) return;
+            const positionierung = o.linienbeschriftung[key];
+            const obenLinks = positionierung?.position != null || positionierung?.abstand != null;
+            k.labels.push(beschriftung(modus, { x, y, drehung, obenLinks, sym: k.symbol(key), wert: k.wert(key), spec: k.spec(key), FS: k.FS, FW: k.FW, SW: k.SW }));
+        };
+        k.freitext = (klar, x, y, FS = k.FS, FW = k.FW) => {
+            k.labels.push(beschriftung('klartext', { x, y, sym: { klar }, spec: { klasse: 'mtg-r-neutral' }, FS, FW, SW: k.SW }));
+        };
+        k.linienparameter = (key, t, abstand) => {
+            const manuell = o.linienbeschriftung[key];
+            return {
+                t: manuell?.position == null ? t : (manuell.position + 1) / 2,
+                abstand: manuell?.abstand ?? abstand
+            };
+        };
         return k;
     }
 
@@ -985,7 +1029,7 @@
     // Zeichenroutine für Vielecke
     // -------------------------------------------------------------------------
     function zeichnePolygon(k) {
-        const { def, o, FS, FW, SW, SG, AR } = k;
+        const { def, o, FS, SW, SG, AR } = k;
         const P0 = ordneEcken(def.punkte(k.m, o), o.eckendrehung);
         const n = P0.length;
         // Rechter Winkel: nach dem Wert des Solvers (die gezeichnete Figur kann durch Rundung leicht abweichen)
@@ -1043,8 +1087,7 @@
             }
 
             if (o.zeige.ecken && o.beschriftungen[def.ecken[i]] !== false) {
-                out += `<text class="mtg-r-text mtg-r-neutral" x="${koord(V[0] - 22 * Math.cos(mw))}" y="${koord(V[1] + 22 * Math.sin(mw))}" ` +
-                    `style="font-size:${FS}px;font-weight:${FW}">${def.ecken[i]}</text>`;
+                k.freitext(def.ecken[i], V[0] - 22 * Math.cos(mw), V[1] + 22 * Math.sin(mw));
             }
 
             // Winkelbeschriftung: Position auf dem Bogen, Abstand zum Scheitel automatisch oder vorgegeben
@@ -1089,14 +1132,15 @@
                     }
                     if (wb.abstand !== null) lr = wb.abstand;
                 }
-                out += k.label(wk, V[0] + lr * ux, V[1] + lr * uy, 0);
+                k.label(wk, V[0] + lr * ux, V[1] + lr * uy, 0);
             }
 
             // Seitenbeschriftung außen; parallel zur Seite (gedreht, nie auf dem Kopf) oder waagerecht (parallel zur Grundlinie)
             if (o.zeige.seiten && o.beschriftungen[def.seiten[i]] !== false) {
                 const sk = def.seiten[i];
-                const mx = (V[0] + N[0]) / 2;
-                const my = (V[1] + N[1]) / 2;
+                const { t, abstand } = k.linienparameter(sk, 0.5, SG + FS * 0.5);
+                const mx = V[0] + (N[0] - V[0]) * t;
+                const my = V[1] + (N[1] - V[1]) * t;
                 const ex = (N[0] - V[0]) / Math.max(1e-6, lu);
                 const ey = (N[1] - V[1]) / Math.max(1e-6, lu);
                 const mdx = P[(i + 1) % n][0] - P[i][0];
@@ -1108,11 +1152,12 @@
                     if (rot > 90) rot -= 180;
                     else if (rot < -90) rot += 180;
                 }
-                const abstand = SG + FS * 0.5; // seitenabstand 0: Beschriftung berührt die Linie fast
-                let lx = mx + (mdy / ml) * abstand;
-                let ly = my + (mdx / ml) * abstand;
+                const eintrag = o.linienbeschriftung[sk];
+                const manuell = eintrag?.abstand != null || eintrag?.position != null;
+                let lx = mx + (manuell ? -ey : mdy / ml) * abstand;
+                let ly = my + (manuell ? ex : mdx / ml) * abstand;
 
-                if (o.seitenbeschriftung === 'waagerecht') {
+                if (o.seitenbeschriftung === 'waagerecht' && !manuell) {
                     const nx = -ey;
                     const ny = ex;
                     const schwerpunkt = [
@@ -1135,7 +1180,7 @@
                             lx - hw, ly - hh, lx + hw, ly + hh)) break;
                     }
                 }
-                out += k.label(sk, lx, ly, rot);
+                k.label(sk, lx, ly, rot);
             }
         }
 
@@ -1148,10 +1193,11 @@
         const schwerpunkt = [S.reduce((z, q) => z + q[0], 0) / n, S.reduce((z, q) => z + q[1], 0) / n];
 
         const linienLabel = (V, F, h, vorzeichen) => {
-            const mx = V[0] + (F[0] - V[0]) * (h.t ?? 0.5);
-            const my = V[1] + (F[1] - V[1]) * (h.t ?? 0.5);
             const hx = F[0] - V[0];
             const hy = F[1] - V[1];
+            const { t } = k.linienparameter(h.schluessel, h.t ?? 0.5);
+            const mx = V[0] + hx * t;
+            const my = V[1] + hy * t;
             const hq = Math.max(1e-6, Math.hypot(hx, hy));
             let nx = -hy / hq;
             let ny = hx / hq;
@@ -1159,8 +1205,11 @@
                 nx = -nx;
                 ny = -ny;
             }
-            const abstand = schaetzeTextbreite(k.klarLaenge(h.schluessel), FS) / 2 * Math.abs(nx) + FS * 0.55 * Math.abs(ny) + 4;
-            return k.label(h.schluessel, mx + nx * abstand, my + ny * abstand, 0);
+            const automatisch = o.linienbeschriftung[h.schluessel]?.position != null
+                ? FS * 0.55 + 4
+                : schaetzeTextbreite(k.klarLaenge(h.schluessel), FS) / 2 * Math.abs(nx) + FS * 0.55 * Math.abs(ny) + 4;
+            const abstand = o.linienbeschriftung[h.schluessel]?.abstand ?? automatisch;
+            k.label(h.schluessel, mx + nx * abstand, my + ny * abstand, 0);
         };
 
         for (const h of aktive) {
@@ -1178,12 +1227,12 @@
                 out += linie(V, f.F);
                 if (f.t < 0 || f.t > 1) out += linie(f.t < 0 ? Pp : Q, f.F);
                 out += rechtwinkel(f.F, V, f.dP > f.dQ ? Pp : Q, 16, 9, SW, hs.linie);
-                out += linienLabel(V, f.F, h, vorzeichen);
+                linienLabel(V, f.F, h, vorzeichen);
             } else if (h.art === 'diagonale') {
                 const A = S[h.von];
                 const B = S[h.bis];
                 out += linie(A, B);
-                out += linienLabel(A, B, h, vorzeichen);
+                linienLabel(A, B, h, vorzeichen);
             }
         }
 
@@ -1242,8 +1291,13 @@
         const k = baueKontext(def, d, o, modus);
         const { breite: W, hoehe: H } = o.ansicht;
         let stil = '';
-        for (const name of Object.keys(o.farben)) stil += `--mtg-r-${name}:${o.farben[name]};`;
-        const inhalt = (def.zeichne ? def.zeichne(k, BAUSTEINE) : zeichnePolygon(k)) + legendeSvg(k, modus);
+        for (const name of Object.keys(o.farben)) {
+            stil += `--mtg-r-${name}:${o.farben[name]};`;
+            if (['text', 'gegeben', 'berechnet'].includes(name)) stil += `--mtg-r-label-${name}:${o.farben[name]};`;
+        }
+        const zeichnung = def.zeichne ? def.zeichne(k, BAUSTEINE) : zeichnePolygon(k);
+        const labels = k.labels.length ? `<g class="mtg-r-labels">${k.labels.join('')}</g>` : '';
+        const inhalt = zeichnung + labels + legendeSvg(k, modus);
         return `<svg class="mtg-r-svg mtg-r-svg--${def.figur}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" ` +
             `aria-label="Skizze: ${escapeXml(d.bezeichnung)}${def.ecken ? ` ${def.ecken.join('')}` : ''}"${stil ? ` style="${stil}"` : ''}>` +
             (mitCss ? `<style>${CSS}</style>` : '') + inhalt + '</svg>';

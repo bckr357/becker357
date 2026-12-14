@@ -58,6 +58,41 @@ const dreieckWaagerecht = Triangle.zeichneDreieckAlsSvg({
 }, { seitenbeschriftung: 'waagerecht', formelsatz: 'html' });
 noInvalidSvg(dreieckWaagerecht, 'dreieck-waagerecht');
 
+const linienTestDaten = {
+    figur: 'dreieck',
+    masse: { a: 5, b: 4, c: 6 },
+    gegeben: { a: true, b: true, c: true }
+};
+const zeichneLinienTest = (position, abstand) => Triangle.zeichneAlsSvg(linienTestDaten, {
+    seitenbeschriftung: 'waagerecht',
+    zeige: { werte: false },
+    hilfslinien: { hc: true },
+    linienbeschriftung: { c: { position, abstand }, hc: { position: 0, abstand: 0 } }
+});
+const koordinaten = treffer => treffer.slice(1).map(Number);
+const mitteSvg = zeichneLinienTest(0, 0);
+const [ax, ay, bx, by] = koordinaten(mitteSvg.match(/<polygon[^>]*points="([\d.]+),([\d.]+) ([\d.]+),([\d.]+)/));
+const cLabel = svg => koordinaten(svg.match(/<rect class="mtg-r-label-bg" x="([\d.]+)" y="([\d.]+)"[^>]*\/><text[^>]*>c(?:<tspan|<\/text>)/));
+const nahe = (a, b) => a.length === b.length && a.every((wert, i) => Math.abs(wert - b[i]) <= 0.11);
+assert(nahe(cLabel(zeichneLinienTest(-1, 0)), [ax, ay]), 'Position -1 muss am Anfang der Seite liegen');
+assert(nahe(cLabel(zeichneLinienTest(1, 0)), [bx, by]), 'Position +1 muss am Ende der Seite liegen');
+assert(nahe(cLabel(mitteSvg), [(ax + bx) / 2, ay]), 'Position und Abstand 0 müssen auf der Seitenmitte liegen');
+assert(nahe(cLabel(zeichneLinienTest(0.2, 10)), [ax + (bx - ax) * 0.6, ay + 10]), 'Seitenposition und Abstand müssen unabhängig wirken');
+const [hx, hy, fx, fy] = koordinaten(mitteSvg.match(/<line class="mtg-r-hilfslinie" x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"/));
+const hcLabel = koordinaten(mitteSvg.match(/<rect class="mtg-r-label-bg" x="([\d.]+)" y="([\d.]+)"[^>]*\/><text[^>]*>h<tspan[^>]*>c/));
+assert(nahe(hcLabel, [(hx + fx) / 2, (hy + fy) / 2]), 'Hilfslinienlabel muss auf der Linienmitte liegen');
+const mitMass = c => Triangle.zeichneAlsSvg({
+    ...linienTestDaten, masse: { ...linienTestDaten.masse, c }
+}, {
+    standardgeometrie: 'allgemein',
+    stellen: 5,
+    formelsatz: 'html',
+    seitenbeschriftung: 'waagerecht',
+    linienbeschriftung: { c: { position: 0, abstand: 0 } }
+});
+assert(nahe(cLabel(mitMass(6)), cLabel(mitMass(6.12345))), 'Bei unterschiedlichen Textbreiten muss der Anker gleich bleiben');
+assert(mitteSvg.includes('fill="white" fill-opacity="0.8"'), 'Halbtransparenter SVG-Labelhintergrund fehlt');
+
 const winkelInnenSvg = Triangle.zeichneDreieckAlsSvg({
     figur: 'dreieck',
     masse: { a: 7, b: 5, c: 6 },
@@ -214,11 +249,32 @@ for (const [typ, masse1, masse2] of standardGeometrieVarianten) {
     noInvalidSvg(svg2, `standardgeometrie-${typ}-2`);
     const geometrie = svg => svg
         .replace(/<text\b[^>]*>[\s\S]*?<\/text>/g, '')
+        .replace(/<rect class="mtg-r-label-bg"[^>]*\/>/g, '')
         .replace(/\s+/g, '');
     assert(geometrie(svg1) === geometrie(svg2), `${typ}: Standardgeometrie unterscheidet sich trotz anderer Maße`);
     assert(!/class="[^"]*\bmtg-r-(gegeben|berechnet)\b/.test(svg1), `${typ}: Beschriftung ist hervorgehoben`);
     assert(!/<polyline[^>]*transform=/i.test(svg1), `${typ}: Beschriftung oder Geometrie wurde gedreht`);
 }
+
+const vorlagen = Solid.standardkoerper();
+const grundflaechen = Object.entries(Solver.grundflaechenTypen);
+assert(vorlagen.length === Object.keys(Solver.typen).length - 1 + grundflaechen.length,
+    'Alle Koerpertypen und Prisma-Grundflaechen haben eine Standardvorlage');
+const prismaSkizzen = new Set();
+for (const [grundflaechenart, meta] of grundflaechen) {
+    const vorlage = vorlagen.find(e => e.typ === 'prisma' && e.grundflaechenart === grundflaechenart);
+    assert(vorlage, `Standardprisma fehlt: ${grundflaechenart}`);
+    const masse = { ...meta.beispiel, h: 9 };
+    const [loesung] = Solver.berechne('prisma', masse, { grundflaeche: grundflaechenart }).loesungen;
+    const daten = { ...loesung, gegeben: {}, groessen: [] };
+    const optionen = { zeige: { seiten: false, bezeichnungen: false }, hervorhebung: 'keine' };
+    const standard = Solid.zeichneAlsSvg(daten, { ...optionen, standardgeometrie: true });
+    const referenz = Solid.zeichneAlsSvg({ ...daten, masse: vorlage.masse }, optionen);
+    noInvalidSvg(standard, `standardprisma-${grundflaechenart}`);
+    assert(standard === referenz, `Standardprisma verwendet die falsche Grundflaeche: ${grundflaechenart}`);
+    prismaSkizzen.add(standard);
+}
+assert(prismaSkizzen.size === grundflaechen.length, 'Standardprismen verwenden unterschiedliche Geometrien');
 
 const viereckTypen = [
     'quadrat',

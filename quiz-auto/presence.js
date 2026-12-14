@@ -720,14 +720,25 @@ export async function getClassLeaderboard(classId, dateKey) {
       if (!assignment) continue;
       const target = Math.max(1, Number(assignment.setting.target) || 1);
       const completion = Math.min(1, values.correct / target) * 50;
-      const accuracy = values.correct / values.attempted * 40;
+      const accuracy = values.correct / values.attempted;
       const streakPoints = Math.min(10, values.longestStreak);
-      const points = Math.round(completion + accuracy + streakPoints);
+      const points = Math.round(completion + accuracy * 40 + streakPoints);
       const completionPoints = Math.round(completion);
       // Die angezeigten Anteile sollen sich zur gerundeten Gesamtpunktzahl addieren.
       const accuracyPoints = points - completionPoints - streakPoints;
 
-      assignments.push({ assignmentId, taskType: assignment.taskType, completionPoints, accuracyPoints, streakPoints, points });
+      assignments.push({
+        assignmentId,
+        taskType: assignment.taskType,
+        correct: values.correct,
+        attempted: values.attempted,
+        accuracyPercent: Math.round(accuracy * 100),
+        longestStreak: values.longestStreak,
+        completionPoints,
+        accuracyPoints,
+        streakPoints,
+        points
+      });
       score += points;
       totalAttempted += values.attempted;
       totalCorrect += values.correct;

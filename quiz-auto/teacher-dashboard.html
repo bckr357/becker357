@@ -15,7 +15,7 @@
   <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
   <script src="../generator/task-types.js"></script>
   <link rel="stylesheet" href="../css/base.css">
-  <link rel="stylesheet" href="./teacher-dashboard.css?v=leaderboard-punkte">
+  <link rel="stylesheet" href="./teacher-dashboard.css?v=leaderboard-auftragsstatistik">
 </head>
 <body>
 <div id="app" class="wrap" v-cloak>
@@ -186,10 +186,14 @@
             </summary>
             <div class="leaderboard-breakdown">
               <template v-if="entry.assignments?.length">
-                <p>Zielerreichung + Trefferquote + Serie</p>
+                <p class="leaderboard-breakdown-heading">Zielerreichung + Trefferquote + Serie</p>
                 <ul>
                   <li v-for="assignment in entry.assignments" :key="assignment.assignmentId">
-                    <span>{{ leaderboardTaskLabel(assignment.taskType) }}</span>
+                    <span class="leaderboard-task-name">{{ leaderboardTaskLabel(assignment.taskType) }}</span>
+                    <span class="leaderboard-metrics">
+                      <span>{{ assignment.correct }} / {{ assignment.attempted }} richtig</span>
+                      <span>{{ assignment.accuracyPercent }} % · 🔥 {{ assignment.longestStreak }}</span>
+                    </span>
                     <span class="leaderboard-points">
                       {{ assignment.completionPoints }} + {{ assignment.accuracyPoints }} + {{ assignment.streakPoints }}
                       = <strong>{{ assignment.points }} Pkt.</strong>
@@ -310,7 +314,7 @@
     </div>
   </div>
 </div>
-<script type="module" src="./presence.js?v=leaderboard-punkte"></script>
+<script type="module" src="./presence.js?v=leaderboard-auftragsstatistik"></script>
 <script type="module">
   const { createApp, ref, computed, watch, onMounted, onBeforeUnmount } = Vue;
   createApp({

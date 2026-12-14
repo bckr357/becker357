@@ -300,17 +300,18 @@ th:focus-visible { outline-offset: -2px; }
   font-size: .875rem;
 }
 .leaderboard-breakdown p { margin: 0; color: var(--muted); font-size: .8125rem; }
+.leaderboard-breakdown-heading { text-align: right; }
 .leaderboard-breakdown ul { list-style: none; margin: 4px 0 0; padding: 0; }
 .leaderboard-breakdown li {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto;
+  align-items: baseline;
   gap: 2px 12px;
   padding-block: 4px;
   overflow-wrap: anywhere;
 }
 .leaderboard-breakdown li + li { border-top: 1px solid var(--line); }
-.leaderboard-points { font-variant-numeric: tabular-nums; }
+.leaderboard-points { text-align: right; font-variant-numeric: tabular-nums; }
 
 @media (prefers-reduced-motion: no-preference) {
   .leaderboard-move, .leaderboard-enter-active, .leaderboard-leave-active {
@@ -350,7 +351,10 @@ th:focus-visible { outline-offset: -2px; }
   .student-management-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .toolbar-actions { margin-inline-start: 0; }
   .leaderboard-entry summary { grid-template-columns: 1.25rem minmax(0, 1fr) auto auto; gap: 3px 8px; }
-  .leaderboard-metrics { grid-column: 2 / -1; justify-content: flex-start; }
+  .leaderboard-entry summary .leaderboard-metrics { grid-column: 2 / -1; justify-content: flex-start; }
+  .leaderboard-breakdown li { grid-template-columns: minmax(0, 1fr) auto; }
+  .leaderboard-task-name { grid-column: 1 / -1; }
+  .leaderboard-breakdown .leaderboard-metrics { justify-content: flex-start; }
 }
 
 @media (max-width: 390px) {

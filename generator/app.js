@@ -95,7 +95,6 @@ createApp({
             detailedSolutions: state.detailedSolutions.value,
             labels: true,
             hiddenEdges: true,
-            standardGeometry: true,
             materialMode: 'stoff',
             material: 'Aluminium',
             density: 2.7
@@ -419,7 +418,7 @@ createApp({
             String(config.density).replace(/\|/g, ''),
             config.detailedSolutions !== false ? '1' : '0',
             String(Number.isFinite(Number(config.drawingSize)) ? Math.max(100, Math.min(800, Number(config.drawingSize))) : 420),
-            config.standardGeometry !== false ? '1' : '0'
+            '1'
         ].join('|');
 
         const solidBuilderLabel = (config) => {
@@ -441,8 +440,7 @@ createApp({
             const drawingLabels = { zeichnung: 'Zeichnung', skizze: 'ohne Zeichnung' };
             const solutionLabel = config.detailedSolutions !== false ? 'ausführliche Lösung' : 'Kurzlösung';
             const sizeLabel = config.drawing ? `; Zeichnung ${config.drawingSize}px` : '';
-            const geometryLabel = config.drawing ? `; Standardgeometrie ${config.standardGeometry !== false ? 'an' : 'aus'}` : '';
-            return `Körper: ${bodyLabels[config.body]}; ${targetLabels[config.target]}; ${variantLabels[config.variant]}; ${drawingLabels[config.drawing ? 'zeichnung' : 'skizze']}; ${solutionLabel}${sizeLabel}${geometryLabel}`;
+            return `Körper: ${bodyLabels[config.body]}; ${targetLabels[config.target]}; ${variantLabels[config.variant]}; ${drawingLabels[config.drawing ? 'zeichnung' : 'skizze']}; ${solutionLabel}${sizeLabel}`;
         };
 
         const addSolidBuilderTask = () => {

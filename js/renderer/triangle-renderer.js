@@ -29,6 +29,20 @@
 
     const SEITEN = ['c', 'a', 'b'];             // Seite von A→B, B→C, C→A
     const WINKEL = ['alpha', 'beta', 'gamma'];  // Winkel an A, B, C
+    const STANDARD_DREIECK = { a: 5, b: 4, c: 6 };
+    const RECHTWINKLIGE_STANDARD_DREIECKE = {
+        alpha: { a: 5, b: 3, c: 4, alpha: 90 },
+        beta: { a: 4, b: 5, c: 3, beta: 90 },
+        gamma: { a: 3, b: 4, c: 5, gamma: 90 }
+    };
+
+    function zeichenmasse({ m }, { standardgeometrie }) {
+        if (!standardgeometrie) return m;
+        const rechterWinkel = standardgeometrie === 'rechtwinklig'
+            ? 'gamma'
+            : WINKEL.find(key => Math.abs(m[key] - 90) < 1e-8);
+        return RECHTWINKLIGE_STANDARD_DREIECKE[rechterWinkel] ?? STANDARD_DREIECK;
+    }
 
     // Höhe h_x: Lot von der Ecke x auf die gegenüberliegende Seite. hc liegt standardmäßig innen (seite: -1).
     const HILFSLINIEN = [
@@ -63,6 +77,16 @@
         pflichtmasse: ['a', 'b', 'c'],
         hilfslinienSchluessel: ['ha', 'hb', 'hc'],
         typen: { dreieck: 'Dreieck' },
+        zusatzoptionen: {
+            standardgeometrie: {
+                standard: null,
+                pruefe: v => {
+                    if (![null, 'rechtwinklig', 'allgemein'].includes(v)) throw Basis.fehler('Ungültige Standardgeometrie für das Dreieck.');
+                    return v;
+                }
+            }
+        },
+        zeichenmasse,
         punkte,
         hilfslinien: () => HILFSLINIEN
     });

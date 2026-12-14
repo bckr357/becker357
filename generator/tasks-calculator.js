@@ -198,7 +198,10 @@ function buildCalculatorTriangleTask(isQuizMode, variant = null, rightTriangle =
 	const svg = withDrawing
 		? `<div style="width:${drawingSize}px;max-width:100%;flex:0 0 ${drawingSize}px;margin:0.4rem 0;">${Renderer.zeichneAlsSvg(
 			result,
-			calcTriangleRendererOptions(result.gegeben, targets, target, builderConfig)
+			{
+				...calcTriangleRendererOptions(result.gegeben, targets, target, builderConfig),
+				standardgeometrie: builderConfig ? (rightTriangle ? 'rechtwinklig' : 'allgemein') : null
+			}
 		).replace('<svg ', '<svg style="width:100%;height:auto;display:block;" ')}</div>`
 		: '';
 	const triangleName = rightTriangle ? 'rechtwinkligen Dreiecks' : 'Dreiecks';
@@ -534,18 +537,17 @@ const calcSolidSvg = (Renderer, result, sz, solidConfig = {}) => {
 	const loesung = result.loesungen[0];
 	const ergebnis = {
 		...loesung,
+		grundflaechenart: sz.grundflaeche,
 		gegeben,
 		groessen: loesung.groessen.map(g => ({ ...g, gegeben: Object.hasOwn(gegeben, g.schluessel) }))
 	};
 	const darstellung = solidConfig.representation || 'schraegbild';
 	const lagen = Renderer.lagen(sz.koerper, darstellung).map((l) => l.wert).filter((w) => w !== 'liegend-vorn');
-	const lage = lagen.length
-		? (solidConfig.standardGeometry ? lagen[0] : (chance(0.7) ? lagen[0] : pick(lagen)))
-		: null;
+	const lage = lagen[0] ?? null;
 	const svg = Renderer.zeichneAlsSvg(ergebnis, {
 		darstellung,
 		lage,
-		standardgeometrie: solidConfig.standardGeometry !== false,
+		standardgeometrie: true,
 		seitenbeschriftung: 'waagerecht',
 		hervorhebung: 'keine',
 		farben: { text: '#000000', linie: '#000000', hilfslinie: '#000000' },
@@ -567,7 +569,7 @@ const calcSolidSvg = (Renderer, result, sz, solidConfig = {}) => {
 
 const calcSolidPlain = (html) => String(html ?? '').replace(/<span[^>]*>/g, '').replace(/<\/span>/g, '');
 
-// Kurzlösung (Arbeitsblatt): nur die Zeilen, die für den gesuchten Wert nötig sind; der Endwert ist fett
+// Kurzlösung (Arbeitsblatt): nur die Zeilen, die für den gesuchten Wert nötig sind
 function calcSolidShortSolution(sz, result, target, material) {
 	const targets = Array.isArray(target) ? target : [target];
 	const keys = [];
@@ -591,7 +593,7 @@ function calcSolidShortSolution(sz, result, target, material) {
 				? `Gegebene Dichte: ρ = ${calculatorComma(material.dichte)} g/cm³`
 				: `Dichte von ${material.name} (Tafelwerk): ρ = ${calculatorComma(material.dichte)} g/cm³`);
 		}
-		lines.push(final.has(k) ? `<b>${line}</b>` : line);
+		lines.push(final.has(k) ? `<span style="display:inline-block;border-bottom:3px double currentColor;">${line}</span>` : line);
 	});
 	return `<div class="kurzloesung" style="line-height:1.8;">${lines.join('<br>')}</div>`;
 }
@@ -624,7 +626,7 @@ function calcSolidDetailedSolution(Solid, sz, result, target, material) {
  * Baut eine Körperaufgabe. spec = { body, zeichnung }. Liefert { textDisplay, textPrint, solution, answer }.
  * Gerechnet wird mit dem MTGSolidSolver (exakt wie am Taschenrechner, Anzeige auf 2 Nachkommastellen).
  */
-function buildCalculatorSolidTask({ body, zeichnung, target: configuredTarget = null, variant = 'gemischt', representation = 'schraegbild', labels = true, hiddenEdges = true, standardGeometry = true, drawingSize = 420, materialMode = 'stoff', material: configuredMaterial = 'Aluminium', density = 2.7 }, isQuizMode, detailedSolutions = true) {
+function buildCalculatorSolidTask({ body, zeichnung, target: configuredTarget = null, variant = 'gemischt', representation = 'schraegbild', labels = true, hiddenEdges = true, drawingSize = 420, materialMode = 'stoff', material: configuredMaterial = 'Aluminium', density = 2.7 }, isQuizMode, detailedSolutions = true) {
 	calcLengthUnit = calcRandomLengthUnit();
 	const Solid = holeCalculatorSolver('MTGSolidSolver', '../js/solver/solid-solver.js');
 	const Renderer = zeichnung ? holeCalculatorSolver('MTGKoerperRenderer', '../js/renderer/solid-renderer.js') : null;
@@ -681,7 +683,6 @@ function buildCalculatorSolidTask({ body, zeichnung, target: configuredTarget = 
 			representation,
 			labels,
 			hiddenEdges,
-			standardGeometry,
 			drawingSize
 		});
 		const zusatz = sz.zusatz ? `<div>${sz.zusatz}</div>` : '';
@@ -756,8 +757,7 @@ const parseSolidBuilderKey = (key) => {
 		material: parts[9] || 'Aluminium',
 		density: Number(parts[10]) > 0 ? Number(parts[10]) : 2.7,
 		detailedSolutions: parts[11] !== '0',
-		drawingSize: Number(parts[12]) > 0 ? Math.max(100, Math.min(800, Number(parts[12]))) : 420,
-		standardGeometry: parts[13] !== '0'
+		drawingSize: Number(parts[12]) > 0 ? Math.max(100, Math.min(800, Number(parts[12]))) : 420
 	};
 };
 
@@ -792,7 +792,6 @@ function createCalculatorTask(type, grade = 5, options = {}) {
 						representation: solidBuilderConfig.representation,
 						labels: solidBuilderConfig.labels,
 						hiddenEdges: solidBuilderConfig.hiddenEdges,
-						standardGeometry: solidBuilderConfig.standardGeometry,
 						materialMode: solidBuilderConfig.materialMode,
 						material: solidBuilderConfig.material,
 						density: solidBuilderConfig.density,
