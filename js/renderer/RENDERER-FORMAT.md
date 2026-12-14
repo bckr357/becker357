@@ -37,6 +37,7 @@ Jeder Renderer liefert dieses Objekt (erzeugt von `MTGRendererBase.erzeugeRender
 |---|---|
 | `zeichne<Figur>(ziel, ergebnis, optionen)` | `Promise<SVGElement>`; zeichnet in das Ziel und erfüllt sich, nachdem MathJax gesetzt hat |
 | `zeichne<Figur>AlsSvg(ergebnis, optionen)` | SVG-String; synchron, ohne DOM, immer mit Klartext-Beschriftung, CSS ist im SVG eingebettet |
+| `zeichneAlsTexSvg(ergebnis, optionen)` | SVG-String zur Einbettung in HTML mit MathJax. Die Beschriftung erscheint zunächst als Klartext und wechselt nach dem Formelsatz zu TeX. |
 | `zeichne(…)` / `zeichneAlsSvg(…)` | dieselben Funktionen unter allgemeinem Namen (für einen späteren Verteiler) |
 | `standardoptionen()` | frische Kopie der Standardoptionen (kein veränderbares Konstantenobjekt) |
 | `figur` | Kennung der Figur, z. B. `'dreieck'` |
@@ -83,7 +84,9 @@ Alle Optionen sind optional. **Unbekannte oder ungültige Optionen werfen einen 
 | `hilfslinien` | alles `null` | Schalter je Hilfslinie, benannt nach dem Maß: `ha`, `hb`, `hc`, `h`, `e`, `f`. `true` = immer, `false` = nie, `null` = automatisch (gezeichnet, wenn das Maß im Solver-Ergebnis gegeben ist) |
 | `spiegeln` | alles `false` | Beschriftung der Hilfslinie auf die andere Seite, gleiche Schlüssel wie `hilfslinien` |
 | `winkelbeschriftung` | je Winkel `{ position: 0.5, abstand: null }` | `position` 0–1 entlang des Bogens, `abstand` zum Scheitel (`0` = kollisionsfreie Platzierung möglichst nahe am geometrischen Mittelpunkt des Bogens, mit einem optischen Offset von 3 px weiter zum Bogen, positive Werte = fest, `null` = automatische Platzierung außerhalb des Bogens) |
-| `linienbeschriftung` | `{}` | Pro Seite, Kante oder Hilfslinie, etwa `{ c: { position: -0.3, abstand: 0 } }`. Sobald einer der Werte gesetzt ist, liegt der Anker an der oberen linken Ecke des Labels. `position` reicht vom ersten Linienende (`-1`) über die Mitte (`0`) zum zweiten Linienende (`1`). `abstand` ist der Abstand quer zur Linie in SVG-Pixeln (−200 bis 200). Bei `0` liegt der Anker auf der Linie. Negative Werte wechseln die Seite. Beide Werte sind unabhängig und können einzeln weggelassen oder auf `null` gesetzt werden. |
+| `linienbeschriftung` | `{}` | Pro Seite, Kante oder Hilfslinie, etwa `{ c: { position: -0.3, abstand: 0 } }`. `position` reicht vom ersten Linienende (`-1`) über die Mitte (`0`) zum zweiten Linienende (`1`). `abstand` ist der Abstand quer zur Linie in SVG-Pixeln (−200 bis 200). Bei `0` liegt der Anker auf der Linie. Negative Werte wechseln die Seite. Beide Werte sind unabhängig und können einzeln weggelassen oder auf `null` gesetzt werden. |
+| `labelanker` | `{}` | Pro Beschriftung, etwa `{ c: 'links', alpha: 'rechts', A: 'mitte' }`. Der Anker liegt auf halber Höhe des Labels. Horizontal gelten `links`, `mitte` (Standard) und `rechts`. |
+| `eckenbeschriftung` | `{}` | Pro Ecke, etwa `{ A: { position: 0.4, abstand: 25 } }`. Der Abstand in SVG-Pixeln wird vom Eckpunkt gemessen (0–200, Standard 22). Die Position schwenkt von der Verlängerung der ersten Seite (`-1`) über die äußere Winkelhalbierende (`0`, Standard) zur Verlängerung der zweiten Seite (`1`). |
 | `darstellung` | erster Eintrag von `darstellungen` | nur für Figuren, deren Definition `darstellungen` angibt (Körper: `'schraegbild'`, `'netz'`, `'zweitafelbild'`); bei allen anderen Figuren ein Fehler |
 | `seitenbeschriftung` | `'parallel'` | `'parallel'`: Seitenbeschriftung entlang der Seite gedreht; `'waagerecht'`: Beschriftung bleibt waagerecht und rückt aus dem Weg der Seite |
 | `gleicheLaengen` | `false` | Seiten mit gleicher Länge erhalten denselben Großbuchstaben-Namen (Quadrat: alle `A`, Rechteck: `A, B, A, B`). Seiten werden aufeinanderfolgend als `A, B, C, …` gruppiert. |

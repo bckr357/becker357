@@ -82,8 +82,8 @@
     const FARB_SCHLUESSEL = ['gegeben', 'berechnet', 'text', 'linie', 'flaeche', 'hilfslinie'];
     const ZEIGE_SCHLUESSEL = ['seiten', 'winkel', 'ecken', 'werte', 'berechneteWerte', 'bezeichnungen'];
     const OPTIONS_SCHLUESSEL = [
-        'ansicht', 'stellen', 'einheit', 'formelsatz', 'zeige', 'beschriftungen', 'einzelwerte', 'einzelnamen', 'legende', 'zeichnungsversatz', 'hilfslinien', 'spiegeln', 'linienbeschriftung',
-        'winkelbeschriftung', 'seitenbeschriftung', 'gleicheLaengen', 'eckendrehung', 'darstellung', 'hervorhebung', 'hervorhebungen', 'farben', 'stil', 'loesung'
+        'ansicht', 'stellen', 'einheit', 'formelsatz', 'zeige', 'beschriftungen', 'einzelwerte', 'einzelnamen', 'legende', 'zeichnungsversatz', 'hilfslinien', 'spiegeln', 'linienbeschriftung', 'labelanker',
+        'winkelbeschriftung', 'eckenbeschriftung', 'seitenbeschriftung', 'gleicheLaengen', 'eckendrehung', 'darstellung', 'hervorhebung', 'hervorhebungen', 'farben', 'stil', 'loesung'
     ];
 
     // Frühere Optionsnamen: Der Fehlertext nennt den neuen Namen.
@@ -261,12 +261,14 @@
             beschriftungen,
             einzelwerte,
             linienbeschriftung: {},
+            labelanker: {},
             einzelnamen,
             legende: { aktiv: false, x: 16, y: 16, titel: 'Gegeben' },
             zeichnungsversatz: { aktiv: false, seed: 0 },
             hilfslinien,
             spiegeln,
             winkelbeschriftung,
+            eckenbeschriftung: {},
             seitenbeschriftung: 'parallel',
             gleicheLaengen: false,
             eckendrehung: 0,
@@ -338,6 +340,15 @@
             for (const k of Object.keys(b)) o.beschriftungen[k] = boolWert(b[k], `beschriftungen.${k}`);
         }
 
+        if (opt.labelanker !== undefined) {
+            const anker = objektWert(opt.labelanker, 'labelanker');
+            pruefeSchluessel(anker, Object.keys(o.beschriftungen), 'labelanker');
+            for (const [key, wert] of Object.entries(anker)) {
+                if (!['links', 'mitte', 'rechts'].includes(wert)) throw fehler(`labelanker.${key} muss links, mitte oder rechts sein.`);
+                o.labelanker[key] = wert;
+            }
+        }
+
         if (opt.einzelwerte !== undefined) {
             const b = objektWert(opt.einzelwerte, 'einzelwerte');
             pruefeSchluessel(b, Object.keys(o.einzelwerte), 'einzelwerte');
@@ -385,6 +396,20 @@
                 o[name][key] = {
                     position: q.position == null ? null : zahlWert(q.position, `${pfad}.position`, -1, 1),
                     abstand: q.abstand == null ? null : zahlWert(q.abstand, `${pfad}.abstand`, -200, 200)
+                };
+            }
+        }
+
+        if (opt.eckenbeschriftung !== undefined) {
+            const ecken = objektWert(opt.eckenbeschriftung, 'eckenbeschriftung');
+            pruefeSchluessel(ecken, def.ecken || [], 'eckenbeschriftung');
+            for (const [key, eintrag] of Object.entries(ecken)) {
+                const pfad = `eckenbeschriftung.${key}`;
+                const q = objektWert(eintrag, pfad);
+                pruefeSchluessel(q, ['position', 'abstand'], pfad);
+                o.eckenbeschriftung[key] = {
+                    position: q.position == null ? 0 : zahlWert(q.position, `${pfad}.position`, -1, 1),
+                    abstand: q.abstand == null ? 22 : zahlWert(q.abstand, `${pfad}.abstand`, 0, 200)
                 };
             }
         }
@@ -806,6 +831,10 @@
         return spec.farbe ? `color:${spec.farbe};` : '';
     }
 
+    function inlineTex(tex, klartext) {
+        return `<g class="mtg-r-inline-tex"><g class="mtg-r-label-fallback">${klartext}</g><g class="mtg-r-label-tex">${tex}</g></g>`;
+    }
+
     // L = { x, y, drehung, sym, wert: { klar, tex } | null, spec, FS, FW, SW }
     // modus 'klartext': SVG <text> (ohne DOM und ohne MathJax lauffähig); modus 'tex': foreignObject mit \( … \)
     function beschriftung(modus, L) {
@@ -813,11 +842,12 @@
         const klar = klartextVon(L.sym, L.wert);
         const bw = schaetzeTextbreite(klar.length, FS);
         const bh = FS * 1.2;
-        const x = koord(L.obenLinks ? L.x + 3 : L.x);
-        const y = koord(L.obenLinks ? L.y + bh / 2 : L.y);
-        const links = koord(L.obenLinks ? L.x : L.x - bw / 2);
-        const oben = koord(L.obenLinks ? L.y : L.y - bh / 2);
-        const textanker = L.obenLinks ? 'text-anchor:start;' : '';
+        const faktor = L.anker === 'links' ? 0 : L.anker === 'rechts' ? 1 : 0.5;
+        const x = koord(L.x + 3 * (1 - 2 * faktor));
+        const y = koord(L.y);
+        const links = koord(L.x - bw * faktor);
+        const oben = koord(L.y - bh / 2);
+        const textanker = faktor === 0 ? 'text-anchor:start;' : faktor === 1 ? 'text-anchor:end;' : '';
         const drehen = inhalt => L.drehung
             ? `<g transform="rotate(${koord(L.drehung)} ${koord(L.x)} ${koord(L.y)})">${inhalt}</g>`
             : inhalt;
@@ -827,18 +857,18 @@
 
         let ring = '';
         if (spec.marke === 'ring') {
-            ring = `<circle class="mtg-r-ring ${spec.klasse}" cx="${x}" cy="${y}" r="${koord(FS * 1.15)}" ` +
+            ring = `<circle class="mtg-r-ring ${spec.klasse}" cx="${koord(L.x + bw * (0.5 - faktor))}" cy="${y}" r="${koord(FS * 1.15)}" ` +
                 `style="${farbStil(spec)}stroke-width:${zahl2(Math.max(1.5, L.SW * 1.2))}"/>`;
         }
 
         if (modus === 'tex') {
             const bw = Math.ceil(klar.length * 0.52 * FS + 24);
             const bh = Math.ceil(FS * 2.4);
-            const ausrichtung = L.obenLinks ? 'justify-content:flex-start;align-items:flex-start;' : '';
+            const ausrichtung = faktor === 0 ? 'justify-content:flex-start;' : faktor === 1 ? 'justify-content:flex-end;' : '';
             const innen = ['mtg-r-tex-inner', ...klassen.slice(1)];
             if (spec.marke === 'plakette') innen.push('mtg-r-plakette-html');
             const tex = `\\(${L.sym ? L.sym.tex + (L.wert ? ` = ${L.wert.tex}` : '') : L.wert.tex}\\)`;
-            const inhalt = `${ring}<foreignObject class="mtg-r-fo" x="${L.obenLinks ? links : koord(L.x - bw / 2)}" y="${L.obenLinks ? oben : koord(L.y - bh / 2)}" width="${bw}" height="${bh}">` +
+            const inhalt = `${ring}<foreignObject class="mtg-r-fo" x="${koord(L.x - bw * faktor)}" y="${koord(L.y - bh / 2)}" width="${bw}" height="${bh}">` +
                 `<div xmlns="http://www.w3.org/1999/xhtml" class="mtg-r-tex ${spec.klasse}" style="${farbStil(spec)}font-size:${FS}px;font-weight:${L.FW};${ausrichtung}">` +
                 `<div class="${innen.join(' ')}">${tex}</div></div></foreignObject>`;
             return drehen(inhalt);
@@ -849,7 +879,7 @@
         if (spec.marke === 'plakette') {
             const pw = schaetzeTextbreite(klar.length, FS) + 8;
             const ph = FS * 1.6;
-            plakette = `<rect class="mtg-r-plakette-svg ${spec.klasse}" x="${L.obenLinks ? links : koord(L.x - pw / 2)}" y="${L.obenLinks ? oben : koord(L.y - ph / 2)}" ` +
+            plakette = `<rect class="mtg-r-plakette-svg ${spec.klasse}" x="${koord(L.x - pw * faktor)}" y="${koord(L.y - ph / 2)}" ` +
                 `width="${koord(pw)}" height="${koord(ph)}" rx="6" style="${farbStil(spec)}"/>`;
         }
         if (!L.sym) {
@@ -897,8 +927,11 @@
         '.mtg-r-tex{display:flex;align-items:center;justify-content:center;width:100%;height:100%;box-sizing:border-box;' +
             'line-height:1;white-space:nowrap;pointer-events:none;visibility:hidden}',
         '.mtg-r-svg[data-mtg-fertig] .mtg-r-tex{visibility:visible}',
+        '.mtg-r-inline-tex > .mtg-r-label-tex{visibility:hidden}',
+        '.mtg-r-inline-tex:has(mjx-container) > .mtg-r-label-fallback{display:none}',
+        '.mtg-r-inline-tex:has(mjx-container) > .mtg-r-label-tex,.mtg-r-inline-tex:has(mjx-container) .mtg-r-tex{visibility:visible}',
         '.mtg-r-tex-inner{display:inline-flex;align-items:center;justify-content:center;padding:1px 5px;border-radius:6px}',
-        '.mtg-r-labels .mtg-r-tex-inner{padding:1px;border-radius:3px;background:rgba(255,255,255,.8)}',
+        '.mtg-r-labels .mtg-r-tex-inner{padding:1px 1px 2px 1px;border-radius:3px;background:rgba(255,255,255,.8)}',
         '.mtg-r-labels .mtg-r-neutral{color:var(--mtg-r-label-text,#1d2433)}',
         '.mtg-r-labels .mtg-r-gegeben{color:var(--mtg-r-label-gegeben,#1a7f37)}',
         '.mtg-r-labels .mtg-r-berechnet{color:var(--mtg-r-label-berechnet,#1756a4)}',
@@ -1008,12 +1041,14 @@
         k.labels = [];
         k.label = (key, x, y, drehung) => {
             if (!k.sichtbar(key)) return;
-            const positionierung = o.linienbeschriftung[key];
-            const obenLinks = positionierung?.position != null || positionierung?.abstand != null;
-            k.labels.push(beschriftung(modus, { x, y, drehung, obenLinks, sym: k.symbol(key), wert: k.wert(key), spec: k.spec(key), FS: k.FS, FW: k.FW, SW: k.SW }));
+            const anker = o.labelanker[key];
+            const label = { x, y, drehung, anker, sym: k.symbol(key), wert: k.wert(key), spec: k.spec(key), FS: k.FS, FW: k.FW, SW: k.SW };
+            k.labels.push(modus === 'tex-inline'
+                ? inlineTex(beschriftung('tex', label), beschriftung('klartext', label))
+                : beschriftung(modus, label));
         };
         k.freitext = (klar, x, y, FS = k.FS, FW = k.FW) => {
-            k.labels.push(beschriftung('klartext', { x, y, sym: { klar }, spec: { klasse: 'mtg-r-neutral' }, FS, FW, SW: k.SW }));
+            k.labels.push(beschriftung('klartext', { x, y, anker: o.labelanker[klar], sym: { klar }, spec: { klasse: 'mtg-r-neutral' }, FS, FW, SW: k.SW }));
         };
         k.linienparameter = (key, t, abstand) => {
             const manuell = o.linienbeschriftung[key];
@@ -1087,12 +1122,15 @@
             }
 
             if (o.zeige.ecken && o.beschriftungen[def.ecken[i]] !== false) {
-                k.freitext(def.ecken[i], V[0] - 22 * Math.cos(mw), V[1] + 22 * Math.sin(mw));
+                const name = def.ecken[i];
+                const { position, abstand } = o.eckenbeschriftung[name] ?? { position: 0, abstand: 22 };
+                const richtung = mw + position * it / 2;
+                k.freitext(name, V[0] - abstand * Math.cos(richtung), V[1] + abstand * Math.sin(richtung));
             }
 
             // Winkelbeschriftung: Position auf dem Bogen, Abstand zum Scheitel automatisch oder vorgegeben
-            if (o.zeige.winkel && !rechter && k.sichtbar(wk)) {
-                const wb = o.winkelbeschriftung[wk];
+            const wb = o.winkelbeschriftung[wk];
+            if (o.zeige.winkel && (!rechter || wb.position !== 0.5 || wb.abstand !== null) && k.sichtbar(wk)) {
                 const mp = a1 + wb.position * it;
                 const ux = Math.cos(mp);
                 const uy = -Math.sin(mp);
@@ -1297,7 +1335,10 @@
         }
         const zeichnung = def.zeichne ? def.zeichne(k, BAUSTEINE) : zeichnePolygon(k);
         const labels = k.labels.length ? `<g class="mtg-r-labels">${k.labels.join('')}</g>` : '';
-        const inhalt = zeichnung + labels + legendeSvg(k, modus);
+        const legende = modus === 'tex-inline' && o.legende.aktiv
+            ? inlineTex(legendeSvg(k, 'tex'), legendeSvg(k, 'klartext'))
+            : legendeSvg(k, modus);
+        const inhalt = zeichnung + labels + legende;
         return `<svg class="mtg-r-svg mtg-r-svg--${def.figur}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" ` +
             `aria-label="Skizze: ${escapeXml(d.bezeichnung)}${def.ecken ? ` ${def.ecken.join('')}` : ''}"${stil ? ` style="${stil}"` : ''}>` +
             (mitCss ? `<style>${CSS}</style>` : '') + inhalt + '</svg>';
@@ -1450,6 +1491,11 @@
             return zeichneInZiel(def, ziel, ergebnis, optionen);
         }
 
+        function zeichneAlsTexSvg(ergebnis, optionen) {
+            const o = normiere(optionen, def);
+            return baueSvg(def, leseErgebnis(ergebnis, def, o), o, 'tex-inline', true);
+        }
+
         const renderer = {
             figur: def.figur,
             standardoptionen: () => standardoptionen(def),
@@ -1457,6 +1503,7 @@
             versatzMoeglich: typ => !(typeof def.versatzArt === 'function' && def.versatzArt(typ) === 'ohne'),
             zeichne,
             zeichneAlsSvg,
+            zeichneAlsTexSvg,
             // Eckpunkte der Figur aus ihren Maßen (für Renderer, die Grundflächen zeichnen, z. B. Prisma): [[x, y], …], y nach oben
             ...(typeof def.punkte === 'function' ? { punkte: (masse, optionen) => def.punkte(masse, optionen || {}) } : {})
         };

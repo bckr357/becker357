@@ -18,6 +18,10 @@ solver-base.js  →  triangle-solver.js  →  quadrilateral-solver.js  →  soli
 - Ungültige Eingaben: `throw new Error('<deutsche, schülertaugliche Meldung>')`, nie `null`/stilles Ignorieren. Unbekannte Optionen und Eingabefelder werden abgelehnt. Mehrere Varianten gleichzeitig oder überzählige Angaben sind „überbestimmt“.
 
 ### Optionen (für alle Solver gleich)
+
+Mit `loesungFuer: ['oberflaecheninhalt']` beschränkt der Solver den ausführlichen und den kurzen Rechenweg auf die ausgewählten Größen und ihre Abhängigkeiten. Die Einträge sind Schlüssel aus `groessen`. Ohne diese Option bleibt die bisherige Ausgabe erhalten. Die vollständigen Maße stehen dem Renderer weiterhin zur Verfügung. Bei gesetzter Auswahl kennzeichnet `groessen[].ziel` die angefragten Größen und `groessen[].benoetigt` die ausgewählten Größen einschließlich ihrer Abhängigkeiten im jeweiligen Rechenweg.
+
+Für MathJax übergibt die Geometrie-UI `formelsatz: 'tex'` und verwendet `html` und `kurzHtml` direkt.
 | Option | Standard | Bedeutung |
 |---|---|---|
 | `rundung` | `'zwischen'` | Rundungsmodus, siehe unten |
@@ -72,6 +76,20 @@ Gegebene Werte werden nie gerundet (sie stehen so da, wie eingegeben); π bleibt
 Typspezifische Zusatzfelder stehen auf oberster Ebene (Prisma: `grundflaechenart`, `grundflaechenBezeichnung`, `grundflaechenMasse`; `masse.grundflaeche` ist der Flächeninhalt, nie die Art).
 
 ## Dichte und Masse (nur Körper)
+
+Mit `{ V, dichte }` lässt sich die Masse für jede Körperart berechnen. Außer beim Würfel bestimmen diese Angaben keine eindeutigen Längen. Diese Ergebnisse tragen `nurMasse: true` und `darstellbar: false`. Beim Würfel bleibt die vollständige Berechnung aus dem Volumen erhalten.
+
+| Körper | Weitere zulässige Eingaben |
+|---|---|
+| Würfel | `{ AO }` mit dem Oberflächeninhalt |
+| Quader | `{ a, c, u }` mit dem Umfang der Grundfläche |
+| Pyramide | `{ a, b, ha, hb }` mit beiden zueinander passenden Seitenhöhen |
+| Zylinder | `{ d, h }` mit dem Durchmesser |
+| Kugel | `{ d }` mit dem Durchmesser |
+| Hohlzylinder | `{ R, wand, h }` mit Außenradius und Wandstärke |
+| Kegelstumpf | `{ r, R, s }` mit der Mantellinie |
+| Quadratischer Pyramidenstumpf | `{ a1, a2, ha }` mit der Seitenhöhe |
+
 Optional bei jedem Körper: `masse.dichte` (ρ, > 0, in `einheit.dichte`). Dann gibt es zusätzlich die Kennzahl `koerpermasse` (m = ρ · V, in `einheit.masse`) und einen Abschnitt „Masse m“; liegt das Volumen in einer anderen Einheit als die Dichte, wird es im Lösungsweg umgerechnet. `solid-solver.js` exportiert `stoffe` (`[{ name, dichte }]`, Dichten in g/cm³ = kg/dm³ = t/m³, Richtwerte bei etwa 20 °C). Rundet das Endvolumen auf 0, gibt es eine Fehlermeldung statt „0 kg“.
 
 ## Allgemeines Viereck: Zerlegung in zwei Teildreiecke

@@ -39,7 +39,7 @@
   const CSS_BERECHNET = 'ks'; // berechnete Größe
   const CSS_HILFS = 'kh';     // eingesetzter Hilfswert (z. B. Quadrat einer Zahl)
   const CSS_ERGEBNIS = 'res'; // Endergebnis
-  const BASIS_OPTIONEN = ['einheit', 'stellen', 'zwischenstellen', 'rundung', 'given', 'inlineStil', 'mehrdeutigErlaubt', 'formelsatz'];
+  const BASIS_OPTIONEN = ['loesungFuer', 'einheit', 'stellen', 'zwischenstellen', 'rundung', 'given', 'inlineStil', 'mehrdeutigErlaubt', 'formelsatz'];
 
   const SYMBOLE = {
     a: 'a', b: 'b', c: 'c', d: 'd', e: 'e', f: 'f', h: 'h', r: 'r', R: 'R', s: 's', V: 'V',
@@ -225,6 +225,12 @@
     };
     if (!['html', 'tex'].includes(norm.formelsatz)) throw new Error('Die Option "formelsatz" muss "html" oder "tex" sein.');
     for (const k of erweiterung.erlaubt || []) if (o[k] !== undefined) norm[k] = o[k];
+    if (o.loesungFuer !== undefined) {
+      if (!Array.isArray(o.loesungFuer) || !o.loesungFuer.length || o.loesungFuer.some(k => typeof k !== 'string')) {
+        throw new Error('loesungFuer muss eine nicht leere Liste von Größen sein.');
+      }
+      norm.loesungFuer = o.loesungFuer;
+    }
     return norm;
   }
 
@@ -343,13 +349,15 @@
       return q[key];
     }
 
+    // Die Auswahl ändert die Hervorhebung, nicht den Rechenwert oder die Rundung.
+    const istZiel = key => opt.loesungFuer ? opt.loesungFuer.includes(key) : q[key].ziel;
     function ergebnisZeile(key, roh) {
       const g = q[key];
-      return zeile(gerundet(roh, g.ds) ? '≈' : '=', fmtWert(g.wert, unit(g.art), g.ds), g.ziel);
+      return zeile(gerundet(roh, g.ds) ? '≈' : '=', fmtWert(g.wert, unit(g.art), g.ds), istZiel(key));
     }
 
     function linksFuer(key) {
-      return q[key].ziel ? q[key].sym : span(CSS_BERECHNET, q[key].sym);
+      return istZiel(key) ? q[key].sym : span(CSS_BERECHNET, q[key].sym);
     }
 
     /** Gegebene Größe. o: { art, sym, eingabe (Schlüssel in `gegeben`), inMasse } */
@@ -399,6 +407,7 @@
         }
         zeilen.push(spec.weg && spec.weg.length ? { ...ergZ, links: '' } : ergZ);
         kurzZeilen = [zeile('=', spec.ohneEinges ? symbolisch(spec.formel) : eingesetzt(spec.formel)), ergZ];
+        if (spec.kurzMitFormel && !spec.ohneEinges) kurzZeilen.unshift(zeile('=', symbolisch(spec.formel)));
       }
       const elemente = [];
       if (spec.text) elemente.push(textSchritt(spec.text));
@@ -501,12 +510,16 @@
       return menge;
     }
 
-    function schritte() {
+    function schritte(noetig) {
       const out = [];
       for (const e of eintraege) {
-        if (e.typ === 'block') { out.push(...e.sektionen); continue; }
+        if (e.typ === 'block') {
+          if (!noetig || e.keys.some(k => noetig.has(k))) out.push(...e.sektionen);
+          continue;
+        }
+        if (noetig && !noetig.has(e.key)) continue;
         const letzte = out[out.length - 1];
-        const titel = e.abschnitt || (letzte && letzte.titel) || `Größe ${plain(q[e.key].sym)}`;
+        const titel = (noetig && ZIELTITEL[e.key]) || e.abschnitt || (letzte && letzte.titel) || `Größe ${plain(q[e.key].sym)}`;
         if (letzte && letzte.titel === titel) letzte.elemente.push(...e.elemente);
         else out.push({ titel, elemente: [...e.elemente] });
       }
@@ -543,7 +556,7 @@
         const zl = e.kurz.zeilen;
         text[e.key] = `${e.kurz.links} ${zl.map((z, i) => (i ? `${z.operator} ` : '= ') + z.ausdruck).join(' ')}`;
         if (!noetig.has(e.key)) continue;
-        if (q[e.key].ziel) {
+        if (istZiel(e.key)) {
           zielSektionen.push({ titel: ZIELTITEL[e.key] || e.abschnitt || `Größe ${plain(q[e.key].sym)}`, elemente: [{ ...e.kurz, zeilen: zl.map((z, i) => ({ ...z, ergebnis: i === zl.length - 1 })) }] });
         } else {
           vor.push(e.kurz);
@@ -577,8 +590,13 @@
 
     /** Fertiges Ergebnisobjekt. p: { figur, typ, bezeichnung, ziele, extra, hinweise, gegeben? } */
     function ergebnis(p) {
-      const sch = schritte();
-      const k = kurz(p.kurzZiele || p.ziele);
+      const auswahl = opt.loesungFuer;
+      if (auswahl && auswahl.some(key => !Object.hasOwn(q, key))) {
+        throw new Error('Das gewählte Lösungsziel ist für diese Figur nicht verfügbar.');
+      }
+      const noetig = auswahl && vorfahren(auswahl);
+      const sch = schritte(noetig);
+      const k = kurz(auswahl || p.kurzZiele || p.ziele);
       const geg = p.gegeben || gegebenMap();
       const info = { ...gegebenInfo(), ...(p.gegebenInfo || {}) };
       const htmlOpt = { einheit: einh, stellen: opt.stellen, given: opt.given, inlineStil: opt.inlineStil, formelsatz: opt.formelsatz, gegebenInfo: info };
@@ -594,7 +612,8 @@
           schluessel, wert, art, einheit: einheitFuerArt(art, einh),
           symbol: g?.sym || meta?.symbol || meta?.sym || SYMBOLE[schluessel] || schluessel,
           bezeichnung: meta?.bezeichnung || feldName(eingabe, p.labels),
-          gegeben: Object.hasOwn(geg, eingabe), ziel: Object.hasOwn(kennzahlen, schluessel)
+          gegeben: Object.hasOwn(geg, eingabe), ziel: auswahl ? auswahl.includes(schluessel) : Object.hasOwn(kennzahlen, schluessel),
+          ...(noetig && { benoetigt: noetig.has(schluessel) })
         };
       });
       return buildResult({

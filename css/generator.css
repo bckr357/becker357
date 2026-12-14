@@ -2052,16 +2052,17 @@ body.presentation-full-window .site-header {
     line-height: inherit;
 }
 
-.worksheet-content mjx-container {
+/* SVG labels use the font size set by the geometry renderer. */
+.worksheet-content mjx-container:not(.mtg-r-svg *) {
     font-size: 12pt !important;
     line-height: inherit !important;
 }
 
-.worksheet-content mjx-container mjx-math {
+.worksheet-content mjx-container mjx-math:not(.mtg-r-svg *) {
     font-size: 12pt !important;
 }
 
-.worksheet-content mjx-mtext {
+.worksheet-content mjx-mtext:not(.mtg-r-svg *) {
     font-size: var(--worksheet-task-font-size) !important;
 }
 
@@ -2583,15 +2584,7 @@ body.presentation-full-window .site-header {
         line-height: var(--worksheet-task-line-height-print);
     }
 
-    .worksheet-content mjx-container {
-        font-size: 12pt !important;
-    }
-
-    .worksheet-content mjx-container mjx-math {
-        font-size: 12pt !important;
-    }
-
-    .worksheet-content mjx-mtext {
+    .worksheet-content mjx-mtext:not(.mtg-r-svg *) {
         font-size: var(--worksheet-task-font-size-print) !important;
     }
 

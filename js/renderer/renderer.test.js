@@ -67,30 +67,41 @@ const zeichneLinienTest = (position, abstand) => Triangle.zeichneAlsSvg(linienTe
     seitenbeschriftung: 'waagerecht',
     zeige: { werte: false },
     hilfslinien: { hc: true },
+    labelanker: { c: 'links', hc: 'links' },
     linienbeschriftung: { c: { position, abstand }, hc: { position: 0, abstand: 0 } }
 });
 const koordinaten = treffer => treffer.slice(1).map(Number);
 const mitteSvg = zeichneLinienTest(0, 0);
 const [ax, ay, bx, by] = koordinaten(mitteSvg.match(/<polygon[^>]*points="([\d.]+),([\d.]+) ([\d.]+),([\d.]+)/));
-const cLabel = svg => koordinaten(svg.match(/<rect class="mtg-r-label-bg" x="([\d.]+)" y="([\d.]+)"[^>]*\/><text[^>]*>c(?:<tspan|<\/text>)/));
+const cRechteck = svg => koordinaten(svg.match(/<rect class="mtg-r-label-bg" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"[^>]*\/><text[^>]*>c(?:<tspan|<\/text>)/));
+const cLabel = (svg, faktor = 0) => {
+    const [x, y, breite, hoehe] = cRechteck(svg);
+    return [x + breite * faktor, y + hoehe / 2];
+};
 const nahe = (a, b) => a.length === b.length && a.every((wert, i) => Math.abs(wert - b[i]) <= 0.11);
 assert(nahe(cLabel(zeichneLinienTest(-1, 0)), [ax, ay]), 'Position -1 muss am Anfang der Seite liegen');
 assert(nahe(cLabel(zeichneLinienTest(1, 0)), [bx, by]), 'Position +1 muss am Ende der Seite liegen');
 assert(nahe(cLabel(mitteSvg), [(ax + bx) / 2, ay]), 'Position und Abstand 0 müssen auf der Seitenmitte liegen');
 assert(nahe(cLabel(zeichneLinienTest(0.2, 10)), [ax + (bx - ax) * 0.6, ay + 10]), 'Seitenposition und Abstand müssen unabhängig wirken');
 const [hx, hy, fx, fy] = koordinaten(mitteSvg.match(/<line class="mtg-r-hilfslinie" x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"/));
-const hcLabel = koordinaten(mitteSvg.match(/<rect class="mtg-r-label-bg" x="([\d.]+)" y="([\d.]+)"[^>]*\/><text[^>]*>h<tspan[^>]*>c/));
+const [hlx, hly, hlh] = koordinaten(mitteSvg.match(/<rect class="mtg-r-label-bg" x="([\d.]+)" y="([\d.]+)" width="[\d.]+" height="([\d.]+)"[^>]*\/><text[^>]*>h<tspan[^>]*>c/));
+const hcLabel = [hlx, hly + hlh / 2];
 assert(nahe(hcLabel, [(hx + fx) / 2, (hy + fy) / 2]), 'Hilfslinienlabel muss auf der Linienmitte liegen');
-const mitMass = c => Triangle.zeichneAlsSvg({
+const mitMass = (c, anker) => Triangle.zeichneAlsSvg({
     ...linienTestDaten, masse: { ...linienTestDaten.masse, c }
 }, {
     standardgeometrie: 'allgemein',
     stellen: 5,
     formelsatz: 'html',
     seitenbeschriftung: 'waagerecht',
+    labelanker: { c: anker },
     linienbeschriftung: { c: { position: 0, abstand: 0 } }
 });
-assert(nahe(cLabel(mitMass(6)), cLabel(mitMass(6.12345))), 'Bei unterschiedlichen Textbreiten muss der Anker gleich bleiben');
+for (const [anker, faktor] of [['links', 0], ['mitte', 0.5], ['rechts', 1]]) {
+    const kurz = cLabel(mitMass(6, anker), faktor);
+    const lang = cLabel(mitMass(6.12345, anker), faktor);
+    assert(nahe(kurz, lang), `Der Anker ${anker} muss bei unterschiedlichen Textbreiten gleich bleiben`);
+}
 assert(mitteSvg.includes('fill="white" fill-opacity="0.8"'), 'Halbtransparenter SVG-Labelhintergrund fehlt');
 
 const winkelInnenSvg = Triangle.zeichneDreieckAlsSvg({

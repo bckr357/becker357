@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>MTG Dreieck und Viereck – Testseite</title>
+<title>MTG Geometrie</title>
 <style>
 :root{--bg:#f3f5f4;--surf:#fff;--txt:#17201d;--mut:#5f6d68;--line:#d9e0dd;--acc:#0b6b5c;--accs:#e1f0ec;--err:#a4271b;--errbg:#fbeae7;--kg:#1a56c4;--ks:#b42318;color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101615;--surf:#182120;--txt:#e5ecea;--mut:#98a9a4;--line:#2a3836;--acc:#4fc3ae;--accs:#1d3330;--err:#ff9d90;--errbg:#3a1f1c;--kg:#86b2ff;--ks:#ff9b92;color-scheme:dark}}
@@ -53,6 +53,7 @@ select,input[type=text],input[type=number]{width:100%;font:inherit;font-size:.9r
 .label-tabelle{overflow-x:auto;margin-bottom:12px}
 .label-tabelle input[type=number]{width:5.25em;padding:3px 6px;font-size:.82rem}
 .label-tabelle th[scope=col]{white-space:nowrap}
+.label-tabelle th[scope=rowgroup]{background:var(--accs);color:var(--txt);font-weight:700;padding-block:6px}
 .tb input[type=color]{width:2.4em;height:1.7em;padding:0;border:1px solid var(--line);border-radius:5px;background:none}
 .ov{width:100%;border-collapse:collapse;font-size:.9rem;margin-bottom:10px}
 .ov th,.ov td{border:1px solid var(--line);padding:5px 8px;text-align:left}.ov th{background:var(--accs);color:var(--mut);font-size:.8rem}
@@ -68,11 +69,141 @@ details.card[open]>summary{margin-bottom:10px}
 .inl{display:inline-flex;align-items:center;gap:6px;font-size:.84rem;color:var(--mut)}.inl select,.inl input{width:auto}
 .btn:disabled{opacity:.45;cursor:not-allowed}.btn:disabled:hover{border-color:var(--line)}
 .empty{color:var(--mut);text-align:center;padding:30px 10px}
+.kopfzeile,.kopfschalter{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.kopfzeile{justify-content:space-between;margin-bottom:16px}
+.kopfschalter .seg{margin:0}
+.kopfschalter .seg button{flex:0 0 auto;white-space:nowrap}
+.kopfschalter [hidden]{display:none}
+#modus button{padding-inline:16px}
+.wrap:has(#normal:not([hidden])){max-width:980px}
+.buchfelder{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px;align-items:end}
+#buch label{margin:0;min-width:0}
+#buch label[hidden],#buch [hidden]{display:none}
+#buch :is(select,input){margin-top:4px}
+#buch .buchfelder+.buchfelder,#buch details,#buch .bar{margin-top:16px}
+#buch .bar{margin-bottom:0}
+#buch .btn{min-height:40px}
+#buchFehler{margin:12px 0 0}
+#buchSkizze svg{display:block;width:100%;height:auto}
+#auswahl{display:flex;align-items:end;gap:12px;flex-wrap:wrap}
+#auswahl label{flex:1 1 200px;margin:0;min-width:0}
+#auswahl label[hidden]{display:none}
+#auswahl select{margin-top:4px}
+#auswahl .btn{min-height:40px;padding-inline:20px}
+#auswahl:has(#rechenziel:enabled){display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto}
+#auswahl:has(#rechenziel:enabled) .btn{grid-column:3;grid-row:1/3;align-self:center}
+@media(min-width:681px){
+ #auswahl:has(#prismaGrund:enabled){grid-template-columns:repeat(3,minmax(0,1fr))}
+ #auswahl:has(#prismaGrund:enabled) .btn{grid-row:2;align-self:end}
+}
+@media(max-width:680px){
+ #auswahl:has(#rechenziel:enabled){grid-template-columns:minmax(0,1fr)}
+ #auswahl:has(#rechenziel:enabled) .btn{grid-column:auto;grid-row:auto}
+}
+#normal .card{padding:clamp(14px,3vw,26px)}
+#normal h2{font-size:1.2rem}
+#normal p{margin:8px 0}
+.masse{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.masse span{padding:6px 12px;border-radius:8px;background:var(--accs);color:var(--acc);font-weight:600}
+#vergleich svg{display:block;max-width:100%;height:auto;margin:auto}
+.loesungsbereich{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;align-items:start}
+.loesungsbereich:has(>[hidden]){grid-template-columns:minmax(0,1fr)}
+.loesungsbereich>div,.loesungstabelle{min-width:0;overflow:auto}
+.loesungstabelle{margin-top:16px}
+.loesungstabelle th[scope="row"]{background:transparent;color:inherit;font-weight:400;font-size:inherit}
+#normal :is(#loesung,#buchAusgabe),#out{font-size:1.0625rem}
+#normal :is(#loesung,#buchAusgabe) :is(.eq,.ov,.sec h3,.lw,.chip,summary),
+#out :is(.eq,.ov,.sec h3,.lw,.chip,summary){font-size:1em}
+@media(max-width:680px){.loesungsbereich{grid-template-columns:minmax(0,1fr)}#auswahl .btn{width:100%}}
 </style>
 </head>
 <body>
 <div class="wrap">
-<h1>MTG Geometrie – Testseite</h1>
+<header class="kopfzeile">
+  <h1>MTG Geometrie</h1>
+  <div class="kopfschalter">
+  <div id="eingabeModus" class="seg" role="group" aria-label="Aufgabenquelle">
+    <button type="button" aria-controls="uebungen" aria-pressed="true">Aufgaben üben</button>
+    <button type="button" aria-controls="buch" aria-pressed="false">Eigene Werte</button>
+  </div>
+  <div class="seg" id="modus" role="group" aria-label="Modus">
+    <button type="button" aria-controls="normal" aria-pressed="true">Normal</button>
+    <button type="button" aria-controls="experte" aria-pressed="false">Experte</button>
+  </div>
+  </div>
+</header>
+<main id="normal">
+  <div id="uebungen">
+  <div class="card" id="auswahl">
+    <label class="l">Thema<select id="thema"></select></label>
+    <label class="l">Aufgabenart<select id="aufgabenart"></select></label>
+    <label class="l" hidden>Grundfläche<select id="prismaGrund" disabled></select></label>
+    <label class="l" hidden>Gesucht<select id="rechenziel" disabled>
+      <option value="volumen">Volumen</option>
+      <option value="oberflaecheninhalt">Oberflächeninhalt</option>
+      <option value="koerpermasse">Masse</option>
+    </select></label>
+    <label class="l" hidden>Schwierigkeit<select id="niveau">
+      <option value="standard">Standard</option>
+      <option value="fortgeschritten">Fortgeschritten</option>
+    </select></label>
+    <button type="button" class="btn pri" id="neu">Neue Aufgabe</button>
+  </div>
+  <section class="card" id="aufgabe" aria-live="polite"></section>
+  <details class="card" id="loesung">
+    <summary>Lösung</summary>
+    <div id="uebungsAnsicht"></div>
+    <div id="kontrolle" class="loesungsbereich">
+      <div id="rechenweg"></div>
+      <div id="vergleich"></div>
+    </div>
+    <details class="loesungstabelle" id="uebungsTabelle">
+      <summary class="sm">Übersichtstabelle</summary>
+      <div></div>
+    </details>
+  </details>
+  </div>
+  <div id="buch" hidden>
+    <form class="card" id="buchForm">
+      <div class="buchfelder">
+        <label class="l">Thema<select id="buchThema"></select></label>
+        <label class="l">Figur<select id="buchTyp"></select></label>
+        <label class="l" hidden>Grundfläche<select id="buchGrund"></select></label>
+        <label class="l">Längeneinheit<select id="buchEinheit"></select></label>
+      </div>
+      <div class="buchfelder">
+        <label class="l" hidden>Gegebene Größen<select id="buchVar"></select></label>
+        <label class="l">Runden<select id="buchRunden"></select></label>
+      </div>
+      <p class="hint" id="buchHinweis"></p>
+      <div class="buchfelder" id="buchWerte"></div>
+      <details id="buchMasse">
+        <summary class="sm">Masse berechnen</summary>
+        <div class="buchfelder">
+          <label class="l">Stoff<select id="buchStoff"></select></label>
+          <label class="l">Dichte ρ<input type="text" inputmode="decimal" id="buchDichte" autocomplete="off"></label>
+          <label class="l">Einheit der Dichte<select id="buchDu"></select></label>
+        </div>
+      </details>
+      <div class="bar">
+        <button class="btn pri" type="submit">Berechnen</button>
+        <button class="btn" type="button" id="buchLeeren">Werte löschen</button>
+      </div>
+      <div class="msg err" id="buchFehler" role="alert" hidden></div>
+    </form>
+    <section class="card" id="buchAusgabe" hidden>
+      <h2>Ergebnisse</h2>
+      <div class="chips" id="buchLoesungen"></div>
+      <div id="buchAnsicht"></div>
+      <div id="buchResultate" class="loesungsbereich"><div id="buchSchritte"></div><div id="buchSkizze"></div></div>
+      <details class="loesungstabelle" id="buchTabelle">
+        <summary class="sm">Übersichtstabelle</summary>
+        <div></div>
+      </details>
+    </section>
+  </div>
+</main>
+<main id="experte" hidden>
 <p class="sub">Berechnen mit Lösungsweg und Zeichnung erzeugen. Solver und Renderer sind getrennt: Die Zeichnung setzt das Ergebnis des Solvers um.</p>
 <div class="grid">
 <div>
@@ -85,14 +216,19 @@ details.card[open]>summary{margin-bottom:10px}
     <div class="f3" id="fields" style="margin-top:12px"></div>
     <div id="stoffW"><label class="l" for="stoff">Stoff (setzt die Dichte ρ)</label><select id="stoff"></select></div>
     <p class="hint" id="hint"></p>
-    <div class="chips" id="bsp" style="margin-top:10px"></div>
+    <div id="generatorExperte">
+      <div id="dreieckW"><label class="l" for="dreieckArt">Aufgabenart</label><select id="dreieckArt"></select></div>
+      <div class="bar"><button class="btn pri" type="button" id="neuExperte">Neue Aufgabe</button></div>
+      <p class="hint" id="auftragExperte" role="status"></p>
+    </div>
     <label class="l" for="rd">Runden</label>
-    <select id="rd"><option value="zwischen">Zwischenwerte 4 Stellen, Ergebnis 2 Stellen</option><option value="durchgehend">Alles auf 2 Stellen, damit weiterrechnen</option><option value="exakt">Exakt rechnen, Anzeige auf 2 Stellen</option></select>
+    <select id="rd"><option value="durchgehend" selected>Alles auf 2 Stellen, damit weiterrechnen</option><option value="zwischen">Zwischenwerte 4 Stellen, Ergebnis 2 Stellen</option><option value="exakt">Exakt rechnen, Anzeige auf 2 Stellen</option></select>
     <div id="duW"><label class="l" for="du">Einheit der Dichte</label><select id="du"><option value="auto">passend zur Längeneinheit</option><option>g/cm³</option><option>kg/dm³</option><option>kg/m³</option><option>t/m³</option></select></div>
     <label class="l" for="unit">Längeneinheit</label>
     <select id="unit"><option>mm</option><option selected>cm</option><option>dm</option><option>m</option><option>km</option><option value="">ohne Einheit</option></select>
   </div>
   <div class="card"><h2>Voreinstellungen</h2>
+    <p class="hint" id="presetFigur"></p>
     <label class="l" for="pn">Name</label>
     <div style="display:flex;gap:6px"><input type="text" id="pn" placeholder="z. B. Klassenarbeit Dreieck" autocomplete="off"><button class="btn pri" id="psave" type="button">Speichern</button></div>
     <label style="display:block;font-size:.84rem;margin:8px 0"><input type="checkbox" id="pwerte" checked> Eingegebene Werte mitspeichern</label>
@@ -101,7 +237,7 @@ details.card[open]>summary{margin-bottom:10px}
     <div class="bar" style="margin-bottom:0"><button class="btn" id="pload" type="button">Laden</button><button class="btn" id="pdel" type="button">Löschen</button><span class="sp"></span><button class="btn" id="pdef" type="button">Als Standard</button><button class="btn" id="pndef" type="button">Standard aufheben</button><button class="btn" id="pfile" type="button">Als Datei sichern</button><button class="btn" id="pimp" type="button">Datei laden</button></div>
     <input type="file" id="pin" accept=".json,application/json" hidden>
     <div class="bar" style="margin-bottom:0"><button class="btn" id="alles" type="button">Alles zurücksetzen</button></div>
-    <p class="hint">Der Standard (★) wird beim Öffnen der Seite geladen. „Alles zurücksetzen“ löscht alle Eingaben und stellt alle Einstellungen auf die Grundwerte.</p>
+    <p class="hint">Der Standard (★) wird beim Öffnen der Seite und beim Wechsel zu dieser Figur geladen. Alle Prismen teilen sich dieselben Voreinstellungen.</p>
     <p class="hint">Gespeichert werden Figur, Eingaben (optional) und alle Einstellungen der Zeichnung. Im Browser liegen sie nur auf diesem Gerät; die Datei lässt sich auch auf andere Rechner mitnehmen.</p>
   </div>
 </div>
@@ -129,9 +265,10 @@ details.card[open]>summary{margin-bottom:10px}
     <div class="tabs" role="tablist" id="tabs"></div>
     <div id="panes"></div></details>
   </details>
-  <div id="out"><div class="card empty">Gib mindestens drei Größen ein oder wähle ein Beispiel.</div></div>
+  <div id="out"><div class="card empty">Gib die bekannten Größen ein oder erzeuge eine neue Aufgabe.</div></div>
 </div>
 </div>
+</main>
 </div>
 <script src="solver/solver-base.js"></script>
 <script src="solver/triangle-solver.js"></script>
@@ -143,6 +280,7 @@ details.card[open]>summary{margin-bottom:10px}
 <script src="renderer/quadrilateral-renderer.js"></script>
 <script src="renderer/solid-renderer.js"></script>
 <script src="renderer/circle-renderer.js"></script>
+<script src="geometrie-aufgaben.js"></script>
 <script>window.MathJax={tex:{inlineMath:[['\\(','\\)']]},output:{font:'mathjax-stix2'}};</script>
 <script defer src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
 <script>
@@ -174,43 +312,57 @@ const QUICK=[['legende.aktiv','Legende'],['zeige.ecken','Eckenbuchstaben'],['zei
 const FARBEN=[['gegeben','gegeben','#1a7f37'],['berechnet','berechnet','#1f5fbf'],['text','Text','#1d2433'],['linie','Linie','#1d2433'],['flaeche','Fläche','#e8f0fc'],['hilfslinie','Hilfslinie','#1d2433']];
 const SKEY='mtg-geo-state-v2',PKEY='mtg-geo-presets-v2',DKEY='mtg-geo-default-v2';
 const op={sk:true,set:true,uebers:true,weg:true};
-const st={dom:'dreieck',typ:'dreieck',gf:'dreieck',du:'auto',stoff:'',vi:0,werte:{},dia:'auto',lsg:0,ansicht:'html',res:null,rd:'zwischen',unit:'cm',drawingMode:'standard'};
+const st={dom:'dreieck',typ:'dreieck',gf:'dreieck',du:'auto',stoff:'',vi:0,werte:{},dia:'auto',lsg:0,ansicht:'html',res:null,rd:'durchgehend',unit:'cm',drawingMode:'standard'};
 const STANDARD_SOLIDS=MTGKoerperRenderer.standardkoerper();
 const standardErgebnisse=new Map();
 function sk0(){const d=DOM.dreieck.R.standardoptionen();const hv={},be={};ALLM.forEach(k=>hv[k]={an:false,farbe:'#d97706',marke:'',betont:false,fuell:false,fuellfarbe:'#ffe08a'});
  Object.keys(LB).forEach(k=>be[k]='beide');const fa={};FARBEN.forEach(([k,,c])=>fa[k]={an:false,c});const hl={},spg={};['h','ha','hb','hc','e','f',...HLK].forEach(k=>{hl[k]='auto';spg[k]=false});
  const wb={};['alpha','beta','gamma','delta'].forEach(k=>wb[k]={position:.5,abstand:''});
  const lb=Object.fromEntries(ALLM.filter(k=>!['figur','alpha','beta','gamma','delta'].includes(k)).map(k=>[k,{position:'',abstand:''}]));
- return{kd:{darstellung:'schraegbild',lage:'',kreise:'schule',winkel:45,faktor:0.5,richtung:'rechts',verdeckt:true,abstand:0.2},legende:{aktiv:false,x:16,y:16,titel:'Gegeben'},zeige:{...d.zeige},eckendrehung:0,gleicheLaengen:true,versatz:{aktiv:false,seed:1},formelsatz:'tex',stellen:'',einheit:'auto',seitenbeschriftung:'parallel',hervorhebung:'rolle',hl,sp:spg,wb,lb,be,ansicht:{...d.ansicht},stil:{...d.stil},hv,fa}}
+ const eb=Object.fromEntries([...'ABCD'].map(k=>[k,{position:'',abstand:''}]));
+ const labelanker=Object.fromEntries(Object.keys(LB).map(k=>[k,'mitte']));
+ return{kd:{darstellung:'schraegbild',lage:'',kreise:'schule',winkel:45,faktor:0.5,richtung:'rechts',verdeckt:true,abstand:0.2},legende:{aktiv:false,x:16,y:16,titel:'Gegeben'},zeige:{...d.zeige},eckendrehung:0,gleicheLaengen:true,versatz:{aktiv:false,seed:1},formelsatz:'tex',stellen:'',einheit:'auto',seitenbeschriftung:'parallel',hervorhebung:'rolle',hl,sp:spg,wb,lb,eb,be,labelanker,ansicht:{...d.ansicht},stil:{...d.stil},hv,fa}}
 let sk=sk0();
 function mix(a,b){const o={...a};if(b&&typeof b==='object')for(const k of Object.keys(a))if(b[k]!==undefined)o[k]=(a[k]&&typeof a[k]==='object')?mix(a[k],b[k]):b[k];return o}
-try{const s=JSON.parse(localStorage.getItem(SKEY)||'null');if(s){sk=mix(sk,s.sk||{});Object.assign(st,s.st||{},{res:null,lsg:0})}}catch(e){}
-const save=()=>{try{localStorage.setItem(SKEY,JSON.stringify({sk,st:{dom:st.dom,typ:st.typ,gf:st.gf,du:st.du,stoff:st.stoff,vi:st.vi,werte:st.werte,dia:st.dia,rd:st.rd,unit:st.unit,drawingMode:st.drawingMode}}))}catch(e){}};
+try{const s=JSON.parse(localStorage.getItem(SKEY)||'null');if(s){sk=mix(sk,s.sk||{});Object.assign(st,s.st||{},{res:null,lsg:0});if(!s.rundungV3&&st.rd==='zwischen')st.rd='durchgehend'}}catch(e){}
+const save=()=>{try{localStorage.setItem(SKEY,JSON.stringify({sk,rundungV3:true,st:{dom:st.dom,typ:st.typ,gf:st.gf,du:st.du,stoff:st.stoff,vi:st.vi,werte:st.werte,dia:st.dia,rd:st.rd,unit:st.unit,drawingMode:st.drawingMode}}))}catch(e){}};
 const gp=p=>p.split('.').reduce((o,k)=>o[k],sk);
 function sp_(p,v){const k=p.split('.'),l=k.pop();k.reduce((o,x)=>o[x],sk)[l]=v}
-const ck=p=>`<input type="checkbox" data-p="${p}" ${gp(p)?'checked':''}>`;
+const ck=(p,l)=>`<input type="checkbox" data-p="${p}" ${gp(p)?'checked':''}${l?` aria-label="${esc(l)}"`:''}>`;
 const nu=(p,a,b,s,l)=>`<input type="number" data-p="${p}" value="${esc(gp(p))}" min="${a}" max="${b}" step="${s}"${l?` aria-label="${esc(l)}"`:''}>`;
 const se=(p,o,l)=>`<select data-p="${p}"${l?` aria-label="${esc(l)}"`:''}>${o.map(([v,t])=>`<option value="${v}" ${String(gp(p))===v?'selected':''}>${t}</option>`).join('')}</select>`;
 const D=()=>DOM[st.dom];
 
 /* ---------- Eingabe ---------- */
-function spec(){
- const T=D().typen()[st.typ];
- if(st.dom==='koerper'){
-  let felder=T.felder,vs=T.varianten,labels=T.labels||{},hinweis=T.hinweis||'',bsp=[{name:'Beispiel',masse:T.beispiel}];
-  if(st.typ==='prisma'){const G=MTGSolidSolver.grundflaechenTypen[st.gf];labels={...labels,...(G.labels||{})};hinweis=T.hinweis+' '+(G.hinweis||'');
-   felder=['h',...G.felder];vs=G.varianten?G.varianten.map(v=>['h',...v]):null;bsp=(G.beispiele||[{name:'Beispiel',masse:G.beispiel}]).map(b=>({name:b.name,masse:{...b.masse,h:5}}))}
-  labels={...labels,dichte:'Dichte ρ (optional)'};
-  return{felder,varianten:vs,labels,hinweis,bsp}}
- return{felder:T.felder,varianten:T.varianten,labels:T.labels||{},hinweis:(T.hinweis||'')+(st.dom==='viereck'?' '+MTGQuadrilateralSolver.eckenhinweis:''),bsp:T.beispiele||[{name:'Beispiel',masse:T.beispiel}]}}
+function spec({dom,typ,gf,vi}=st){
+ const T=DOM[dom].typen()[typ];
+ if(dom==='koerper'){
+  let felder=T.felder,vs=T.varianten,labels=T.labels||{},hinweis=T.hinweis||'';
+  if(typ==='prisma'){const G=MTGSolidSolver.grundflaechenTypen[gf];labels={...labels,...(G.labels||{})};hinweis=T.hinweis+' '+(G.hinweis||'');
+   felder=['h',...G.felder];
+   const grundVarianten=G.varianten||[G.felder];
+   const mit=k=>grundVarianten.map(v=>[k,...v]);
+   // Die bisherigen Indizes für Höhe und reine Masseaufgaben bleiben für gespeicherte Vorlagen erhalten.
+   vs=[...mit('h'),['V'],...mit('V'),...mit('AM')];
+   labels.AM='Mantelfläche A_M';
+   hinweis='Prismenhöhe, Volumen oder Mantelfläche und die Maße der Grundfläche. '+(G.hinweis||'');
+  }else if(typ!=='wuerfel')vs=[...(vs||[felder]),['V']];
+  const nurMasse=typ!=='wuerfel'&&vs[vi]?.length===1&&vs[vi][0]==='V';
+  if(nurMasse)hinweis='Für die Masse genügen Volumen und Dichte. Die Körpermaße sind damit nicht festgelegt.';
+  labels={...labels,dichte:nurMasse?'Dichte ρ':'Dichte ρ (optional)'};
+  return{felder,varianten:vs,labels,hinweis,nurMasse}}
+ return{felder:T.felder,varianten:T.varianten,labels:T.labels||{},hinweis:(T.hinweis||'')+(dom==='viereck'?' '+MTGQuadrilateralSolver.eckenhinweis:'')}}
 const lab=(sp,k)=>sub(sp.labels[k]||(Base.FELDER[k]&&Base.FELDER[k][0])||k);
+function variantenName(sp,felder,typ){
+ return typ!=='wuerfel'&&felder.length===1&&felder[0]==='V'?'Volumen und Dichte (nur Masse)':felder.map(k=>Base.plain(lab(sp,k))).join(', ');
+}
 function build(){try{build0()}catch(e){console.error(e);$('#out').innerHTML=`<div class="msg err">Die Einstellungen für diese Figur konnten nicht aufgebaut werden: ${esc(e.message)}</div>`}}
 function build0(){
  document.querySelectorAll('#dom button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===st.dom));
  const typen=D().typen(),ids=Object.keys(typen);if(!typen[st.typ])st.typ=ids[0];
  $('#typW').hidden=ids.length<2;$('#typ').innerHTML=ids.map(k=>`<option value="${k}" ${k===st.typ?'selected':''}>${esc(typen[k].bezeichnung)}</option>`).join('');
  const sp=spec(),vs=sp.varianten;$('#varW').hidden=!(vs&&vs.length>1);
- if(vs){if(st.vi>=vs.length)st.vi=0;$('#var').innerHTML=vs.map((v,i)=>`<option value="${i}" ${i===st.vi?'selected':''}>${v.map(k=>Base.plain(lab(sp,k))).join(', ')}</option>`).join('')}
+ if(vs){if(st.vi>=vs.length)st.vi=0;$('#var').innerHTML=vs.map((v,i)=>`<option value="${i}" ${i===st.vi?'selected':''}>${esc(variantenName(sp,v,st.typ))}</option>`).join('')}
  const kor=st.dom==='koerper',pr=kor&&st.typ==='prisma';
  $('#gfW').hidden=!pr;$('#stoffW').hidden=!kor;$('#duW').hidden=!kor;
  if(pr){const G=MTGSolidSolver.grundflaechenTypen;$('#gf').innerHTML=Object.keys(G).map(k=>`<option value="${k}" ${k===st.gf?'selected':''}>${esc(G[k].bezeichnung)}</option>`).join('')}
@@ -219,20 +371,61 @@ function build0(){
  const felder=vs?vs[Math.min(st.vi,vs.length-1)]:sp.felder;
  $('#fields').innerHTML=[...felder,...(kor?['dichte']:[])].map(k=>`<label>${lab(sp,k)}<input type="text" inputmode="decimal" autocomplete="off" data-k="${k}" value="${esc(st.werte[k]??'')}"></label>`).join('');
  $('#hint').textContent=sp.hinweis;
- $('#bsp').innerHTML=sp.bsp.map((b,i)=>`<button class="chip" type="button" data-b="${i}">${esc(b.name==='Beispiel'?'Beispiel einsetzen':b.name)}</button>`).join('');
+ $('#dreieckW').hidden=st.dom!=='dreieck';
+ $('#auftragExperte').textContent='';
  $('#rd').value=st.rd;$('#unit').value=st.unit}
 function sammle(){const m={};document.querySelectorAll('[data-k]').forEach(i=>{st.werte[i.dataset.k]=i.value;if(i.value.trim()!=='')m[i.dataset.k]=i.value.trim()});return m}
 let rechenTimer, skizzenTimer;
-const texAn=()=>st.tex!==false;
+
 function mjSatz(el){if(!window.MathJax||!MathJax.startup)return;MathJax.startup.promise=MathJax.startup.promise.then(()=>MathJax.typesetPromise([el])).catch(()=>{})}
-function rechne(auto){
- clearTimeout(rechenTimer);
- st.rd=$('#rd').value;st.unit=$('#unit').value;st.dia=$('#dia').value;st.du=$('#du').value;
- const o={rundung:st.rd,einheit:{laenge:st.unit},formelsatz:texAn()?'tex':'html'};
+function loesungsUmschalter(ansicht, attribut){
+ return `<div class="chips" role="group" aria-label="Lösungsweg" style="margin-bottom:8px">
+  <button class="chip" type="button" ${attribut}="html" aria-pressed="${ansicht==='html'}">Ausführlich</button>
+  <button class="chip" type="button" ${attribut}="kurz" aria-pressed="${ansicht==='kurz'}">Kurz</button>
+ </div>`;
+}
+function normalLoesungsansicht(schalter, rechenweg, tabelle, ansicht){
+ schalter.innerHTML=loesungsUmschalter(ansicht,'data-ansicht');
+ let loesung;
+ function rechenwegZeigen(){
+  window.MathJax?.typesetClear?.([rechenweg]);
+  rechenweg.innerHTML=ansicht==='html'?loesung.html:loesung.kurzHtml;
+  for(const button of schalter.querySelectorAll('button')){
+   button.setAttribute('aria-pressed',button.dataset.ansicht===ansicht);
+  }
+  mjSatz(rechenweg);
+ }
+ schalter.addEventListener('click',e=>{
+  const button=e.target.closest('button');
+  if(!button||button.dataset.ansicht===ansicht)return;
+  ansicht=button.dataset.ansicht;
+  rechenwegZeigen();
+ });
+ return l=>{
+  loesung=l;
+  const zeilen=[...l.groessen].sort((a,b)=>Number(b.ziel)-Number(a.ziel)).map(g=>{
+   const name=zielNamen[g.schluessel]||g.bezeichnung;
+   const wert=esc(Base.fmtWert(g.wert,g.einheit,l.rundung.stellen));
+   return `<tr><th scope="row">${name===g.symbol?g.symbol:esc(name)+' ('+g.symbol+')'}</th><td>${g.ziel?'<strong>'+wert+'</strong>':wert}</td><td>${g.gegeben?'gegeben':'berechnet'}</td></tr>`;
+  }).join('');
+  tabelle.innerHTML=`<table class="ov"><thead><tr><th>Größe</th><th>Wert</th><th>Angabe</th></tr></thead><tbody>${zeilen}</tbody></table>`;
+  rechenwegZeigen();
+ };
+}
+function expertenOptionen(){
+ const o={rundung:st.rd,einheit:{laenge:st.unit},formelsatz:'tex'};
  if(st.dom==='viereck'&&st.typ==='allgemein')o.diagonale=st.dia;
  if(st.dom==='koerper'){
   if(st.du!=='auto')o.einheit.dichte=st.du;
   if(st.typ==='prisma'){o.grundflaeche=st.gf;if(st.gf==='allgemein')o.diagonale=st.dia}
+ }
+ return o;
+}
+function rechne(auto){
+ clearTimeout(rechenTimer);
+ st.rd=$('#rd').value;st.unit=$('#unit').value;st.dia=$('#dia').value;st.du=$('#du').value;
+ const o=expertenOptionen();
+ if(st.dom==='koerper'){
   const stoff=MTGSolidSolver.stoffe.find(x=>x.name===st.stoff);
   if(stoff){
    const { dichte }=Base.normalizeOptions({einheit:o.einheit}).einheit;
@@ -240,7 +433,7 @@ function rechne(auto){
   }
  }
  const m=sammle();save();
- if(!Object.keys(m).length){st.res=null;st.lsg=0;skizze();$('#out').innerHTML='<div class="card empty">Gib die bekannten Größen ein oder wähle ein Beispiel.</div>';return}
+ if(!Object.keys(m).length){st.res=null;st.lsg=0;skizze();$('#out').innerHTML='<div class="card empty">Gib die bekannten Größen ein oder erzeuge eine neue Aufgabe.</div>';return}
  try{st.res=D().S.berechne(st.typ,m,o);st.lsg=Math.min(st.lsg,st.res.loesungen.length-1);zeige()}
  catch(e){st.res=null;skizze();$('#out').innerHTML=`<div class="msg ${auto?'soft':'err'}">${esc(e.message)}</div>`}}
 function zeige(){
@@ -250,18 +443,16 @@ function zeige(){
  (L.hinweise||[]).forEach(t=>h+=`<div class="msg soft">${esc(t)}</div>`);
  const rows=L.groessen.map(g=>`<tr><td>${esc(g.bezeichnung)}${g.bezeichnung===g.symbol?'':' <span>('+g.symbol+')</span>'}</td><td>${esc(Base.fmtWert(g.wert,g.einheit,L.rundung.stellen))}</td><td>${g.gegeben?'gegeben':(L.kurzLoesungsweg[g.schluessel]||'–')}</td></tr>`).join('');
  h+=`<details class="card" data-o="uebers" ${op.uebers?'open':''}><summary>Übersichtstabelle</summary>`+'<table class="ov" style="margin:0"><thead><tr><th>Größe</th><th>Wert</th><th>Kurzlösungsweg</th></tr></thead><tbody>'+rows+'</tbody></table></details>';
- h+=`<details class="card" data-o="weg" ${op.weg?'open':''}><summary>Lösungsweg</summary><div class="chips" style="margin-bottom:8px"><button class="chip" type="button" data-a="html" aria-pressed="${st.ansicht==='html'}">Ausführlich</button><button class="chip" type="button" data-a="kurz" aria-pressed="${st.ansicht==='kurz'}">Kurz</button><button class="chip" type="button" data-x="tex" aria-pressed="${texAn()}" title="Lösungsweg mit MathJax setzen">MathJax</button></div>${st.ansicht==='html'?L.html:L.kurzHtml}</details>`;
- $('#out').innerHTML=h;if(texAn())mjSatz($('#out'));skizze()}
+ h+=`<details class="card" data-o="weg" ${op.weg?'open':''}><summary>Lösungsweg</summary>${loesungsUmschalter(st.ansicht,'data-a')}${st.ansicht==='html'?L.html:L.kurzHtml}</details>`;
+ window.MathJax?.typesetClear?.([$('#out')]);
+ $('#out').innerHTML=h;mjSatz($('#out'));skizze()}
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
  if(t.dataset.drawingMode){st.drawingMode=t.dataset.drawingMode;save();panel();skizze();return}
- else if(t.dataset.d){st.dom=t.dataset.d;st.typ=Object.keys(D().typen())[0];st.gf='dreieck';st.vi=0;st.werte={};sk=sk0();tab=0;st.res=null;build();panel();skizze();$('#out').innerHTML='<div class="card empty">Gib die bekannten Größen ein oder wähle ein Beispiel.</div>'}
- else if(t.dataset.b!==undefined){const b=spec().bsp[+t.dataset.b],sp=spec();
-  if(sp.varianten){let best=0,n=-1;sp.varianten.forEach((v,i)=>{if(v.every(k=>k in b.masse)&&v.length>n){best=i;n=v.length}});st.vi=best}
-  st.werte={};st.stoff='';st.lsg=0;Object.entries(b.masse).forEach(([k,v])=>st.werte[k]=String(v).replace('.',','));build();rechne(false)}
+ else if(t.dataset.d){if(st.dom!==t.dataset.d){st.dom=t.dataset.d;figurWechseln(Object.keys(D().typen())[0])}}
  else if(t.dataset.l!==undefined){st.lsg=+t.dataset.l;zeige()}
  else if(t.dataset.a){st.ansicht=t.dataset.a;zeige()}
- else if(t.dataset.x){st.tex=!texAn();rechne(false)}});
-$('#typ').addEventListener('change',e=>{st.typ=e.target.value;st.gf='dreieck';st.vi=0;st.werte={};st.stoff='';st.lsg=0;build();panel();rechne(true)});
+});
+$('#typ').addEventListener('change',e=>figurWechseln(e.target.value));
 $('#gf').addEventListener('change',e=>{sammle();st.gf=e.target.value;st.vi=0;st.lsg=0;const d=st.werte.dichte,h=st.werte.h;st.werte={};if(d)st.werte.dichte=d;if(h)st.werte.h=h;build();panel();rechne(true)});
 $('#stoff').addEventListener('change',e=>{
  st.stoff=e.target.value;
@@ -287,15 +478,21 @@ function opt(){
   hilfslinien:{},spiegeln:{},winkelbeschriftung:{},linienbeschriftung:{},beschriftungen:{},einzelwerte:{},einzelnamen:{},legende:{aktiv:sk.legende.aktiv,x:zahl(sk.legende.x),y:zahl(sk.legende.y),titel:sk.legende.titel||'Gegeben'},
   stil:{schriftgroesse:zahl(sk.stil.schriftgroesse),schriftgewicht:zahl(sk.stil.schriftgewicht),linienbreite:zahl(sk.stil.linienbreite),winkelradius:zahl(sk.stil.winkelradius),seitenabstand:zahl(sk.stil.seitenabstand)}};
  const kor=st.dom==='koerper';
+ o.labelanker=Object.fromEntries([...d.ecken,...d.masse].map(k=>[k,sk.labelanker[k]]));
  if(st.dom==='viereck')o.gleicheLaengen=sk.gleicheLaengen;
- for(const k of d.hl){o.hilfslinien[k]=sk.hl[k]==='auto'?null:sk.hl[k]==='an';if(!kor)o.spiegeln[k]=!!sk.sp[k]}
+ for(const k of d.hl){o.hilfslinien[k]=sk.hl[k]==='auto'?null:sk.hl[k]==='an';o.spiegeln[k]=!!sk.sp[k]}
  if(kor){const K=sk.kd,lg=d.R.lagen(st.typ,K.darstellung).map(x=>x.wert);Object.assign(o,{darstellung:K.darstellung,lage:lg.includes(K.lage)?K.lage:null,standardgeometrie:st.drawingMode==='standard',schraegbild:{winkel:zahl(K.winkel),faktor:zahl(K.faktor),richtung:K.richtung,kreise:K.kreise},verdeckteKanten:!!K.verdeckt,zweitafelbild:{abstand:zahl(K.abstand)}});delete o.eckendrehung;delete o.zeichnungsversatz}
- for(const k of d.winkel){const w=sk.wb[k];o.winkelbeschriftung[k]={position:zahl(w.position),abstand:String(w.abstand).trim()===''?null:zahl(w.abstand)}}
+ for(const k of d.winkel){const w=sk.wb[k];o.winkelbeschriftung[k]={position:w.position===''?.5:zahl(w.position),abstand:w.abstand===''?null:zahl(w.abstand)}}
  for(const k of linienRel()){
   const {position,abstand}=sk.lb[k];
   if(position!==''||abstand!=='')o.linienbeschriftung[k]={position:position===''?null:zahl(position),abstand:abstand===''?null:zahl(abstand)};
  }
- for(const k of d.ecken)o.beschriftungen[k]=sk.be[k]!=='aus';
+ o.eckenbeschriftung={};
+ for(const k of d.ecken){
+  o.beschriftungen[k]=sk.be[k]!=='aus';
+  const {position,abstand}=sk.eb[k];
+  if(position!==''||abstand!=='')o.eckenbeschriftung[k]={position:position===''?null:zahl(position),abstand:abstand===''?null:zahl(abstand)};
+ }
  for(const k of d.masse){o.beschriftungen[k]=sk.be[k]!=='aus';o.einzelwerte[k]=sk.be[k]!=='name';o.einzelnamen[k]=sk.be[k]!=='wert'}
  if(String(sk.stellen).trim()!=='')o.stellen=zahl(sk.stellen);
  if(sk.einheit!=='auto')o.einheit={laenge:sk.einheit==='none'?'':sk.einheit};
@@ -331,8 +528,8 @@ function zeichnungsdaten(){
 function skizze(){
  clearTimeout(skizzenTimer);
  const w=$('#skW'),f=$('#skFehler'),m=++marke;
- w.hidden=!st.res;
- if(!st.res){MTGRendererBase.leere('#skizze');f.hidden=true;return}
+ w.hidden=!st.res||st.res.loesungen[st.lsg]?.nurMasse===true;
+ if(w.hidden){MTGRendererBase.leere('#skizze');f.hidden=true;return}
  const fehler=e=>{if(m===marke){MTGRendererBase.leere('#skizze');f.textContent=e.message;f.hidden=false}};
  try{
   const [daten,optionen]=zeichnungsdaten();
@@ -345,17 +542,23 @@ const ZUST=[['beide','Name und Wert'],['name','nur Name'],['wert','nur Wert'],['
 const TABS=[
  ['Einzeln',()=>{
   const d=D(), hilfslinien=hlRel().filter(k=>k!=='diagonalen');
-  const gruppe=(titel,ks,zustaende=ZUST,linien=false)=>ks.length?`<div class="label-tabelle"><table class="tb">
-   <thead><tr><th scope="col">${titel}</th><th scope="col">Anzeige</th>${linien?'<th scope="col">Abstand (px)</th><th scope="col">Position</th>':''}</tr></thead>
-   <tbody>${ks.map(k=>{
+  const gruppe=(titel,ks,pfad,zustaende=ZUST,spiegelbar=false)=>ks.length?`<tbody>
+   <tr><th scope="rowgroup" colspan="${hilfslinien.length?6:5}">${titel}</th></tr>
+   ${ks.map(k=>{
     const name=massLabel(k), text=name.replace(/<[^>]+>/g,'');
     return `<tr><th scope="row">${name}</th><td>${se('be.'+k,zustaende,'Anzeige für '+text)}</td>
-     ${linien?`<td>${nu('lb.'+k+'.abstand',-200,200,1,'Abstand für '+text)}</td><td>${nu('lb.'+k+'.position',-1,1,.1,'Position für '+text)}</td>`:''}</tr>`;
-   }).join('')}</tbody></table></div>`:'';
-  return `<p class="hint">Bei manueller Platzierung ist die obere linke Ecke des Labels der Anker. Abstand 0 setzt sie auf die Linie. Negative Abstände wechseln die Seite. Position −1 und +1 liegen an den Enden, 0 in der Mitte. Leere Felder verwenden automatische Werte.</p>
+     <td>${se('labelanker.'+k,[['links','Links'],['mitte','Mitte'],['rechts','Rechts']],'Anker für '+text)}</td>
+     <td>${nu(pfad+'.'+k+'.abstand',pfad==='lb'?-200:0,200,1,'Abstand für '+text)}</td>
+     <td>${nu(pfad+'.'+k+'.position',pfad==='wb'?0:-1,1,pfad==='wb'?.05:.1,'Position für '+text)}</td>
+     ${hilfslinien.length?`<td>${spiegelbar?ck('sp.'+k,'Andere Seite für '+text):''}</td>`:''}</tr>`;
+   }).join('')}</tbody>`:'';
+  return `<p class="hint">Bei Linien liegt der Anker mit Abstand 0 auf der Linie. Position −1 bis +1 verschiebt ihn entlang der Linie oder bei Ecken um den Eckpunkt. Bei Winkeln läuft die Position von 0 bis 1 entlang des Bogens. Der Abstand bei Ecken und Winkeln wird vom Eckpunkt aus eingestellt. Leere Felder verwenden automatische Werte.</p>
    <div class="og" style="margin-bottom:10px"><label>Alle Beschriftungen auf<select id="alle"><option value="">– wählen –</option>${ZUST.map(([v,t])=>`<option value="${v}">${t}</option>`).join('')}</select></label></div>
-   ${gruppe('Seiten',d.seiten,ZUST,true)}${gruppe(st.dom==='koerper'?'Hilfslinien':'Höhen und Diagonalen',hilfslinien,ZUST,true)}
-   <div class="og">${gruppe('Ecken',[...d.ecken],ZE)}${gruppe('Winkel',d.winkel)}</div>`;
+   <div class="label-tabelle"><table class="tb">
+    <thead><tr><th scope="col">Beschriftung</th><th scope="col">Anzeige</th><th scope="col">Anker</th><th scope="col">Abstand (px)</th><th scope="col">Position</th>${hilfslinien.length?'<th scope="col">Andere Seite</th>':''}</tr></thead>
+    ${gruppe('Seiten',d.seiten,'lb')}${gruppe(st.dom==='koerper'?'Hilfslinien':'Höhen und Diagonalen',hilfslinien,'lb',ZUST,true)}
+    ${gruppe('Ecken',[...d.ecken],'eb',ZE)}${gruppe('Winkel',d.winkel,'wb')}
+   </table></div>`;
  }],
  ['Hilfslinien',()=>{const r=hlRel();return r.length?`<table class="tb"><tr><th>Linie</th><th>zeichnen</th>${st.dom==='koerper'?'':'<th>Beschriftung</th>'}</tr>`+r.map(k=>`<tr><td>${massLabel(k)}</td><td>${se('hl.'+k,[['auto','wenn gegeben'],['an','immer'],['aus','nie']])}</td>${st.dom==='koerper'?'':`<td><label>${ck('sp.'+k)} auf die andere Seite</label></td>`}</tr>`).join('')+'</table>':'<p class="hint">Für diese Figur gibt es keine Hilfslinien.</p>'}],
  ['Winkel',()=>`<div class="og">`+D().winkel.map(k=>`<label>${massLabel(k)}: Lage auf dem Bogen (0–1)${nu('wb.'+k+'.position',0,1,.05)}</label><label>${massLabel(k)}: Abstand in px (leer = automatisch)${nu('wb.'+k+'.abstand',0,200,1)}</label>`).join('')+'</div>','n'],
@@ -410,36 +613,329 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('toggle',e=>{const t=e.target;if(!t.dataset||!t.dataset.o)return;op[t.dataset.o]=t.open;if(t.dataset.o==='sk'&&t.open)skizze()},true);
 /* ---------- Voreinstellungen ---------- */
-const lade=()=>{try{return JSON.parse(localStorage.getItem(PKEY)||'{}')}catch(e){return {}}};
-const stdName=()=>{try{return localStorage.getItem(DKEY)||''}catch(e){return ''}};
-function liste(sel){const p=lade(),d=stdName();$('#plist').innerHTML=Object.keys(p).length?Object.keys(p).sort().map(n=>`<option value="${esc(n)}" ${n===sel?'selected':''}>${n===d?'★ ':''}${esc(n)}</option>`).join(''):'<option value="">(noch nichts gespeichert)</option>';$('#pndef').hidden=!(d&&p[d])}
+const presetBereich=({dom,typ})=>`${dom}:${typ}`;
+const presetKey=key=>`${key}:${presetBereich(st)}`;
+function lade(){
+ const p=Object.create(null);
+ try{
+  const gespeichert=localStorage.getItem(presetKey(PKEY));
+  if(gespeichert!==null)return Object.assign(p,JSON.parse(gespeichert));
+  const alt=JSON.parse(localStorage.getItem(PKEY)||'{}');
+  for(const [name,preset] of Object.entries(alt))if(preset&&presetBereich(preset)===presetBereich(st))p[name]=preset;
+ }catch(e){}
+ return p;
+}
+function stdName(p){
+ try{
+  let name=localStorage.getItem(presetKey(DKEY));
+  if(name===null){
+   name=localStorage.getItem(DKEY);
+   const alt=JSON.parse(localStorage.getItem(PKEY)||'{}');
+   if(!name||!Object.hasOwn(alt,name)||!alt[name]||presetBereich(alt[name])!==presetBereich(st))return '';
+  }
+  return name&&Object.hasOwn(p,name)?name:'';
+ }catch(e){return ''}
+}
+function liste(sel){
+ const p=lade(),d=stdName(p),namen=Object.keys(p).sort();
+ $('#presetFigur').textContent=D().typen()[st.typ].bezeichnung;
+ $('#plist').innerHTML=namen.length?namen.map(n=>`<option value="${esc(n)}" ${n===sel?'selected':''}>${n===d?'★ ':''}${esc(n)}</option>`).join(''):'<option value="">(noch nichts gespeichert)</option>';
+ for(const id of ['#pload','#pdel','#pdef'])$(id).disabled=!namen.length;
+ $('#pndef').hidden=!d;
+}
 function paket(){sammle();const m=$('#pwerte').checked;return{version:2,dom:st.dom,typ:st.typ,gf:st.gf,du:st.du,stoff:m?st.stoff:'',vi:st.vi,dia:st.dia,rd:st.rd,unit:st.unit,drawingMode:st.drawingMode,werte:m?{...st.werte}:null,sk:JSON.parse(JSON.stringify(sk))}}
-function anwenden(P){
+function anwenden(P, prismaGrundflaecheBehalten=false){
  if(!P||!Object.hasOwn(DOM,P.dom)||!Object.hasOwn(DOM[P.dom].typen(),P.typ)||
   (P.typ==='prisma'&&!Object.hasOwn(MTGSolidSolver.grundflaechenTypen,P.gf)))throw new Error('Das ist keine gültige Voreinstellung.');
  sammle();
+ const andereGrundflaeche=prismaGrundflaecheBehalten&&P.typ==='prisma'&&st.gf!==P.gf;
  const selbeEingabe=st.dom===P.dom&&st.typ===P.typ&&st.gf===(P.gf||'dreieck')&&st.vi===(P.vi||0);
- if(P.werte){st.werte={...P.werte};st.stoff=P.stoff||''}
- else if(!selbeEingabe){st.werte={};st.stoff=''}
- st.dom=P.dom;st.typ=P.typ;st.gf=P.gf||'dreieck';st.du=P.du||'auto';st.vi=P.vi||0;
- st.dia=P.dia||'auto';st.rd=P.rd||'zwischen';st.unit=P.unit??'cm';st.drawingMode=P.drawingMode||'standard';st.lsg=0;
+ if(!andereGrundflaeche){
+  if(P.werte){st.werte={...P.werte};st.stoff=P.stoff||''}
+  else if(!selbeEingabe){st.werte={};st.stoff=''}
+  st.gf=P.gf||'dreieck';st.vi=P.vi||0;st.dia=P.dia||'auto';
+ }
+ st.dom=P.dom;st.typ=P.typ;st.du=P.du||'auto';st.rd=P.rd||'durchgehend';st.unit=P.unit??'cm';st.drawingMode=P.drawingMode||'standard';st.lsg=0;
  sk=mix(sk0(),P.sk||{});tab=0;build();panel();rechne(true);
 }
-$('#psave').addEventListener('click',()=>{const n=$('#pn').value.trim();if(!n){$('#pn').focus();return}const p=lade();p[n]=paket();try{localStorage.setItem(PKEY,JSON.stringify(p))}catch(e){}liste(n)});
-$('#pload').addEventListener('click',()=>{const p=lade()[$('#plist').value];if(p){$('#pn').value=$('#plist').value;anwenden(p)}});
-$('#pdel').addEventListener('click',()=>{const n=$('#plist').value,p=lade();if(n&&n in p&&confirm('Voreinstellung „'+n+'“ löschen?')){delete p[n];try{localStorage.setItem(PKEY,JSON.stringify(p))}catch(e){}liste()}});
+function standardLaden(prismaGrundflaecheBehalten=true){
+ const p=lade(),n=stdName(p);
+ $('#pn').value=n;
+ if(n)anwenden(p[n],prismaGrundflaecheBehalten);
+ liste(n);
+ return Boolean(n);
+}
+function figurWechseln(typ){
+ st.typ=typ;st.gf='dreieck';st.vi=0;st.werte={};st.stoff='';st.lsg=0;st.res=null;st.drawingMode='standard';sk=sk0();tab=0;
+ build();
+ if(!standardLaden(false)){panel();rechne(true)}
+}
+$('#psave').addEventListener('click',()=>{const n=$('#pn').value.trim();if(!n){$('#pn').focus();return}const p=lade();p[n]=paket();try{localStorage.setItem(presetKey(PKEY),JSON.stringify(p))}catch(e){}liste(n)});
+$('#pload').addEventListener('click',()=>{const n=$('#plist').value,p=lade()[n];if(p){$('#pn').value=n;anwenden(p,true)}});
+$('#pdel').addEventListener('click',()=>{const n=$('#plist').value,p=lade();if(n&&Object.hasOwn(p,n)&&confirm('Voreinstellung „'+n+'“ löschen?')){try{if(stdName(p)===n)localStorage.setItem(presetKey(DKEY),'');delete p[n];localStorage.setItem(presetKey(PKEY),JSON.stringify(p))}catch(e){}liste()}});
 $('#pfile').addEventListener('click',()=>{const n=$('#pn').value.trim()||'voreinstellung',a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(paket(),null,1)],{type:'application/json'}));a.download=n.replace(/[^\wäöüÄÖÜß-]+/g,'_')+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
-$('#pdef').addEventListener('click',()=>{const n=$('#plist').value;if(!n||!(n in lade()))return;try{localStorage.setItem(DKEY,n)}catch(e){}liste(n)});
-$('#pndef').addEventListener('click',()=>{try{localStorage.removeItem(DKEY)}catch(e){}liste($('#plist').value)});
+$('#pdef').addEventListener('click',()=>{const n=$('#plist').value;if(!n||!Object.hasOwn(lade(),n))return;try{localStorage.setItem(presetKey(DKEY),n)}catch(e){}liste(n)});
+$('#pndef').addEventListener('click',()=>{try{localStorage.setItem(presetKey(DKEY),'')}catch(e){}liste($('#plist').value)});
 $('#alles').addEventListener('click',()=>{if(!confirm('Alle Eingaben löschen und alle Einstellungen auf die Grundwerte zurücksetzen?'))return;
- sk=sk0();tab=0;st.typ=Object.keys(D().typen())[0];st.gf='dreieck';st.drawingMode='standard';st.vi=0;st.werte={};st.dia='auto';st.rd='zwischen';st.unit='cm';st.du='auto';st.stoff='';st.lsg=0;st.res=null;$('#pn').value='';
- build();panel();skizze();$('#out').innerHTML='<div class="card empty">Gib die bekannten Größen ein oder wähle ein Beispiel.</div>';save()});
+ sk=sk0();tab=0;st.typ=Object.keys(D().typen())[0];st.gf='dreieck';st.drawingMode='standard';st.vi=0;st.werte={};st.dia='auto';st.rd='durchgehend';st.unit='cm';st.du='auto';st.stoff='';st.lsg=0;st.res=null;$('#pn').value='';
+ build();panel();liste();skizze();$('#out').innerHTML='<div class="card empty">Gib die bekannten Größen ein oder erzeuge eine neue Aufgabe.</div>';save()});
 $('#pimp').addEventListener('click',()=>$('#pin').click());
-$('#pin').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{anwenden(JSON.parse(t))}catch(x){$('#out').innerHTML=`<div class="msg err">${esc(x.message)}</div>`}}).finally(()=>{e.target.value=''})});
-liste();
-const std=lade()[stdName()];
-if(std){$('#pn').value=stdName();anwenden(std)}else{build();panel();}
-if(!std&&Object.keys(st.werte).some(k=>String(st.werte[k]).trim()!==''))rechne(true);
+$('#pin').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{anwenden(JSON.parse(t));$('#pn').value='';liste()}catch(x){$('#out').innerHTML=`<div class="msg err">${esc(x.message)}</div>`}}).finally(()=>{e.target.value=''})});
+/* ---------- Modus und Übungsaufgaben ---------- */
+let experteGestartet=false;
+$('#modus').addEventListener('click',e=>{
+ const button=e.target.closest('button');
+ if(!button||button.getAttribute('aria-pressed')==='true')return;
+ for(const b of $('#modus').children){
+  b.setAttribute('aria-pressed',b===button);
+  document.getElementById(b.getAttribute('aria-controls')).hidden=b!==button;
+ }
+ $('#eingabeModus').hidden=$('#normal').hidden;
+ if(!$('#experte').hidden&&!experteGestartet){
+  experteGestartet=true;
+  build();
+  if(!standardLaden()){
+   panel();
+   if(Object.keys(st.werte).some(k=>String(st.werte[k]).trim()!==''))rechne(true);
+  }
+ }
+});
+
+const zielNamen={umfang:'Umfang',flaecheninhalt:'Flächeninhalt',volumen:'Volumen',koerpermasse:'Masse',
+ oberflaecheninhalt:'Oberflächeninhalt',bogenlaenge:'Bogenlänge',sehne:'Sehnenlänge',
+ a:'Seite a',b:'Seite b',c:'Seite c',alpha:'Winkel α',beta:'Winkel β',gamma:'Winkel γ'};
+const aufzählen=new Intl.ListFormat('de');
+const thema=$('#thema'),art=$('#aufgabenart');
+const rechenziel=$('#rechenziel'),niveau=$('#niveau');
+const dreieckArt=$('#dreieckArt');
+for(const v of geometrieAufgaben.dreieck)dreieckArt.add(new Option(v.name));
+let letzteExpertenAufgabe;
+$('#neuExperte').addEventListener('click',()=>{
+ const {dom,typ}=st;
+ const vorlage=dom==='dreieck'?geometrieAufgaben.dreieck[dreieckArt.selectedIndex]:
+  geometrieAufgaben[dom].find(v=>v.typ===typ);
+ const auftrag=$('#auftragExperte');
+ try{
+  const sp=spec();
+  const optionen=expertenOptionen();
+  let stoff=MTGSolidSolver.stoffe.find(s=>s.name===st.stoff);
+  let dichte;
+  if(dom==='koerper'){
+   const einheit=Base.normalizeOptions({einheit:optionen.einheit}).einheit.dichte;
+   const manuell=$('[data-k="dichte"]').value.trim();
+   if(!stoff&&!manuell&&sp.nurMasse){
+    const stoffe=MTGSolidSolver.stoffe;
+    stoff=stoffe[Math.floor(Math.random()*stoffe.length)];
+   }
+   if(stoff)dichte=Base.fmtZahl(MTGSolidSolver.stoffdichte(stoff,einheit),8);
+   else if(manuell)dichte=manuell;
+  }
+  const {eingabe,kennung}=generiereExpertenWerte({
+   vorlage,solver:D().S,variante:sp.varianten?.[st.vi],optionen,dichte,letzte:letzteExpertenAufgabe,
+   freieGrundflaeche:typ==='prisma'&&!MTGSolidSolver.grundflaechenTypen[st.gf].varianten
+  });
+  st.lsg=0;
+  st.werte=Object.fromEntries(Object.entries(eingabe).map(([k,v])=>[k,k==='dichte'?v:Base.fmtZahl(v,8)]));
+  st.stoff=stoff?.name||'';
+  letzteExpertenAufgabe=kennung;
+  build();
+  rechne(false);
+ }catch(e){auftrag.textContent='Aufgabe konnte nicht erstellt werden. '+e.message}
+});
+$('#experte').addEventListener('input',e=>{
+ if(e.target.matches('[data-k],#stoff,#dreieckArt'))$('#auftragExperte').textContent='';
+});
+const prismaGrund=$('#prismaGrund');
+for(const [key,name] of Object.entries(MTGSolidSolver.grundflaechenNamen)){
+ prismaGrund.add(new Option(key==='dreieck'?'Rechtwinkliges Dreieck':name,key));
+}
+let letzteAufgabe;
+const uebungsLoesungZeigen=normalLoesungsansicht($('#uebungsAnsicht'),$('#rechenweg'),$('#uebungsTabelle > div'),'kurz');
+function neueAufgabe(){
+ const dom=thema.value,{S,R}=DOM[dom];
+ const vorlage=geometrieAufgaben[dom][art.selectedIndex];
+ const {name,typ}=vorlage;
+ const prisma=typ==='prisma';
+ prismaGrund.disabled=!prisma;
+ prismaGrund.parentElement.hidden=!prisma;
+ const titel=prisma?'Prisma · '+prismaGrund.selectedOptions[0].text:name;
+ const kor=dom==='koerper',schwer=niveau.value==='fortgeschritten';
+ $('#loesung').open=false;
+ $('#uebungsTabelle').open=false;
+ $('#loesung').hidden=true;
+ try{
+  const {loesung:l,bild,kennung,stoff,ziele}=generiereGeometrieAufgabe({
+   dom,vorlage,solver:S,ziel:rechenziel.value,schwer,grundflaeche:prismaGrund.value,letzte:letzteAufgabe
+  });
+  const wert=g=>esc(Base.fmtWert(g.wert,g.einheit,l.rundung.stellen));
+  const gegeben=l.groessen.filter(g=>g.gegeben&&g.schluessel!=='dichte').map(g=>`<span>${g.symbol} = ${wert(g)}</span>`).join('');
+  const zeichnen=kor?'Skizziere den Körper.':'Zeichne die Figur mit den angegebenen Maßen.';
+  const artikel={volumen:'das ',oberflaecheninhalt:'den ',koerpermasse:'die '};
+  const seitenkante=typ==='pyramide'&&l.gegeben.s;
+  const hinweis=prisma&&prismaGrund.value==='dreieck'?'Der rechte Winkel liegt bei C (γ = 90°).':
+   prisma&&l.gegeben.hG?'Die Höhe der Grundfläche ist h<sub>G</sub>.':
+   seitenkante?'Die Seitenkante s verbindet die Spitze mit einer Ecke der Grundfläche.':
+   kor && l.gegeben.u?'Dabei ist u der Umfang der Grundfläche.':l.gegeben.wand?'Dabei ist w die Wandstärke.':'';
+  $('#aufgabe').innerHTML=`<h2>${esc(titel)}</h2><div class="masse">${gegeben}</div>
+   ${stoff?`<p>Schlage die Dichte von <strong>${esc(stoff.name)}</strong> im Tafelwerk nach.</p>`:''}
+   <p>${hinweis} ${zeichnen}</p>
+   <p>Berechne ${kor?artikel[rechenziel.value]:''}<strong>${aufzählen.format(ziele.map(k=>zielNamen[k]))}</strong>.</p>
+   <p class="hint">Runde auf zwei Nachkommastellen und rechne damit weiter.${dom==='dreieck'||dom==='viereck'?' Verwende bei der Winkelberechnung für Sinus, Kosinus und Tangens mindestens vier Nachkommastellen.':''}</p>`;
+  const zeichnung={formelsatz:'tex',legende:{aktiv:false}};
+  if(kor){
+   zeichnung.zeige={werte:schwer||rechenziel.value!=='koerpermasse'};
+   zeichnung.hilfslinien=Object.fromEntries(l.groessen
+    .filter(g=>g.benoetigt&&HLK.includes(g.schluessel)).map(g=>[g.schluessel,true]));
+   if(seitenkante)zeichnung.hilfslinien.diagonalen=true;
+  }
+  const vergleich=$('#vergleich');
+  R.zeichne(vergleich,bild,zeichnung).catch(e=>{
+   if(letzteAufgabe===kennung)vergleich.textContent=e.message;
+  });
+  letzteAufgabe=kennung;
+  $('#loesung').hidden=false;
+  uebungsLoesungZeigen(l);
+ }catch(e){$('#aufgabe').textContent='Aufgabe konnte nicht erstellt werden. '+e.message}
+}
+function themaWechseln(){
+ const kor=thema.value==='koerper';
+ for(const feld of [rechenziel,niveau]){
+  feld.parentElement.hidden=!kor;
+  feld.disabled=!kor;
+ }
+ art.replaceChildren(...geometrieAufgaben[thema.value].map(v=>new Option(v.name)));
+ neueAufgabe();
+}
+for(const b of $('#dom').children)thema.add(new Option(b.textContent,b.dataset.d));
+thema.addEventListener('change',themaWechseln);
+for(const feld of [art,prismaGrund,rechenziel,niveau])feld.addEventListener('change',neueAufgabe);
+$('#neu').addEventListener('click',neueAufgabe);
+themaWechseln();
+/* ---------- Eigene Werte im Normalmodus ---------- */
+const buchThema=$('#buchThema'),buchTyp=$('#buchTyp'),buchGrund=$('#buchGrund'),buchVar=$('#buchVar');
+const buchStoff=$('#buchStoff'),buchDichte=$('#buchDichte'),buchMasse=$('#buchMasse');
+const buchEinheit=$('#buchEinheit'),buchDu=$('#buchDu'),buchRunden=$('#buchRunden');
+const buchFehler=$('#buchFehler'),buchAusgabe=$('#buchAusgabe');
+for(const [quelle,ziel] of [[thema,buchThema],[$('#unit'),buchEinheit],[$('#du'),buchDu],[$('#rd'),buchRunden]]){
+ for(const option of quelle.options)ziel.add(option.cloneNode(true));
+}
+for(const [k,name] of Object.entries(MTGSolidSolver.grundflaechenNamen))buchGrund.add(new Option(name,k));
+buchStoff.add(new Option('Dichte selbst eingeben',''));
+for(const stoff of MTGSolidSolver.stoffe)buchStoff.add(new Option(stoff.name,stoff.name));
+
+function buchStatus(){
+ return {dom:buchThema.value,typ:buchTyp.value,gf:buchGrund.value,vi:Math.max(0,buchVar.selectedIndex)};
+}
+function buchZurueck(){
+ buchFehler.hidden=true;
+ buchAusgabe.hidden=true;
+}
+function buchVarianten(){
+ const {dom,typ,gf}=buchStatus();
+ const sp=spec({dom,typ,gf,vi:0});
+ buchGrund.parentElement.hidden=typ!=='prisma';
+ buchVar.parentElement.hidden=!(sp.varianten?.length>1);
+ buchVar.replaceChildren(...(sp.varianten||[]).map(v=>new Option(variantenName(sp,v,typ))));
+ buchStoff.value='';
+ buchDichte.value='';
+ buchMasse.hidden=dom!=='koerper';
+ buchMasse.open=false;
+ buchFelder();
+}
+function buchFiguren(typ){
+ const typen=DOM[buchThema.value].typen();
+ buchTyp.replaceChildren(...Object.entries(typen).map(([k,t])=>new Option(t.bezeichnung,k)));
+ if(typ&&typen[typ])buchTyp.value=typ;
+ buchTyp.parentElement.hidden=buchTyp.options.length===1;
+ buchVarianten();
+}
+function buchFelder(){
+ buchZurueck();
+ const zustand=buchStatus(),sp=spec(zustand);
+ const keys=sp.varianten?.[zustand.vi]||sp.felder;
+ $('#buchWerte').innerHTML=keys.map(k=>`<label class="l">${lab(sp,k)}<input data-buch="${k}" type="text" inputmode="decimal" autocomplete="off"></label>`).join('');
+ const frei=zustand.typ==='prisma'?zustand.gf:zustand.typ;
+ const anzahl=frei==='dreieck'?'drei':frei==='allgemein'?'fünf':null;
+ $('#buchHinweis').textContent=anzahl&&!sp.nurMasse?
+  `Trage ${anzahl} bekannte Größen ${zustand.typ==='prisma'?'der Grundfläche und die gewählte Angabe zum Prisma ':''}ein. Lass unbekannte Felder leer.`:sp.hinweis;
+ if(sp.nurMasse)buchMasse.open=true;
+}
+function buchDichteSetzen(){
+ const stoff=MTGSolidSolver.stoffe.find(s=>s.name===buchStoff.value);
+ if(!stoff)return;
+ const einheit=buchDu.value==='auto'?Base.normalizeOptions({einheit:{laenge:buchEinheit.value}}).einheit.dichte:buchDu.value;
+ buchDichte.value=Base.fmtZahl(MTGSolidSolver.stoffdichte(stoff,einheit),8);
+}
+const buchLoesungZeigen=normalLoesungsansicht($('#buchAnsicht'),$('#buchSchritte'),$('#buchTabelle > div'),'html');
+function buchZeigen(loesungen,index=0){
+ const l=loesungen[index];
+ const auswahl=$('#buchLoesungen');
+ auswahl.replaceChildren();
+ if(loesungen.length>1)loesungen.forEach((_,i)=>{
+  const b=document.createElement('button');
+  b.type='button';b.className='chip';b.textContent='Lösung '+(i+1);
+  b.setAttribute('aria-pressed',i===index);
+  b.onclick=()=>buchZeigen(loesungen,i);
+  auswahl.append(b);
+ });
+ buchAusgabe.hidden=false;
+ buchLoesungZeigen(l);
+ const bild=$('#buchSkizze');
+ bild.hidden=l.darstellbar===false;
+ if(bild.hidden)MTGRendererBase.leere(bild);
+ else DOM[buchThema.value].R.zeichne(bild,l,{formelsatz:'tex',legende:{aktiv:false}}).catch(e=>{bild.textContent=e.message});
+}
+$('#buchForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ buchZurueck();
+ const {dom,typ,gf}=buchStatus();
+ const eingabe={};
+ for(const feld of document.querySelectorAll('[data-buch]')){
+  if(feld.value.trim())eingabe[feld.dataset.buch]=feld.value.trim();
+ }
+ const opt={einheit:{laenge:buchEinheit.value},rundung:buchRunden.value,formelsatz:'tex'};
+ if(typ==='prisma')opt.grundflaeche=gf;
+ if(dom==='koerper'){
+  if(buchDu.value!=='auto')opt.einheit.dichte=buchDu.value;
+  if(buchDichte.value.trim())eingabe.dichte=buchDichte.value.trim();
+ }
+ try{
+  if(!Object.keys(eingabe).length)throw new Error('Trage zuerst die gegebenen Werte ein.');
+  if(spec(buchStatus()).nurMasse&&!eingabe.dichte){
+   buchMasse.open=true;
+   throw new Error('Wähle einen Stoff oder trage die Dichte ein.');
+  }
+  buchZeigen(DOM[dom].S.berechne(typ,eingabe,opt).loesungen);
+ }catch(err){
+  buchFehler.textContent=err.message;
+  buchFehler.hidden=false;
+ }
+});
+$('#buchForm').addEventListener('input',buchZurueck);
+buchThema.onchange=()=>buchFiguren();
+buchTyp.onchange=buchGrund.onchange=buchVarianten;
+buchVar.onchange=buchFelder;
+buchStoff.onchange=()=>{buchDichte.value='';buchDichteSetzen()};
+buchDichte.oninput=()=>{buchStoff.value=''};
+buchEinheit.onchange=buchDu.onchange=buchDichteSetzen;
+$('#buchLeeren').onclick=()=>{
+ buchStoff.value='';buchDichte.value='';
+ buchFelder();
+ $('[data-buch]')?.focus();
+};
+$('#eingabeModus').addEventListener('click',e=>{
+ const button=e.target.closest('button');
+ if(!button||button.getAttribute('aria-pressed')==='true')return;
+ for(const b of $('#eingabeModus').children){
+  b.setAttribute('aria-pressed',b===button);
+  document.getElementById(b.getAttribute('aria-controls')).hidden=b!==button;
+ }
+ if(!buchTyp.options.length){
+  buchThema.value=thema.value;
+  buchGrund.value=prismaGrund.value;
+  buchFiguren(geometrieAufgaben[thema.value][art.selectedIndex].typ);
+ }
+});
 })();
 </script>
 </body>

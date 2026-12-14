@@ -175,7 +175,7 @@
   function baueRechenweg(viereck, p, v, opt) {
     const m = messe(p); // exakte Werte: nur für Fallunterscheidungen (stumpf/spitz, Vorzeichen)
     const rw = neuerRechenweg(opt);
-    for (const [k, w] of Object.entries(v)) rw.gegeben(k, w, { art: art(k) });
+    for (const [k, w] of Object.entries(v)) rw.gegeben(k, w, { art: art(k), sym: opt.symbole?.[k] });
     const hat = k => rw.hat(k);
 
     const gleich = (k, j, grund) => {
@@ -262,7 +262,7 @@
             weg: [{ l: 'sin({alpha}/2)', r: '([[f]] : 2) : {a}', umf: '· {a}' }, { l: '{a} · sin({alpha}/2)', r: '[[f]] : 2', umf: '· 2' }] });
         }
         if (!hat('h')) {
-          rw.def('h', { abschnitt: TITEL.h, text: 'Im rechtwinkligen Dreieck mit der Seite a als Hypotenuse gilt sin α = h : a.', formel: '{a} · sin({alpha})', fn: x => x.a * sn(x.alpha),
+          rw.def('h', { sym: opt.symbole?.h, abschnitt: TITEL.h, text: 'Im rechtwinkligen Dreieck mit der Seite a als Hypotenuse gilt sin α = h : a.', formel: '{a} · sin({alpha})', fn: x => x.a * sn(x.alpha),
             weg: [{ l: 'sin({alpha})', r: '[[h]] : {a}', umf: '· {a}' }] });
         }
         break;
@@ -318,7 +318,7 @@
             });
           }
         } else if (!hat('h')) {
-          rw.def('h', { abschnitt: TITEL.h, text: 'Im rechtwinkligen Teildreieck gilt tan α = h : ((a − c)/2).', formel: '(({a} − {c}) : 2) · tan({alpha})', fn: x => (x.a - x.c) / 2 * Math.tan(x.alpha * R),
+          rw.def('h', { sym: opt.symbole?.h, abschnitt: TITEL.h, text: 'Im rechtwinkligen Teildreieck gilt tan α = h : ((a − c)/2).', formel: '(({a} − {c}) : 2) · tan({alpha})', fn: x => (x.a - x.c) / 2 * Math.tan(x.alpha * R),
             weg: [{ l: 'tan({alpha})', r: '[[h]] : (({a} − {c}) : 2)', umf: '· (({a} − {c}) : 2)' }] });
         }
         if (Math.abs(cs(m.alpha)) < 1e-6) {
@@ -362,7 +362,7 @@
       'gleichschenkliges-trapez': { formel: '(({a} + {c}) : 2) · {h}', fn: x => (x.a + x.c) / 2 * x.h, text: 'Trapezformel: Mittellinie mal Höhe.' },
       drachen: { formel: '({e} · {f}) : 2', fn: x => x.e * x.f / 2, text: 'Die Diagonalen stehen senkrecht aufeinander.' }
     }[viereck];
-    rw.def('flaecheninhalt', { abschnitt: 'Flächeninhalt A', art: 'flaeche', ziel: true, sym: 'A', text: F.text, formel: F.formel, fn: F.fn });
+    rw.def('flaecheninhalt', { abschnitt: 'Flächeninhalt ' + (opt.symbole?.flaecheninhalt || 'A'), art: 'flaeche', ziel: true, sym: opt.symbole?.flaecheninhalt || 'A', text: F.text, formel: F.formel, fn: F.fn });
     return rw;
   }
 
@@ -669,7 +669,7 @@
       }
     }
     rw.def('umfang', { abschnitt: 'Umfang u', art: 'laenge', ziel: true, sym: 'u', text: 'Der Umfang ist die Summe der vier Seiten.', formel: '{a} + {b} + {c} + {d}', fn: v => v.a + v.b + v.c + v.d });
-    rw.def('flaecheninhalt', { abschnitt: 'Flächeninhalt A', art: 'flaeche', ziel: true, sym: 'A', text: 'Die Fläche des Vierecks ist die Summe der Flächen der beiden Teildreiecke.', formel: '{flaeche1} + {flaeche2}', fn: v => v.flaeche1 + v.flaeche2 });
+    rw.def('flaecheninhalt', { abschnitt: 'Flächeninhalt ' + (opt.symbole?.flaecheninhalt || 'A'), art: 'flaeche', ziel: true, sym: opt.symbole?.flaecheninhalt || 'A', text: 'Die Fläche des Vierecks ist die Summe der Flächen der beiden Teildreiecke.', formel: '{flaeche1} + {flaeche2}', fn: v => v.flaeche1 + v.flaeche2 });
     return rw;
   }
 
@@ -740,7 +740,7 @@
   }
 
   function berechneViereck(viereck, masse, optionen = {}) {
-    const opt = normalizeOptions(optionen, { erlaubt: ['alleHoehen', 'diagonale'], standard: { alleHoehen: true } });
+    const opt = normalizeOptions(optionen, { erlaubt: ['alleHoehen', 'diagonale', 'symbole'], standard: { alleHoehen: true } });
     if (typeof opt.alleHoehen !== 'boolean') throw new Error('Die Option "alleHoehen" muss true oder false sein.');
     if (viereck !== 'allgemein' && optionen.diagonale !== undefined) throw new Error('Die Option "diagonale" gilt nur für das allgemeine Viereck.');
     opt.diagonale = normDiagonale(opt.diagonale);

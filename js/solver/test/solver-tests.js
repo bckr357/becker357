@@ -202,5 +202,5 @@ ok(stumpf.groessen.find(g => g.schluessel === 'grundflaecheOben').einheit === 'c
 const wasserstoff = Solid.stoffe.find(s => s.name === 'Wasserstoff');
 ok(wasserstoff.einheit === 'kg/m³' && wasserstoff.dichte === 0.0899, 'Gasdichte hat die Einheit der Wertetafel');
 ok(Math.abs(Solid.stoffdichte(wasserstoff, 'g/cm³') - 0.0000899) < 1e-14, 'Gasdichte in g/cm³');
-ok(Solid.stoffe.find(s => s.name === 'Benzin').dichte === 0.68, 'Untere Grenze bei Benzin');
+ok(!Solid.stoffe.some(s => s.name === 'Benzin'), 'Stoffe mit Dichtespannweite entfallen');
 process.exit(fehler === 0 ? 0 : 1);

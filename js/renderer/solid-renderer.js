@@ -508,7 +508,8 @@
                 const extra = waag && o.linienbeschriftung[t.key]?.position == null
                     ? Math.abs(nx) * k.klarLaenge(t.key) * k.FS * 0.28 : 0;
                 const p = k.linienparameter(t.key, 0.5, abstand + extra);
-                k.label(t.key, a[0] + (b[0] - a[0]) * p.t + nx * p.abstand, a[1] + (b[1] - a[1]) * p.t + ny * p.abstand, rot);
+                const versatz = o.spiegeln[t.key] ? -p.abstand : p.abstand;
+                k.label(t.key, a[0] + (b[0] - a[0]) * p.t + nx * versatz, a[1] + (b[1] - a[1]) * p.t + ny * versatz, rot);
             }
         }
         return out.join('');

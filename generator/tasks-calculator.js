@@ -532,6 +532,28 @@ const CALC_SOLID_SCENARIOS = {
 };
 
 // Schrägbild als SVG-String. Beschriftet werden nur die Maße aus `zeichne`; berechnete Werte bleiben weg.
+// Zeichnungseinstellungen aus dem Geometrie-UI-Preset preset_pyramide.
+const CALC_PYRAMID_SKETCH_OPTIONS = {
+	lage: 'a-vorn',
+	schraegbild: { winkel: 45, faktor: 0.5, richtung: 'rechts', kreise: 'schule' },
+	ansicht: { breite: 640, hoehe: 460, rand: 30 },
+	stil: { schriftgroesse: 30, schriftgewicht: 400, linienbreite: 1.3, seitenabstand: 6 },
+	seitenbeschriftung: 'waagerecht',
+	hervorhebung: 'rolle',
+	farben: {},
+	hilfslinien: { h: true, ha: true, hb: true, seitenkante: true },
+	spiegeln: { h: true, ha: true },
+	linienbeschriftung: {
+		a: { abstand: 12 },
+		b: { abstand: 9 },
+		h: { position: 0.5, abstand: 3 },
+		ha: { position: -0.1, abstand: 5 },
+		hb: { position: -0.1, abstand: 5 },
+		seitenkante: { position: 0.1, abstand: 4 }
+	},
+	labelanker: { b: 'links', h: 'links', ha: 'links', hb: 'links', seitenkante: 'links' }
+};
+
 const calcSolidSvg = (Renderer, result, sz, solidConfig = {}) => {
 	const gegeben = Object.fromEntries(sz.zeichne.map((k) => [k, true]));
 	const loesung = result.loesungen[0];
@@ -544,7 +566,7 @@ const calcSolidSvg = (Renderer, result, sz, solidConfig = {}) => {
 	const darstellung = solidConfig.representation || 'schraegbild';
 	const lagen = Renderer.lagen(sz.koerper, darstellung).map((l) => l.wert).filter((w) => w !== 'liegend-vorn');
 	const lage = lagen[0] ?? null;
-	const svg = Renderer.zeichneAlsSvg(ergebnis, {
+	const optionen = {
 		darstellung,
 		lage,
 		standardgeometrie: true,
@@ -560,11 +582,18 @@ const calcSolidSvg = (Renderer, result, sz, solidConfig = {}) => {
 			werte: solidConfig.labels !== false,
 			ecken: false
 		}
-	});
+	};
+	if (sz.koerper === 'pyramide' && darstellung === 'schraegbild') {
+		Object.assign(optionen, CALC_PYRAMID_SKETCH_OPTIONS);
+		optionen.zeige.bezeichnungen = false;
+	}
+	const svg = darstellung === 'schraegbild'
+		? Renderer.zeichneAlsTexSvg(ergebnis, optionen)
+		: Renderer.zeichneAlsSvg(ergebnis, optionen);
 	const drawingSize = Number.isFinite(Number(solidConfig.drawingSize))
 		? Math.max(100, Math.min(800, Number(solidConfig.drawingSize)))
 		: 420;
-	return `<div style="width:${drawingSize}px;max-width:100%;flex:0 0 ${drawingSize}px;margin:0.5rem 0;">${svg.replace('<svg ', '<svg style="width:100%;height:auto;display:block;" ')}</div>`;
+	return `<div style="width:${drawingSize}px;max-width:100%;flex:0 0 ${drawingSize}px;margin:0.5rem 0;">${svg}</div>`;
 };
 
 const calcSolidPlain = (html) => String(html ?? '').replace(/<span[^>]*>/g, '').replace(/<\/span>/g, '');
