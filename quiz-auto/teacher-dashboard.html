@@ -15,7 +15,7 @@
   <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
   <script src="../generator/task-types.js"></script>
   <link rel="stylesheet" href="../css/base.css">
-  <link rel="stylesheet" href="./teacher-dashboard.css">
+  <link rel="stylesheet" href="./teacher-dashboard.css?v=leaderboard-punkte">
 </head>
 <body>
 <div id="app" class="wrap" v-cloak>
@@ -173,15 +173,33 @@
         <p v-if="leaderboardError" class="error">{{ leaderboardError }}</p>
         <div v-if="leaderboard.length === 0" class="empty">An diesem Tag gibt es noch keine gewerteten Ergebnisse.</div>
         <transition-group v-else name="leaderboard" tag="div" class="leaderboard-list" :aria-label="showAllLeaderboard ? 'Alle Teilnehmer des Leaderboards' : 'Ausgewählte Anzahl des Leaderboards'">
-          <div v-for="(entry,index) in visibleLeaderboard" :key="entry.studentId" class="leaderboard-entry" :class="{ 'leaderboard-rising': risingIds.includes(entry.studentId) }">
-            <div class="leaderboard-rank">{{ index + 1 }}.</div>
-            <div class="leaderboard-name">{{ entry.name }}</div>
-            <div class="leaderboard-score">{{ entry.score }} Pkt.</div>
-            <div class="leaderboard-metrics">
-              <span>{{ entry.correct }} / {{ entry.attempted }} richtig</span>
-              <span>{{ entry.accuracyPercent }} % · 🔥 {{ entry.longestStreak }}</span>
+          <details v-for="(entry,index) in visibleLeaderboard" :key="entry.studentId" class="leaderboard-entry" :class="{ 'leaderboard-rising': risingIds.includes(entry.studentId) }">
+            <summary>
+              <span class="leaderboard-rank">{{ index + 1 }}.</span>
+              <span class="leaderboard-name">{{ entry.name }}</span>
+              <span class="leaderboard-score">{{ entry.score }} Pkt.</span>
+              <span class="leaderboard-metrics">
+                <span>{{ entry.correct }} / {{ entry.attempted }} richtig</span>
+                <span>{{ entry.accuracyPercent }} % · 🔥 {{ entry.longestStreak }}</span>
+              </span>
+              <span class="leaderboard-chevron" aria-hidden="true">▾</span>
+            </summary>
+            <div class="leaderboard-breakdown">
+              <template v-if="entry.assignments?.length">
+                <p>Zielerreichung + Trefferquote + Serie</p>
+                <ul>
+                  <li v-for="assignment in entry.assignments" :key="assignment.assignmentId">
+                    <span>{{ leaderboardTaskLabel(assignment.taskType) }}</span>
+                    <span class="leaderboard-points">
+                      {{ assignment.completionPoints }} + {{ assignment.accuracyPoints }} + {{ assignment.streakPoints }}
+                      = <strong>{{ assignment.points }} Pkt.</strong>
+                    </span>
+                  </li>
+                </ul>
+              </template>
+              <p v-else>Keine Punkte nach Auftrag aufgeschlüsselt.</p>
             </div>
-          </div>
+          </details>
         </transition-group>
       </div>
     </div>
@@ -292,7 +310,7 @@
     </div>
   </div>
 </div>
-<script type="module" src="./presence.js?v=20261214-class-task-delete"></script>
+<script type="module" src="./presence.js?v=leaderboard-punkte"></script>
 <script type="module">
   const { createApp, ref, computed, watch, onMounted, onBeforeUnmount } = Vue;
   createApp({
@@ -347,6 +365,10 @@
       const visibleLeaderboard=computed(() => showAllLeaderboard.value
         ? leaderboard.value
         : leaderboard.value.slice(0, Math.max(1, Number(leaderboardLimit.value) || 7)));
+      function leaderboardTaskLabel(taskType) {
+        const definition = window.MTGTaskTypes?.definitions?.[taskType];
+        return definition?.quizLabel || definition?.label || taskType;
+      }
       watch(leaderboard, (next, previous) => {
         const nextRanks=Object.fromEntries(next.map((entry,index) => [entry.studentId,index+1]));
         const previousRanksFromList=Object.fromEntries(previous.map((entry,index) => [entry.studentId,index+1]));
@@ -871,7 +893,7 @@
         managedStudentId,managedStudent,studentMessage,studentMessageError,
         presenceFilter,showPersonalCodes,sortKey,sortDirection,activeTab,visibleRows,
         allStudents,studentPageClassId,studentPageStudents,
-        leaderboard,leaderboardDate,leaderboardError,showAllLeaderboard,leaderboardLimit,visibleLeaderboard,risingIds,
+        leaderboard,leaderboardDate,leaderboardError,showAllLeaderboard,leaderboardLimit,visibleLeaderboard,risingIds,leaderboardTaskLabel,
         formatDate,load,login,logout,loadTaskSettings,loadSelectedClassTask,
         saveClassTask,editClassTask,openProgress,closeProgress,deleteClassTask,
         selectAllTaskRecipients,selectNoTaskRecipients,changeOverviewClass,

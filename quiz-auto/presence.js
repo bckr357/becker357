@@ -693,60 +693,45 @@ export async function getClassLeaderboard(classId, dateKey) {
     if (!events.length) continue;
 
     const assignmentStats = new Map();
+    let longestStreak = 0;
     for (const event of events) {
       const key = event.assignmentId;
       if (!assignmentStats.has(key)) {
-        assignmentStats.set(key, { attempted: 0, correct: 0, wrong: 0 });
+        assignmentStats.set(key, { attempted: 0, correct: 0, streak: 0, longestStreak: 0 });
       }
       const values = assignmentStats.get(key);
       values.attempted++;
-      if (event.correct) values.correct++;
-      else values.wrong++;
+      if (event.correct) {
+        values.correct++;
+        values.streak++;
+        values.longestStreak = Math.max(values.longestStreak, values.streak);
+        longestStreak = Math.max(longestStreak, values.longestStreak);
+      } else {
+        values.streak = 0;
+      }
     }
 
-    let assignmentPoints = 0;
+    const assignments = [];
+    let score = 0;
     let totalAttempted = 0;
     let totalCorrect = 0;
     for (const [assignmentId, values] of assignmentStats) {
       const assignment = settingByAssignment.get(assignmentId);
       if (!assignment) continue;
       const target = Math.max(1, Number(assignment.setting.target) || 1);
-      const completion = Math.min(1, values.correct / target);
-      const accuracy = values.attempted > 0 ? values.correct / values.attempted : 0;
+      const completion = Math.min(1, values.correct / target) * 50;
+      const accuracy = values.correct / values.attempted * 40;
+      const streakPoints = Math.min(10, values.longestStreak);
+      const points = Math.round(completion + accuracy + streakPoints);
+      const completionPoints = Math.round(completion);
+      // Die angezeigten Anteile sollen sich zur gerundeten Gesamtpunktzahl addieren.
+      const accuracyPoints = points - completionPoints - streakPoints;
 
-      let longestAssignmentStreak = 0;
-      let currentAssignmentStreak = 0;
-      for (const event of events) {
-        if (event.assignmentId !== assignmentId) continue;
-        if (event.correct) {
-          currentAssignmentStreak++;
-          longestAssignmentStreak = Math.max(longestAssignmentStreak, currentAssignmentStreak);
-        } else {
-          currentAssignmentStreak = 0;
-        }
-      }
-      const streakBonus = Math.min(10, longestAssignmentStreak);
-
-      assignmentPoints += Math.round(completion * 50 + accuracy * 40 + streakBonus);
+      assignments.push({ assignmentId, taskType: assignment.taskType, completionPoints, accuracyPoints, streakPoints, points });
+      score += points;
       totalAttempted += values.attempted;
       totalCorrect += values.correct;
     }
-    let longestStreak = 0;
-    for (const [assignmentId] of assignmentStats) {
-      let currentAssignmentStreak = 0;
-      let longestAssignmentStreak = 0;
-      for (const event of events) {
-        if (event.assignmentId !== assignmentId) continue;
-        if (event.correct) {
-          currentAssignmentStreak++;
-          longestAssignmentStreak = Math.max(longestAssignmentStreak, currentAssignmentStreak);
-        } else {
-          currentAssignmentStreak = 0;
-        }
-      }
-      longestStreak = Math.max(longestStreak, longestAssignmentStreak);
-    }
-    const score = assignmentPoints;
     const accuracyPercent = totalAttempted
       ? Math.round(totalCorrect / totalAttempted * 100)
       : 0;
@@ -755,6 +740,7 @@ export async function getClassLeaderboard(classId, dateKey) {
       studentId,
       name: profile.displayName || studentId,
       score,
+      assignments,
       correct: totalCorrect,
       attempted: totalAttempted,
       accuracyPercent,

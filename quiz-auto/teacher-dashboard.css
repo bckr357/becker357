@@ -260,15 +260,26 @@ th:focus-visible { outline-offset: -2px; }
 .leaderboard-controls input[type="number"] { max-width: 7rem; }
 .leaderboard-entry {
   --entry-bg: var(--surface);
-  display: grid;
-  grid-template-columns: 2rem minmax(0, 1fr) auto minmax(13rem, auto);
-  align-items: center;
-  gap: 5px 12px;
-  padding: 9px 12px;
+  min-width: 0;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--entry-bg);
 }
+.leaderboard-entry summary {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) auto minmax(13rem, auto) auto;
+  align-items: center;
+  gap: 5px 12px;
+  padding: 9px 12px;
+  border-radius: 7px;
+  list-style: none;
+  cursor: pointer;
+}
+.leaderboard-entry summary::-webkit-details-marker { display: none; }
+.leaderboard-entry summary:hover { background: var(--hover); }
+.leaderboard-entry summary:focus-visible { outline-offset: -2px; }
+.leaderboard-chevron { grid-column: -2; grid-row: 1; color: var(--muted); }
+.leaderboard-entry[open] .leaderboard-chevron { transform: rotate(180deg); }
 .leaderboard-entry:first-child { --entry-bg: var(--gold-bg); border-color: var(--gold-border); }
 .leaderboard-rank, .leaderboard-name, .leaderboard-score { font-weight: 750; }
 .leaderboard-rank, .leaderboard-score { font-variant-numeric: tabular-nums; }
@@ -283,6 +294,23 @@ th:focus-visible { outline-offset: -2px; }
   color: var(--muted);
   font-size: .8125rem;
 }
+.leaderboard-breakdown {
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--line);
+  font-size: .875rem;
+}
+.leaderboard-breakdown p { margin: 0; color: var(--muted); font-size: .8125rem; }
+.leaderboard-breakdown ul { list-style: none; margin: 4px 0 0; padding: 0; }
+.leaderboard-breakdown li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding-block: 4px;
+  overflow-wrap: anywhere;
+}
+.leaderboard-breakdown li + li { border-top: 1px solid var(--line); }
+.leaderboard-points { font-variant-numeric: tabular-nums; }
 
 @media (prefers-reduced-motion: no-preference) {
   .leaderboard-move, .leaderboard-enter-active, .leaderboard-leave-active {
@@ -321,7 +349,7 @@ th:focus-visible { outline-offset: -2px; }
 @media (max-width: 600px) {
   .student-management-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .toolbar-actions { margin-inline-start: 0; }
-  .leaderboard-entry { grid-template-columns: 1.25rem minmax(0, 1fr) auto; gap: 3px 8px; }
+  .leaderboard-entry summary { grid-template-columns: 1.25rem minmax(0, 1fr) auto auto; gap: 3px 8px; }
   .leaderboard-metrics { grid-column: 2 / -1; justify-content: flex-start; }
 }
 
