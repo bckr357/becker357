@@ -445,8 +445,17 @@ textarea {
     display: flex;
     flex-wrap: wrap;
     gap: 12px;
-    align-items: flex-end;
+    align-items: center;
     margin-bottom: 14px;
+}
+
+.builder-sidebar-controls > * {
+    height: 44px;
+    box-sizing: border-box;
+}
+
+.builder-sidebar-controls > button {
+    white-space: nowrap;
 }
 
 .builder-inline-control,
@@ -480,9 +489,9 @@ textarea {
     width: 100%;
     box-sizing: border-box;
     margin-bottom: 16px;
-    position: sticky; 
+    position: sticky;
     padding: 5px;
-    top: 0;
+    top: var(--shell-header-h);
     z-index: 3;
     background: rgba(255, 255, 255, 0.96);
     backdrop-filter: blur(8px);
@@ -533,7 +542,9 @@ textarea {
 }
 
 .builder-task-sheet {
+    width: 100%;
     max-width: 1400px;
+    box-sizing: border-box;
     margin: 0 auto;
     padding: 22px;
     border-radius: 24px;
@@ -590,11 +601,31 @@ textarea {
     color: var(--slate-500);
 }
 
+.builder-task-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.builder-task-content.has-solution {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.builder-task-content > * {
+    min-width: 0;
+    overflow-x: auto;
+}
+
+.builder-task-content > .task-row > .content {
+    min-width: 0;
+    padding-inline: 8px;
+}
+
 .builder-task-math {
     border: 1px solid rgba(148, 163, 184, 0.25);
     border-radius: 10px;
     padding: 14px;
-    margin-bottom: 10px;
     overflow-wrap: anywhere;
 }
 
@@ -611,7 +642,6 @@ textarea {
     border: 1px solid rgba(var(--primary-rgb, 59, 130, 246), 0.3);
     border-radius: 10px;
     padding: 10px 14px;
-    margin-bottom: 10px;
     overflow-wrap: anywhere;
     color: var(--primary);
     background: rgba(59, 130, 246, 0.04);
@@ -748,6 +778,64 @@ textarea {
     margin-bottom: 12px;
 }
 
+.builder-edit-tool {
+    margin-top: 6px;
+    margin-inline-end: 6px;
+}
+
+.builder-prompt-status:not(:empty) {
+    display: block;
+    margin-top: 6px;
+    font-size: 0.82rem;
+}
+
+.builder-prompt-field {
+    margin-top: 6px;
+}
+
+.builder-prompt-field .builder-edit-textarea {
+    min-height: 0;
+}
+
+.builder-space-fields {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.builder-space-number {
+    width: 7em;
+}
+
+.builder-space-error {
+    margin-block: 6px;
+    font-size: 0.82rem;
+}
+
+@counter-style task-letters {
+    system: extends lower-alpha;
+    suffix: ") ";
+}
+
+ol.task-letter-list {
+    list-style-type: task-letters;
+    padding-inline-start: 2em;
+}
+
+.worksheet-view ol.task-letter-list,
+.builder-task-item:not(.builder-task-item--presentation) ol.task-letter-list {
+    margin-block-start: 0;
+    padding-inline-start: 0;
+    list-style-position: inside;
+}
+
+.worksheet-view ol.task-letter-list > li,
+.builder-task-item:not(.builder-task-item--presentation) ol.task-letter-list > li {
+    padding-block-start: 3px;
+}
+
 .builder-empty-state {
     margin-top: 0;
 }
@@ -805,6 +893,7 @@ textarea {
     .worksheet-builder-view {
         grid-template-columns: 1fr;
         padding: 14px;
+        padding-top: calc(var(--shell-header-h) + 12px);
     }
 
     .builder-inline-edit-grid {
@@ -1865,6 +1954,73 @@ body.presentation-full-window .site-header {
     display: flex;
     gap: 10px;
     flex-wrap: wrap;
+}
+
+.task-order-dialog {
+    width: min(460px, calc(100% - 24px));
+    max-height: 82dvh;
+    box-sizing: border-box;
+    padding: 18px;
+    border: 1px solid var(--slate-300);
+    border-radius: 16px;
+    background: #fff;
+    color: var(--slate-800);
+}
+
+.task-order-dialog[open] {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.task-order-dialog::backdrop {
+    background: rgba(15, 23, 42, 0.42);
+}
+
+.task-order-dialog h2 {
+    margin: 0;
+    font-size: 1.15rem;
+}
+
+.task-order-dialog p {
+    margin: 0;
+    color: var(--slate-500);
+    font-size: 0.88rem;
+}
+
+.task-order-list {
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.task-order-list > li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--slate-100);
+    cursor: grab;
+}
+
+.task-order-list > li.is-dragging {
+    opacity: 0.55;
+}
+
+.task-order-moves,
+.task-order-actions {
+    display: flex;
+    gap: 6px;
+}
+
+.task-order-moves {
+    flex-shrink: 0;
+}
+
+.task-order-actions {
+    justify-content: flex-end;
 }
 
 .worksheet-sheet {

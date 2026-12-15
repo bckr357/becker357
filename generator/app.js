@@ -1,5 +1,57 @@
 const { createApp, nextTick, onMounted, onBeforeUnmount, ref, computed, watch, reactive } = Vue;
 
+const builderPromptFormat = String.raw`Gib ausschließlich das verwendbare HTML-Fragment aus, ohne Markdown-Codeblock, Einleitung oder umschließende HTML-Seite.
+
+- Verwende <p> für Absätze, <br> für einzelne Zeilenumbrüche und <strong> für Hervorhebungen. Nutze bei Bedarf eine einfache HTML-Tabelle mit <table>, <tr>, <th> und <td>.
+- Für Teilaufgaben a), b), c) verwende <ol class="task-letter-list"><li>…</li><li>…</li></ol>. Setze die Buchstaben nicht zusätzlich in den Text der Listenpunkte.
+- Schreibe mathematische Ausdrücke in MathJax-LaTeX. Verwende \( ... \) für Formeln im Text und \[ ... \] für abgesetzte Rechnungen. Verwende dafür keine Dollarzeichen als Trennzeichen. Beispiele: \(\frac{3}{4}\), \(2{,}5\,\mathrm{cm}\) und \(x \lt 4\).
+- Verwende für Textzeichen bei Bedarf HTML-Entitäten wie &lt; und &amp;. Verzichte auf Skripte, Event-Attribute, eigene Stylesheets und externe Inhalte.`;
+
+const builderPrompts = {
+    task: {
+        title: 'Aufgaben-Prompt',
+        target: 'Aufgabe',
+        instructions: 'Erstelle aus den folgenden Anforderungen eine Schulmathematik-Aufgabe auf Deutsch. Formuliere klare Arbeitsaufträge für Schülerinnen und Schüler. Halte dich an Thema, Niveau und Umfang der Vorgaben. Wähle zusammenpassende Werte, wenn keine vorgegeben sind, und gib alle für die Bearbeitung nötigen Informationen an. Nenne Einheiten und bei Bedarf die gewünschte Rundung. Gib nur die Aufgabenstellung aus. Rechenwege und Ergebnisse gehören ins separate Lösungsfeld. Freier Platz und Karofelder werden im Customizer separat eingestellt.',
+        source: 'Hier stehen die Anforderungen an die neue Aufgabe.',
+        tag: 'anforderungen'
+    },
+    solution: {
+        title: 'Lösungs-Prompt',
+        target: 'Lösung',
+        instructions: 'Erstelle eine fachlich korrekte, gut nachvollziehbare Musterlösung auf Deutsch für die folgende Schulmathematik-Aufgabe. Übernimm ihre Gliederung und beantworte alle Teilaufgaben in der vorgegebenen Reihenfolge. Zeige die entscheidenden Rechenschritte und Begründungen. Halte den Lösungsweg dem Schwierigkeitsgrad angemessen. Verwende <strong> für das Ergebnis. Gib Einheiten an und beachte vorgegebene Rundungen. Benenne fehlende Angaben, falls sich etwas damit nicht eindeutig bestimmen lässt.',
+        source: 'Hier steht die zu lösende Aufgabe im ursprünglichen HTML- und MathJax-Format.',
+        tag: 'aufgabe'
+    }
+};
+
+const builderListInsertion = (text, caret) => {
+    const openLists = [];
+    const letterLists = [];
+    const template = document.createElement('template');
+    // Keep source offsets so inserting a list item doesn't reserialize the rest of the task.
+    for (const match of text.matchAll(/<!--[\s\S]*?-->|<\/?ol(?=[\s/>])(?:[^"'<>]|"[^"]*"|'[^']*')*>/gi)) {
+        const [tag] = match;
+        if (tag.startsWith('<!--')) continue;
+        if (!tag.startsWith('</')) {
+            openLists.push(match);
+            continue;
+        }
+        const opening = openLists.pop();
+        if (!opening) continue;
+        template.innerHTML = opening[0];
+        if (template.content.firstElementChild?.classList.contains('task-letter-list')) {
+            letterLists.push({ start: opening.index, close: match.index });
+        }
+    }
+
+    const list = letterLists.find(({ start, close }) => caret >= start && caret <= close) ?? letterLists.at(-1);
+    const start = list ? list.close : text.length;
+    const lineBreak = start > 0 && text[start - 1] !== '\n' ? '\n' : '';
+    const markup = lineBreak + (list ? '<li></li>\n' : '<ol class="task-letter-list">\n<li></li>\n<li></li>\n</ol>');
+    const cursor = start + markup.indexOf('<li>') + '<li>'.length;
+    return { start, end: start, markup, cursorStart: cursor, cursorEnd: cursor };
+};
+
 /* TODO / Roadmap
  - Winkel fixen
  - neue cases einbauen und validieren
@@ -121,6 +173,7 @@ createApp({
         if (initialShareConfig.arrangement !== null) {
             state.taskArrangementMode.value = initialShareConfig.arrangement;
         }
+        state.individualTaskTypeOrder.value = initialShareConfig.individualTaskTypeOrder;
         if (initialShareConfig.pages !== null) {
             state.worksheetA5Pages.value = initialShareConfig.pages;
         }
@@ -234,9 +287,12 @@ createApp({
                 state.taskCount.value = taskCount;
             }
 
-            if (['ordered', 'random', 'random-ordered'].includes(metadata.arrangement)) {
+            if (['ordered', 'random', 'random-ordered', 'individual'].includes(metadata.arrangement)) {
                 state.taskArrangementMode.value = metadata.arrangement;
             }
+            state.individualTaskTypeOrder.value = Array.isArray(metadata.individualTaskTypeOrder)
+                ? [...new Set(metadata.individualTaskTypeOrder.filter(type => typeof type === 'string'))]
+                : [];
 
             if ([1, 2].includes(metadata.pages)) {
                 state.worksheetA5Pages.value = metadata.pages;
@@ -484,6 +540,7 @@ createApp({
                 types,
                 taskCount: state.taskCount.value,
                 arrangement: state.taskArrangementMode.value,
+                individualTaskTypeOrder: state.individualTaskTypeOrder.value,
                 pages: state.worksheetA5Pages.value,
                 presentationColumns: state.presentationColumns.value,
                 worksheetTitle: state.worksheetTitle.value,
@@ -635,7 +692,9 @@ createApp({
         const builderReplaceIndex = ref(null);
         const builderImportInput = ref(null);
         const builderShowPreviewSolution = ref(false);
-        const builderShowTaskSolutions = ref(false);
+        const builderVisibleSolutions = reactive(new WeakSet());
+        const builderAllSolutionsVisible = computed(() => state.tasks.value.length > 0
+            && state.tasks.value.every(task => builderVisibleSolutions.has(task)));
         const builderDisplayMode = ref('worksheet');
         const builderQuizMode = ref(false);
         const builderSidebarWidth = ref(585);
@@ -643,9 +702,83 @@ createApp({
         let builderResizeStartX = 0;
         let builderResizeStartWidth = 0;
         const builderDragIndex = ref(null);
+        const builderToolbar = ref(null);
+        let builderDragScrollFrame = 0;
+        let builderDragScrollSpeed = 0;
         const builderEditingIndex = ref(null);
-        const builderEditTaskText = ref('');
-        const builderEditSolutionText = ref('');
+        const builderNewTask = ref(null);
+        const builderTasks = computed(() => builderNewTask.value
+            ? [...state.tasks.value, builderNewTask.value]
+            : state.tasks.value);
+        const builderActiveEditIndex = computed(() => builderNewTask.value
+            ? state.tasks.value.length
+            : builderEditingIndex.value);
+        const builderEditTexts = reactive({ task: '', solution: '' });
+        const builderPromptFeedback = ref(null);
+        const builderEditSpace = reactive({ kind: 'none', height: '2', rows: 5, columns: 12 });
+        const builderCanCopyPrompt = computed(() => Boolean(builderEditTexts.task.trim()));
+        const builderSpaceHeight = computed(() => {
+            const value = builderEditSpace.height.trim();
+            return /^\d+(?:[.,]\d+)?$/.test(value) ? Number(value.replace(',', '.')) : NaN;
+        });
+        const builderSpaceValid = computed(() => {
+            if (builderEditSpace.kind === 'blank') {
+                return Number.isFinite(builderSpaceHeight.value) && builderSpaceHeight.value > 0;
+            }
+            if (builderEditSpace.kind === 'grid') {
+                return [builderEditSpace.rows, builderEditSpace.columns]
+                    .every(value => Number.isInteger(value) && value >= 1 && value <= 100);
+            }
+            return true;
+        });
+
+        const splitBuilderTaskMarkup = markup => {
+            const template = document.createElement('template');
+            template.innerHTML = markup;
+            const last = template.content.lastElementChild;
+            if (!last || last.nextSibling?.textContent.trim()) return { text: markup };
+
+            const grid = last.matches('div.task-answer-space') ? last.firstElementChild : last;
+            if (grid?.matches('table.karo-placeholder') && !grid.textContent.trim() && grid.rows.length) {
+                const rows = grid.rows.length;
+                const columns = grid.rows[0].cells.length;
+                if (grid === last && last.previousSibling?.nodeName === 'BR') {
+                    last.previousSibling.remove();
+                }
+                last.remove();
+                return { text: template.innerHTML, kind: 'grid', rows, columns };
+            }
+
+            if (last.matches('div') && !last.hasChildNodes()) {
+                const size = last.classList.contains('task-answer-space')
+                    ? last.style.height
+                    : last.attributes.length === 1 && last.style.length === 1
+                        ? last.style.marginBottom
+                        : '';
+                if (/^\d+(?:\.\d+)?cm$/.test(size)) {
+                    last.remove();
+                    return { text: template.innerHTML, kind: 'blank', height: size.slice(0, -2).replace('.', ',') };
+                }
+            }
+            return { text: markup };
+        };
+
+        const builderInsertEditorMarkup = (field, kind, event) => {
+            const textarea = event.currentTarget.parentElement.querySelector('.builder-edit-textarea');
+            const { value, selectionStart, selectionEnd } = textarea;
+            const mathStart = '\\(';
+            const edit = kind === 'list' ? builderListInsertion(value, selectionStart) : {
+                start: selectionStart,
+                end: selectionEnd,
+                markup: mathStart + value.slice(selectionStart, selectionEnd) + '\\)',
+                cursorStart: selectionStart + mathStart.length,
+                cursorEnd: selectionEnd + mathStart.length
+            };
+            textarea.setRangeText(edit.markup, edit.start, edit.end);
+            builderEditTexts[field] = textarea.value;
+            textarea.focus();
+            textarea.setSelectionRange(edit.cursorStart, edit.cursorEnd);
+        };
         const getBuilderTaskMarkup = (task, showSolution = false) => {
             if (!task) {
                 return '';
@@ -667,7 +800,7 @@ createApp({
 
             const task = state.tasks.value[index];
             const typeKey = task?.type;
-            return typeLabels[typeKey] ?? typeKey ?? '';
+            return typeLabels[typeKey] || typeKey || 'Eigene Aufgabe';
         });
 
         const builderTaskTypeStats = computed(() => {
@@ -720,7 +853,19 @@ createApp({
         };
 
         const builderToggleTaskSolutions = async () => {
-            builderShowTaskSolutions.value = !builderShowTaskSolutions.value;
+            const show = !builderAllSolutionsVisible.value;
+            for (const task of state.tasks.value) {
+                if (show) builderVisibleSolutions.add(task);
+                else builderVisibleSolutions.delete(task);
+            }
+
+            await nextTick();
+            await typesetMathJax();
+        };
+
+        const builderToggleTaskSolution = async task => {
+            if (builderVisibleSolutions.has(task)) builderVisibleSolutions.delete(task);
+            else builderVisibleSolutions.add(task);
 
             await nextTick();
             await typesetMathJax();
@@ -735,15 +880,19 @@ createApp({
             await typesetMathJax();
         };
 
+        const builderAppendTask = task => {
+            state.tasks.value.push(task);
+            state.showWorksheetSolutions.value = false;
+            state.showSolutions.value = false;
+            syncTaskCountFromTasks();
+        };
+
         const builderAddDraftTask = async () => {
             if (!builderDraftTask.value) {
                 return;
             }
 
-            state.tasks.value.push({ ...builderDraftTask.value });
-            state.showWorksheetSolutions.value = false;
-            state.showSolutions.value = false;
-            syncTaskCountFromTasks();
+            builderAppendTask({ ...builderDraftTask.value });
 
             await nextTick();
             await typesetMathJax();
@@ -755,6 +904,11 @@ createApp({
             }
 
             state.tasks.value.splice(index, 1);
+            if (builderEditingIndex.value === index) {
+                builderCancelInlineEdit();
+            } else if (Number.isInteger(builderEditingIndex.value) && builderEditingIndex.value > index) {
+                builderEditingIndex.value -= 1;
+            }
 
             if (builderReplaceIndex.value === index) {
                 builderReplaceIndex.value = null;
@@ -771,18 +925,87 @@ createApp({
         const builderClearTasks = () => {
             state.tasks.value = [];
             builderReplaceIndex.value = null;
-            builderEditingIndex.value = null;
-            builderDragIndex.value = null;
+            builderCancelInlineEdit();
+            builderHandleDragEnd();
             syncTaskCountFromTasks();
         };
 
+        const taskOrderDialog = ref(null);
+        const taskOrderDraft = ref([]);
+        const taskOrderDragIndex = ref(null);
+        const taskOrderAvailableTypes = computed(() => {
+            const view = state.currentView.value;
+            const selectedTypes = view === 'worksheet-builder' ? []
+                : view === 'quiz' ? state.quizSelectedTypes.value : state.selectedTypes.value;
+            const selectedSet = new Set(selectedTypes);
+            return [...new Set([
+                ...state.tasks.value.map(task => task.type),
+                ...Object.keys(typeLabels).filter(type => selectedSet.has(type)),
+                ...selectedTypes
+            ])];
+        });
+        const canResortTasks = computed(() => state.taskArrangementMode.value === 'individual'
+            ? taskOrderAvailableTypes.value.length > 0
+            : state.hasGeneratedTasks.value);
+
+        const openTaskOrderDialog = () => {
+            const available = new Set(taskOrderAvailableTypes.value);
+            taskOrderDraft.value = [...new Set([...state.individualTaskTypeOrder.value, ...available])]
+                .filter(type => available.has(type));
+            taskOrderDialog.value.showModal();
+        };
+
+        const moveTaskOrderType = (from, to) => {
+            if (from === null || from === to || to < 0 || to >= taskOrderDraft.value.length) return;
+
+            const [type] = taskOrderDraft.value.splice(from, 1);
+            taskOrderDraft.value.splice(to, 0, type);
+        };
+
+        const startTaskOrderDrag = (index, event) => {
+            taskOrderDragIndex.value = index;
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('application/x-mtg-task-type', String(index));
+        };
+
+        const dropTaskOrderType = index => {
+            moveTaskOrderType(taskOrderDragIndex.value, index);
+            taskOrderDragIndex.value = null;
+        };
+
+        const applyTaskOrder = async () => {
+            const order = taskOrderDraft.value;
+            state.individualTaskTypeOrder.value = [...new Set([...order, ...state.individualTaskTypeOrder.value])];
+
+            const groups = new Map(order.map(type => [type, []]));
+            for (const task of state.tasks.value) {
+                if (!groups.has(task.type)) groups.set(task.type, []);
+                groups.get(task.type).push(task);
+            }
+            const tasks = [...groups.values()].flat();
+            const editingTask = state.tasks.value[builderEditingIndex.value];
+            const replacingTask = state.tasks.value[builderReplaceIndex.value];
+            state.tasks.value = tasks;
+            builderEditingIndex.value = editingTask ? tasks.indexOf(editingTask) : null;
+            builderReplaceIndex.value = replacingTask ? tasks.indexOf(replacingTask) : null;
+
+            taskOrderDialog.value.close();
+            syncShareUrl();
+            await nextTick();
+            await typesetMathJax();
+        };
+
         const builderResortTasks = async () => {
+            const mode = state.taskArrangementMode.value;
+            if (mode === 'individual') {
+                openTaskOrderDialog();
+                return;
+            }
+
             const tasks = [...state.tasks.value];
             if (tasks.length < 2) {
                 return;
             }
-
-            const mode = state.taskArrangementMode.value;
 
             if (mode === 'random') {
                 for (let i = tasks.length - 1; i > 0; i--) {
@@ -809,7 +1032,7 @@ createApp({
                 }
                 state.tasks.value = orderedKeys.flatMap(k => groups[k]);
                 builderReplaceIndex.value = null;
-                builderEditingIndex.value = null;
+                builderCancelInlineEdit();
                 syncTaskCountFromTasks();
                 await nextTick();
                 await typesetMathJax();
@@ -818,7 +1041,7 @@ createApp({
 
             state.tasks.value = tasks;
             builderReplaceIndex.value = null;
-            builderEditingIndex.value = null;
+            builderCancelInlineEdit();
             syncTaskCountFromTasks();
 
             await nextTick();
@@ -844,6 +1067,7 @@ createApp({
             }
 
             state.tasks.value.splice(index, 1, { ...builderDraftTask.value });
+            if (builderEditingIndex.value === index) builderCancelInlineEdit();
             builderReplaceIndex.value = null;
 
             await nextTick();
@@ -856,7 +1080,9 @@ createApp({
             }
 
             const sourceTask = state.tasks.value[index];
-            const duplicate = taskGeneration.generateTaskByType(sourceTask.type, 'default', builderTaskOptions());
+            const duplicate = sourceTask.type
+                ? taskGeneration.generateTaskByType(sourceTask.type, 'default', builderTaskOptions())
+                : { ...sourceTask };
             if (!duplicate) {
                 return;
             }
@@ -913,6 +1139,8 @@ createApp({
                 state.currentView.value = 'worksheet-builder';
                 state.isSettingsSidebarOpen.value = false;
                 builderReplaceIndex.value = null;
+                builderCancelInlineEdit();
+                builderHandleDragEnd();
             }
         });
 
@@ -954,49 +1182,177 @@ createApp({
             );
         };
 
+        const builderResetPrompt = () => {
+            builderPromptFeedback.value = null;
+        };
+
+        watch(() => builderEditTexts.task, builderResetPrompt);
+
+        const builderCopyPrompt = async (field, event) => {
+            if (!builderCanCopyPrompt.value) return;
+
+            const button = event.currentTarget;
+            const { title, target, instructions, source, tag } = builderPrompts[field];
+            const prompt = [
+                instructions,
+                '',
+                `Die Antwort wird direkt in das Feld „${target}“ des Aufgabengenerators eingefügt.`,
+                builderPromptFormat,
+                '',
+                source,
+                '<' + tag + '>',
+                builderEditTexts.task.trim(),
+                '</' + tag + '>'
+            ].join('\n');
+            const feedback = reactive({ field, status: '', text: '' });
+            builderPromptFeedback.value = feedback;
+
+            try {
+                await navigator.clipboard.writeText(prompt);
+            } catch {
+                if (!button.isConnected || builderPromptFeedback.value !== feedback) return;
+
+                feedback.text = prompt;
+                await nextTick();
+                const textarea = button.parentElement?.querySelector('textarea[name="builderPrompt"]');
+                if (!textarea) return;
+                textarea.focus();
+                textarea.select();
+
+                let copied = false;
+                try {
+                    copied = document.execCommand('copy');
+                } catch {
+                    // The selected prompt remains available for manual copying.
+                }
+                if (!copied) {
+                    feedback.status = 'Der Browser hat den Zugriff auf die Zwischenablage verweigert. Kopiere den markierten Prompt aus dem Feld.';
+                    return;
+                }
+                feedback.text = '';
+                button.focus();
+            }
+
+            if (button.isConnected && builderPromptFeedback.value === feedback) {
+                feedback.status = title + ' in die Zwischenablage kopiert.';
+            }
+        };
+
         const builderBeginInlineEdit = index => {
-            if (!Number.isInteger(index) || index < 0 || index >= state.tasks.value.length) {
+            const task = builderTasks.value[index];
+            if (!task) {
                 return;
             }
 
-            const task = state.tasks.value[index];
-            builderEditingIndex.value = index;
-            builderEditTaskText.value = task.textPrint || task.textDisplay || '';
-            builderEditSolutionText.value = task.solution || '';
+            const { text, ...space } = splitBuilderTaskMarkup(getBuilderTaskMarkup(task));
+            builderResetPrompt();
+            builderEditingIndex.value = builderNewTask.value ? null : index;
+            builderEditTexts.task = text;
+            builderEditTexts.solution = task.solution || '';
+            Object.assign(builderEditSpace, { kind: 'none', height: '2', rows: 5, columns: 12 }, space);
+        };
+
+        const builderStartEmptyTask = async () => {
+            if (builderActiveEditIndex.value !== null) return;
+
+            builderNewTask.value = { type: '', textDisplay: '', textPrint: '', solution: '' };
+            builderBeginInlineEdit(builderActiveEditIndex.value);
+            await nextTick();
+            document.querySelector('.builder-task-item textarea[name="builderEdit-task"]')?.focus();
         };
 
         const builderCancelInlineEdit = () => {
             builderEditingIndex.value = null;
-            builderEditTaskText.value = '';
-            builderEditSolutionText.value = '';
+            builderNewTask.value = null;
+            builderEditTexts.task = '';
+            builderEditTexts.solution = '';
+            builderResetPrompt();
         };
 
         const builderSaveInlineEdit = async () => {
-            const index = builderEditingIndex.value;
-            if (!Number.isInteger(index) || index < 0 || index >= state.tasks.value.length) {
+            const index = builderActiveEditIndex.value;
+            const task = builderTasks.value[index];
+            if (!task || !builderSpaceValid.value
+                || (builderNewTask.value && !builderEditTexts.task.trim())) {
                 return;
             }
 
+            const originalText = splitBuilderTaskMarkup(getBuilderTaskMarkup(task)).text;
+            const displayText = builderEditTexts.task === originalText
+                ? splitBuilderTaskMarkup(task.textDisplay || originalText).text
+                : builderEditTexts.task;
+            let spaceMarkup = '';
+            if (builderEditSpace.kind === 'blank') {
+                spaceMarkup = `<div class="task-answer-space" style="height: ${builderSpaceHeight.value}cm;"></div>`;
+            } else if (builderEditSpace.kind === 'grid') {
+                spaceMarkup = `<div class="task-answer-space">${htmlUtils.karo(builderEditSpace.rows, builderEditSpace.columns)}</div>`;
+            }
             const updatedTask = {
-                ...state.tasks.value[index],
-                textDisplay: builderEditTaskText.value,
-                textPrint: builderEditTaskText.value,
-                solution: builderEditSolutionText.value
+                ...task,
+                textDisplay: displayText,
+                textPrint: builderEditTexts.task + spaceMarkup,
+                solution: builderEditTexts.solution
             };
 
-            state.tasks.value.splice(index, 1, updatedTask);
+            if (builderNewTask.value) {
+                builderAppendTask(updatedTask);
+            } else {
+                if (builderVisibleSolutions.has(task)) builderVisibleSolutions.add(updatedTask);
+                state.tasks.value.splice(index, 1, updatedTask);
+            }
             builderCancelInlineEdit();
 
             await nextTick();
             await typesetMathJax();
         };
 
-        const builderHandleDragStart = index => {
+        const builderHandleDragStart = (index, event) => {
             builderDragIndex.value = index;
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('application/x-mtg-task', String(index));
+        };
+
+        const builderStopDragScroll = () => {
+            cancelAnimationFrame(builderDragScrollFrame);
+            builderDragScrollFrame = 0;
+        };
+
+        const builderScrollDuringDrag = () => {
+            const previousY = window.scrollY;
+            window.scrollBy({ top: builderDragScrollSpeed, behavior: 'instant' });
+            builderDragScrollFrame = window.scrollY === previousY ? 0 : requestAnimationFrame(builderScrollDuringDrag);
         };
 
         const builderHandleDragOver = event => {
-            event.preventDefault();
+            const toolbar = builderToolbar.value;
+            if (builderDragIndex.value === null || !toolbar) return;
+
+            const bounds = toolbar.getBoundingClientRect();
+            const { clientX, clientY } = event;
+            const bottom = window.innerHeight;
+            const edge = Math.min(72, (bottom - bounds.bottom) / 3);
+            if (edge <= 0 || clientX < bounds.left || clientX >= bounds.right) {
+                builderStopDragScroll();
+                return;
+            }
+
+            const upper = Math.max(0, bounds.bottom + edge - clientY);
+            const lower = Math.max(0, edge - (bottom - clientY));
+            const strength = Math.max(-1, Math.min(1, (lower - upper) / edge));
+            if (strength === 0) {
+                builderStopDragScroll();
+            } else {
+                builderDragScrollSpeed = Math.sign(strength) * Math.ceil(16 * Math.abs(strength));
+                if (!builderDragScrollFrame) builderDragScrollFrame = requestAnimationFrame(builderScrollDuringDrag);
+            }
+        };
+
+        const builderHandleDragLeave = event => {
+            if (event.target === document.documentElement
+                || event.clientX <= 0 || event.clientX >= window.innerWidth
+                || event.clientY <= 0 || event.clientY >= window.innerHeight) {
+                builderStopDragScroll();
+            }
         };
 
         const builderHandleSidebarResize = event => {
@@ -1055,8 +1411,8 @@ createApp({
 
         const builderHandleDrop = async targetIndex => {
             const sourceIndex = builderDragIndex.value;
+            builderHandleDragEnd();
             if (!Number.isInteger(sourceIndex) || !Number.isInteger(targetIndex) || sourceIndex === targetIndex) {
-                builderDragIndex.value = null;
                 return;
             }
 
@@ -1085,14 +1441,13 @@ createApp({
                 }
             }
 
-            builderDragIndex.value = null;
-
             await nextTick();
             await typesetMathJax();
         };
 
         const builderHandleDragEnd = () => {
             builderDragIndex.value = null;
+            builderStopDragScroll();
         };
 
         const navigation = window.MTGNavigationModule.createNavigationModule({
@@ -1127,8 +1482,8 @@ createApp({
                 return false;
             }
 
-            if (state.currentView.value !== 'quiz') {
-                state.weights.value = true;
+            if (randomSelectionOptions.value.length === 0) {
+                return false;
             }
 
             const classTypes = activeVisibleTypeKeys.value;
@@ -1144,6 +1499,9 @@ createApp({
                 window.alert('Die Zufallsauswahl-Konfiguration konnte nicht geladen werden.');
                 return false;
             }
+            if (state.currentView.value !== 'quiz') {
+                state.weights.value = true;
+            }
             if (result.taskCount !== null) {
                 state.taskCount.value = result.taskCount;
             }
@@ -1158,22 +1516,30 @@ createApp({
             randomSelectionMenuOpen.value = false;
         };
 
-        const toggleRandomSelectionMenu = () => {
-            if (randomSelectionMenuOpen.value) {
-                closeRandomSelectionMenu();
-                return;
-            }
-            const options = randomSelectionOptions.value;
-            if (!options.some(option => option.key === randomSelectionKey.value)) {
-                randomSelectionKey.value = options[0]?.key ?? 'GK';
-            }
-            randomSelectionMenuOpen.value = true;
-        };
-
         const chooseRandomSelection = key => {
             randomSelectionKey.value = key;
             closeRandomSelectionMenu();
             randomizeTypeSelection();
+        };
+
+        const toggleRandomSelectionMenu = () => {
+            const options = randomSelectionOptions.value;
+            if (options.length === 0) {
+                closeRandomSelectionMenu();
+                return;
+            }
+            if (options.length === 1) {
+                chooseRandomSelection(options[0].key);
+                return;
+            }
+            if (randomSelectionMenuOpen.value) {
+                closeRandomSelectionMenu();
+                return;
+            }
+            if (!options.some(option => option.key === randomSelectionKey.value)) {
+                randomSelectionKey.value = options[0].key;
+            }
+            randomSelectionMenuOpen.value = true;
         };
 
         const handleDocumentClick = event => {
@@ -1303,6 +1669,7 @@ createApp({
         let suppressHistorySync = true;
 
         watch(() => state.currentView.value, async view => {
+            if (taskOrderDialog.value?.open) taskOrderDialog.value.close();
             syncUrlWithView(view);
             document.body.dataset.view = view;
 
@@ -1315,8 +1682,8 @@ createApp({
 
             if (view !== 'worksheet-builder') {
                 builderReplaceIndex.value = null;
-                builderEditingIndex.value = null;
-                builderDragIndex.value = null;
+                builderCancelInlineEdit();
+                builderHandleDragEnd();
             }
 
             await nextTick();
@@ -1333,12 +1700,14 @@ createApp({
             await typesetMathJax();
         });
 
-        watch(() => state.taskArrangementMode.value, async () => {
-            syncShareUrl();
-            if (state.currentView.value === 'worksheet' && state.hasGeneratedTasks.value) {
+        watch(() => state.taskArrangementMode.value, syncShareUrl);
+
+        const onWorksheetArrangementChange = async event => {
+            if (event.target.value !== 'individual' && state.hasGeneratedTasks.value) {
+                await nextTick();
                 await worksheetMode.generateWorksheet();
             }
-        });
+        };
 
         watch(() => state.worksheetTitle.value, () => {
             syncShareUrl();
@@ -1389,6 +1758,9 @@ createApp({
             updatePresentationHeaderVisibility();
             window.addEventListener('popstate', applyViewFromUrl);
             window.addEventListener('dragover', handleGlobalJsonDragOver);
+            window.addEventListener('dragenter', builderHandleDragOver);
+            window.addEventListener('dragover', builderHandleDragOver);
+            window.addEventListener('dragleave', builderHandleDragLeave);
             window.addEventListener('drop', handleGlobalJsonDrop);
             window.addEventListener('scroll', updatePresentationHeaderVisibility, { passive: true });
             window.addEventListener('resize', updatePresentationHeaderVisibility);
@@ -1398,6 +1770,10 @@ createApp({
         onBeforeUnmount(() => {
             window.removeEventListener('popstate', applyViewFromUrl);
             window.removeEventListener('dragover', handleGlobalJsonDragOver);
+            window.removeEventListener('dragenter', builderHandleDragOver);
+            window.removeEventListener('dragover', builderHandleDragOver);
+            window.removeEventListener('dragleave', builderHandleDragLeave);
+            builderHandleDragEnd();
             window.removeEventListener('drop', handleGlobalJsonDrop);
             window.removeEventListener('scroll', updatePresentationHeaderVisibility);
             window.removeEventListener('resize', updatePresentationHeaderVisibility);
@@ -1442,22 +1818,43 @@ createApp({
             builderReplaceIndex,
             builderReplaceTargetLabel,
             builderShowPreviewSolution,
-            builderShowTaskSolutions,
+            builderVisibleSolutions,
+            builderAllSolutionsVisible,
+            builderToolbar,
             builderDisplayMode,
             builderQuizMode,
             builderDragIndex,
-            builderEditingIndex,
-            builderEditTaskText,
-            builderEditSolutionText,
+            builderActiveEditIndex,
+            builderNewTask,
+            builderTasks,
+            builderEditTexts,
+            builderPrompts,
+            builderPromptFeedback,
+            builderCanCopyPrompt,
+            builderCopyPrompt,
+            builderEditSpace,
+            builderSpaceValid,
+            builderInsertEditorMarkup,
             getBuilderTaskMarkup,
             builderGenerateTaskPreview,
             builderTogglePreviewSolution,
             builderToggleTaskSolutions,
+            builderToggleTaskSolution,
             builderToggleDisplayMode,
             builderAddDraftTask,
+            builderStartEmptyTask,
             builderRemoveTask,
             builderClearTasks,
             builderResortTasks,
+            canResortTasks,
+            onWorksheetArrangementChange,
+            taskOrderDialog,
+            taskOrderDraft,
+            taskOrderDragIndex,
+            moveTaskOrderType,
+            startTaskOrderDrag,
+            dropTaskOrderType,
+            applyTaskOrder,
             builderStartReplaceTask,
             builderCancelReplaceTask,
             builderApplyDraftReplacement,
@@ -1469,7 +1866,6 @@ createApp({
             builderCancelInlineEdit,
             builderSaveInlineEdit,
             builderHandleDragStart,
-            builderHandleDragOver,
             builderHandleDrop,
             builderHandleDragEnd,
             builderSidebarWidth,

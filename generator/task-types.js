@@ -79,7 +79,7 @@ const taskTypeDefinitions = {
 	additionstabellen: { shareLinkId: 48, label: 'Additionstabelle', from: 'klasse5', modes: ['default'] },
 	subtraktionstabellen: { shareLinkId: 49, label: 'Subtraktionstabelle', from: 'klasse5', modes: ['default'] },
 	multiplikationstabellen: { shareLinkId: 50, label: 'Multiplikationstabelle', from: 'klasse5', modes: ['default'] },
-	termtabellen: { shareLinkId: 51, label: 'Termtabelle', from: 'klasse7', modes: ['default'] },
+	termtabellen: { shareLinkId: 51, label: 'Termtabelle', from: 'klasse5', modes: ['default'] },
 	brueche_kuerzen: { shareLinkId: 52, label: 'Brüche kürzen', from: 'klasse6', modes: ['default', 'quiz'] },
 	brueche_umwandeln: { shareLinkId: 53, label: 'Brüche umwandeln', from: 'klasse6', modes: ['default', 'quiz'] },
 	brueche_addieren_subtrahieren: { shareLinkId: 54, label: 'Brüche +/-', from: 'klasse6', modes: ['default', 'quiz'] },

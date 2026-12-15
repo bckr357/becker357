@@ -141,6 +141,7 @@ window.MTGTaskGenerationModule = {
                 detailedSolutions: state.detailedSolutions?.value !== false,
                 taskCount: state.taskCount.value,
                 arrangement: state.taskArrangementMode.value,
+                individualTaskTypeOrder: [...state.individualTaskTypeOrder.value],
                 pages: state.worksheetA5Pages.value,
                 presentationColumns: state.presentationColumns.value,
                 worksheetTitle: state.worksheetTitle.value,
@@ -394,6 +395,13 @@ window.MTGTaskGenerationModule = {
 
             if (config.selectedTypes.length === 0) return false;
 
+            const arrangementMode = state.taskArrangementMode.value;
+            const blockOrder = () => [...new Set([
+                ...(arrangementMode === 'individual' ? state.individualTaskTypeOrder.value : []),
+                ...Object.keys(window.MTGTaskTypes?.definitions ?? {}),
+                ...config.selectedTypes
+            ])];
+
             if (config.countsEnabled && config.taskCounts) {
                 const counts = Object.fromEntries(config.selectedTypes.map(type => {
                     const rawCount = Number(config.taskCounts[type]);
@@ -409,8 +417,10 @@ window.MTGTaskGenerationModule = {
                     return false;
                 }
 
-                let typePool = config.selectedTypes.flatMap(type => Array(counts[type]).fill(type));
-                const arrangementMode = state.taskArrangementMode.value;
+                const orderedTypes = arrangementMode === 'individual'
+                    ? blockOrder().filter(type => Object.hasOwn(counts, type))
+                    : config.selectedTypes;
+                const typePool = orderedTypes.flatMap(type => Array(counts[type]).fill(type));
 
                 if (arrangementMode === 'random' || arrangementMode === 'random-ordered') {
                     for (let index = typePool.length - 1; index > 0; index--) {
@@ -457,7 +467,6 @@ window.MTGTaskGenerationModule = {
             const types = [...weightedTypes];
             const targetTotal = state.taskCount.value;
             let typePool = [];
-            const arrangementMode = state.taskArrangementMode.value;
 
             const getTypeCounts = () => {
                 const counts = Object.fromEntries(config.selectedTypes.map(type => [type, 0]));
@@ -502,17 +511,9 @@ window.MTGTaskGenerationModule = {
                 return counts;
             };
 
-            if (arrangementMode === 'ordered' || arrangementMode === 'random-ordered') {
+            if (arrangementMode === 'ordered' || arrangementMode === 'random-ordered' || arrangementMode === 'individual') {
                 const typeCounts = getTypeCounts();
-                const typeLabelMap = (typeof window !== 'undefined' && window.MTGTaskTypes?.definitions)
-                    ? window.MTGTaskTypes.definitions
-                    : {};
-                const labelOrder = Object.keys(typeLabelMap);
-                const selectedSet = new Set(config.selectedTypes);
-                const orderedTypes = [
-                    ...labelOrder.filter(type => selectedSet.has(type)),
-                    ...config.selectedTypes.filter(type => !labelOrder.includes(type))
-                ].filter(type => typeCounts[type] > 0);
+                const orderedTypes = blockOrder().filter(type => Object.hasOwn(typeCounts, type) && typeCounts[type] > 0);
 
                 const blocks = orderedTypes.map(type => Array(typeCounts[type]).fill(type));
                 if (arrangementMode === 'random-ordered') {

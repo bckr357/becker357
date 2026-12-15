@@ -1,6 +1,7 @@
 window.MTG_RANDOM_SELECTION_CONFIG = {
     generator: {
         "Grundlagen-Kontrolle": {
+            active: true,
             default: {
                 taskCount: 13,
                 targetTypeCount: 13,
@@ -57,6 +58,7 @@ window.MTG_RANDOM_SELECTION_CONFIG = {
             }
         }, 
         "Warm-Up": {
+            active: false,
             default: {
                 taskCount: 7,
                 targetTypeCount: 5,
@@ -208,13 +210,12 @@ window.MTGRandomSelection = {
             return [{ key: 'default', label: 'Standard' }];
         }
 
-        return Object.keys(modeConfig).map(key => {
-            const entry = modeConfig[key];
-            const label = entry && typeof entry.label === 'string' && entry.label.trim()
-                ? entry.label
-                : key;
-            return { key, label };
-        });
+        return Object.entries(modeConfig)
+            .filter(([, entry]) => entry && typeof entry === 'object' && entry.active !== false)
+            .map(([key, entry]) => ({
+                key,
+                label: typeof entry.label === 'string' && entry.label.trim() ? entry.label : key
+            }));
     },
 
     resolve(mode, grade, selection) {
@@ -230,8 +231,11 @@ window.MTGRandomSelection = {
 
         let selectionConfig;
         if (this.isMultiSelection(modeConfig)) {
-            const keys = Object.keys(modeConfig);
-            const key = selection && modeConfig[selection] ? selection : keys[0];
+            const options = this.list(mode);
+            const key = (options.find(option => option.key === selection) ?? options[0])?.key;
+            if (key === undefined) {
+                return null;
+            }
             selectionConfig = modeConfig[key];
             if (selectionConfig && !selectionConfig.default) {
                 selectionConfig = {

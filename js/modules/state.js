@@ -15,6 +15,7 @@ window.MTGStateModule = {
         );
         const taskCount = ref(20);
         const taskArrangementMode = ref('ordered');
+        const individualTaskTypeOrder = ref([]);
         const presentationColumns = ref(2);
         const presentationFullWindow = ref(false);
         const worksheetTitle = ref('');
@@ -85,6 +86,7 @@ window.MTGStateModule = {
             taskWeights,
             taskCount,
             taskArrangementMode,
+            individualTaskTypeOrder,
             presentationColumns,
             presentationFullWindow,
             worksheetTitle,

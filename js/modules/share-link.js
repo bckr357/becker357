@@ -166,8 +166,8 @@ window.MTGShareLinkModule = {
 
         const gradeToChar = { GS: '4', 5: '5', 6: '6', 7: '7', 8: '8', 9: '9', 10: '0' };
         const charToGrade = { '4': 'GS', '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '0': 10 };
-        const arrToChar = { ordered: 'o', random: 'r', 'random-ordered': 'x' };
-        const charToArr = { o: 'ordered', r: 'random', x: 'random-ordered' };
+        const arrToChar = { ordered: 'o', random: 'r', 'random-ordered': 'x', individual: 'i' };
+        const charToArr = { o: 'ordered', r: 'random', x: 'random-ordered', i: 'individual' };
 
         const read = urlLike => {
             try {
@@ -191,12 +191,18 @@ window.MTGShareLinkModule = {
                 const tParam = url.searchParams.get('t');
                 let types = [];
                 if (tParam) types = decode(tParam);
+                const individualTaskTypeOrder = [...new Set((url.searchParams.get('order') ?? '').split('.')
+                    .filter(id => /^\d+$/.test(id))
+                    .map(id => indexToKey[Number(id)])
+                    .filter(Boolean))];
                 const worksheetTitle = url.searchParams.get('h');
                 const weights = decodeWeights(url.searchParams.get('w'));
-                return { grade, types, taskCount, arrangement, pages, presentationColumns, worksheetTitle: worksheetTitle || null, weights, taskMode };
+                return { grade, types, taskCount, arrangement, individualTaskTypeOrder, pages, presentationColumns,
+                    worksheetTitle: worksheetTitle || null, weights, taskMode };
             } catch (error) {
                 console.warn('MTG: Fehler beim Lesen der URL.', error);
-                return { grade: null, types: [], taskCount: null, arrangement: null, pages: null, presentationColumns: null, worksheetTitle: null, weights: null, taskMode: 'standard' };
+                return { grade: null, types: [], taskCount: null, arrangement: null, individualTaskTypeOrder: [],
+                    pages: null, presentationColumns: null, worksheetTitle: null, weights: null, taskMode: 'standard' };
             }
         };
 
@@ -205,6 +211,7 @@ window.MTGShareLinkModule = {
             types,
             taskCount,
             arrangement,
+            individualTaskTypeOrder = [],
             pages,
             presentationColumns,
             worksheetTitle,
@@ -250,6 +257,10 @@ window.MTGShareLinkModule = {
             } else {
                 url.searchParams.delete('t');
             }
+
+            const order = individualTaskTypeOrder.map(type => keyToIndex.get(type)).filter(id => id !== undefined);
+            if (order.length > 0) url.searchParams.set('order', order.join('.'));
+            else url.searchParams.delete('order');
 
             const normalizedTitle = typeof worksheetTitle === 'string' ? worksheetTitle.trim() : '';
             if (normalizedTitle) url.searchParams.set('h', normalizedTitle);
