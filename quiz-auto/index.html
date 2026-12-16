@@ -110,11 +110,11 @@
                     <div class="student-progress-task-bar">
                         <div class="student-progress-bar"><div class="student-progress-fill" :class="{ 'student-progress-fill--complete': task.percent >= 100 }" :style="{ width: task.percent + '%' }"></div></div>
                         <span class="student-progress-values-desktop">
-                            {{ task.correct }} / {{ task.target }} richtig |
+                            {{ task.goalProgress }} / {{ task.target }} {{ task.targetMode === 'streak' ? 'richtig in Folge' : 'richtig' }} |
                             <strong :class="{ 'student-progress-status--complete': task.percent >= 100 }">{{ task.percent }} %</strong>
                         </span>
                         <span class="student-progress-values-mobile">
-                            {{ task.correct }} von {{ task.target }} |
+                            {{ task.goalProgress }} von {{ task.target }}<template v-if="task.targetMode === 'streak'"> in Folge</template> |
                             <strong :class="{ 'student-progress-status--complete': task.percent >= 100 }">{{ task.percent }} %</strong>
                         </span>
                     </div>
@@ -405,7 +405,7 @@
     </div>
 </div>
 
-<script type="module" src="./presence.js?v=20261208"></script>
+<script type="module" src="./presence.js?v=assignment-streak"></script>
 <script src="../js/utils.js"></script>
 <script src="../js/modules/share-link.js"></script>
 <script src="../js/solver/solver-base.js"></script>

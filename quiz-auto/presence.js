@@ -1,4 +1,5 @@
-import { buildClassLeaderboard } from "./leaderboard.js?v=20261215";
+import { buildClassLeaderboard } from "./leaderboard.js?v=assignment-streak";
+import { assignmentTargetMode, assignmentGoalProgress, assignmentGoalPercent, updateAssignmentProgress } from "./assignment-progress.js";
 import { createPresenceMonitor } from "./presence-status.js?v=60s";
 import { initializeApp, getApp, getApps } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js";
 import {
@@ -317,6 +318,7 @@ export async function recordResult(taskType, correct, taskId, eventId = null, mo
   const effective = {
     enabled: recipientCheck && (classSettings.enabled ?? false),
     target: classSettings.target ?? 0,
+    targetMode: assignmentTargetMode(classSettings),
     dueAt: classSettings.dueAt ?? null,
     assignedAt: classSettings.assignedAt ?? null,
     effectiveUntil: classSettings.effectiveUntil ?? classSettings.dueAt ?? null,
@@ -375,72 +377,31 @@ export async function recordResult(taskType, correct, taskId, eventId = null, mo
     return value;
   });
 
-  const insideWindow = insideAssignmentWindow;
-
-  if (insideWindow) {
+  if (insideAssignmentWindow) {
     const progressRef = ref(db, `institutions/${SCHOOL_ID}/students/${studentId}/assignmentProgress/${effective.assignmentId}/${taskType}`);
-    await runTransaction(progressRef, (current) => {
-      const value = current || {
-        attempted: 0,
-        correct: 0,
-        wrong: 0,
-        lastSeen: now,
-        completedAt: null
-      };
-      const wasCompleted = !!value.completedAt;
-      value.attempted = (value.attempted || 0) + 1;
-      value.lastSeen = now;
-      if (correct) {
-        value.correct = (value.correct || 0) + 1;
-        if (effective.target > 0 && value.correct >= effective.target && !value.completedAt) {
-          value.completedAt = now;
-        }
-      } else {
-        value.wrong = (value.wrong || 0) + 1;
-      }
-      if (effective.target <= 0 || value.correct < effective.target) {
-        value.completedAt = null;
-      }
-      if (!wasCompleted && effective.target > 0 && value.correct === effective.target) {
-        completedAssignment = {
-          taskType,
-          target: effective.target,
-          correct: value.correct
-        };
-      }
-      return value;
+    let completedOnThisAnswer = false;
+    const progressResult = await runTransaction(progressRef, (current) => {
+      const progress = updateAssignmentProgress(current, effective, correct, now);
+      completedOnThisAnswer = correct && !current?.completedAt && !!progress.completedAt
+        && assignmentGoalProgress(effective, progress) === effective.target;
+      return progress;
     });
+    const progress = progressResult.snapshot.val();
+    if (progressResult.committed && completedOnThisAnswer) {
+      completedAssignment = {
+        taskType,
+        target: effective.target,
+        targetMode: effective.targetMode,
+        correct: progress.correct
+      };
+    }
 
     const legacyProgressRef = ref(db, `institutions/${SCHOOL_ID}/students/${studentId}/progress/${taskType}`);
-    await runTransaction(legacyProgressRef, (current) => {
-      const value = current || {
-        attempted: 0,
-        correct: 0,
-        wrong: 0,
-        streak: 0,
-        bestStreak: 0,
-        lastSeen: now,
-        completedAt: null
-      };
-      value.attempted = (value.attempted || 0) + 1;
-      value.lastSeen = now;
-      if (correct) {
-        value.correct = (value.correct || 0) + 1;
-        value.streak = (value.streak || 0) + 1;
-        value.bestStreak = Math.max(value.bestStreak || 0, value.streak);
-        if (effective.target > 0 && value.correct >= effective.target && !value.completedAt) {
-          value.completedAt = now;
-        }
-      } else {
-        value.wrong = (value.wrong || 0) + 1;
-        value.streak = 0;
-      }
-      if (effective.target <= 0 || value.correct < effective.target) {
-        value.completedAt = null;
-      }
-      return value;
-    });
-    }
+    await runTransaction(legacyProgressRef, (current) => ({
+      ...updateAssignmentProgress(current, effective, correct, now),
+      completedAt: progress?.completedAt ?? null
+    }));
+  }
 
   await recordActivity(taskType, taskId);
   return {
@@ -474,6 +435,7 @@ export async function getStudentDashboard() {
     const setting = {
       enabled: classSetting.enabled ?? false,
       target: classSetting.target ?? 0,
+      targetMode: assignmentTargetMode(classSetting),
       dueAt: classSetting.dueAt ?? null,
       assignedAt: classSetting.assignedAt ?? null,
       effectiveUntil: classSetting.effectiveUntil ?? classSetting.dueAt ?? null,
@@ -483,8 +445,9 @@ export async function getStudentDashboard() {
     const values = assignmentProgress[setting.assignmentId]?.[taskType] || {};
     const correct = values.correct || 0;
     const target = setting.target || 0;
-    const percent = target > 0 ? Math.min(100, Math.round(correct / target * 100)) : 0;
-    const completedAt = values.completedAt || null;
+    const goalProgress = assignmentGoalProgress(setting, values);
+    const percent = assignmentGoalPercent(goalProgress, target);
+    const completedAt = percent === 100 ? (values.completedAt || null) : null;
     const now = Date.now();
     const overDue = !!setting.dueAt && now > setting.dueAt;
     let status = "active";
@@ -496,6 +459,8 @@ export async function getStudentDashboard() {
     return {
       taskType,
       target,
+      targetMode: setting.targetMode,
+      goalProgress,
       correct,
       attempted: values.attempted || 0,
       wrong: values.wrong || 0,
@@ -698,6 +663,7 @@ export async function getStudentDashboardConfig(studentId, classId, taskType) {
   return {
     enabled: recipientCheck && (classSetting.enabled ?? false),
     target: classSetting.target ?? 0,
+    targetMode: assignmentTargetMode(classSetting),
     dueAt: classSetting.dueAt ?? null,
     assignedAt: classSetting.assignedAt ?? null,
     effectiveUntil: classSetting.effectiveUntil ?? classSetting.dueAt ?? null,
@@ -721,14 +687,16 @@ export async function setClassTaskSetting(classId, taskType, setting) {
     : null;
   const oldSettingSnap = await get(ref(db, `institutions/${SCHOOL_ID}/classTaskSettings/${classId}/${taskType}`));
   const oldSetting = oldSettingSnap.val() || {};
+  const targetMode = assignmentTargetMode(setting.targetMode == null ? oldSetting : setting);
+  const modeChanged = oldSettingSnap.exists() && targetMode !== assignmentTargetMode(oldSetting);
   const isActivation = !!setting.enabled && oldSetting.enabled === false;
   const isNewInactiveTask = !!setting.enabled === false
     && !oldSetting.assignmentId;
-  const assignmentId = isActivation || isNewInactiveTask
+  const assignmentId = isActivation || isNewInactiveTask || modeChanged
     ? crypto.randomUUID()
     : (oldSetting.assignmentId || crypto.randomUUID());
   const assignedAt = setting.enabled
-    ? (isActivation ? now : (oldSetting.assignedAt || now))
+    ? (isActivation || modeChanged ? now : (oldSetting.assignedAt || now))
     : null;
   if (isActivation) {
     const membersSnap = await get(ref(db, `institutions/${SCHOOL_ID}/classes/${classId}/memberIds`));
@@ -751,6 +719,7 @@ export async function setClassTaskSetting(classId, taskType, setting) {
   await set(ref(db, `institutions/${SCHOOL_ID}/classTaskSettings/${classId}/${taskType}`), {
     enabled: !!setting.enabled,
     target: Math.max(0, Number(setting.target) || 0),
+    targetMode,
     dueAt,
     assignedAt,
     effectiveUntil: dueAt,
@@ -760,7 +729,8 @@ export async function setClassTaskSetting(classId, taskType, setting) {
   });
   const savedSnap = await get(ref(db, `institutions/${SCHOOL_ID}/classTaskSettings/${classId}/${taskType}`));
   const saved = savedSnap.val();
-  if (!saved?.assignmentId || saved.target !== Math.max(0, Number(setting.target) || 0) || saved.enabled !== !!setting.enabled || saved.minimumGrade !== minimumGrade) {
+  if (!saved?.assignmentId || saved.target !== Math.max(0, Number(setting.target) || 0)
+    || saved.targetMode !== targetMode || saved.enabled !== !!setting.enabled || saved.minimumGrade !== minimumGrade) {
     throw new Error("Der Klassenauftrag wurde nicht vollständig gespeichert.");
   }
 }
@@ -868,6 +838,9 @@ export async function updateStudentProfile(studentId, classId, profile) {
 
 if (typeof window !== "undefined") {
   window.MTGPresence = {
+    assignmentTargetMode,
+    assignmentGoalProgress,
+    assignmentGoalPercent,
     authReady,
     onAuthChanged,
     loginWithCode,

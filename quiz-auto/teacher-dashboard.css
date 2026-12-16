@@ -193,7 +193,7 @@ input[type="checkbox"] {
   align-items: end;
 }
 
-.task-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, .8fr) minmax(0, 1fr); }
+.task-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, 1.2fr) minmax(0, .6fr) minmax(0, 1fr); }
 .student-management-grid { grid-template-columns: repeat(3, minmax(0, 1.3fr)) minmax(0, .8fr) 5rem auto; }
 .task-options { gap: 8px 16px; margin-top: 12px; }
 .form-actions { margin-top: 14px; }

@@ -1,3 +1,5 @@
+import { assignmentTargetMode } from "./assignment-progress.js";
+
 export async function buildClassLeaderboard(read, classId, dateKey) {
   const dateMatch = /^\d{4}-\d{2}-\d{2}$/.exec(String(dateKey || ""));
   if (!dateMatch) throw new Error("Bitte ein gültiges Datum auswählen.");
@@ -95,7 +97,10 @@ export async function buildClassLeaderboard(read, classId, dateKey) {
       const assignment = settingByAssignment.get(assignmentId);
       if (!assignment) continue;
       const target = Math.max(1, Number(assignment.setting.target) || 1);
-      const completion = Math.min(1, values.correct / target) * 50;
+      const targetProgress = assignmentTargetMode(assignment.setting) === "streak"
+        ? values.longestStreak
+        : values.correct;
+      const completion = Math.min(1, targetProgress / target) * 50;
       const accuracy = values.correct / values.attempted;
       const accuracyBonus = values.attempted >= 5 ? accuracy * 40 : 0;
       const streakPoints = Math.min(10, values.longestStreak);

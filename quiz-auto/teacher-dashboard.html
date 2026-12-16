@@ -15,7 +15,7 @@
   <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
   <script src="../generator/task-types.js"></script>
   <link rel="stylesheet" href="../css/base.css">
-  <link rel="stylesheet" href="./teacher-dashboard.css?v=leaderboard-auftragsstatistik">
+  <link rel="stylesheet" href="./teacher-dashboard.css?v=assignment-streak">
 </head>
 <body>
 <div id="app" class="wrap" v-cloak>
@@ -222,13 +222,20 @@
             <option v-for="type in availableTaskTypes" :key="type.key" :value="type.key">{{ type.label }}</option>
           </select>
         </label>
-        <label class="field">Ziel (richtige Lösungen)
+        <label class="field">Zielart
+          <select v-model="classTask.targetMode">
+            <option value="correct">Richtige insgesamt</option>
+            <option value="streak">Richtige in Folge</option>
+          </select>
+        </label>
+        <label class="field">Anzahl
           <input type="number" min="1" v-model.number="classTask.target">
         </label>
         <label class="field">Abgabedatum
           <input type="datetime-local" v-model="classTask.dueLocal">
         </label>
       </div>
+      <p v-if="classTask.savedTargetMode && classTask.targetMode !== classTask.savedTargetMode">Mit der neuen Zielart beginnt der Fortschritt wieder bei null.</p>
       <div class="task-options">
         <details class="student-picker">
           <summary>{{ taskRecipientLabel }}</summary>
@@ -265,10 +272,10 @@
           <tr v-for="task in assignedClassTasks" :key="task.taskType">
             <td>{{ task.label }}</td>
             <td :class="task.enabled ? 'online' : 'offline'">{{ task.enabled ? 'Aktiv' : 'Inaktiv' }}</td>
-            <td>{{ task.target }}</td>
+            <td>{{ task.target }} {{ task.targetMode === 'streak' ? 'in Folge' : 'insgesamt' }}</td>
             <td>{{ task.dueAt ? formatDate(task.dueAt) : 'Kein Termin' }}</td>
             <td>
-              <strong>{{ task.correct }} / {{ task.totalTarget }} richtig</strong>
+              <strong>{{ task.goalProgress }} / {{ task.totalTarget }}{{ task.targetMode === 'correct' ? ' richtig' : '' }}</strong>
               <div class="progress-bar"><div class="progress-fill" :style="{width: task.percent + '%'}"></div></div>
               <strong>{{ task.percent }} %</strong>
             </td>
@@ -292,17 +299,17 @@
         <button type="button" class="secondary" @click="closeProgress">Schließen</button>
       </header>
       <div class="card-grid">
-        <div class="metric">Klasse: {{ progressTask.correct }} / {{ progressTask.totalTarget }} richtig</div>
+        <div class="metric">Klasse: {{ progressTask.goalProgress }} / {{ progressTask.totalTarget }}{{ progressTask.targetMode === 'correct' ? ' richtig' : '' }}</div>
         <div class="metric">Gesamtfortschritt: {{ progressTask.percent }} %</div>
         <div class="metric">{{ progressTask.students.length }} beteiligte Schüler</div>
       </div>
       <div v-if="progressTask.students.length === 0" class="empty">Keine Schüler mit diesem Auftrag gefunden.</div>
       <div v-else class="table-wrap"><table>
-        <thead><tr><th>Schüler</th><th>Richtige Aufgaben</th><th>Ziel</th><th>Fortschritt</th></tr></thead>
+        <thead><tr><th>Schüler</th><th>{{ progressTask.targetMode === 'streak' ? 'Richtige in Folge' : 'Richtige Aufgaben' }}</th><th>Ziel</th><th>Fortschritt</th></tr></thead>
         <tbody>
           <tr v-for="student in progressTask.students" :key="student.studentId">
             <td>{{ student.name }}</td>
-            <td>{{ student.correct }}</td>
+            <td>{{ student.goalProgress }}</td>
             <td>{{ student.target }}</td>
             <td>
               <div class="progress-bar"><div class="progress-fill" :class="{complete: student.percent >= 100}" :style="{width: student.percent + '%'}"></div></div>
@@ -314,7 +321,7 @@
     </div>
   </div>
 </div>
-<script type="module" src="./presence.js?v=anwesenheit-60s"></script>
+<script type="module" src="./presence.js?v=assignment-streak"></script>
 <script type="module">
   const { createApp, ref, computed, watch, onMounted, onBeforeUnmount } = Vue;
   createApp({
@@ -341,7 +348,7 @@
       const settingsMessageError=ref(false);
       const classTaskSettings=ref({});
       const availableTaskTypes=ref([]);
-      const classTask=ref({taskType:'brueche_kuerzen',enabled:true,target:10,dueLocal:''});
+      const classTask=ref({taskType:'brueche_kuerzen',enabled:true,target:10,targetMode:'correct',savedTargetMode:null,dueLocal:''});
       const taskRecipients=ref([]);
       const taskRecipientLabel=computed(() => {
         const count=taskRecipients.value.length;
@@ -422,40 +429,40 @@
         }
       }
       const assignedClassTasks=computed(() => Object.entries(classTaskSettings.value).map(([taskType,setting]) => {
+        const { assignmentTargetMode, assignmentGoalProgress, assignmentGoalPercent }=window.MTGPresence;
+        const targetMode=assignmentTargetMode(setting);
+        const target=setting.target ?? 0;
+        const assignmentId=setting.assignmentId ?? `legacy-${taskType}`;
         const recipientIds=setting.assignedStudentIds;
         const students=classStudents.value.filter(student => recipientIds == null
           || (Array.isArray(recipientIds) ? recipientIds.includes(student.studentId) : !!recipientIds[student.studentId])
         ).map(student => {
           const enabled=setting.enabled ?? false;
-          const target=setting.target ?? 0;
-          const assignmentId=setting.assignmentId ?? `legacy-${taskType}`;
           const values=student.assignmentProgress?.[assignmentId]?.[taskType] || {};
-          const correct=values.correct || 0;
-          const percent=target > 0 ? Math.min(100, Math.round(correct / target * 100)) : 0;
+          const goalProgress=assignmentGoalProgress(setting,values);
           return {
             studentId:student.studentId,
             name:student.profile?.displayName || student.studentId,
             enabled,
             target,
-            correct,
-            percent
+            goalProgress,
+            percent:assignmentGoalPercent(goalProgress,target)
           };
         });
         const participatingStudents=students.filter(student => student.enabled);
-        const correct=participatingStudents.reduce((sum,student) => sum + student.correct,0);
-        const totalTarget=participatingStudents.reduce((sum,student) => sum + student.target,0);
-        const percent=totalTarget > 0
-          ? Math.min(100, Math.round(correct / totalTarget * 100))
-          : 0;
+        const goalProgress=participatingStudents.reduce((sum,student) =>
+          sum + (targetMode === 'streak' ? Math.min(student.goalProgress,target) : student.goalProgress),0);
+        const totalTarget=participatingStudents.length * target;
         return {
           taskType,
           label:availableTaskTypes.value.find(type => type.key === taskType)?.label || taskType,
           enabled:!!setting.enabled,
-          target:setting.target ?? 0,
+          target,
+          targetMode,
           dueAt:setting.dueAt || null,
-          correct,
+          goalProgress,
           totalTarget,
-          percent,
+          percent:assignmentGoalPercent(goalProgress,totalTarget),
           students:participatingStudents
         };
       }));
@@ -637,6 +644,8 @@
 
       async function loadSelectedClassTask() {
         const setting = classTaskSettings.value[classTask.value.taskType];
+        classTask.value.savedTargetMode=setting ? window.MTGPresence.assignmentTargetMode(setting) : null;
+        classTask.value.targetMode=classTask.value.savedTargetMode || 'correct';
         if (setting) {
           classTask.value.enabled=!!setting.enabled;
           classTask.value.target=setting.target || 10;
@@ -661,6 +670,11 @@
       async function saveClassTask() {
         settingsMessage.value='';
         settingsMessageError.value=false;
+        if (!Number.isInteger(classTask.value.target) || classTask.value.target < 1) {
+          settingsMessage.value='Bitte eine ganze Anzahl ab 1 eingeben.';
+          settingsMessageError.value=true;
+          return;
+        }
         if (!taskRecipients.value.length) {
           settingsMessage.value='Bitte mindestens einen Schüler auswählen.';
           settingsMessageError.value=true;
@@ -670,6 +684,7 @@
           await window.MTGPresence.setClassTaskSetting(selectedClassId.value,classTask.value.taskType,{
             enabled:classTask.value.enabled,
             target:classTask.value.target,
+            targetMode:classTask.value.targetMode,
             dueAt:fromLocalInput(classTask.value.dueLocal),
             studentIds:taskRecipients.value
           });
