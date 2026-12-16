@@ -17,6 +17,7 @@
 		['x²', 'x³', 'π', '0', ','],
 		[KEY_TOGGLE, '=', '←', '⌫', '→']
 	];
+	const KEY_ROWS_EQUATION = KEY_ROWS.map(row => row.map(key => key === 'π' ? '√' : key));
 
 	// Variablen-/Einheiten-Layout (für Terme, Gleichungen und Einheiten).
 	// Enthält a, b, x, y, z sowie die nötigen Einheiten ohne ² und ³.
@@ -34,7 +35,7 @@
 		props: {
 			modelValue: { type: String, default: '' },
 			disabled: { type: Boolean, default: false },
-			mode: { type: String, default: 'basic' } // 'basic' | 'advanced'
+			mode: { type: String, default: 'basic' } // 'basic' | 'advanced' | 'equation'
 		},
 		emits: ['update:modelValue', 'confirm'],
 		data() {
@@ -46,7 +47,8 @@
 		},
 		computed: {
 			activeKeyRows() {
-				return this.variableMode ? KEY_ROWS_VARIABLES : KEY_ROWS;
+				if (this.variableMode) return KEY_ROWS_VARIABLES;
+				return this.mode === 'equation' ? KEY_ROWS_EQUATION : KEY_ROWS;
 			}
 		},
 		mounted() {
@@ -174,6 +176,7 @@
 			},
 			keyAriaLabel(key) {
 				if (key === KEY_TOGGLE) return 'Umschalter zwischen Zahlen- und Variablen-/Einheiten-Tastatur';
+				if (key === '√') return 'Quadratwurzel';
 				if (key === '⌫') return 'Letztes Zeichen löschen';
 				if (key === '←') return 'Cursor nach links';
 				if (key === '→') return 'Cursor nach rechts';
@@ -277,7 +280,7 @@
 						@pointerdown="enableSystemKeyboard"
 						@touchstart="enableSystemKeyboard"
 						@mousedown="enableSystemKeyboard"
-						placeholder="Ergebnis"
+						:placeholder="mode === 'equation' ? 'Rechnung mit Ergebnis' : 'Ergebnis'"
 						autocomplete="off"
 					>
 					<button type="button" class="math-key-input-toggle" @click="toggleKeyboard" :aria-pressed="keyboardOpen" :aria-expanded="keyboardOpen" aria-controls="math-key-pad" :disabled="disabled" title="Tastatur ein-/ausblenden" aria-label="Virtuelle Tastatur ein- oder ausblenden">⌨</button>

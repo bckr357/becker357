@@ -299,7 +299,7 @@
                         ref="taskInputRef"
                         v-model="currentTask.userInput"
                         @confirm="checkCurrentTask"
-                        mode="advanced"
+                        :mode="currentTask.answer?.kind === 'equation' ? 'equation' : 'advanced'"
                         :disabled="currentTask.checked"
                     >
                         <template #leading>
@@ -417,7 +417,7 @@
 <script src="../generator/task-types.js"></script>
 <script src="../generator/tasks.js"></script>
 <script src="../generator/random-selection-config.js"></script>
-<script src="./grading.js?v=20261202-unit1"></script>
+<script src="./grading.js?v=20261216-signed-equation"></script>
 <script src="./mathKeyInput.js"></script>
 <script src="./quiz-auto.js?v=20261204-11"></script>
 <script src="../js/modules/site-shell.js"></script>

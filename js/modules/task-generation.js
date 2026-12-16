@@ -39,6 +39,7 @@ window.MTGTaskGenerationModule = {
             const effectiveOptions = {
                 ...options,
                 mode: taskMode,
+                allowRootAnswers: true,
                 detailedSolutions: state.detailedSolutions?.value !== false
             };
             const isQuizMode = taskMode === 'quiz';
@@ -108,12 +109,28 @@ window.MTGTaskGenerationModule = {
             ? selectedGrade.value
             : 5;
 
+        const normalizeTaskPoints = value => Number.isFinite(value) && value > 0 ? value : 0;
+
+        const buildTaskEntry = (type, options) => {
+            const generated = generateRenderedTask(type, options);
+            return {
+                type,
+                textDisplay: generated.textDisplay ?? '',
+                textPrint: generated.textPrint ?? '',
+                solution: generated.solution,
+                punkte: normalizeTaskPoints(
+                    generated.punkte ?? window.MTGTaskTypes?.definitions?.[type]?.punkte
+                )
+            };
+        };
+
         const getTaskExportData = () => state.tasks.value.map(task => ({
             aufgabentyp: task.type,
             aufgabe: task.textDisplay ?? '',
             textDisplay: task.textDisplay ?? '',
             textPrint: task.textPrint ?? '',
-            loesung: task.solution
+            loesung: task.solution,
+            punkte: normalizeTaskPoints(task.punkte)
         }));
 
         const getTaskExportDocument = () => {
@@ -191,7 +208,8 @@ window.MTGTaskGenerationModule = {
                     type: item.aufgabentyp || item.type || '',
                     textDisplay: sanitize(item.textDisplay ?? item.aufgabe ?? item.task ?? ''),
                     textPrint: sanitize(item.textPrint ?? item.aufgabe ?? item.task ?? ''),
-                    solution: sanitize(item.loesung ?? item.solution ?? '')
+                    solution: sanitize(item.loesung ?? item.solution ?? ''),
+                    punkte: normalizeTaskPoints(item.punkte)
                 }));
         };
 
@@ -429,15 +447,7 @@ window.MTGTaskGenerationModule = {
                     }
                 }
 
-                state.tasks.value = typePool.map(type => {
-                    const generated = generateRenderedTask(type, effectiveTaskOptions);
-                    return {
-                        type,
-                        textDisplay: generated.textDisplay ?? '',
-                        textPrint: generated.textPrint ?? '',
-                        solution: generated.solution
-                    };
-                });
+                state.tasks.value = typePool.map(type => buildTaskEntry(type, effectiveTaskOptions));
 
                 state.taskCount.value = state.tasks.value.length;
                 state.showSolutions.value = false;
@@ -551,15 +561,7 @@ window.MTGTaskGenerationModule = {
                 }
             }
 
-            state.tasks.value = typePool.map(type => {
-                const generated = generateRenderedTask(type, effectiveTaskOptions);
-                return {
-                    type,
-                    textDisplay: generated.textDisplay ?? '',
-                    textPrint: generated.textPrint ?? '',
-                    solution: generated.solution
-                };
-            });
+            state.tasks.value = typePool.map(type => buildTaskEntry(type, effectiveTaskOptions));
 
             state.showSolutions.value = false;
             state.showWorksheetSolutions.value = false;
@@ -571,15 +573,7 @@ window.MTGTaskGenerationModule = {
                 return null;
             }
 
-            const normalizedType = type.trim();
-            const generated = generateRenderedTask(normalizedType, options);
-
-            return {
-                type: normalizedType,
-                textDisplay: generated.textDisplay ?? '',
-                textPrint: generated.textPrint ?? '',
-                solution: generated.solution
-            };
+            return buildTaskEntry(type.trim(), options);
         };
 
         return {

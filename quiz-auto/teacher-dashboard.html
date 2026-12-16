@@ -180,7 +180,8 @@
               <span class="leaderboard-score">{{ entry.score }} Pkt.</span>
               <span class="leaderboard-metrics">
                 <span>{{ entry.correct }} / {{ entry.attempted }} richtig</span>
-                <span>{{ entry.accuracyPercent }} % · 🔥 {{ entry.longestStreak }}</span>
+                <span>{{ entry.accuracyPercent }} %</span>
+                <span>🔥{{ entry.longestStreak }}</span>
               </span>
               <span class="leaderboard-chevron" aria-hidden="true">▾</span>
             </summary>
@@ -192,7 +193,8 @@
                     <span class="leaderboard-task-name">{{ leaderboardTaskLabel(assignment.taskType) }}</span>
                     <span class="leaderboard-metrics">
                       <span>{{ assignment.correct }} / {{ assignment.attempted }} richtig</span>
-                      <span>{{ assignment.accuracyPercent }} % · 🔥 {{ assignment.longestStreak }}</span>
+                      <span>{{ assignment.accuracyPercent }} % </span>
+                      <span>🔥{{ assignment.longestStreak }}</span>
                     </span>
                     <span class="leaderboard-points">
                       {{ assignment.completionPoints }} + {{ assignment.accuracyPoints }} + {{ assignment.streakPoints }}

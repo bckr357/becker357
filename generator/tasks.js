@@ -6,11 +6,7 @@
 //   mathUtils, formatUtils, htmlUtils (blank/space/karo/Lösungstabelle),
 //   answerUtils (Quiz-Antworten), writtenCalc (schriftliche Verfahren), svgUtils.
 
-const fmt = formatUtils.wrapNegative;
-// Dezimalkomma, bis zu 10 Nachkommastellen: schneidet Gleitkomma-Rauschen ab,
-// behält aber echte Stellen (früher: nur 2 Stellen → falsche Zahlen bei 0,0025 o. Ä.).
-const comma = (val) => formatUtils.formatNumber(Number(val), { maxDecimals: 10 });
-const formatDecimal = (val, maxDecimals = 2) => formatUtils.formatNumber(val, { maxDecimals });
+const { wrapNegative, printNumber, formatTenths } = formatUtils;
 const { blank, space, karo } = htmlUtils;
 const {
 	number: numericAnswer,
@@ -31,148 +27,6 @@ const {
  - Zahl zwischen Brüchen
  - Bruch zwischen zwei Brüchen
 */
-
-// ----------------------------------------------------------
-// Bausteine für Operationstabellen (Additions-, Subtraktions-, Multiplikationstabelle)
-// ----------------------------------------------------------
-const OP_TABLE_COLS = 5;
-
-// Nur gegebene Werte anzeigen, alle anderen Felder bleiben leer.
-const valueOrBlank = (value, isGiven) => (isGiven ? `${value}` : '');
-
-const buildOpTableHTML = ({
-	colHeaders,
-	rowHeaders,
-	cellValues,
-	givenColHeader,
-	givenRowHeader,
-	givenCells,
-	opSymbol,
-	solution = false
-}) => {
-	const cell = (value, isGiven) => (solution ? `${value}` : valueOrBlank(value, isGiven));
-	const headerCells = colHeaders.map((val, index) =>
-		`<th>${cell(val, Boolean(givenColHeader[index]))}</th>`
-	).join('');
-
-	const bodyRows = rowHeaders.map((rowVal, rowIndex) => {
-		const rowHeader = `<th>${cell(rowVal, Boolean(givenRowHeader[rowIndex]))}</th>`;
-		const rowCells = colHeaders.map((_, colIndex) =>
-			`<td>${cell(cellValues[rowIndex][colIndex], Boolean(givenCells[`${rowIndex}-${colIndex}`]))}</td>`
-		).join('');
-		return `<tr>${rowHeader}${rowCells}</tr>`;
-	}).join('');
-
-	return `
-		<div class="op-table-wrap">
-			<table class="op-table${solution ? ' op-table--solution' : ''}">
-				<tr><th class="op-corner">${opSymbol}</th>${headerCells}</tr>
-				${bodyRows}
-			</table>
-		</div>
-	`;
-};
-
-// Gemeinsame Aufgabe für alle drei Operationstabellen: In der letzten Zeile fehlt ein Kopfwert
-// (Spalte zufällig), zwei Hinweisfelder machen ihn eindeutig berechenbar.
-const buildOpTableTask = ({ rowHeaders, colHeaders, cellValues, opSymbol }) => {
-	const hiddenRowIndex = rowHeaders.length - 1;
-	const hiddenColIndex = randInt(2, colHeaders.length - 1);
-	const clueRowIndex = hiddenRowIndex === 0 ? 1 : 0;
-	const clueColIndex = hiddenColIndex === 0 ? 1 : 0;
-
-	const givenRowHeader = rowHeaders.map(() => true);
-	const givenColHeader = colHeaders.map(() => true);
-	givenRowHeader[hiddenRowIndex] = false;
-	givenColHeader[hiddenColIndex] = false;
-	const givenCells = {
-		[`${hiddenRowIndex}-${clueColIndex}`]: true,
-		[`${clueRowIndex}-${hiddenColIndex}`]: true
-	};
-	const common = { colHeaders, rowHeaders, cellValues, givenColHeader, givenRowHeader, givenCells, opSymbol };
-	return {
-		display: buildOpTableHTML(common),
-		solution: buildOpTableHTML({ ...common, solution: true })
-	};
-};
-
-// Leere Dreisatz-Tabelle für Arbeitsblätter
-const buildEmptyRatioTable = () => htmlUtils.buildSolutionTable(
-	[['', ''], ['', ''], ['', '']],
-	'prop-solution-table prop-solution-table--empty',
-	true
-);
-
-// ----------------------------------------------------------
-// Figuren mit den MTG-Renderern (renderer-base.js + solid-/triangle-/quadrilateral-renderer.js)
-// ----------------------------------------------------------
-// Die Renderer sind optional: Fehlt einer auf der Seite (oder wirft er einen Fehler), liefert die Funktion
-// einen leeren String und die Aufgabe fällt auf ihre bisherige Lösung ohne Zeichnung zurück.
-// `rendererName`: globaler Name, z. B. 'MTGKoerperRenderer'; `maxBreite`: CSS-Breite der Zeichnung.
-const zeichneFigurAlsSvg = (rendererName, ergebnis, optionen = {}, maxBreite = '24rem') => {
-	const renderer = typeof globalThis !== 'undefined' ? globalThis[rendererName] : null;
-	if (!renderer || typeof renderer.zeichneAlsSvg !== 'function') return '';
-	try {
-		const svg = renderer.zeichneAlsSvg(ergebnis, optionen);
-		return `<div class="figur-loesung" style="max-width:${maxBreite};margin:0.4em 0;">${svg}</div>`;
-	} catch (e) {
-		console.warn(`Figur konnte nicht gezeichnet werden (${rendererName}):`, e.message);
-		return '';
-	}
-};
-
-// Solver: Browser → Global (per <script> geladen), Node → require. Optional: ohne Solver liefert die Funktion null.
-const findeSolver = (name, datei) => {
-	if (typeof globalThis !== 'undefined' && globalThis[name]) return globalThis[name];
-	if (typeof require === 'function') { try { return require(datei); } catch (e) { return null; } }
-	return null;
-};
-// Wie findeSolver, aber mit klarer Fehlermeldung, wenn der Solver fehlt.
-const holeSolver = (name, datei) => {
-	const solver = findeSolver(name, datei);
-	if (!solver) throw new Error(`${datei.split('/').pop()} nicht geladen`);
-	return solver;
-};
-
-// Alle Hilfslinien des Körper-Renderers aus – einzelne lassen sich gezielt einschalten.
-const KOERPER_OHNE_HILFSLINIEN = Object.freeze({
-	h: false, r: false, R: false, mantellinie: false, seitenkante: false, ha: false, hb: false,
-	flaechendiagonale: false, raumdiagonale: false, diagonalen: false
-});
-
-// Schrägbild (Kavalierperspektive 45°, Faktor ½, Kreise als Ellipsen) mit Ecken- und Maßbeschriftung.
-// Keine Hilfslinien – außer den Maßlinien für ein gegebenes h (Pyramide, Zylinder, Kegel) bzw. r (Zylinder, Kegel):
-// An ihnen hängt die Beschriftung dieser Maße; ohne sie wären h und r in der Zeichnung nicht ablesbar.
-// Die Maße kommen – wenn geladen – vom MTGSolidSolver (alle Kanten, Höhen, Mantellinie …); sonst genügen die gegebenen Maße.
-const zeichneSchraegbild = (typ, masse) => {
-	const Solid = findeSolver('MTGSolidSolver', '../js/solver/solid-solver.js');
-	let ergebnis;
-	try {
-		ergebnis = Solid
-			? Solid.berechne(typ, masse, { einheit: { laenge: 'cm' }, rundung: 'exakt' })
-			: null;
-	} catch (e) {
-		console.warn('MTGSolidSolver konnte den Körper nicht berechnen:', e.message);
-	}
-	return zeichneFigurAlsSvg(
-		'MTGKoerperRenderer',
-		ergebnis || {
-			figur: 'koerper', typ, masse,
-			gegeben: Object.fromEntries(Object.keys(masse).map((k) => [k, true])),
-			einheit: { laenge: 'cm' }
-		},
-		{
-			darstellung: 'schraegbild',
-			standardgeometrie: true,
-			seitenbeschriftung: 'waagerecht',
-			hervorhebung: 'keine',
-			farben: { text: '#000000', linie: '#000000', hilfslinie: '#000000' },
-			hilfslinien: { ...KOERPER_OHNE_HILFSLINIEN, h: 'h' in masse, r: 'r' in masse },
-			ansicht: { breite: 520, hoehe: 380, rand: 60 }
-		},
-		'26rem'
-	);
-};
 
 function createTask(type, grade = 5, options = {}) {
 	if (options?.mode === 'calculator' && typeof createCalculatorTask === 'function') {
@@ -197,18 +51,59 @@ function createTask(type, grade = 5, options = {}) {
 	let rd;
 	switch (type) {
 
+		case 'umkehraufgabe': {
+			const withSign = value => grade >= 7 && chance(0.5) ? -value : value;
+			const [summandA, summandB] = randDistinct(12, 65, 2);
+			const [factorA, factorB] = randDistinct(3, 12, 2).map(withSign);
+			const sum = summandA + summandB;
+			const product = factorA * factorB;
+			const base = withSign(randInt(3, 15));
+			const magnitude = Math.abs(base);
+			const square = base ** 2;
+			const additions = [`${summandA}+${summandB}=${sum}`, `${summandB}+${summandA}=${sum}`];
+			const subtractions = [`${sum}-${summandA}=${summandB}`, `${sum}-${summandB}=${summandA}`];
+			const difference = summandA - sum;
+			const subtractionTask = grade >= 7 && chance(0.5)
+				? [[`${summandA}-${sum}=${difference}`], [`${sum}+${wrapNegative(difference)}=${summandA}`, `${difference}+${sum}=${summandA}`]]
+				: [subtractions, additions];
+			const multiplications = [`${factorA}*${wrapNegative(factorB)}=${product}`, `${factorB}*${wrapNegative(factorA)}=${product}`];
+			const divisions = [`${product}/${wrapNegative(factorA)}=${factorB}`, `${product}/${wrapNegative(factorB)}=${factorA}`];
+			const squareEquation = `${wrapNegative(base)}^2=${square}`;
+			const root = `sqrt(${square})`;
+			const rootEquation = `${root}=${magnitude}`;
+			const signedRootEquation = `${root}=${base}`;
+			const variants = [
+				[additions, subtractions], [...subtractionTask, true],
+				[multiplications, divisions], [divisions, multiplications, true],
+				[[rootEquation], [`${magnitude}^2=${square}`]]
+			];
+			if (!isQuizMode || options.allowRootAnswers) {
+				variants.push([[squareEquation], [signedRootEquation]]);
+			}
+			const [givenVariants, inverses, commutativeInverse] = pick(variants);
+			const given = pick(givenVariants);
+			const givenLatex = formatUtils.formatEquation(given);
+			const displayedInverses = commutativeInverse ? [inverses[givenVariants.indexOf(given)]] : inverses;
+			const inverseLatex = displayedInverses.map(formatUtils.formatEquation).join(' \\;\\; \\text{oder} \\;\\; ');
+			textPrint = `Bilde eine Umkehraufgabe: \\( \\; ${givenLatex} \\;\\leftrightarrow \\)`;
+			textDisplay = `Bilde eine Umkehraufgabe: \\[ \\; ${givenLatex} \\]`;
+			s = `\\( ${givenLatex} \\; \\leftrightarrow \\; ${inverseLatex} \\)`;
+			answer = answerUtils.equation(inverses);
+			break;
+		}
+
 		case 'additionstabellen':
 		case 'multiplikationstabellen': {
 			const isAdd = type === 'additionstabellen';
 			const isPositiveOnly = grade <= 6;
 			const min = isPositiveOnly ? (isAdd ? 20 : 2) : (isAdd ? -50 : -13);
 			const max = isPositiveOnly ? (isAdd ? 100 : 12) : (isAdd ? 50 : 13);
-			const allValues = randDistinct(min, max, 2 + OP_TABLE_COLS);
+			const allValues = randDistinct(min, max, 2 + htmlUtils.OP_TABLE_COLS);
 			const rowHeaders = allValues.slice(0, 2);
 			const colHeaders = allValues.slice(2);
 			const cellValues = rowHeaders.map(r => colHeaders.map(c => isAdd ? r + c : r * c));
 
-			({ display: textDisplay, solution: s } = buildOpTableTask({
+			({ display: textDisplay, solution: s } = htmlUtils.buildOpTableTask({
 				rowHeaders, colHeaders, cellValues, opSymbol: isAdd ? '+' : '×'
 			}));
 			break;
@@ -222,15 +117,15 @@ function createTask(type, grade = 5, options = {}) {
 				const firstRow = maxSubtrahend + randInt(10, 30);
 				const secondRow = firstRow + randInt(10, 20);
 				rowHeaders = [firstRow, secondRow];
-				colHeaders = randDistinct(0, maxSubtrahend, OP_TABLE_COLS);
+				colHeaders = randDistinct(0, maxSubtrahend, htmlUtils.OP_TABLE_COLS);
 			} else {
-				const allValues = randDistinct(-50, 50, 2 + OP_TABLE_COLS);
+				const allValues = randDistinct(-50, 50, 2 + htmlUtils.OP_TABLE_COLS);
 				rowHeaders = allValues.slice(0, 2);
 				colHeaders = allValues.slice(2);
 			}
 			const cellValues = rowHeaders.map(r => colHeaders.map(c => r - c));
 
-			({ display: textDisplay, solution: s } = buildOpTableTask({
+			({ display: textDisplay, solution: s } = htmlUtils.buildOpTableTask({
 				rowHeaders, colHeaders, cellValues, opSymbol: '&#8210'
 			}));
 			break;
@@ -238,56 +133,34 @@ function createTask(type, grade = 5, options = {}) {
 
 		case 'termtabellen': {
 			const useNaturalNumbers = grade <= 6;
-			const useMultiplicationDots = grade <= 8;
-			const formatLinearExpr = (a, b) => {
-				if (useMultiplicationDots) {
-					if (b === 0) return `${a}\\cdot x`;
-					return `${a}\\cdot x ${b >= 0 ? '+' : '-'} ${Math.abs(b)}`;
-				}
-				if (b === 0) return `${a}x`;
-				return `${a}x ${b >= 0 ? '+' : '-'} ${Math.abs(b)}`;
-			};
-			const formatQuadraticExpr = (a, b) => {
-				if (useMultiplicationDots) {
-					if (b === 0) return `${a}\\cdot x^2`;
-					return `${a}\\cdot x^2 ${b >= 0 ? '+' : '-'} ${Math.abs(b)}`;
-				}
-				if (b === 0) return `${a}x^2`;
-				return `${a}x^2 ${b >= 0 ? '+' : '-'} ${Math.abs(b)}`;
-			};
-			const formatMixedExpr = (a, b) => {
-				const termA = useMultiplicationDots ? `${a}\\cdot x` : `${a}x`;
-				const termB = useMultiplicationDots ? `${Math.abs(b)}\\cdot x^2` : `${Math.abs(b)}x^2`;
-				if (b === 0) return termA;
-				return `${termA} ${b >= 0 ? '+' : '-'} ${termB}`;
-			};
-
+			const termSeparator = grade <= 8 ? '\\cdot ' : '';
 			const createTermDescriptor = (patternIndex = null) => {
 				const patterns = [
 					() => {
 						const a = useNaturalNumbers ? randInt(2, 6) : rnd(-6, 6);
 						const b = useNaturalNumbers ? randInt(3, 20) : rnd(-20, 20);
-						const expr = formatLinearExpr(a, b);
+						const expr = formatUtils.appendSignedTerm(formatUtils.formatCoefficient(a, 'x', { separator: termSeparator, showOne: true }), b);
 						return {
 							expr,
 							evalFn: x => a * x + b,
-							substitute: x => b >= 0 ? `${a*x} + ${Math.abs(b)}` : `${a*x} - ${Math.abs(b)}`,
+							substitute: x => formatUtils.appendSignedTerm(a*x, b),
 						};
 					},
 					() => {
 						const a = useNaturalNumbers ? randInt(2, 6) : rnd(-6, 6);
 						const b = useNaturalNumbers ? randInt(3, 20) : rnd(-20, 20);
-						const expr = formatQuadraticExpr(a, b);
+						const expr = formatUtils.appendSignedTerm(formatUtils.formatCoefficient(a, 'x^2', { separator: termSeparator, showOne: true }), b);
 						return {
 							expr,
 							evalFn: x => a * x * x + b,
-							substitute: x => b >= 0 ? `${a*x*x} + ${Math.abs(b)}` : `${a*x*x} - ${Math.abs(b)}`,
+							substitute: x => formatUtils.appendSignedTerm(a*x*x, b),
 						};
 					},
 					() => {
 						const a = useNaturalNumbers ? randInt(2, 6) : rnd(-6, 6);
 						const b = useNaturalNumbers ? randInt(3, 20) : rnd(-20, 20);
-						const expr = formatMixedExpr(a, b);
+						const expr = formatUtils.appendSignedTerm(formatUtils.formatCoefficient(a, 'x', { separator: termSeparator, showOne: true }), b,
+							abs => formatUtils.formatCoefficient(abs, 'x^2', { separator: termSeparator, showOne: true }));
 						return {
 							expr,
 							evalFn: x => a * x + (b >= 0 ? 1 : -1) * Math.abs(b) * x * x,
@@ -372,8 +245,8 @@ function createTask(type, grade = 5, options = {}) {
 		const operator = isAddition ? '+' : '-';
 		const result100 = isAddition ? a100 + b100 : a100 - b100;
 		const a = a100 / 100, b = b100 / 100, result = result100 / 100;
-		textDisplay = `\\[ ${comma(a)} ${operator} ${comma(b)} = \\]`;
-		s = `\\[ ${comma(a)} ${operator} ${comma(b)} = ${comma(result)} \\]`;
+		textDisplay = `\\[ ${printNumber(a)} ${operator} ${printNumber(b)} = \\]`;
+		s = `\\[ ${printNumber(a)} ${operator} ${printNumber(b)} = ${printNumber(result)} \\]`;
 		answer = numericAnswer(result);
 		break;
 	}
@@ -384,15 +257,15 @@ function createTask(type, grade = 5, options = {}) {
 			const a = allowNegativeDecimals ? trueDec(-9, 9) : trueDec(0, 9);
 			const b = allowNegativeDecimals ? rnd(-7, 7) : rnd(1, 7);
 			const result = a * b;
-			textDisplay = `\\( ${comma(a)} \\cdot ${fmt(comma(b))} =\\)`;
-			s = `\\( ${comma(a)} \\cdot ${fmt(comma(b))} = ${comma(result.toFixed(1))} \\)`;
+			textDisplay = `\\( ${printNumber(a)} \\cdot ${wrapNegative(printNumber(b))} =\\)`;
+			s = `\\( ${printNumber(a)} \\cdot ${wrapNegative(printNumber(b))} = ${printNumber(result.toFixed(1))} \\)`;
 			answer = numericAnswer(Number(result.toFixed(1)));
 		} else if (rdLocal > 0.4) {
 			const a = allowNegativeDecimals ? trueDec(-1.5, 1.5) : trueDec(0, 1.5);
 			const b = allowNegativeDecimals ? trueDec(-1.5, 1.5) : trueDec(0, 1.5);
 			const result = a * b;
-			textDisplay = `\\[ ${comma(a)} \\cdot ${fmt(comma(b))} = \\]`;
-			s = `\\[ ${comma(a)} \\cdot ${fmt(comma(b))} = ${comma(result.toFixed(2))} \\]`;
+			textDisplay = `\\[ ${printNumber(a)} \\cdot ${wrapNegative(printNumber(b))} = \\]`;
+			s = `\\[ ${printNumber(a)} \\cdot ${wrapNegative(printNumber(b))} = ${printNumber(result.toFixed(2))} \\]`;
 			answer = numericAnswer(Number(result.toFixed(2)));
 		} else {
 			const res = allowNegativeDecimals ? trueDec(-1.5, 1.5) : trueDec(0, 1.5);
@@ -401,15 +274,15 @@ function createTask(type, grade = 5, options = {}) {
 				b = allowNegativeDecimals ? rnd(-9, 9) : rnd(2, 9);
 			}
 			const a = res * b;
-			textDisplay = `\\[ ${comma(a.toFixed(1))} : ${fmt(comma(b))} = \\]`;
-			s = `\\[ ${comma(a.toFixed(1))} : ${fmt(comma(b))} = ${comma(res.toFixed(1))} \\]`;
+			textDisplay = `\\[ ${printNumber(a.toFixed(1))} : ${wrapNegative(printNumber(b))} = \\]`;
+			s = `\\[ ${printNumber(a.toFixed(1))} : ${wrapNegative(printNumber(b))} = ${printNumber(res.toFixed(1))} \\]`;
 			answer = numericAnswer(Number(res.toFixed(1)));
 		}
 		break;
 	}
 	case 'natuerliche_zahlen_addieren_subtrahieren': {
-		const isAddition = Math.random() < 0.5;
-		const isGapTask = Math.random() < 0.3;
+		const isAddition = chance(0.5);
+		const isGapTask = chance(0.3);
 		if (isGapTask) {
 			if (isAddition) {
 				const v1 = randInt(20, 300);
@@ -428,7 +301,7 @@ function createTask(type, grade = 5, options = {}) {
 			}
 		} else {
 			if (isAddition) {
-				if (Math.random() < 0.5) {
+				if (chance(0.5)) {
 					// Übertrag-Aufgabe: erstes bis 5-stellig, zweites 2-stellig, Übertrag über mehrere Stellen.
 					// Summe = 10^k + Überhang (Überhang < v2 garantiert den Übertrag; v2 = 1 ergibt genau 10^k).
 					let v1, v2;
@@ -449,7 +322,7 @@ function createTask(type, grade = 5, options = {}) {
 					answer = numericAnswer(sum);
 				}
 			} else {
-				if (Math.random() < 0.5) {
+				if (chance(0.5)) {
 					// Große Zahl minus kleine (z. B. 1001 - 3): erstes bis 5-stellig, zweites höchstens 2-stellig
 					const v2 = randInt(1, 99);
 					const v1 = Math.pow(10, randInt(2,5)) + v2 - randInt(1,20)
@@ -470,68 +343,7 @@ function createTask(type, grade = 5, options = {}) {
 		break;
 	}
 	case 'ganze_zahlen_addieren_subtrahieren': {
-		const isGapTask = Math.random() < 0.3;
-		const createNumberLineHelp = (first, second, operation, includeText, result) => {
-			let tickCount = 7;
-			let firstPosition = 3;
-			let resultPosition = 3;
-			let gapValues = null;
-			let labels = {};
-			if (includeText) {
-				for (let index = 0; index < tickCount; index++) {
-					labels[index] = String(first + index - 3);
-				}
-			} else {
-				gapValues = [...new Set([0, first, result])].sort((a, b) => a - b);
-				tickCount = gapValues.length;
-				for (let index = 0; index < tickCount; index++) {
-					labels[index] = String(gapValues[index]);
-				}
-				firstPosition = gapValues.indexOf(first);
-				resultPosition = gapValues.indexOf(result);
-			}
-
-			const labelColors = { [firstPosition]: '#0284c7' };
-			const labelWeights = { [firstPosition]: '700' };
-			const gapMode = !includeText;
-			const markers = gapMode
-				? [{ position: first, positionType: 'value', style: 'arrow', color: '#0284c7' }]
-				: [{ position: firstPosition, style: 'arrow', color: '#0284c7' }];
-
-			const help = {
-				graphic: svgUtils.renderNumberLine({
-					tickCount,
-					tickValues: gapMode ? gapValues : null,
-					tickValueMin: gapMode ? gapValues[0] : null,
-					tickValueMax: gapMode ? gapValues[gapValues.length - 1] : null,
-					labels,
-					labelColors,
-					labelWeights,
-					markers,
-					ticksAtEdges: !includeText,
-					viewBoxWidth: 440,
-					viewBoxHeight: 95,
-					axisY: 52,
-					renderWidthCm: 9,
-					renderHeightCm: 2,
-					scale: 1.1
-				})
-			};
-			if (includeText) {
-				const movement = operation === '+' ? second : -second;
-				const directionText = movement === 0
-					? 'Der zweite Operand ist 0. Der Wert bleibt unverändert.'
-					: operation === '+'
-						? (second < 0
-							? 'Addition einer negativen Zahl: Bewegung nach links.'
-							: 'Addition einer positiven Zahl: Bewegung nach rechts.')
-						: (second < 0
-							? 'Subtraktion einer negativen Zahl: Bewegung nach rechts.'
-							: 'Subtraktion einer positiven Zahl: Bewegung nach links.');
-				help.text = directionText;
-			}
-			return help;
-		};
+		const isGapTask = chance(0.3);
 		if (Math.random() > 0.5) {
 			let first, second;
 			do {
@@ -540,17 +352,17 @@ function createTask(type, grade = 5, options = {}) {
 			} while (!(first < 0 || second < 0 || (first + second) < 0));
 			const sum = first + second;
 			const solution = second < 0
-				? `\\[ ${first} + ${fmt(second)} = ${first} - ${Math.abs(second)} = ${sum} \\]`
-				: `\\[ ${first} + ${fmt(second)} = ${sum} \\]`;
+				? `\\[ ${first} + ${wrapNegative(second)} = ${first} - ${Math.abs(second)} = ${sum} \\]`
+				: `\\[ ${first} + ${wrapNegative(second)} = ${sum} \\]`;
 			if (isGapTask) {
 				textDisplay = `\\[ ${first} + \\underline{\\hspace{2cm}} = ${sum} \\]`;
 				answer = numericAnswer(second);
 			} else {
-				textDisplay = `\\[ ${first} + ${fmt(second)} = \\]`;
+				textDisplay = `\\[ ${first} + ${wrapNegative(second)} = \\]`;
 				answer = numericAnswer(sum);
 			}
 			if (isQuizMode) {
-				taskHelp = createNumberLineHelp(first, second, '+', !isGapTask, sum);
+				taskHelp = svgUtils.createNumberLineHelp(first, second, '+', !isGapTask, sum);
 			}
 			s = solution;
 		} else {
@@ -561,31 +373,31 @@ function createTask(type, grade = 5, options = {}) {
 			} while (!(first < 0 || second < 0 || (first - second) < 0));
 			const diff = first - second;
 			const solution = second < 0
-				? `\\[ ${first} - ${fmt(second)} = ${first} + ${Math.abs(second)} = ${diff} \\]`
-				: `\\[ ${first} - ${fmt(second)} = ${diff} \\]`;
+				? `\\[ ${first} - ${wrapNegative(second)} = ${first} + ${Math.abs(second)} = ${diff} \\]`
+				: `\\[ ${first} - ${wrapNegative(second)} = ${diff} \\]`;
 			if (isGapTask) {
 				textDisplay = `\\[ ${first} - \\underline{\\hspace{2cm}} = ${diff} \\]`;
 				answer = numericAnswer(second);
 			} else {
-				textDisplay = `\\[ ${first} - ${fmt(second)} = \\]`;
+				textDisplay = `\\[ ${first} - ${wrapNegative(second)} = \\]`;
 				answer = numericAnswer(diff);
 			}
 			if (isQuizMode) {
-				taskHelp = createNumberLineHelp(first, second, '-', !isGapTask, diff);
+				taskHelp = svgUtils.createNumberLineHelp(first, second, '-', !isGapTask, diff);
 			}
 			s = solution;
 		}
 		break;
 	}
 	case 'natuerliche_zahlen_multiplizieren_dividieren': {
-		const isGapTask = Math.random() < 0.3;
-		if (Math.random() < 0.6) {
-			if (Math.random() < 0.3) {
-				const factorCount = Math.random() < 0.5 ? 3 : 4;
+		const isGapTask = chance(0.3);
+		if (chance(0.6)) {
+			if (chance(0.3)) {
+				const factorCount = chance(0.5) ? 3 : 4;
 				let factors;
 				let product;
 				do {
-					factors = Array.from({ length: factorCount }, () => Math.random() < 0.05 ? 0 : randInt(0, 10));
+					factors = Array.from({ length: factorCount }, () => chance(0.05) ? 0 : randInt(0, 10));
 					product = factors.reduce((result, factor) => result * factor, 1);
 				} while (product > 400);
 				const factorText = factors.join(' \\cdot ');
@@ -606,7 +418,7 @@ function createTask(type, grade = 5, options = {}) {
 				s = `\\[ ${v1} \\cdot ${v2} = ${product} \\]`;
 			}
 		} else {
-			const divisor = Math.random() < 0.5 ? randInt(1, 13) : randInt(2, 9);
+			const divisor = chance(0.5) ? randInt(1, 13) : randInt(2, 9);
 			const quotient = divisor >= 11 ? rnd(2, 5) : rnd(2, 12);
 			const dividend = divisor * quotient;
 			if (isGapTask) {
@@ -657,8 +469,8 @@ function createTask(type, grade = 5, options = {}) {
 		let expr, solution;
 		if (type.startsWith('einmaleins_')) {
 			const row = Number(type.slice('einmaleins_'.length));
-			const otherFactor = Math.random() < 0.5 ? randInt(2,9) : randInt(1, 10);
-			const factorsReversed = Math.random() < 0.5;
+			const otherFactor = chance(0.5) ? randInt(2,9) : randInt(1, 10);
+			const factorsReversed = chance(0.5);
 			const firstFactor = factorsReversed ? otherFactor : row;
 			const secondFactor = factorsReversed ? row : otherFactor;
 			const product = firstFactor * secondFactor;
@@ -667,7 +479,7 @@ function createTask(type, grade = 5, options = {}) {
 			answer = numericAnswer(product);
 		} else if (type.startsWith('geteilt_durch_')) {
 			const divisor = Number(type.slice('geteilt_durch_'.length));
-			const quotient = Math.random() < 0.5 ? randInt(2,9) : randInt(1, 10);
+			const quotient = chance(0.5) ? randInt(2,9) : randInt(1, 10);
 			const dividend = divisor * quotient;
 			expr = `\\[ ${dividend} : ${divisor} = \\]`;
 			solution = `\\[ ${dividend} : ${divisor} = ${quotient} \\]`;
@@ -690,7 +502,7 @@ function createTask(type, grade = 5, options = {}) {
 			answer = numericAnswer(difference);
 		} else if (type.startsWith('kleines_1x1_')) {
 			const isMultiplication = type === 'kleines_1x1_multiplikation'
-				|| (type === 'kleines_1x1_komplett' && Math.random() < 0.5);
+				|| (type === 'kleines_1x1_komplett' && chance(0.5));
 			const firstFactor = randInt(1, 10);
 			const secondFactor = randInt(1, 10);
 			const product = firstFactor * secondFactor;
@@ -705,7 +517,7 @@ function createTask(type, grade = 5, options = {}) {
 			}
 		} else {
 			const limit = Number(type.slice('addition_subtraktion_bis_'.length));
-			const isAddition = Math.random() < 0.5;
+			const isAddition = chance(0.5);
 			const firstNumber = randInt(0, limit);
 			const secondNumber = isAddition
 				? randInt(0, limit - firstNumber)
@@ -735,18 +547,18 @@ function createTask(type, grade = 5, options = {}) {
 		// Divisor: Betrag 2..12, Vorzeichen nur ab Klasse 7 zufällig negativ.
 		const randDivisor = () => {
 			const d = randInt(2, 12);
-			return allowNegative && Math.random() < 0.5 ? -d : d;
+			return allowNegative && chance(0.5) ? -d : d;
 		};
 
 		// Produkt aus 3-4 Faktoren (nur Standard-Modus) – zuvor doppelt implementiert.
 		const buildFactorProduct = () => {
-			const factorCount = Math.random() < 0.5 ? 3 : 4;
+			const factorCount = chance(0.5) ? 3 : 4;
 			let factors;
 			let product;
 			do {
 				factors = Array.from({ length: factorCount }, () => {
-					const factor = Math.random() < 0.05 ? 0 : randInt(0, 10);
-					return allowNegative && Math.random() < 0.5 ? -factor : factor;
+					const factor = chance(0.05) ? 0 : randInt(0, 10);
+					return allowNegative && chance(0.5) ? -factor : factor;
 				});
 				product = factors.reduce((acc, f) => acc * f, 1);
 			} while (product < -400 || product > 400 || (allowNegative && !factors.some(f => f < 0)));
@@ -758,9 +570,9 @@ function createTask(type, grade = 5, options = {}) {
 
 		if (Math.random() > 0.5) {
 			// Multiplikation
-			if (!isQuizMode && Math.random() < 0.3) {
+			if (!isQuizMode && chance(0.3)) {
 				const { factors, product } = buildFactorProduct();
-				const factorText = factors.map(f => fmt(f)).join(' \\cdot ');
+				const factorText = formatUtils.formatProduct(...factors);
 				expr = `\\[ ${factorText} = \\]`;
 				solution = `\\[ ${factorText} = ${product} \\]`;
 			} else {
@@ -771,18 +583,18 @@ function createTask(type, grade = 5, options = {}) {
 					v2 = randFactor(9);
 				} while (allowNegative && !(v1 < 0 || v2 < 0));
 				const product = v1 * v2;
-				if (Math.random() < 0.5) {
+				if (chance(0.5)) {
 					expr = `\\[ ${v1} \\cdot \\underline{\\hspace{1.5cm}} = ${product} \\]`;
 					if (isQuizMode) {
 						answer = numericAnswer(v2);
 					}
 				} else {
-					expr = `\\[ ${v1} \\cdot ${fmt(v2)} = \\]`;
+					expr = `\\[ ${v1} \\cdot ${wrapNegative(v2)} = \\]`;
 					if (isQuizMode) {
 						answer = numericAnswer(product);
 					}
 				}
-				solution = `\\[ ${v1} \\cdot ${fmt(v2)} = ${product} \\]`;
+				solution = `\\[ ${v1} \\cdot ${wrapNegative(v2)} = ${product} \\]`;
 			}
 		} else {
 			// Division
@@ -793,18 +605,18 @@ function createTask(type, grade = 5, options = {}) {
 				v2 = randDivisor();
 			} while (allowNegative && !(res < 0 || v2 < 0));
 			const v1 = res * v2;
-			if (Math.random() < 0.5) {
+			if (chance(0.5)) {
 				expr = `\\[ ${v1} : \\underline{\\hspace{1.5cm}} = ${res} \\]`;
 				if (isQuizMode) {
 					answer = numericAnswer(v2);
 				}
 			} else {
-				expr = `\\[ ${v1} : ${fmt(v2)} = \\]`;
+				expr = `\\[ ${v1} : ${wrapNegative(v2)} = \\]`;
 				if (isQuizMode) {
 					answer = numericAnswer(res);
 				}
 			}
-			solution = `\\[ ${v1} : ${fmt(v2)} = ${res} \\]`;
+			solution = `\\[ ${v1} : ${wrapNegative(v2)} = ${res} \\]`;
 		}
 
 		textDisplay = expr;
@@ -812,29 +624,6 @@ function createTask(type, grade = 5, options = {}) {
 		break;
 	}
 	case 'zehnerpotenzen_multiplizieren_dividieren': {
-		const normalizeDecimalString = (value) => {
-			let [intPart, fracPart = ''] = value.split('.');
-			intPart = intPart.replace(/^0+(?=\d)/, '');
-			if (intPart === '') {
-				intPart = '0';
-			}
-			fracPart = fracPart.replace(/0+$/, '');
-			return fracPart ? `${intPart}.${fracPart}` : intPart;
-		};
-
-		const fromScaledInteger = (raw, decimals) => {
-			if (decimals <= 0) {
-				return String(raw) + (decimals < 0 ? '0'.repeat(-decimals) : '');
-			}
-			const sign = raw < 0 ? '-' : '';
-			const absStr = String(Math.abs(raw)).padStart(decimals + 1, '0');
-			const intPart = absStr.slice(0, -decimals);
-			const fracPart = absStr.slice(-decimals);
-			return `${sign}${normalizeDecimalString(`${intPart}.${fracPart}`)}`;
-		};
-
-		const appendZeros = (value, count) => String(value) + '0'.repeat(count);
-
 		// Modusabhängige Parameter (Quiz vs. Standard) – halten die früheren
 		// Abweichungen zwischen beiden Zweigen an einer Stelle fest.
 		const integerOnly = grade <= 5;
@@ -847,7 +636,7 @@ function createTask(type, grade = 5, options = {}) {
 		let resultValue;
 
 		if (integerOnly) {
-			const isMult = Math.random() < multProbability;
+			const isMult = chance(multProbability);
 			const secondZeros = randInt(1, 2);
 			let operandStrRaw;
 			let stepStrRaw;
@@ -856,23 +645,23 @@ function createTask(type, grade = 5, options = {}) {
 				const firstZeros = randInt(0, 2);
 				const firstBase = randInt(minBase, 12);
 				const secondBase = randInt(1, 12);
-				operandStrRaw = appendZeros(firstBase, firstZeros);
-				stepStrRaw = appendZeros(secondBase, secondZeros);
+				operandStrRaw = formatUtils.formatScaledInteger(firstBase, -firstZeros);
+				stepStrRaw = formatUtils.formatScaledInteger(secondBase, -secondZeros);
 				resultValue = Number(operandStrRaw) * Number(stepStrRaw);
 			} else {
 				// Erste Nullanzahl nicht kleiner als die zweite, damit die Division ganzzahlig bleibt.
 				const firstZeros = randInt(secondZeros, 2);
 				const quotientBase = randInt(minBase, 12);
 				const divisorBase = randInt(1, 12);
-				operandStrRaw = appendZeros(quotientBase * divisorBase, firstZeros);
-				stepStrRaw = appendZeros(divisorBase, secondZeros);
+				operandStrRaw = formatUtils.formatScaledInteger(quotientBase * divisorBase, -firstZeros);
+				stepStrRaw = formatUtils.formatScaledInteger(divisorBase, -secondZeros);
 				resultValue = quotientBase * Math.pow(10, firstZeros - secondZeros);
 			}
 
 			const op = isMult ? '\\cdot' : ':';
-			const operandFormatted = comma(operandStrRaw);
-			const stepFormatted = comma(stepStrRaw);
-			const resultFormatted = comma(String(resultValue));
+			const operandFormatted = printNumber(operandStrRaw);
+			const stepFormatted = printNumber(stepStrRaw);
+			const resultFormatted = printNumber(String(resultValue));
 			expr = `\\[ ${operandFormatted} ${op} ${stepFormatted} =\\]`;
 			solution = `\\[ ${operandFormatted} ${op} ${stepFormatted} = ${resultFormatted} \\]`;
 		} else {
@@ -880,8 +669,8 @@ function createTask(type, grade = 5, options = {}) {
 			const coeff = [1, 2][randInt(0, 1)];
 			const exponentOptions = [-2, -1, 1, 2, 3];
 			const exponent = pick(exponentOptions);
-			const stepStrRaw = fromScaledInteger(coeff, -exponent);
-			const isMult = Math.random() < multProbability;
+			const stepStrRaw = formatUtils.formatScaledInteger(coeff, -exponent);
+			const isMult = chance(multProbability);
 			let operandStrRaw;
 			let resultStrRaw;
 
@@ -889,7 +678,7 @@ function createTask(type, grade = 5, options = {}) {
 				// MULTIPLIKATION: operand * step = result
 				let mOperand;
 				let dOperand;
-				if (Math.random() < 0.6) {
+				if (chance(0.6)) {
 					// Dezimalbruch mit 1 oder 2 Nachkommastellen
 					dOperand = (coeff === 1 && (exponent === 1 || exponent === 2) && Math.random() > 0.5) ? 2 : 1;
 					mOperand = dOperand === 2 ? rnd(11, 250) : rnd(2, 95);
@@ -899,14 +688,14 @@ function createTask(type, grade = 5, options = {}) {
 					mOperand = rnd(2, naturalOperandMax);
 				}
 
-				operandStrRaw = fromScaledInteger(mOperand, dOperand);
+				operandStrRaw = formatUtils.formatScaledInteger(mOperand, dOperand);
 				const rawResult = mOperand * coeff;
-				resultStrRaw = fromScaledInteger(rawResult, dOperand - exponent);
+				resultStrRaw = formatUtils.formatScaledInteger(rawResult, dOperand - exponent);
 			} else {
 				// DIVISION: operand : step = result (glatter Quotient, damit exakt aufgeht)
 				let mQuotient;
 				let dQuotient;
-				if (Math.random() < 0.6) {
+				if (chance(0.6)) {
 					dQuotient = 1;
 					mQuotient = rnd(2, 45);
 				} else {
@@ -914,14 +703,14 @@ function createTask(type, grade = 5, options = {}) {
 					mQuotient = rnd(2, 35);
 				}
 
-				resultStrRaw = fromScaledInteger(mQuotient, dQuotient);
-				operandStrRaw = fromScaledInteger(mQuotient * coeff, dQuotient - exponent);
+				resultStrRaw = formatUtils.formatScaledInteger(mQuotient, dQuotient);
+				operandStrRaw = formatUtils.formatScaledInteger(mQuotient * coeff, dQuotient - exponent);
 			}
 
 			const op = isMult ? '\\cdot' : ':';
-			const operandFormatted = comma(operandStrRaw);
-			const stepFormatted = comma(stepStrRaw);
-			const resultFormatted = comma(resultStrRaw);
+			const operandFormatted = printNumber(operandStrRaw);
+			const stepFormatted = printNumber(stepStrRaw);
+			const resultFormatted = printNumber(resultStrRaw);
 			expr = `\\[ ${operandFormatted} ${op} ${stepFormatted} =\\]`;
 
 			// Lösung mit Hilfestellung bei Zehnerpotenzen < 1
@@ -974,29 +763,29 @@ function createTask(type, grade = 5, options = {}) {
 		const finalZ = isAdd ? ez1 + ez2 : ez1 - ez2;
 		const reduced = mathUtils.reduceFraction(finalZ, hn);
 
-		textDisplay = `Berechne: \\( \\quad \\dfrac{${z1}}{${n1}} ${op} \\dfrac{${z2}}{${n2}} = \\)`;
+		textDisplay = `Berechne: \\( \\quad ${formatUtils.formatFraction(z1, n1)} ${op} ${formatUtils.formatFraction(z2, n2)} = \\)`;
 
 		// Lösungsweg: erweitern → rechnen → (kürzen)
 		let step1 = '';
 		if (f1 > 1 && f2 > 1) {
-			step1 = `\\frac{${z1} \\cdot ${f1} ${op} ${z2} \\cdot ${f2}}{${n1} \\cdot ${f1}} = \\frac{${ez1} ${op} ${ez2}}{${hn}}`;
+			step1 = `${formatUtils.formatFraction(`${z1} \\cdot ${f1} ${op} ${z2} \\cdot ${f2}`, `${n1} \\cdot ${f1}`, { inline: true })} = ${formatUtils.formatFraction(`${ez1} ${op} ${ez2}`, hn, { inline: true })}`;
 		} else if (f1 > 1) {
-			step1 = `\\frac{${z1} \\cdot ${f1}}{${n1} \\cdot ${f1}} ${op} \\frac{${z2}}{${n2}} = \\frac{${ez1} ${op} ${ez2}}{${hn}}`;
+			step1 = `${formatUtils.formatFraction(`${z1} \\cdot ${f1}`, `${n1} \\cdot ${f1}`, { inline: true })} ${op} ${formatUtils.formatFraction(z2, n2, { inline: true })} = ${formatUtils.formatFraction(`${ez1} ${op} ${ez2}`, hn, { inline: true })}`;
 		} else {
-			step1 = `\\frac{${z1}}{${n1}} ${op} \\frac{${z2} \\cdot ${f2}}{${n2} \\cdot ${f2}} = \\frac{${ez1} ${op} ${ez2}}{${hn}}`;
+			step1 = `${formatUtils.formatFraction(z1, n1, { inline: true })} ${op} ${formatUtils.formatFraction(`${z2} \\cdot ${f2}`, `${n2} \\cdot ${f2}`, { inline: true })} = ${formatUtils.formatFraction(`${ez1} ${op} ${ez2}`, hn, { inline: true })}`;
 		}
 		let kuerzStep = '';
 		if (reduced.num !== finalZ || reduced.den !== hn) {
-			kuerzStep = reduced.den === 1 ? ` = ${reduced.num}` : ` = \\frac{${reduced.num}}{${reduced.den}}`;
+			kuerzStep = reduced.den === 1 ? ` = ${reduced.num}` : ` = ${formatUtils.formatFraction(reduced.num, reduced.den, { inline: true })}`;
 		}
-		s = `\\[ \\frac{${z1}}{${n1}} ${op} \\frac{${z2}}{${n2}} = ${step1} = \\frac{${finalZ}}{${hn}}${kuerzStep} \\]`;
+		s = `\\[ ${formatUtils.formatFraction(z1, n1, { inline: true })} ${op} ${formatUtils.formatFraction(z2, n2, { inline: true })} = ${step1} = ${formatUtils.formatFraction(finalZ, hn, { inline: true })}${kuerzStep} \\]`;
 		answer = fractionAnswer(reduced.num, reduced.den, false);
 		break;
 	}
 	case 'brueche_multiplizieren_dividieren': {
 		let Z1, N1, Z2, N2, z1_base, n1_base, z2_base, n2_base, isMult;
 		const getGcd = mathUtils.getGcd;
-		const useNaturalNumberVariant = Math.random() < 0.30;
+		const useNaturalNumberVariant = chance(0.30);
 
 		if (useNaturalNumberVariant) {
 			let n, resultZ, resultN;
@@ -1020,11 +809,11 @@ function createTask(type, grade = 5, options = {}) {
 
 			const op = isMult ? '\\cdot' : ':';
 			const step1 = isMult
-				? `\\frac{${Z1}}{${N1}} \\cdot \\frac{${n}}{1}`
-				: `\\frac{${Z1}}{${N1}} \\cdot \\frac{1}{${n}}`;
+				? `${formatUtils.formatFraction(Z1, N1, { inline: true })} \\cdot ${formatUtils.formatFraction(n, 1, { inline: true })}`
+				: `${formatUtils.formatFraction(Z1, N1, { inline: true })} \\cdot ${formatUtils.formatFraction(1, n, { inline: true })}`;
 
-			textDisplay = `Berechne: \\( \\quad \\dfrac{${Z1}}{${N1}} ${op} ${n} = \\)`;
-			s = `\\[ \\frac{${Z1}}{${N1}} ${op} ${n} = ${step1} = \\frac{${resultZ}}{${resultN}} \\]`;
+			textDisplay = `Berechne: \\( \\quad ${formatUtils.formatFraction(Z1, N1)} ${op} ${n} = \\)`;
+			s = `\\[ ${formatUtils.formatFraction(Z1, N1, { inline: true })} ${op} ${n} = ${step1} = ${formatUtils.formatFraction(resultZ, resultN, { inline: true })} \\]`;
 			if (isQuizMode) {
 				answer = fractionAnswer(resultZ, resultN, false);
 			}
@@ -1049,10 +838,10 @@ function createTask(type, grade = 5, options = {}) {
 			);
 
 			const op = isMult ? '\\cdot' : ':';
-			const step1 = isMult ? '' : `\\frac{${Z1}}{${N1}} \\cdot \\frac{${N2}}{${Z2}} = `;
+			const step1 = isMult ? '' : `${formatUtils.formatFraction(Z1, N1, { inline: true })} \\cdot ${formatUtils.formatFraction(N2, Z2, { inline: true })} = `;
 
-			textDisplay = `Berechne: \\( \\quad \\dfrac{${Z1}}{${N1}} ${op} \\dfrac{${Z2}}{${N2}} = \\)`;
-			s = `\\[ \\frac{${Z1}}{${N1}} ${op} \\frac{${Z2}}{${N2}} = ${step1} \\frac{${finalZ}}{${finalN}} \\]`;
+			textDisplay = `Berechne: \\( \\quad ${formatUtils.formatFraction(Z1, N1)} ${op} ${formatUtils.formatFraction(Z2, N2)} = \\)`;
+			s = `\\[ ${formatUtils.formatFraction(Z1, N1, { inline: true })} ${op} ${formatUtils.formatFraction(Z2, N2, { inline: true })} = ${step1} ${formatUtils.formatFraction(finalZ, finalN, { inline: true })} \\]`;
 			answer = fractionAnswer(finalZ, finalN, false);
 		} else {
 			do {
@@ -1094,14 +883,14 @@ function createTask(type, grade = 5, options = {}) {
 			// Kehrwert-Schritt (nur bei Division)
 			let stepKehrwert = "";
 			if (!isMult) {
-				stepKehrwert = `\\frac{${Z1}}{${N1}} \\cdot \\frac{${N2}}{${Z2}} = `;
+				stepKehrwert = `${formatUtils.formatFraction(Z1, N1, { inline: true })} \\cdot ${formatUtils.formatFraction(N2, Z2, { inline: true })} = `;
 			}
 
 			// MidStep nutzt die gekürzten Werte
-			const midStep = `\\frac{${z1_base}}{${n1_base}} \\cdot \\frac{${z2_base}}{${n2_base}}`;
+			const midStep = `${formatUtils.formatFraction(z1_base, n1_base, { inline: true })} \\cdot ${formatUtils.formatFraction(z2_base, n2_base, { inline: true })}`;
 
-			textDisplay = `Berechne: \\( \\quad \\dfrac{${Z1}}{${N1}} ${op} \\dfrac{${Z2}}{${N2}} = \\)`;
-			s = `\\[ \\frac{${Z1}}{${N1}} ${op} \\frac{${Z2}}{${N2}} = ${stepKehrwert}${midStep} = \\frac{${resZ}}{${resN}} \\]`;
+			textDisplay = `Berechne: \\( \\quad ${formatUtils.formatFraction(Z1, N1)} ${op} ${formatUtils.formatFraction(Z2, N2)} = \\)`;
+			s = `\\[ ${formatUtils.formatFraction(Z1, N1, { inline: true })} ${op} ${formatUtils.formatFraction(Z2, N2, { inline: true })} = ${stepKehrwert}${midStep} = ${formatUtils.formatFraction(resZ, resN, { inline: true })} \\]`;
 		}
 		break;
 	}
@@ -1126,11 +915,11 @@ function createTask(type, grade = 5, options = {}) {
 			N = n_base * k;
 		} while (Z === N || getGcd(z_base, n_base) > 1 || Z % N === 0 || N % Z === 0);
 
-		textDisplay = `Kürze vollständig: \\( \\quad\\dfrac{${Z}}{${N}} = \\)`;
+		textDisplay = `Kürze vollständig: \\( \\quad${formatUtils.formatFraction(Z, N)} = \\)`;
 		answer = fractionAnswer(z_base, n_base, true);
 
 		// Lösungsweg mit \underset unter dem Gleichheitszeichen
-		let solutionSteps = `\\frac{${Z}}{${N}}`;
+		let solutionSteps = `${formatUtils.formatFraction(Z, N, { inline: true })}`;
 		let currentZ = Z;
 		let currentN = N;
 
@@ -1138,7 +927,7 @@ function createTask(type, grade = 5, options = {}) {
 			currentZ /= p;
 			currentN /= p;
 			// Hier wird die Zahl p unter das Gleichheitszeichen gesetzt
-			solutionSteps += ` \\underset{${p}}{=} \\frac{${currentZ}}{${currentN}}`;
+			solutionSteps += ` \\underset{${p}}{=} ${formatUtils.formatFraction(currentZ, currentN, { inline: true })}`;
 		});
 
 		s = `\\[ ${solutionSteps} \\]`;
@@ -1146,7 +935,6 @@ function createTask(type, grade = 5, options = {}) {
 	}
 
 	case 'brueche_ordnen': {
-		const getGcd = mathUtils.getGcd;
 
 		const mainDenominators = isQuizMode
 			? [12, 15, 18, 20, 24, 30, 36]
@@ -1155,7 +943,7 @@ function createTask(type, grade = 5, options = {}) {
 		const hn = pick(mainDenominators);
 
 		const buildCloseExtendedSet = () => {
-			const useImproper = Math.random() < 0.35;
+			const useImproper = chance(0.35);
 			const maxImproperDelta = Math.max(1, Math.floor(hn * 0.10));
 
 			let extNums;
@@ -1178,9 +966,9 @@ function createTask(type, grade = 5, options = {}) {
 			return extNums;
 		};
 
-		const toReducedFraction = extNum => {
-			const g = getGcd(extNum, hn);
-			return [extNum / g, hn / g];
+		const toReducedFraction = (extNum) => {
+			const { num, den } = mathUtils.reduceFraction(extNum, hn);
+			return [num, den];
 		};
 
 		let fracs = null;
@@ -1227,7 +1015,7 @@ function createTask(type, grade = 5, options = {}) {
 		// Aufsteigend sortiert für die Lösung
 		const sortedAsc = [...fracs].sort((a, b) => a.ext - b.ext);
 
-		const fmtFrac = ([n, d]) => `\\dfrac{${n}}{${d}}`;
+		const fmtFrac = ([n, d]) => formatUtils.formatFraction(n, d);
 
 		// Aufgabe: Brüche in zufälliger Reihenfolge, Lücken zum Eintragen
 		const displayStr = displayOrder.map(f => fmtFrac(f.orig)).join(' \\quad ');
@@ -1245,7 +1033,7 @@ function createTask(type, grade = 5, options = {}) {
 		const extStep = displayOrder.map(f => {
 			const factor = hn / f.orig[1];
 			if (factor === 1) return fmtFrac(f.orig);
-			return `${fmtFrac(f.orig)} \\overset{${factor}}{=} \\dfrac{${f.ext}}{${hn}}`;
+			return `${fmtFrac(f.orig)} \\overset{${factor}}{=} ${formatUtils.formatFraction(f.ext, hn)}`;
 		}).join(' \\quad ');
 
 		// Sortierte Lösung
@@ -1309,12 +1097,12 @@ function createTask(type, grade = 5, options = {}) {
 
 				let p10 = getP10(n);
 				let mult = p10 / n;
-				let decStr = formatDecimal(z / n, 4);
+				let decStr = formatUtils.formatNumber(z / n, { maxDecimals: 4 });
 				const convertedValue = z / n;
 
-				textDisplay = `als Dezimalbruch: \\( \\quad \\dfrac{${z}}{${n}} = \\)`;
+				textDisplay = `als Dezimalbruch: \\( \\quad ${formatUtils.formatFraction(z, n)} = \\)`;
 
-				s = `\\[ \\frac{${z}}{${n}} \\overset{${mult}}{=} \\frac{${z * mult}}{${p10}} = ${decStr} \\]`;
+				s = `\\[ ${formatUtils.formatFraction(z, n, { inline: true })} \\overset{${mult}}{=} ${formatUtils.formatFraction(z * mult, p10, { inline: true })} = ${decStr} \\]`;
 				if (isQuizMode) {
 					answer = numericAnswer(convertedValue);
 				}
@@ -1348,7 +1136,7 @@ function createTask(type, grade = 5, options = {}) {
 				// 2. Werte für den Dezimalbruch und den Zwischenschritt berechnen
 				let p10 = getP10(n);
 				let mult = p10 / n; // Das ist jetzt unser Kürzungsfaktor
-				let decStr = formatDecimal(z / n, 4);
+				let decStr = formatUtils.formatNumber(z / n, { maxDecimals: 4 });
 
 				// Der Zähler des ungekürzten Zehnerbruchs (z. B. 35 bei 0,35)
 				let z_p10 = z * mult;
@@ -1358,7 +1146,7 @@ function createTask(type, grade = 5, options = {}) {
 
 				// 4. Lösungsweg (Rückwärts: Dezimal -> Zehnerbruch -> Kürzen -> Ergebnis)
 				// Fall: Bruch muss gekürzt werden. Wir zeigen den Kürzungsfaktor explizit (z. B. : 5)
-				s = `\\[ ${decStr} = \\frac{${z_p10}}{${p10}} \\underset{${mult}}{=} \\frac{${z}}{${n}} \\]`;
+				s = `\\[ ${decStr} = ${formatUtils.formatFraction(z_p10, p10, { inline: true })} \\underset{${mult}}{=} ${formatUtils.formatFraction(z, n, { inline: true })} \\]`;
 				if (isQuizMode) {
 					answer = fractionAnswer(z, n, true);
 				}
@@ -1406,8 +1194,8 @@ function createTask(type, grade = 5, options = {}) {
 				// Da wir auf 100 erweitern, ist der neue Zähler direkt die Prozentzahl
 				let percStr = percentageValue.toString() + '\\,\\%';
 
-				textDisplay = `in Prozent: \\( \\quad \\dfrac{${z}}{${n}} = \\)`;
-				s = `\\[ \\frac{${z}}{${n}} \\overset{${mult}}{=} \\frac{${z * mult}}{100} = ${percStr} \\]`;
+				textDisplay = `in Prozent: \\( \\quad ${formatUtils.formatFraction(z, n)} = \\)`;
+				s = `\\[ ${formatUtils.formatFraction(z, n, { inline: true })} \\overset{${mult}}{=} ${formatUtils.formatFraction(z * mult, 100, { inline: true })} = ${percStr} \\]`;
 				if (isQuizMode) {
 					answer = numericAnswer(percentageValue);
 				}
@@ -1418,14 +1206,14 @@ function createTask(type, grade = 5, options = {}) {
 				// 1. Spezialfälle: 100% und 200% (Wahrscheinlichkeit hier auf 10% = 0.1 eingestellt)
 				const probSpecial = 0.3; // 30% Chance, in die Spezialfall-Logik zu gehen (kann angepasst werden)
 
-				if (Math.random() < probSpecial) {
+				if (chance(probSpecial)) {
 					// Mit 50/50 Chance entweder 100% oder 200% wählen
-					let is200 = Math.random() < 0.5;
+					let is200 = chance(0.5);
 					let percVal = is200 ? 200 : 100;
 					let resultVal = is200 ? 2 : 1; // Das gekürzte Ergebnis als ganze Zahl
 
 					textDisplay = `als max. gekürzter gem. Bruch: \\( \\quad ${percVal}\\,\\% = \\)`;
-					s = `\\[ ${percVal}\\,\\% = \\frac{${percVal}}{100} = ${resultVal} \\]`;
+					s = `\\[ ${percVal}\\,\\% = ${formatUtils.formatFraction(percVal, 100, { inline: true })} = ${resultVal} \\]`;
 					if (isQuizMode) {
 						answer = numericAnswer(resultVal);
 					}
@@ -1479,7 +1267,7 @@ function createTask(type, grade = 5, options = {}) {
 				textDisplay = `als max. gekürzter gem. Bruch: \\( \\quad ${percStr} = \\)`;
 
 				// Didaktischer Lösungsweg: Start bei /100, dann explizit durch den Kürzungsfaktor teilen
-				s = `\\[ ${percStr} = \\frac{${percVal}}{100} \\underset{${mult}}{=} \\frac{${z}}{${n}} \\]`;
+				s = `\\[ ${percStr} = ${formatUtils.formatFraction(percVal, 100, { inline: true })} \\underset{${mult}}{=} ${formatUtils.formatFraction(z, n, { inline: true })} \\]`;
 				if (isQuizMode) {
 					answer = fractionAnswer(z, n, true);
 				}
@@ -1499,8 +1287,8 @@ function createTask(type, grade = 5, options = {}) {
 				let w_simp = Math.floor(z / n);
 				let rem_simp = z % n;
 
-				textDisplay = `in gemischter Schreibweise: \\( \\quad \\dfrac{${z}}{${n}} = \\)`;
-				s = `\\[ \\frac{${z}}{${n}} = \\frac{${w_simp * n}}{${n}} + \\frac{${rem_simp}}{${n}} = ${w_simp} \\frac{${rem_simp}}{${n}} \\]`;
+				textDisplay = `in gemischter Schreibweise: \\( \\quad ${formatUtils.formatFraction(z, n)} = \\)`;
+				s = `\\[ ${formatUtils.formatFraction(z, n, { inline: true })} = ${formatUtils.formatFraction(w_simp * n, n, { inline: true })} + ${formatUtils.formatFraction(rem_simp, n, { inline: true })} = ${w_simp} ${formatUtils.formatFraction(rem_simp, n, { inline: true })} \\]`;
 				break;
 			}
 			case 'mixed_to_frac': {
@@ -1513,8 +1301,8 @@ function createTask(type, grade = 5, options = {}) {
 				let w_simp = Math.floor(z / n);
 				let rem_simp = z % n;
 
-				textDisplay = `als gemeiner Bruch: \\( \\quad ${w_simp} \\dfrac{${rem_simp}}{${n}} = \\)`;
-				s = `\\[ ${w_simp} \\frac{${rem_simp}}{${n}} = \\frac{${w_simp * n}}{${n}} + \\frac{${rem_simp}}{${n}} = \\frac{${z}}{${n}} \\]`;
+				textDisplay = `als gemeiner Bruch: \\( \\quad ${w_simp} ${formatUtils.formatFraction(rem_simp, n)} = \\)`;
+				s = `\\[ ${w_simp} ${formatUtils.formatFraction(rem_simp, n, { inline: true })} = ${formatUtils.formatFraction(w_simp * n, n, { inline: true })} + ${formatUtils.formatFraction(rem_simp, n, { inline: true })} = ${formatUtils.formatFraction(z, n, { inline: true })} \\]`;
 				if (isQuizMode) {
 					answer = fractionAnswer(z, n, false);
 				}
@@ -1526,8 +1314,8 @@ function createTask(type, grade = 5, options = {}) {
 			// ---------------------------------------------------------
 			case 'dec_to_perc': {
 				let p = (Math.floor(Math.random() * 400) + 1) / 2; // Schritte von 0,5%
-				let decStr = formatDecimal(p / 100, 4);
-				let percStr = p.toString().replace('.', ',') + '\\,\\%';
+				let decStr = formatUtils.formatNumber(p / 100, { maxDecimals: 4 });
+				let percStr = formatUtils.toDecimalComma(p) + '\\,\\%';
 
 				textDisplay = `in Prozent: \\( \\quad ${decStr} = \\)`;
 				s = `\\( ${decStr} = ${percStr} \\)`;
@@ -1538,8 +1326,8 @@ function createTask(type, grade = 5, options = {}) {
 			}
 			case 'perc_to_dec': {
 				let p = (Math.floor(Math.random() * 400) + 1) / 2;
-				let decStr = formatDecimal(p / 100, 4);
-				let percStr = p.toString().replace('.', ',') + '\\,\\%';
+				let decStr = formatUtils.formatNumber(p / 100, { maxDecimals: 4 });
+				let percStr = formatUtils.toDecimalComma(p) + '\\,\\%';
 
 				textDisplay = `als Dezimalbruch: \\( \\quad ${percStr} = \\)`;
 				s = `\\( ${percStr} = ${decStr} \\)`;
@@ -1597,12 +1385,12 @@ function createTask(type, grade = 5, options = {}) {
 			result = (pVal / 100) * p;
 			textDisplay = `${p} % von ${pVal} ${einheit} sind ${blank(3)}`;
 			if (!isQuizMode) {
-				textPrint = `Berechne mit dem Dreisatz: ${p} % von ${pVal} ${einheit} sind . . .<br>${buildEmptyRatioTable()}`;
+				textPrint = `Berechne mit dem Dreisatz: ${p} % von ${pVal} ${einheit} sind . . .<br>${htmlUtils.buildEmptyRatioTable()}`;
 			}
 			s = htmlUtils.buildSolutionTable([
-				[`100 %`, `${comma(pVal)} ${einheit}`],
-				[`1 %`, `${comma(pVal / 100)} ${einheit}`],
-				[`${p} %`, `<b>${comma(result)} ${einheit}</b>`]
+				[`100 %`, `${printNumber(pVal)} ${einheit}`],
+				[`1 %`, `${printNumber(pVal / 100)} ${einheit}`],
+				[`${p} %`, `<b>${printNumber(result)} ${einheit}</b>`]
 			]);
 			answerValue = result;
 			answerUnit = einheit;
@@ -1610,27 +1398,27 @@ function createTask(type, grade = 5, options = {}) {
 			p = percentageConfig.baseFromPercentage[randInt(0, percentageConfig.baseFromPercentage.length - 1)];
 			pVal = rnd(2, 9) * p;
 			result = (pVal / p) * 100;
-			if (Math.random() < (isQuizMode ? 0.5 : 0.4)) {
+			if (chance(isQuizMode ? 0.5 : 0.4)) {
 				textDisplay = `${p} % sind ${pVal} ${einheit} von ${blank(3)}`;
 				if (!isQuizMode) {
-					textPrint = `Berechne mit dem Dreisatz: ${p} % sind ${pVal} ${einheit} von . . .<br>${buildEmptyRatioTable()}`;
+					textPrint = `Berechne mit dem Dreisatz: ${p} % sind ${pVal} ${einheit} von . . .<br>${htmlUtils.buildEmptyRatioTable()}`;
 				}
 			} else {
 				textDisplay = `${pVal} ${einheit} sind ${p} % von ${blank(3)}`;
 				if (!isQuizMode) {
-					textPrint = `Berechne mit dem Dreisatz: ${pVal} ${einheit} sind ${p} % von . . .<br>${buildEmptyRatioTable()}`;
+					textPrint = `Berechne mit dem Dreisatz: ${pVal} ${einheit} sind ${p} % von . . .<br>${htmlUtils.buildEmptyRatioTable()}`;
 				}
 			}
 			s = htmlUtils.buildSolutionTable(isQuizMode
 				? [
-					[`${p} %`, `${comma(pVal)} ${einheit}`],
-					[`1 %`, `${comma(pVal / p)} ${einheit}`],
-					[`100 %`, `<b>${comma(result)} ${einheit}</b>`]
+					[`${p} %`, `${printNumber(pVal)} ${einheit}`],
+					[`1 %`, `${printNumber(pVal / p)} ${einheit}`],
+					[`100 %`, `<b>${printNumber(result)} ${einheit}</b>`]
 				]
 				: [
-					[`100 %`, `<b>${comma(result)} ${einheit}</b>`],
-					[`1 %`, `${comma(pVal / p)} ${einheit}`],
-					[`${p} %`, `${comma(pVal)} ${einheit}`]
+					[`100 %`, `<b>${printNumber(result)} ${einheit}</b>`],
+					[`1 %`, `${printNumber(pVal / p)} ${einheit}`],
+					[`${p} %`, `${printNumber(pVal)} ${einheit}`]
 				]);
 			answerValue = result;
 			answerUnit = einheit;
@@ -1641,21 +1429,21 @@ function createTask(type, grade = 5, options = {}) {
 			const baseValue = (percentageValue * 100) / p;
 			result = p;
 
-			textDisplay = `${comma(percentageValue)} ${einheit} von ${comma(baseValue)} ${einheit} sind ${blank(2)} % `;
+			textDisplay = `${printNumber(percentageValue)} ${einheit} von ${printNumber(baseValue)} ${einheit} sind ${blank(2)} % `;
 			if (!isQuizMode) {
-				textPrint = `Berechne mit dem Dreisatz: ${comma(percentageValue)} ${einheit} von ${comma(baseValue)} ${einheit} sind . . . %<br>${buildEmptyRatioTable()}`;
+				textPrint = `Berechne mit dem Dreisatz: ${printNumber(percentageValue)} ${einheit} von ${printNumber(baseValue)} ${einheit} sind . . . %<br>${htmlUtils.buildEmptyRatioTable()}`;
 			}
 			s = htmlUtils.buildSolutionTable([
-				[`100 %`, `${comma(baseValue)} ${einheit}`],
-				[`1 %`, `${comma(baseValue / 100)} ${einheit}`],
-				[`<b>${p} %</b>`, `${comma(percentageValue)} ${einheit}`]
+				[`100 %`, `${printNumber(baseValue)} ${einheit}`],
+				[`1 %`, `${printNumber(baseValue / 100)} ${einheit}`],
+				[`<b>${p} %</b>`, `${printNumber(percentageValue)} ${einheit}`]
 			]);
 			answerValue = result;
 			answerUnit = '%';
 		}
 
 		if (isQuizMode) {
-			answer = { kind: 'number', value: answerValue, unit: answerUnit };
+			answer = numericAnswer(answerValue, { unit: answerUnit });
 		}
 		break;
 	}
@@ -1682,44 +1470,44 @@ function createTask(type, grade = 5, options = {}) {
 				const result = pVal + (pVal / 100 * p);
 				textDisplay = `${pVal} ${einheit} um ${p} % erhöht sind ${blank(3)}`;
 				s = htmlUtils.buildSolutionTable([
-					[`100 %`, `${comma(pVal)} ${einheit}`],
-					[`1 %`, `${comma(pVal / 100)} ${einheit}`],
-					[isQuizMode ? `${100 + p} %` : `100 % + ${p} % = ${100 + p} %`, `<b>${comma(result)} ${einheit}</b>`]
+					[`100 %`, `${printNumber(pVal)} ${einheit}`],
+					[`1 %`, `${printNumber(pVal / 100)} ${einheit}`],
+					[isQuizMode ? `${100 + p} %` : `100 % + ${p} % = ${100 + p} %`, `<b>${printNumber(result)} ${einheit}</b>`]
 				]);
-				if (isQuizMode) answer = { kind: 'number', value: result, unit: einheit };
+				if (isQuizMode) answer = numericAnswer(result, { unit: einheit });
 				break;
 			}
 			case 1: {
 				const result = pVal - (pVal / 100 * p);
 				textDisplay = `${pVal} ${einheit} um ${p} % reduziert sind ${blank(3)}`;
 				s = htmlUtils.buildSolutionTable([
-					[`100 %`, `${comma(pVal)} ${einheit}`],
-					[`1 %`, `${comma(pVal / 100)} ${einheit}`],
-					[isQuizMode ? `${100 - p} %` : `100 % - ${p} % = ${100 - p} %`, `<b>${comma(result)} ${einheit}</b>`]
+					[`100 %`, `${printNumber(pVal)} ${einheit}`],
+					[`1 %`, `${printNumber(pVal / 100)} ${einheit}`],
+					[isQuizMode ? `${100 - p} %` : `100 % - ${p} % = ${100 - p} %`, `<b>${printNumber(result)} ${einheit}</b>`]
 				]);
-				if (isQuizMode) answer = { kind: 'number', value: result, unit: einheit };
+				if (isQuizMode) answer = numericAnswer(result, { unit: einheit });
 				break;
 			}
 			case 2: {
 				const result = pVal + (pVal / 100 * p);
 				textDisplay = `${pVal} ${einheit} auf ${100 + p} % erhöht sind ${blank(3)}`;
 				s = htmlUtils.buildSolutionTable([
-					[`100 %`, `${comma(pVal)} ${einheit}`],
-					[`1 %`, `${comma(pVal / 100)} ${einheit}`],
-					[`${100 + p} %`, `<b>${comma(result)} ${einheit}</b>`]
+					[`100 %`, `${printNumber(pVal)} ${einheit}`],
+					[`1 %`, `${printNumber(pVal / 100)} ${einheit}`],
+					[`${100 + p} %`, `<b>${printNumber(result)} ${einheit}</b>`]
 				]);
-				if (isQuizMode) answer = { kind: 'number', value: result, unit: einheit };
+				if (isQuizMode) answer = numericAnswer(result, { unit: einheit });
 				break;
 			}
 			case 3: {
 				const result = pVal - (pVal / 100 * p);
 				textDisplay = `${pVal} ${einheit} auf ${100 - p} % reduziert sind ${blank(3)}`;
 				s = htmlUtils.buildSolutionTable([
-					[`100 %`, `${comma(pVal)} ${einheit}`],
-					[`1 %`, `${comma(pVal / 100)} ${einheit}`],
-					[`${100 - p} %`, `<b>${comma(result)} ${einheit}</b>`]
+					[`100 %`, `${printNumber(pVal)} ${einheit}`],
+					[`1 %`, `${printNumber(pVal / 100)} ${einheit}`],
+					[`${100 - p} %`, `<b>${printNumber(result)} ${einheit}</b>`]
 				]);
-				if (isQuizMode) answer = { kind: 'number', value: result, unit: einheit };
+				if (isQuizMode) answer = numericAnswer(result, { unit: einheit });
 				break;
 			}
 			case 4: {
@@ -1732,11 +1520,11 @@ function createTask(type, grade = 5, options = {}) {
 					: `${rabatt} % Rabatt auf ${originalPrice} €. <br>Berechne den neuen Preis.`;
 				textPrint = isQuizMode ? undefined : `${rabatt} % Rabatt auf ${originalPrice} €. Neuer Preis: ${blank(3)}`;
 				s = htmlUtils.buildSolutionTable([
-					[`100 %`, `${comma(originalPrice)} €`],
-					[`1 %`, `${comma(originalPrice / 100)} €`],
-					[isQuizMode ? `${100 - rabatt} %` : `100 % - ${rabatt} % = ${100 - rabatt} %`, `<b>${comma(discountedPrice)} €</b>`]
+					[`100 %`, `${printNumber(originalPrice)} €`],
+					[`1 %`, `${printNumber(originalPrice / 100)} €`],
+					[isQuizMode ? `${100 - rabatt} %` : `100 % - ${rabatt} % = ${100 - rabatt} %`, `<b>${printNumber(discountedPrice)} €</b>`]
 				]);
-				if (isQuizMode) answer = { kind: 'number', value: discountedPrice, unit: '€' };
+				if (isQuizMode) answer = numericAnswer(discountedPrice, { unit: '€' });
 				break;
 			}
 			case 5: {
@@ -1749,13 +1537,13 @@ function createTask(type, grade = 5, options = {}) {
 					: `Preissenkung von ${originalPrice} € auf ${discountedPrice} €. <br>Berechne den Rabatt.`;
 				textPrint = isQuizMode ? undefined : `Preissenkung von ${originalPrice} € auf ${discountedPrice} €. Rabatt: ${blank(1)} %`;
 				s = htmlUtils.buildSolutionTable([
-					[`100 %`, `${comma(originalPrice)} €`],
-					[`1 %`, `${comma(originalPrice / 100)} €`],
+					[`100 %`, `${printNumber(originalPrice)} €`],
+					[`1 %`, `${printNumber(originalPrice / 100)} €`],
 					isQuizMode
-						? [`${rabatt} %`, `<b>${comma(originalPrice - discountedPrice)} €</b>`]
-						: [`<b>${rabatt} %</b>`, `${comma(originalPrice)} € - ${comma(discountedPrice)} € = ${comma(originalPrice - discountedPrice)} €`]
+						? [`${rabatt} %`, `<b>${printNumber(originalPrice - discountedPrice)} €</b>`]
+						: [`<b>${rabatt} %</b>`, `${printNumber(originalPrice)} € - ${printNumber(discountedPrice)} € = ${printNumber(originalPrice - discountedPrice)} €`]
 				]);
-				if (isQuizMode) answer = { kind: 'number', value: rabatt, unit: '%' };
+				if (isQuizMode) answer = numericAnswer(rabatt, { unit: '%' });
 				break;
 			}
 		}
@@ -1773,13 +1561,13 @@ function createTask(type, grade = 5, options = {}) {
 				const K = pick(kBase);
 				const Z = (K * p) / 100;
 				textDisplay = isQuizMode
-					? `${comma(K)} € mit ${p} % Zinsen. Jahreszinsen Z = ${blank(3)}`
-					: `Ein Kapital von ${comma(K)} € wird zu einem Zinssatz von ${p} % angelegt. <br>Berechne die Jahreszinsen.`;
-				textPrint = isQuizMode ? '' : `${comma(K)} € mit ${p} % Zinsen. Jahreszinsen Z = ${blank(3)}`;
+					? `${printNumber(K)} € mit ${p} % Zinsen. Jahreszinsen Z = ${blank(3)}`
+					: `Ein Kapital von ${printNumber(K)} € wird zu einem Zinssatz von ${p} % angelegt. <br>Berechne die Jahreszinsen.`;
+				textPrint = isQuizMode ? '' : `${printNumber(K)} € mit ${p} % Zinsen. Jahreszinsen Z = ${blank(3)}`;
 				s = htmlUtils.buildSolutionTable([
-					[`100 %`, `${comma(K)} €`],
-					[`1 %`, `${comma(K / 100)} €`],
-					[`${p} %`, `<b>${comma(Z)} €</b>`]
+					[`100 %`, `${printNumber(K)} €`],
+					[`1 %`, `${printNumber(K / 100)} €`],
+					[`${p} %`, `<b>${printNumber(Z)} €</b>`]
 				]);
 				answer = numericAnswer(Z, { unit: '€' });
 		} else if (subType === 'endkapital') {
@@ -1787,36 +1575,36 @@ function createTask(type, grade = 5, options = {}) {
 				const Z = (K * p) / 100;
 				const K1 = K + Z;
 				textDisplay = isQuizMode
-					? `${comma(K)} € mit ${p} % Zinsen. Kapital am Jahresende: ${blank(3)}`
-					: `Ein Kapital von ${comma(K)} € wird für 1 Jahr zu einem Zinssatz von ${p} % angelegt. <br>Berechne das Kapital nach einem Jahr.`;
-				textPrint = isQuizMode ? '' : `${comma(K)} € mit ${p} % Zinsen. Kapital am Jahresende: ${blank(3)}`;
+					? `${printNumber(K)} € mit ${p} % Zinsen. Kapital am Jahresende: ${blank(3)}`
+					: `Ein Kapital von ${printNumber(K)} € wird für 1 Jahr zu einem Zinssatz von ${p} % angelegt. <br>Berechne das Kapital nach einem Jahr.`;
+				textPrint = isQuizMode ? '' : `${printNumber(K)} € mit ${p} % Zinsen. Kapital am Jahresende: ${blank(3)}`;
 				s = htmlUtils.buildSolutionTable([
-					[`100 %`, `${comma(K)} €`],
-					[`1 %`, `${comma(K / 100)} €`],
-					[`${100 + p} %`, `<b>${comma(K1)} €</b> (${comma(K)} € + ${comma(Z)} €)`]
+					[`100 %`, `${printNumber(K)} €`],
+					[`1 %`, `${printNumber(K / 100)} €`],
+					[`${100 + p} %`, `<b>${printNumber(K1)} €</b> (${printNumber(K)} € + ${printNumber(Z)} €)`]
 				]);
 				answer = numericAnswer(K1, { unit: '€' });
 		} else if (subType === 'zinssatz') {
 				const factor = pick(factors);
 				const K = factor * 100, Z = factor * p;
-				textDisplay = `Für ${comma(K)} € Kapital gibt es ${comma(Z)} € Jahreszinsen. <br>Zinssatz p % = ${blank(2)}`;
+				textDisplay = `Für ${printNumber(K)} € Kapital gibt es ${printNumber(Z)} € Jahreszinsen. <br>Zinssatz p % = ${blank(2)}`;
 				s = htmlUtils.buildSolutionTable([
-					[`100 %`, `${comma(K)} €`],
-					[`1 %`, `${comma(factor)} €`],
-					[`<b>${p} %</b>`, `${comma(Z)} €`]
+					[`100 %`, `${printNumber(K)} €`],
+					[`1 %`, `${printNumber(factor)} €`],
+					[`<b>${p} %</b>`, `${printNumber(Z)} €`]
 				]);
 				answer = numericAnswer(p, { unit: '%' });
 		} else if (subType === 'kapital') {
 				const factor = pick(factors);
 				const K = factor * 100, Z = factor * p;
-				textPrint = `Bei ${p} % gibt es ${comma(Z)} € Jahreszinsen. Kapital K = ${blank(3)}`;
+				textPrint = `Bei ${p} % gibt es ${printNumber(Z)} € Jahreszinsen. Kapital K = ${blank(3)}`;
 				textDisplay = isQuizMode
 					? textPrint
-					: `Ein Sparguthaben bringt bei einem Zinssatz von ${p} % nach einem Jahr genau ${comma(Z)} € Zinsen. <br>Berechne das Anfangskapital.`;
+					: `Ein Sparguthaben bringt bei einem Zinssatz von ${p} % nach einem Jahr genau ${printNumber(Z)} € Zinsen. <br>Berechne das Anfangskapital.`;
 				s = htmlUtils.buildSolutionTable([
-					[`${p} %`, `${comma(Z)} €`],
-					[`1 %`, `${comma(factor)} €`],
-					[`100 %`, `<b>${comma(K)} €</b>`]
+					[`${p} %`, `${printNumber(Z)} €`],
+					[`1 %`, `${printNumber(factor)} €`],
+					[`100 %`, `<b>${printNumber(K)} €</b>`]
 				]);
 				answer = numericAnswer(K, { unit: '€' });
 		} else { // 'monate': Zinsen für einen Teil des Jahres
@@ -1830,13 +1618,13 @@ function createTask(type, grade = 5, options = {}) {
 				const KMonat = (zJahr * 100) / pMonat;
 				const zTotal = zMonat * m;
 				const monateWord = m === 1 ? '1 Monat' : `${m} Monate`;
-				textDisplay = `${comma(KMonat)} € werden zu ${pMonat} % für ${monateWord} angelegt. <br>Zinsen Z = ${blank(3)}`;
+				textDisplay = `${printNumber(KMonat)} € werden zu ${pMonat} % für ${monateWord} angelegt. <br>Zinsen Z = ${blank(3)}`;
 				s = htmlUtils.buildSolutionTable([
-					[`100 %`, `${comma(KMonat)} €`],
-					[`1 %`, `${comma(KMonat / 100)} €`],
-					[`${pMonat} % (Jahreszinsen)`, `${comma(zJahr)} €`],
-					[`1 Monat (: 12)`, `${comma(zMonat)} €`],
-					[`${monateWord}`, `<b>${comma(zTotal)} €</b>`]
+					[`100 %`, `${printNumber(KMonat)} €`],
+					[`1 %`, `${printNumber(KMonat / 100)} €`],
+					[`${pMonat} % (Jahreszinsen)`, `${printNumber(zJahr)} €`],
+					[`1 Monat (: 12)`, `${printNumber(zMonat)} €`],
+					[`${monateWord}`, `<b>${printNumber(zTotal)} €</b>`]
 				]);
 				answer = numericAnswer(zTotal, { unit: '€' });
 		}
@@ -1865,7 +1653,7 @@ function createTask(type, grade = 5, options = {}) {
 					v2 = trueDec(55.55, 144.44, 2);       // 2 Nachkommastellen
 				}
 			}
-			const task = `${comma(v1)} ${isAdd ? '+' : '-'} ${comma(v2)}`;
+			const task = `${printNumber(v1)} ${isAdd ? '+' : '-'} ${printNumber(v2)}`;
 			textDisplay = `Berechne schriftlich: \\( \\quad ${task} \\)`;
 			textPrint = `Berechne schriftlich: \\( \\quad ${task} \\)<br>${karo(5, 12)}`;
 			s = writtenCalc.addSub(v1, v2, isAdd);      // Lösungstabelle mit Überträgen und Rechenschritten
@@ -1875,7 +1663,7 @@ function createTask(type, grade = 5, options = {}) {
 		case 'schriftliche_multiplikation_division': {
 			const isMultiplication = chance(0.5);
 			let task, tableHtml, rows;
-			const digitCount = (value) => comma(value).replace(/[^0-9]/g, '').length;
+			const digitCount = (value) => printNumber(value).replace(/[^0-9]/g, '').length;
 
 			if (isMultiplication) {
 				let v1, v2;
@@ -1899,7 +1687,7 @@ function createTask(type, grade = 5, options = {}) {
 						v2 = digits0to6(2, 3) / Math.pow(10, randInt(1, 2));
 					} while (Number.isInteger(v1) && Number.isInteger(v2));
 				}
-				task = `${comma(v1)} \\cdot ${comma(v2)}`;
+				task = `${printNumber(v1)} \\cdot ${printNumber(v2)}`;
 				rows = digitCount(v2) + 3;
 				tableHtml = writtenCalc.mul(v1, v2);
 			} else {
@@ -1918,7 +1706,7 @@ function createTask(type, grade = 5, options = {}) {
 					dividend = result * divisor;
 				}
 				const quotientDigits = String(Math.floor(dividend / divisor)).length + (grade <= 5 ? 0 : 2);
-				task = `${comma(dividend)} : ${divisor}`;
+				task = `${printNumber(dividend)} : ${divisor}`;
 				rows = Math.max(4, quotientDigits * 2 + 3);
 				tableHtml = writtenCalc.div(dividend, divisor, !Number.isInteger(dividend));
 			}
@@ -1929,9 +1717,8 @@ function createTask(type, grade = 5, options = {}) {
 		}
 
 	case 'einheiten': {
-		const toCleanString = (val) => formatUtils.formatNumber(val, { maxDecimals: 3 });
 		const getDisplayVolumeUnits = (units) => {
-			if (Math.random() < 0.5) {
+			if (chance(0.5)) {
 				return units;
 			}
 			return units.map((unit) => {
@@ -1978,13 +1765,13 @@ function createTask(type, grade = 5, options = {}) {
 					const f = group.factors[unitIndex - 1];
 					operation = `· ${f}`;
 					startValue = [0.1, 0.25, 0.5, 1.5, 2.25, 2.5, 2.75, 3.5, 4][randInt(0, 8)];
-					result = toCleanString(startValue * f);
+					result = formatUtils.formatNumber(startValue * f, { maxDecimals: 3 });
 				} else {
 					toUnit = displayUnits[unitIndex + 1];
 					const f = group.factors[unitIndex];
 					operation = `: ${f}`;
 					startValue = [0.1, 0.25, 0.5, 1.5, 2.25, 2.5, 2.75, 3.5, 4][randInt(0, 8)] * f;
-					result = toCleanString(startValue / f);
+					result = formatUtils.formatNumber(startValue / f, { maxDecimals: 3 });
 				}
 				break;
 			default:
@@ -2001,7 +1788,7 @@ function createTask(type, grade = 5, options = {}) {
 						: places === 1
 							? trueDec(0.2, 499.9, 1)
 							: trueDec(0.02, 49.99, 2);
-					result = toCleanString(startValue * factor);
+					result = formatUtils.formatNumber(startValue * factor, { maxDecimals: 3 });
 				} else {
 					// Zahl wird kleiner (Division)
 					// Wir bestimmen erst das Ergebnis (bis zu 3 Stellen), damit keine unendlichen Brüche entstehen
@@ -2012,13 +1799,13 @@ function createTask(type, grade = 5, options = {}) {
 							? trueDec(0.02, 19.99, 2)
 							: trueDec(0.002, 1.999, 3);
 					startValue = resNum * factor;
-					result = toCleanString(resNum);
+					result = formatUtils.formatNumber(resNum, { maxDecimals: 3 });
 				}
 				break;
 		}
 
-		textDisplay = `${toCleanString(startValue)} ${fromUnit} = ${blank(3)} ${toUnit}`;
-		s = `${toCleanString(startValue)} ${fromUnit} = ${result} ${toUnit} &emsp; ( ${operation} )`;
+		textDisplay = `${formatUtils.formatNumber(startValue, { maxDecimals: 3 })} ${fromUnit} = ${blank(3)} ${toUnit}`;
+		s = `${formatUtils.formatNumber(startValue, { maxDecimals: 3 })} ${fromUnit} = ${result} ${toUnit} &emsp; ( ${operation} )`;
 		if (isQuizMode) {
 			const numericResult = Number(String(result).replace(',', '.'));
 			answer = numericAnswer(numericResult);
@@ -2057,13 +1844,13 @@ function createTask(type, grade = 5, options = {}) {
 		else { // DREIECK
 			sideA = rnd(2, 12); sideB = rnd(3, 7);
 			textDisplay = `Berechne den Flächeninhalt eines Dreiecks mit <br>Grundseite \\( g = ${sideA} \\) ${unit} und Höhe \\( h = ${sideB} \\) ${unit}.`;
-			s = `\\( A = \\frac{1}{2} \\cdot g \\cdot h = \\frac{1}{2} \\cdot ${sideA} \\cdot ${sideB} = ${comma((sideA * sideB) / 2)} \\text{ ${unit}}^2 \\)`;
+			s = `\\( A = \\frac{1}{2} \\cdot g \\cdot h = \\frac{1}{2} \\cdot ${sideA} \\cdot ${sideB} = ${printNumber((sideA * sideB) / 2)} \\text{ ${unit}}^2 \\)`;
 		}
 		const geometryResult = shapeType === 0 ? (goal === 'A' ? sideA * sideA : sideA * 4)
 			: shapeType === 1 ? (goal === 'A' ? sideA * sideB : 2 * (sideA + sideB))
 			: (sideA * sideB) / 2;
 		if (isQuizMode) {
-			answer = { kind: 'number', value: geometryResult };
+			answer = numericAnswer(geometryResult);
 		}
 		break;
 	}
@@ -2151,7 +1938,7 @@ function createTask(type, grade = 5, options = {}) {
 		break;
 	}
 	case 'runden': {
-		const useNaturalNumberRound = grade <= 5 || (grade >= 6 && Math.random() < 0.25);
+		const useNaturalNumberRound = grade <= 5 || (grade >= 6 && chance(0.25));
 		if (useNaturalNumberRound) {
 			const unitNames = ['Zehner', 'Hunderter', 'Tausender'];
 			const unit = pick(unitNames);
@@ -2165,13 +1952,13 @@ function createTask(type, grade = 5, options = {}) {
 					: Math.floor(value / 100) % 10;
 			const decisionPlace = factor === 10 ? 'Einer' : factor === 100 ? 'Zehner' : 'Hunderter';
 			const roundingAction = decisionDigit >= 5 ? 'aufrunden' : 'abrunden';
-			textDisplay = `Runde auf ${unit}: \\( \\quad ${comma(value)} \\approx \\)`;
+			textDisplay = `Runde auf ${unit}: \\( \\quad ${printNumber(value)} \\approx \\)`;
 			s = `\\[
-				${comma(value)} \\approx ${comma(result)}
+				${printNumber(value)} \\approx ${printNumber(result)}
 				\\quad(\\text{${decisionDigit} ${decisionPlace}}
 				\\;\\rightarrow\\; \\text{${roundingAction}})
 			\\]`;
-			answer = { kind: 'number', value: result };
+			answer = numericAnswer(result);
 			break;
 		}
 
@@ -2179,7 +1966,7 @@ function createTask(type, grade = 5, options = {}) {
 		rd = Math.random();
 		const intPart = randInt(0, 9);
 		let d1, d2, d3;
-		const useCarryCase = Math.random() < carryBias;
+		const useCarryCase = chance(carryBias);
 		if (rd > 0.8) {
 			d1 = randInt(2, 9);
 			d2 = randInt(0, 9);
@@ -2211,18 +1998,16 @@ function createTask(type, grade = 5, options = {}) {
 		const decisionDigit = rd > 0.8 ? d1 : rd > 0.4 ? d2 : d3;
 		const decisionPlace = rd > 0.8 ? 'Zehntel' : rd > 0.4 ? 'Hundertstel' : 'Tausendstel';
 		const roundingAction = decisionDigit >= 5 ? 'aufrunden' : 'abrunden';
-		textDisplay = `Runde auf ${target}: \\( \\quad ${v1.toFixed(3).replace('.', ',')} \\approx \\) ${blank(2)}`;
+		textDisplay = `Runde auf ${target}: \\( \\quad ${formatUtils.toDecimalComma(v1.toFixed(3))} \\approx \\) ${blank(2)}`;
 		s = `\\[
-			${v1.toFixed(3).replace('.', ',')} \\approx ${result.toFixed(digits).replace('.', ',')}
+			${formatUtils.toDecimalComma(v1.toFixed(3))} \\approx ${formatUtils.toDecimalComma(result.toFixed(digits))}
 			\\quad(\\text{${decisionDigit} ${decisionPlace}}
 			\\;\\rightarrow\\; \\text{${roundingAction}})
 		\\]`;
-		answer = { kind: 'number', value: result };
+		answer = numericAnswer(result);
 		break;
 	}
 		case 'ueberschlag': {
-			const fmtNum = (value) => formatUtils.formatNumber(value, { decimals: 1 });
-			const fmtInt = (value) => formatUtils.formatNumber(value, { decimals: 0 });
 
 			// Einheitlicher Abweichungskorridor für alle Zahlen und beide Modi.
 			const maxOffset = (value) => {
@@ -2236,7 +2021,7 @@ function createTask(type, grade = 5, options = {}) {
 			const nudge = (base) => {
 				const mo = maxOffset(base);
 				const minDelta = Math.max(0.05, mo * 0.2);
-				const sign = Math.random() < 0.5 ? -1 : 1;
+				const sign = chance(0.5) ? -1 : 1;
 				let delta = Math.random() * (mo - minDelta) + minDelta;
 				let roundedDelta = Number((sign * delta).toFixed(1));
 				if (roundedDelta % 1 === 0) roundedDelta += sign * 0.1;
@@ -2266,7 +2051,7 @@ function createTask(type, grade = 5, options = {}) {
 
 				estimateResult = baseA * baseB;
 
-				taskExpr = `${fmtNum(taskA)} \\cdot ${fmtNum(taskB)}`;
+				taskExpr = `${formatUtils.formatNumber(taskA, { decimals: 1 })} \\cdot ${formatUtils.formatNumber(taskB, { decimals: 1 })}`;
 				roundedExpr = `${baseA} \\cdot ${baseB}`;
 			} else {
 				const baseDivisor = pick(allowedDivisors);
@@ -2279,13 +2064,13 @@ function createTask(type, grade = 5, options = {}) {
 
 				estimateResult = baseDividend / baseDivisor;
 
-				taskExpr = `${fmtNum(taskDividend)} : ${fmtNum(taskDivisor)}`;
+				taskExpr = `${formatUtils.formatNumber(taskDividend, { decimals: 1 })} : ${formatUtils.formatNumber(taskDivisor, { decimals: 1 })}`;
 				roundedExpr = `${baseDividend} : ${baseDivisor}`;
 			}
 
 			textDisplay = `Überschlage (mit LW): <br>\\( ${taskExpr} \\)`;
 			textPrint = `Überschlage (mit LW):  \\( \\quad ${taskExpr} \\approx \\)`;
-			s = `z. B. \\( ${taskExpr} \\approx ${roundedExpr} \\approx ${fmtInt(estimateResult)} \\)`;
+			s = `z. B. \\( ${taskExpr} \\approx ${roundedExpr} \\approx ${formatUtils.formatNumber(estimateResult, { decimals: 0 })} \\)`;
 			break;
 		}
 		
@@ -2304,8 +2089,8 @@ function createTask(type, grade = 5, options = {}) {
 			textPrint = `Löse die Gleichung schrittweise: \\(\\quad ${a}x ${bPart} = ${c} \\qquad |\\)${space(1.5)}`;
 			s = `\\[ \\begin{aligned}
 			${a}x ${bPart} &= ${c} &&| \\, ${b >= 0 ? '-' : '+'} ${Math.abs(b)} \\\\
-			${a}x &= ${cMinusB} &&| \\, : ${fmt(a)} \\\\
-			x &= ${comma(x)}
+			${a}x &= ${cMinusB} &&| \\, : ${wrapNegative(a)} \\\\
+			x &= ${printNumber(x)}
 			\\end{aligned} \\]`;
 		} else if (formType === 1) {
 			x = rnd(-12, 12);
@@ -2318,13 +2103,13 @@ function createTask(type, grade = 5, options = {}) {
 			const cPart = c >= 0 ? `+ ${c}` : `- ${Math.abs(c)}`;
 			const op1 = b >= 0 ? `- ${b}x` : `+ ${Math.abs(b)}x`;
 			const aMinusB = a - b;
-			const divOp = fmt(aMinusB);
+			const divOp = wrapNegative(aMinusB);
 			textDisplay = `Löse die Gleichung schrittweise:<br>\\( ${a}x = ${b}x ${cPart} \\)`;
 			textPrint = `Löse die Gleichung schrittweise: \\(\\quad ${a}x = ${b}x ${cPart} \\qquad | \\)${space(2)}`;
 			s = `\\[ \\begin{aligned}
 			${a}x &= ${b}x ${cPart} &&| \\, ${op1} \\\\
 			${aMinusB}x &= ${c} &&| \\, : ${divOp} \\\\
-			x &= ${comma(x)}
+			x &= ${printNumber(x)}
 			\\end{aligned} \\]`;
 		} else if (formType === 2) {
 			x = rnd(-12, 12);
@@ -2337,7 +2122,7 @@ function createTask(type, grade = 5, options = {}) {
 			const bPart = b >= 0 ? `+ ${b}` : `- ${Math.abs(b)}`;
 			const op1 = c >= 0 ? `- ${c}x` : `+ ${Math.abs(c)}x`;
 			const aMinusC = a - c;
-			const divOp = fmt(aMinusC);
+			const divOp = wrapNegative(aMinusC);
 			const op2 = b >= 0 ? `- ${b}` : `+ ${Math.abs(b)}`;
 			textDisplay = `Löse die Gleichung schrittweise:<br>\\( ${a}x ${bPart} = ${c}x \\)`;
 			textPrint = `Löse die Gleichung schrittweise: \\(\\quad ${a}x ${bPart} = ${c}x \\qquad | \\)${space(2)}`;
@@ -2345,7 +2130,7 @@ function createTask(type, grade = 5, options = {}) {
 			${a}x ${bPart} &= ${c}x &&| \\, ${op1} \\\\
 			${aMinusC}x ${bPart} &= 0 &&| \\, ${op2} \\\\
 			${aMinusC}x &= ${-b} &&| \\, : ${divOp} \\\\
-			x &= ${comma(x)}
+			x &= ${printNumber(x)}
 			\\end{aligned} \\]`;
 		} else {
 			x = rnd(-12, 12);
@@ -2360,8 +2145,8 @@ function createTask(type, grade = 5, options = {}) {
 			textPrint = `Löse die Gleichung schrittweise: \\(\\quad ${a} = ${b}x ${cPart} \\qquad |\\)${space(1.5)}`;
 			s = `\\[ \\begin{aligned}
 			${a} &= ${b}x ${cPart} &&| \\, ${c >= 0 ? '-' : '+'} ${Math.abs(c)} \\\\
-			${aMinusC} &= ${b}x &&| \\, : ${fmt(b)} \\\\
-			${comma(x)} &= x
+			${aMinusC} &= ${b}x &&| \\, : ${wrapNegative(b)} \\\\
+			${printNumber(x)} &= x
 			\\end{aligned} \\]`;
 		}
 		answer = numericAnswer(x);
@@ -2382,14 +2167,14 @@ function createTask(type, grade = 5, options = {}) {
 		const aMinusC = a - c;
 		const op2 = b >= 0 ? `- ${b}` : `+ ${Math.abs(b)}`;
 		const dMinusB = d - b;
-		const divOp = fmt(aMinusC);
+		const divOp = wrapNegative(aMinusC);
 		textDisplay = `Löse die Gleichung schrittweise:<br>\\( ${a}x ${bPart} = ${c}x ${dPart} \\)`;
 		textPrint = `Löse die Gleichung schrittweise: \\(\\quad ${a}x ${bPart} = ${c}x ${dPart} \\qquad | \\)${space(2)}`;
 		s = `\\[ \\begin{aligned}
 		${a}x ${bPart} &= ${c}x ${dPart} &&| \\, ${op1} \\\\
 		${aMinusC}x ${bPart} &= ${d} &&| \\, ${op2} \\\\
 		${aMinusC}x &= ${dMinusB} &&| \\, : ${divOp} \\\\
-		x &= ${comma(x)}
+		x &= ${printNumber(x)}
 		\\end{aligned} \\]`;
 		answer = numericAnswer(x);
 		break;
@@ -2398,21 +2183,12 @@ function createTask(type, grade = 5, options = {}) {
 		const forms = ['ax+by=c', 'ax+c=by', 'ax=by+c', 'by=ax+c'];
 		const form = pick(forms);
 
-		const formatHalf = (val) => Number.isInteger(val) ? `${val}` : comma(val.toFixed(1));
 		const cleanHalf = (val) => Math.round(val * 2) / 2;
-		const varTerm = (coef, variable, withSign = false) => {
-			const abs = Math.abs(coef);
-			const base = abs === 1 ? variable : `${abs}${variable}`;
-			if (withSign) return `${coef >= 0 ? '+' : '-'} ${base}`;
-			return coef < 0 ? `-${base}` : base;
-		};
-		const invTermOp = (coef, variable) => coef >= 0 ? `- ${varTerm(coef, variable)}` : `+ ${varTerm(-coef, variable)}`;
+		const invTermOp = (coef, variable) => formatUtils.formatCoefficient(-coef, variable, { signed: true });
 		const formatLinearExpr = (m, n) => {
 			const mm = cleanHalf(m);
 			const nn = cleanHalf(n);
-			const xPart = mm === 1 ? 'x' : (mm === -1 ? '-x' : `${formatHalf(mm)}x`);
-			if (nn === 0) return xPart;
-			return `${xPart} ${nn > 0 ? '+' : '-'} ${formatHalf(Math.abs(nn))}`;
+			return formatUtils.appendSignedTerm(formatUtils.formatCoefficient(mm, 'x', { format: formatTenths }), nn, formatTenths);
 		};
 
 		const pickValidForB = (b) => {
@@ -2433,9 +2209,9 @@ function createTask(type, grade = 5, options = {}) {
 			c_lin = pick(valid);
 		} while (!a_lin || !b_lin || !c_lin);
 
-		const aTerm = varTerm(a_lin, 'x');
-		const bTerm = varTerm(b_lin, 'y');
-		const absATerm = varTerm(Math.abs(a_lin), 'x');
+		const aTerm = formatUtils.formatCoefficient(a_lin, 'x');
+		const bTerm = formatUtils.formatCoefficient(b_lin, 'y');
+		const absATerm = formatUtils.formatCoefficient(Math.abs(a_lin), 'x');
 		const cSigned = c_lin >= 0 ? `+ ${Math.abs(c_lin)}` : `- ${Math.abs(c_lin)}`;
 		const cOppSigned = c_lin >= 0 ? `- ${Math.abs(c_lin)}` : `+ ${Math.abs(c_lin)}`;
 
@@ -2447,16 +2223,16 @@ function createTask(type, grade = 5, options = {}) {
 
 		switch (form) {
 			case 'ax+by=c': {
-				textEquation = `${aTerm} ${varTerm(b_lin, 'y', true)} = ${c_lin}`;
-				step1 = `${aTerm} ${varTerm(b_lin, 'y', true)} &= ${c_lin} &&| \\, ${invTermOp(a_lin, 'x')}`;
-				step2 = `${bTerm} &= ${c_lin} ${a_lin >= 0 ? '-' : '+'} ${absATerm} &&| \\, : ${fmt(b_lin)}`;
+				textEquation = `${aTerm} ${formatUtils.formatCoefficient(b_lin, 'y', { signed: true })} = ${c_lin}`;
+				step1 = `${aTerm} ${formatUtils.formatCoefficient(b_lin, 'y', { signed: true })} &= ${c_lin} &&| \\, ${invTermOp(a_lin, 'x')}`;
+				step2 = `${bTerm} &= ${c_lin} ${a_lin >= 0 ? '-' : '+'} ${absATerm} &&| \\, : ${wrapNegative(b_lin)}`;
 				finalStep = `y &= ${formatLinearExpr(-a_lin / b_lin, c_lin / b_lin)}`;
 				finalAnswerExpression = `y = ${formatLinearExpr(-a_lin / b_lin, c_lin / b_lin)}`;
 				break;
 			}
 			case 'ax+c=by': {
 				textEquation = `${aTerm} ${cSigned} = ${bTerm}`;
-				step1 = `${aTerm} ${cSigned} &= ${bTerm} &&| \\, : ${fmt(b_lin)}`;
+				step1 = `${aTerm} ${cSigned} &= ${bTerm} &&| \\, : ${wrapNegative(b_lin)}`;
 				finalStep = `y &= ${formatLinearExpr(a_lin / b_lin, c_lin / b_lin)}`;
 				finalAnswerExpression = `y = ${formatLinearExpr(a_lin / b_lin, c_lin / b_lin)}`;
 				break;
@@ -2464,14 +2240,14 @@ function createTask(type, grade = 5, options = {}) {
 			case 'ax=by+c': {
 				textEquation = `${aTerm} = ${bTerm} ${cSigned}`;
 				step1 = `${aTerm} &= ${bTerm} ${cSigned} &&| \\, ${cOppSigned}`;
-				step2 = `${aTerm} ${cOppSigned} &= ${bTerm} &&| \\, : ${fmt(b_lin)}`;
+				step2 = `${aTerm} ${cOppSigned} &= ${bTerm} &&| \\, : ${wrapNegative(b_lin)}`;
 				finalStep = `y &= ${formatLinearExpr(a_lin / b_lin, -c_lin / b_lin)}`;
 				finalAnswerExpression = `y = ${formatLinearExpr(a_lin / b_lin, -c_lin / b_lin)}`;
 				break;
 			}
 			default: {
 				textEquation = `${bTerm} = ${aTerm} ${cSigned}`;
-				step1 = `${bTerm} &= ${aTerm} ${cSigned} &&| \\, : ${fmt(b_lin)}`;
+				step1 = `${bTerm} &= ${aTerm} ${cSigned} &&| \\, : ${wrapNegative(b_lin)}`;
 				finalStep = `y &= ${formatLinearExpr(a_lin / b_lin, c_lin / b_lin)}`;
 				finalAnswerExpression = `y = ${formatLinearExpr(a_lin / b_lin, c_lin / b_lin)}`;
 				break;
@@ -2675,7 +2451,7 @@ function createTask(type, grade = 5, options = {}) {
 	case 'terme': {
 		const vars = ['x', 'y', 'z', 'a', 'b'];
 		let selectedVars = fisherYatesShuffle(vars).slice(0, 2);
-		if (Math.random() < 0.5) selectedVars[1] = '';
+		if (chance(0.5)) selectedVars[1] = '';
 
 		const isSummaryTask = type === 'terme_zusammenfassen';
 		const isLegacyTask = type === 'terme';
@@ -2693,7 +2469,7 @@ function createTask(type, grade = 5, options = {}) {
 		let taskStr, resStr;
 
 		const buildCollect = () => {
-			const useThreeTermTypes = Math.random() < 0.35;
+			const useThreeTermTypes = chance(0.35);
 			const termTypes = useThreeTermTypes
 				? [selectedVars[0], selectedVars[1] || fisherYatesShuffle(vars.filter(v => v !== selectedVars[0]))[0], '']
 				: [selectedVars[0], selectedVars[1]];
@@ -2711,38 +2487,22 @@ function createTask(type, grade = 5, options = {}) {
 				let val, combo;
 				do {
 					let coef = randInt(1, 12);
-					let sign = Math.random() < 0.5 ? 1 : -1;
+					let sign = chance(0.5) ? 1 : -1;
 					val = coef * sign;
 					combo = `${val}${v}`;
 				} while (usedCombinations.has(combo));
 
 				usedCombinations.add(combo);
 				counts[v] += val;
-				let absCoef = Math.abs(val);
-				let coefStr = (absCoef === 1 && v !== '') ? '' : absCoef;
-				glieder.push({ val: val, v: v, text: `${coefStr}${v}` });
+				glieder.push({ sign: val, text: formatUtils.formatCoefficient(Math.abs(val), v) });
 			}
 
-			glieder = fisherYatesShuffle(glieder);
-
-			const taskStr = glieder.map((g, idx) => {
-				let sStr = g.val > 0 ? '+ ' : '- ';
-				if (idx === 0) sStr = g.val > 0 ? '' : '-';
-				return `${sStr}${g.text}`;
-			}).join(' ').trim();
-
-			let resParts = [];
-			termTypes.forEach(v => {
-				let total = counts[v];
-				if (total !== 0) {
-					let sStr = total > 0 ? (resParts.length === 0 ? '' : '+ ') : '- ';
-					if (resParts.length === 0 && total < 0) sStr = '-';
-					let absT = Math.abs(total);
-					let cStr = (absT === 1 && v !== '') ? '' : absT;
-					resParts.push(`${sStr}${cStr}${v}`);
-				}
-			});
-			const resStr = resParts.length === 0 ? '0' : resParts.join(' ').trim();
+			const taskStr = formatUtils.formatTerms(fisherYatesShuffle(glieder));
+			const resultTerms = termTypes.filter(v => counts[v] !== 0).map(v => ({
+				sign: counts[v],
+				text: formatUtils.formatCoefficient(Math.abs(counts[v]), v)
+			}));
+			const resStr = formatUtils.formatTerms(resultTerms) || '0';
 
 			return {
 				taskStr,
@@ -2757,53 +2517,30 @@ function createTask(type, grade = 5, options = {}) {
 			let cVarCoef = rnd(-9, 9);
 			let cNum = rnd(-12, 12);
 
-			const useVarFactor = v !== '' && Math.random() < 0.5;
-			const fmtFactorVar = (coef, variable) => {
-				if (coef === 1) return variable;
-				if (coef === -1) return fmt(`-${variable}`);
-				return fmt(`${coef}${variable}`);
-			};
-			const fmtProductFactor = (factorText, termText) => `${fmt(factorText)} \\cdot ${fmt(termText)}`;
+			const useVarFactor = v !== '' && chance(0.5);
 
 			let factorCoef, fDisplay;
 			if (useVarFactor) {
 				factorCoef = rnd(-5, 5);
 				while (factorCoef === 0) factorCoef = rnd(-5, 5);
-				fDisplay = fmtFactorVar(factorCoef, v);
+				fDisplay = wrapNegative(formatUtils.formatCoefficient(factorCoef, v));
 			} else {
 				factorCoef = rnd(-7, 7);
 				while (factorCoef === 0) factorCoef = rnd(-7, 7);
-				fDisplay = fmt(factorCoef);
+				fDisplay = wrapNegative(factorCoef);
 			}
 
 			const taskStr = `${fDisplay} (${cVarCoef}${v} ${cNum > 0 ? '+' : '-'} ${Math.abs(cNum)})`;
 
-			let step, finalRes;
-			if (useVarFactor) {
-				const resVV = factorCoef * cVarCoef;
-				const resV = factorCoef * cNum;
-				const term1 = fmtProductFactor(fDisplay, `${cVarCoef}${v}`);
-				const term2 = fmtProductFactor(fDisplay, Math.abs(cNum));
-				let p1 = resVV === 1 ? `${v}^2`
-					: resVV === -1 ? `-${v}^2`
-					: `${resVV}${v}^2`;
-				let p2 = resV === 0 ? ''
-					: resV > 0 ? ` + ${resV}${v}`
-					: ` - ${Math.abs(resV)}${v}`;
-				step = cNum > 0 ? `${term1} + ${term2}` : `${term1} - ${term2}`;
-				finalRes = `${p1}${p2}`.trim();
-			} else {
-				const resV = factorCoef * cVarCoef;
-				const resN = factorCoef * cNum;
-				const term1 = fmtProductFactor(fDisplay, `${cVarCoef}${v}`);
-				const term2 = fmtProductFactor(fDisplay, Math.abs(cNum));
-				let p1 = resV === 1 ? v
-					: resV === -1 ? `-${v}`
-					: `${resV}${v}`;
-				let p2 = resN > 0 ? `+ ${resN}` : `- ${Math.abs(resN)}`;
-				step = cNum > 0 ? `${term1} + ${term2}` : `${term1} - ${term2}`;
-				finalRes = `${p1} ${p2}`.trim();
-			}
+			const term1 = formatUtils.formatProduct(fDisplay, `${cVarCoef}${v}`);
+			const term2 = formatUtils.formatProduct(fDisplay, Math.abs(cNum));
+			const step = formatUtils.appendSignedTerm(term1, cNum, () => term2);
+
+			const degreeTerm = useVarFactor ? `${v}^2` : v;
+			const first = formatUtils.formatCoefficient(factorCoef * cVarCoef, degreeTerm);
+			const finalRes = formatUtils.appendSignedTerm(first, factorCoef * cNum, magnitude =>
+				formatUtils.formatCoefficient(magnitude, useVarFactor ? v : '', { showOne: true })
+			);
 
 			return {
 				taskStr,
@@ -2826,9 +2563,9 @@ function createTask(type, grade = 5, options = {}) {
 				a = rnd(2, 9);
 				b = rnd(2, 9);
 			} while (getGcd(a, b) !== 1);
-			const sign = Math.random() < 0.5 ? 1 : -1;
-			const commonFactorHasVar = w !== '' && Math.random() < 0.5;
-			const extraInFirst = w !== '' && Math.random() < 0.5;
+			const sign = chance(0.5) ? 1 : -1;
+			const commonFactorHasVar = w !== '' && chance(0.5);
+			const extraInFirst = w !== '' && chance(0.5);
 			let term1Vars, term2Vars;
 
 			if (w === '') {
@@ -2844,19 +2581,14 @@ function createTask(type, grade = 5, options = {}) {
 			const term1Coef = commonCoef * a;
 			const term2Coef = commonCoef * b;
 
-			const fmtInner = (coef, variable) => {
-				if (variable === '') return `${coef}`;
-				if (coef === 1) return variable;
-				return `${coef}${variable}`;
-			};
 
-			const term1Text = `${fmt(term1Coef)}${term1Vars}`;
-			const term2Text = `${fmt(term2Coef)}${term2Vars}`;
+			const term1Text = `${wrapNegative(term1Coef)}${term1Vars}`;
+			const term2Text = `${wrapNegative(term2Coef)}${term2Vars}`;
 			const taskStr = `${term1Text} ${sign === 1 ? '+' : '-'} ${term2Text}`;
 
-			const commonFactorText = commonFactorHasVar ? `${fmt(commonCoef)}${v}` : fmt(commonCoef);
-			const inner1 = fmtInner(a, commonFactorHasVar ? (extraInFirst ? w : '') : term1Vars);
-			const inner2 = fmtInner(b, commonFactorHasVar ? (!extraInFirst ? w : '') : term2Vars);
+			const commonFactorText = commonFactorHasVar ? `${wrapNegative(commonCoef)}${v}` : wrapNegative(commonCoef);
+			const inner1 = formatUtils.formatCoefficient(a, commonFactorHasVar ? (extraInFirst ? w : '') : term1Vars);
+			const inner2 = formatUtils.formatCoefficient(b, commonFactorHasVar ? (!extraInFirst ? w : '') : term2Vars);
 			const innerSign = sign === 1 ? '+' : '-';
 			const resStr = `${commonFactorText}(${inner1} ${innerSign} ${inner2})`;
 
@@ -2870,18 +2602,12 @@ function createTask(type, grade = 5, options = {}) {
 
 		const buildMinusBracket = () => {
 			let v = selectedVars[0] || 'x';
-			const termText = (coef, variable) => {
-				if (variable === '') return `${coef}`;
-				if (coef === 1) return variable;
-				if (coef === -1) return `-${variable}`;
-				return `${coef}${variable}`;
-			};
 
-			const plusInside = Math.random() < 0.5;
+			const plusInside = chance(0.5);
 			const a = rnd(2, 9);
 			const b = rnd(2, 9);
 
-			const rightTerm = termText(b, v);
+			const rightTerm = formatUtils.formatCoefficient(b, v);
 			const taskStr = `-(${a} ${plusInside ? '+' : '-'} ${rightTerm})`;
 			const resStr = `-${a} ${plusInside ? '-' : '+'} ${rightTerm}`;
 
@@ -2895,14 +2621,10 @@ function createTask(type, grade = 5, options = {}) {
 
 		const buildExpandAndCollect = () => {
 			let v = selectedVars[0] || 'x';
-			const useMinusBracket = Math.random() < 0.5;
+			const useMinusBracket = chance(0.5);
 			let factor, a, b, c, d;
 			let coeff, constTerm;
 			let expandedStr;
-			const formatTerms = (terms) => terms.map(({ sign, text }, index) => {
-				if (index === 0) return sign < 0 ? `-${text}` : text;
-				return `${sign < 0 ? '-' : '+'} ${text}`;
-			}).join(' ');
 			if (useMinusBracket) {
 				do {
 					a = rnd(2, 9);
@@ -2941,11 +2663,11 @@ function createTask(type, grade = 5, options = {}) {
 				];
 				const bracketTerm = terms.shift();
 				terms.splice(randInt(0, terms.length), 0, bracketTerm);
-				taskStr = formatTerms(terms);
-				expandedStr = formatTerms(terms.flatMap(term => term.expanded));
+				taskStr = formatUtils.formatTerms(terms);
+				expandedStr = formatUtils.formatTerms(terms.flatMap(term => term.expanded));
 			} else {
 				do {
-					factor = rnd(2, 6) * (Math.random() < 0.7 ? -1 : 1);
+					factor = rnd(2, 6) * (chance(0.7) ? -1 : 1);
 					a = rnd(2, 9);
 					b = rnd(-8, 8);
 					while (b === 0) b = rnd(-8, 8);
@@ -2982,24 +2704,15 @@ function createTask(type, grade = 5, options = {}) {
 				];
 				const bracketTerm = terms.shift();
 				terms.splice(randInt(0, terms.length), 0, bracketTerm);
-				taskStr = formatTerms(terms);
-				expandedStr = formatTerms(terms.flatMap(term => term.expanded));
+				taskStr = formatUtils.formatTerms(terms);
+				expandedStr = formatUtils.formatTerms(terms.flatMap(term => term.expanded));
 			}
 
-			let resParts = [];
-			if (coeff !== 0) {
-				let sStr = coeff > 0 ? (resParts.length === 0 ? '' : '+ ') : '- ';
-				if (resParts.length === 0 && coeff < 0) sStr = '-';
-				const absCoeff = Math.abs(coeff);
-				const cStr = (absCoeff === 1 && v !== '') ? '' : absCoeff;
-				resParts.push(`${sStr}${cStr}${v}`);
-			}
-			if (constTerm !== 0) {
-				let sStr = constTerm > 0 ? (resParts.length === 0 ? '' : '+ ') : '- ';
-				if (resParts.length === 0 && constTerm < 0) sStr = '-';
-				resParts.push(`${sStr}${Math.abs(constTerm)}`);
-			}
-			const combinedStr = resParts.length === 0 ? '0' : resParts.join(' ').trim();
+			const resultTerms = [
+				{ sign: coeff, text: formatUtils.formatCoefficient(Math.abs(coeff), v) },
+				{ sign: constTerm, text: String(Math.abs(constTerm)) }
+			].filter(term => term.sign !== 0);
+			const combinedStr = formatUtils.formatTerms(resultTerms) || '0';
 			const resStr = `${taskStr} = ${expandedStr} \\\\ = ${combinedStr}`;
 
 			return {
@@ -3068,7 +2781,7 @@ function createTask(type, grade = 5, options = {}) {
 
 		textDisplay = prompt;
 		textPrint = prompt;
-		s = `\\[ ${fmt(a)} ${template.symbol} ${fmt(b)} = ${result} \\]`;
+		s = `\\[ ${wrapNegative(a)} ${template.symbol} ${wrapNegative(b)} = ${result} \\]`;
 
 		if (isQuizMode) {
 			answer = numericAnswer(result);
@@ -3100,137 +2813,25 @@ function createTask(type, grade = 5, options = {}) {
 			if ((Number.isInteger(x0 * 2) && Math.abs(x0) <= 5) || attempt > 200) break;
 		}
 
-		// Funktion
-		const f = (x) => m * x + b;
-		
-		// Markante Punkte
-		const yIntercept = b;
 		const xIntercept = -b / m; // Nullstelle
 		
-		// SVG-Grafik für Koordinatensystem
-		const svgWidth = 345;
-		const svgHeight = 285;
-		const centerX = 360 / 2 - 15; 
-		const centerY = 300 / 2;
-		const scale = 30; // Pixel pro Einheit
-		
-		// Konvertiere Koordinaten von mathematisch zu SVG
-		const toSVG = (x, y) => ({
-			x: centerX + x * scale,
-			y: centerY - y * scale  // SVG y ist invertiert
-		});
-		
-		// Erstelle SVG
-		let svgContent = `<svg width="${svgWidth}" height="${svgHeight}" xmlns="http://www.w3.org/2000/svg" style="border: 1px solid #ccc; background: white;">`;
-		
-		// Gitter: kariertes Papier mit 2 Kästchen pro Einheit
-		for (let i = -11; i <= 12; i++) {
-			const posX = toSVG(i / 2, 0);
-			svgContent += `<line x1="${posX.x}" y1="${centerY - 150}" x2="${posX.x}" y2="${centerY + 150}" stroke="${i % 2 === 0 ? '#bbb' : '#bbb'}" stroke-width="0.5"/>`;
-		}
-		for (let i = -9; i <= 10; i++) {
-			const posY = toSVG(0, i / 2);
-			svgContent += `<line x1="0" y1="${posY.y}" x2="${svgWidth}" y2="${posY.y}" stroke="${i % 2 === 0 ? '#bbb' : '#bbb'}" stroke-width="0.5"/>`;
-		}
-		
-		// Achsen
-		// Zeichne die x-Achse als horizontale Linie
-		svgContent += `<line x1="0" y1="${centerY}" x2="${svgWidth}" y2="${centerY}" stroke="black" stroke-width="2"/>`;
-		// Zeichne die y-Achse als vertikale Linie
-		svgContent += `<line x1="${centerX}" y1="0" x2="${centerX}" y2="${svgHeight}" stroke="black" stroke-width="2"/>`;
-		// Pfeilspitze für die x-Achse nach rechts
-		svgContent += `<polygon points="${svgWidth - 10},${centerY - 6} ${svgWidth},${centerY} ${svgWidth - 10},${centerY + 6}" fill="black"/>`;
-		// Pfeilspitze für die y-Achse nach oben
-		svgContent += `<polygon points="${centerX - 6},10 ${centerX},0 ${centerX + 6},10" fill="black"/>`;
-		// Beschriftung für die x-Achse im Quadranten IV
-		svgContent += `<text x="${svgWidth - 5}" y="${centerY + 16}" text-anchor="end" font-size="14" fill="black">x</text>`;
-		// Beschriftung für die y-Achse im Quadranten II
-		svgContent += `<text x="${centerX - 10}" y="10" text-anchor="end" font-size="14" fill="black">y</text>`;
-		
-		// Achsenticks für ganze Zahlen auf x- und y-Achse
-		for (let i = -5; i <= 5; i++) {
-			if (i !== 0) {
-				const xPos = toSVG(i, 0);
-				svgContent += `<line x1="${xPos.x}" y1="${centerY - 4}" x2="${xPos.x}" y2="${centerY + 4}" stroke="black" stroke-width="1"/>`;
-			}
-		}
-		for (let i = -4; i <= 4; i++) {
-			if (i !== 0) {
-				const yPos = toSVG(0, i);
-				svgContent += `<line x1="${centerX - 4}" y1="${yPos.y}" x2="${centerX + 4}" y2="${yPos.y}" stroke="black" stroke-width="1"/>`;
-			}
-		}
-		
-		// Achsen-Beschriftungen (ganze Zahlen)
-		for (let i = -5; i <= 5; i++) {
-			if (i !== 0) {
-				const xPos = toSVG(i, 0);
-				svgContent += `<text x="${xPos.x}" y="${centerY + 15}" text-anchor="middle" font-size="11" fill="black">${i}</text>`;
-			}
-		}
-		for (let i = -4; i <= 4; i++) {
-			if (i !== 0) {
-				const yPos = toSVG(0, i);
-				svgContent += `<text x="${centerX - 15}" y="${yPos.y + 4}" text-anchor="end" font-size="11" fill="black">${i}</text>`;
-			}
-		}
-		
-		// Gerade zeichnen
-		const leftPoint = toSVG(-6, f(-6));
-		const rightPoint = toSVG(6, f(6));
-		svgContent += `<line x1="${leftPoint.x}" y1="${leftPoint.y}" x2="${rightPoint.x}" y2="${rightPoint.y}" stroke="#e74c3c" stroke-width="2.5"/>`;
-		
-		// y-Achsenabschnitt markieren
-		const yIntPos = toSVG(0, yIntercept);
-		svgContent += `<circle cx="${yIntPos.x}" cy="${yIntPos.y}" r="3" fill="#3498db" stroke="#2980b9" stroke-width="2"/>`;
-		
-		// Horizontale Strecke von (0,b) nach (1,b)
-		const rightFromYAxis = toSVG(1, yIntercept);
-		svgContent += `<line x1="${yIntPos.x}" y1="${yIntPos.y}" x2="${rightFromYAxis.x}" y2="${rightFromYAxis.y}" stroke="#2980b9" stroke-width="2"/>`;
-		svgContent += `<polygon points="${rightFromYAxis.x - 6},${rightFromYAxis.y - 4} ${rightFromYAxis.x},${rightFromYAxis.y} ${rightFromYAxis.x - 6},${rightFromYAxis.y + 4}" fill="#2980b9"/>`;
-		svgContent += `<text x="${(yIntPos.x + rightFromYAxis.x) / 2}" y="${yIntPos.y - 6}" text-anchor="middle" font-size="16" fill="#2980b9">1</text>`;
-		
-		// Vertikale Strecke von (1,b) nach (1,b+m)
-		const upFromPoint = toSVG(1, yIntercept + m);
-		svgContent += `<line x1="${rightFromYAxis.x}" y1="${rightFromYAxis.y}" x2="${upFromPoint.x}" y2="${upFromPoint.y}" stroke="#2980b9" stroke-width="2"/>`;
-		if (m >= 0) {
-			svgContent += `<polygon points="${upFromPoint.x - 4},${upFromPoint.y + 6} ${upFromPoint.x},${upFromPoint.y} ${upFromPoint.x + 4},${upFromPoint.y + 6}" fill="#2980b9"/>`;
-			svgContent += `<text x="${upFromPoint.x + 12}" y="${(rightFromYAxis.y + upFromPoint.y) / 2 + 6}" text-anchor="start" font-size="16" fill="#2980b9">${comma(m)}</text>`;
-		} else {
-			svgContent += `<polygon points="${upFromPoint.x - 4},${upFromPoint.y - 6} ${upFromPoint.x},${upFromPoint.y} ${upFromPoint.x + 4},${upFromPoint.y - 6}" fill="#2980b9"/>`;
-			svgContent += `<text x="${upFromPoint.x + 12}" y="${(rightFromYAxis.y + upFromPoint.y) / 2 + 6}" text-anchor="start" font-size="16" fill="#2980b9">${comma(m)}</text>`;
-		}
-		
-		// Punkt bei x = 1 markieren (1, b + m)
-		const highlightPos = toSVG(1, f(1));
-		svgContent += `<circle cx="${highlightPos.x}" cy="${highlightPos.y}" r="3" fill="#27ae60" stroke="#229954" stroke-width="2"/>`;
-		
-		// Ursprung
-		svgContent += `<circle cx="${centerX}" cy="${centerY}" r="3" fill="black"/>`;
-		
-		svgContent += `</svg>`;
-		
 		// Funktionsgleichung
-		const mStr = m === 1 ? 'x' : (m === -1 ? '-x' : `${comma(m)}x`);
-		const funcStr = b === 0
-			? `f(x) = ${mStr}`
-			: b > 0
-				? `f(x) = ${mStr} + ${comma(b)}`
-				: `f(x) = ${mStr} - ${comma(Math.abs(b))}`;
+		const mStr = formatUtils.formatCoefficient(m, 'x', { format: printNumber });
+		const funcStr = `f(x) = ${formatUtils.appendSignedTerm(mStr, b, printNumber)}`;
 
 		textDisplay = `Zeichne den Graphen und gib die Nullstelle an: \\( ${funcStr} \\)`;
 		textPrint = `Zeichne und gib die Nullstelle an: \\( \\; ${funcStr} \\) ${karo(11, 20)}` ;
 
-		const x0 = comma(Number(xIntercept.toFixed(2)));
+		const x0 = formatUtils.formatNumber(xIntercept, { maxDecimals: 2 });
 		s = `<div style="display:flex; justify-content: center; align-items:center; gap:20px;">
 			<div style="min-width:180px;">
 				<span>\\( ${funcStr} \\)</span><br><br>
 				<span>Nst. \\( \\; x_0 = ${x0} \\)</span>
 			</div>
-			<div>${svgContent}</div>
+			<div>${svgUtils.renderLinearGraph(m, b)}</div>
 		</div>`;
 		if (isQuizMode) {
-			answer = { kind: 'number', value: xIntercept };
+			answer = numericAnswer(xIntercept);
 		}
 		break;
 	}
@@ -3257,7 +2858,7 @@ function createTask(type, grade = 5, options = {}) {
 		else if (!isZeroBasedLine) startValue = cleanFloat(randInt(1, 4) * tickDistance);
 		const endValue = cleanFloat(startValue + tickDistance * (tickCount - 1));
 		const getValueAt = (position) => cleanFloat(startValue + position * tickDistance);
-		const formatValue = (value) => formatDecimal(cleanFloat(value), 4);
+		const formatValue = (value) => formatUtils.formatNumber(cleanFloat(value), { maxDecimals: 4 });
 
 		const geometry = isQuizMode
 			? { viewBoxWidth: 520, viewBoxHeight: 100, axisY: 56, renderHeightCm: 2.2 }
@@ -3366,7 +2967,7 @@ function createTask(type, grade = 5, options = {}) {
 			taskStr = `Eine Urne enthält ${n1} ${w[0]}, ${n2} ${w[1]} und ${n3} ${w[2]} Kugeln. Nenne die Wahrscheinlichkeit, eine ${w[0]} Kugel zu ziehen?`;
 			
 			// In der Lösung nutzen wir jetzt die substantivierte Form
-			resStr = `P(${farbeSubst}) = \\( \\dfrac{${n1}}{${gesamt}} \\)`;
+			resStr = `P(${farbeSubst}) = \\( ${formatUtils.formatFraction(n1, gesamt)} \\)`;
 		} else if (mode === 1) {
 			// --- TYP: RELATIVE HÄUFIGKEIT (KONTEXT-SPEZIFISCH) ---
 			const szenarien = [
@@ -3382,7 +2983,7 @@ function createTask(type, grade = 5, options = {}) {
 			
 			taskStr = `${sz.txt} ${gesamt} ${sz.einheit} ${treffer} ${sz.e}.<br>Nenne die relative Häufigkeit in %.`;
 			let prozent = (treffer / gesamt) * 100;
-			resStr = `h = \\( \\dfrac{${treffer}}{${gesamt}} \\) = ${comma(prozent)} %`;
+			resStr = `h = \\( ${formatUtils.formatFraction(treffer, gesamt)} \\) = ${printNumber(prozent)} %`;
 			
 		} else if (mode === 2) {
 			// --- TYP: 12-SEITIGER WÜRFEL (D12) ---
@@ -3400,7 +3001,7 @@ function createTask(type, grade = 5, options = {}) {
 				let count = 12 - limit;
 				taskStr = `Nenne die Wahrscheinlichkeit für ${ereignis} bei einem 12-seitigen Spielwürfel?`;
 				answerValue = count / 12;
-				resStr = `P(x > ${limit}) = \\( \\dfrac{${count}}{12} \\)`;
+				resStr = `P(x > ${limit}) = \\( ${formatUtils.formatFraction(count, 12)} \\)`;
 			} else {
 				// Würfeln: Teilbarkeit durch 3, 4 oder 5
 				let auswahl = [3, 4, 5][randInt(0, 2)];
@@ -3420,7 +3021,7 @@ function createTask(type, grade = 5, options = {}) {
 				let ereignis = `eine durch ${auswahl} teilbare Zahl`;
 				taskStr = `Nenne die Wahrscheinlichkeit für ${ereignis} bei einem 12-seitigen Spielwürfel?`;
 				answerValue = treffer / 12;
-				resStr = `P(durch ${auswahl} teilbar) = \\( \\dfrac{${treffer}}{12} = ${gekuerzt}\\) `;
+				resStr = `P(durch ${auswahl} teilbar) = \\( ${formatUtils.formatFraction(treffer, 12)} = ${gekuerzt}\\) `;
 			}
 
 		} else if (mode === 3) {
@@ -3445,7 +3046,7 @@ function createTask(type, grade = 5, options = {}) {
 			let nenner = gesamt * gesamt;
 			
 			// Lösungsweg mit Pfadregel
-			resStr = `P(${f1Subst}, ${f1Subst}) = \\( \\dfrac{${n1}}{${gesamt}} \\cdot \\dfrac{${n1}}{${gesamt}} = \\dfrac{${zaehler}}{${nenner}} \\)`;
+			resStr = `P(${f1Subst}, ${f1Subst}) = \\( ${formatUtils.formatFraction(n1, gesamt)} \\cdot ${formatUtils.formatFraction(n1, gesamt)} = ${formatUtils.formatFraction(zaehler, nenner)} \\)`;
 			
 		} else if (mode === 4) {
 			// --- TYP: 2 WÜRFEL - AUGENSUMME ---
@@ -3460,7 +3061,7 @@ function createTask(type, grade = 5, options = {}) {
 			const num = count;
 			const den = 36;
 			answerValue = num / den;
-			const frac = den === 1 ? `${num}` : `\\dfrac{${num}}{${den}}`;
+			const frac = den === 1 ? String(num) : formatUtils.formatFraction(num, den);
 			taskStr = `Zwei Würfel werden geworfen.<br>Nenne die Wahrscheinlichkeit für die Augensumme ${target}.`;
 			resStr = `P(Summe = ${target}) = \\( ${frac} \\)`;
 		} 
@@ -3481,27 +3082,25 @@ function createTask(type, grade = 5, options = {}) {
 		let calcF;
 		if (isLinear) {
 			calcF = x => m * x + b;
-			const mStr = m === 1 ? '' : (m === -1 ? '-' : comma(m));
-			const bStr = b > 0 ? ` + ${comma(b)}` : (b < 0 ? ` - ${comma(Math.abs(b))}` : '');
-			funcStr = `f(x) = ${mStr}x${bStr}`;
+			const linearTerm = formatUtils.formatCoefficient(m, 'x', { format: printNumber });
+			funcStr = `f(x) = ${formatUtils.appendSignedTerm(linearTerm, b, printNumber)}`;
 		} else {
 			const quadType = randInt(0, 1);
 			if (quadType === 0) {
 				calcF = x => x * x + b;
-				const bStr = b > 0 ? ` + ${comma(b)}` : (b < 0 ? ` - ${comma(Math.abs(b))}` : '');
-				funcStr = `f(x) = x^2${bStr}`;
+				funcStr = `f(x) = ${formatUtils.appendSignedTerm('x^2', b, printNumber)}`;
 			} else {
 				const a = randInt(2, 4) * (randInt(0, 1) === 0 ? 1 : -1);
 				calcF = x => a * x * x;
-				funcStr = `f(x) = ${comma(a)}x^2`;
+				funcStr = `f(x) = ${printNumber(a)}x^2`;
 			}
 		}
 		switch (subType) {
 			case 0: {
 				const xVal = randInt(-4, 4);
 				const rhs = funcStr.replace('f(x) = ', '');
-				textDisplay = `Berechne bei der Funktion \\( ${funcStr} \\) den Funktionswert zum Argument \\( ${comma(xVal)} \\).`;
-				s = `\\( f(${comma(xVal)}) = ${rhs.replace(/x/g, `(${comma(xVal)})`)} = ${comma(calcF(xVal))} \\)`;
+				textDisplay = `Berechne bei der Funktion \\( ${funcStr} \\) den Funktionswert zum Argument \\( ${printNumber(xVal)} \\).`;
+				s = `\\( f(${printNumber(xVal)}) = ${formatUtils.substituteValue(rhs, 'x', xVal)} = ${printNumber(calcF(xVal))} \\)`;
 				answer = numericAnswer(calcF(xVal));
 				break;
 			}
@@ -3509,29 +3108,16 @@ function createTask(type, grade = 5, options = {}) {
 				const px = randInt(-4, 4);
 				const py = calcF(px);
 				const rhs = funcStr.replace('f(x) = ', '');
-				textDisplay = `\\( P(\\;${comma(px)} \\;|\\; y\\;) \\) liegt auf \\( ${funcStr} \\).<br>Bestimme \\( y \\).`;
-				s = `\\( y = f(${comma(px)}) = ${rhs.replace(/x/g, `(${comma(px)})`)} = ${comma(py)} \\)`;
+				textDisplay = `\\( P(\\;${printNumber(px)} \\;|\\; y\\;) \\) liegt auf \\( ${funcStr} \\).<br>Bestimme \\( y \\).`;
+				s = `\\( y = f(${printNumber(px)}) = ${formatUtils.substituteValue(rhs, 'x', px)} = ${printNumber(py)} \\)`;
 				answer = numericAnswer(py);
 				break;
 			}
 			default: {
 				const xValues = [-2, -1, 0, 1, 2];
-				const buildValueTable = (isFilled, isCentered = true) => {
-					const xRow = xValues.map((x, idx) =>
-						`<td style="padding:6px 10px; text-align:center; min-width:40px; border-bottom:1px solid #333; ${idx < xValues.length - 1 ? 'border-right:1px solid #333;' : ''}">${comma(x)}</td>`
-					).join('');
-					const yRow = xValues.map(x => {
-						const value = isFilled ? `${comma(calcF(x))}` : '&nbsp;';
-						return `<td style="padding:6px 10px; text-align:center; min-width:34px; ${x < xValues[xValues.length - 1] ? 'border-right:1px solid #333;' : ''}">${value}</td>`;
-					}).join('');
-					return `<table style="border-collapse:separate; border-spacing:0; margin:${isCentered ? '8px auto 0 auto' : '8px 0 0 0'};">`
-						+ `<tr><th style="padding:6px 10px; min-width:30px; font-weight:400; border-right:1px solid #333; border-bottom:1px solid #333;">x</th>${xRow}</tr>`
-						+ `<tr><th style="padding:6px 10px; min-width:30px; font-weight:400; border-right:1px solid #333;">y</th>${yRow}</tr>`
-						+ `</table>`;
-				};
-				textDisplay = `Fülle die Wertetabelle für \\( ${funcStr} \\) aus.<br>${buildValueTable(false)}`;
-				textPrint = `Fülle die Wertetabelle für \\( ${funcStr} \\) aus.<br>${buildValueTable(false, false)}`;
-				s = `${buildValueTable(true)}<br>Kontrolle: Trage z. B. die Punkte \\( P(-1|${comma(calcF(-1))}) \\), \\( Q(0|${comma(calcF(0))}) \\) und \\( R(1|${comma(calcF(1))}) \\) in das Koordinatensystem ein.`;
+				textDisplay = `Fülle die Wertetabelle für \\( ${funcStr} \\) aus.<br>${htmlUtils.buildValueTable(xValues, calcF)}`;
+				textPrint = `Fülle die Wertetabelle für \\( ${funcStr} \\) aus.<br>${htmlUtils.buildValueTable(xValues, calcF, { centered: false })}`;
+				s = `${htmlUtils.buildValueTable(xValues, calcF, { filled: true })}<br>Kontrolle: Trage z. B. die Punkte \\( P(-1|${printNumber(calcF(-1))}) \\), \\( Q(0|${printNumber(calcF(0))}) \\) und \\( R(1|${printNumber(calcF(1))}) \\) in das Koordinatensystem ein.`;
 				break;
 			}
 		}
@@ -3554,7 +3140,7 @@ function createTask(type, grade = 5, options = {}) {
 				}
 			}
 			const currentSum = data.reduce((a, b) => a + b, 0);
-			const targetRemainder = (n === 6 && Math.random() < 0.5) ? 3 : 0;
+			const targetRemainder = (n === 6 && chance(0.5)) ? 3 : 0;
 			const diff = (targetRemainder - (currentSum % n) + n) % n;
 			let lastVal = diff;
 			while (used.has(lastVal) || lastVal === 0) {
@@ -3562,7 +3148,7 @@ function createTask(type, grade = 5, options = {}) {
 			}
 			data.push(lastVal);
 			sum = currentSum + lastVal;
-			mean = (sum / n).toString().replace('.', ',');
+			mean = formatUtils.toDecimalComma(sum / n);
 			if (lastVal <= 13 && (sum % n === 0 || (n === 6 && sum % n === 3))) {
 				break;
 			}
@@ -3591,7 +3177,7 @@ function createTask(type, grade = 5, options = {}) {
 					loesung = `geordnete Liste: ${sortedData.join(', ')}<br>Zentralwert (Median) = ${resultValue}`;
 				} else {
 					resultValue = (sortedData[2] + sortedData[3]) / 2;
-					loesung = `geordnete Liste: ${sortedData.join(', ')}<br>Zentralwert = (${sortedData[2]} + ${sortedData[3]}) : 2 = ${resultValue.toString().replace('.', ',')}`;
+					loesung = `geordnete Liste: ${sortedData.join(', ')}<br>Zentralwert = (${sortedData[2]} + ${sortedData[3]}) : 2 = ${formatUtils.toDecimalComma(resultValue)}`;
 				}
 				break;
 			case 2:
@@ -3612,7 +3198,7 @@ function createTask(type, grade = 5, options = {}) {
 		textPrint = `Bestimme ${taskName}: \\( \\quad ${displayData.join(', ')} \\)`;
 		textDisplay = `Bestimme ${taskName}: <br>${displayData.join(', ')}`;
 		s = loesung;
-		answer = { kind: 'number', value: resultValue };
+		answer = numericAnswer(resultValue);
 		break;
 	}
 	case 'winkel': {
@@ -3695,7 +3281,6 @@ function createTask(type, grade = 5, options = {}) {
 			
 			const type = randInt(0, 3); // 0: SSS, 1: SWS, 2: WSW, 3: SsW
 			const kongruenzsatz = ['SSS', 'SWS', 'WSW', 'SsW'][type];
-			const cm = (x) => formatDecimal(x, 1);
 			// Länge in cm mit genau einer Nachkommastelle (nie ganzzahlig), Grenzen in Zehntel
 			const pickDecNoZeroTenth = (minTenths, maxTenths) =>
 				trueDec(minTenths / 10, maxTenths / 10, 1);
@@ -3723,13 +3308,13 @@ function createTask(type, grade = 5, options = {}) {
 			};
 			const buildGivenStr = () => {
 				const parts = [];
-				if (givenSides[0]) parts.push(`a=${cm(resS[0])}\\,\\text{cm}`);
-				if (givenSides[1]) parts.push(`b=${cm(resS[1])}\\,\\text{cm}`);
-				if (givenSides[2]) parts.push(`c=${cm(resS[2])}\\,\\text{cm}`);
+				if (givenSides[0]) parts.push(`a=${formatTenths(resS[0])}\\,\\text{cm}`);
+				if (givenSides[1]) parts.push(`b=${formatTenths(resS[1])}\\,\\text{cm}`);
+				if (givenSides[2]) parts.push(`c=${formatTenths(resS[2])}\\,\\text{cm}`);
 				if (givenAngles[0]) parts.push(`\\alpha=${resA[0]}^\\circ`);
 				if (givenAngles[1]) parts.push(`\\beta=${resA[1]}^\\circ`);
 				if (givenAngles[2]) parts.push(`\\gamma=${resA[2]}^\\circ`);
-				return parts.length ? `\\( \\; ${parts.join('; \\; \\; ')} \\; \\)` : '';
+				return parts.length ? `\\( ${parts.join('; \\; \\; ')} \\; \\)` : '';
 			};
 
 			if (type === 0) {
@@ -3828,10 +3413,10 @@ function createTask(type, grade = 5, options = {}) {
 				: gegebeneSeiten.reduce((lang, key) => resS[SK.indexOf(key)] > resS[SK.indexOf(lang)] ? key : lang);
 			const eckendrehung = { c: 0, a: 1, b: 2 }[untereSeite];
 			
-			textDisplay = `Skizziere eine Planfigur, zeichne und beschrifte das Dreieck und miss alle Größen: <br>${givenStr}`;
-			textPrint = `Skizziere eine Planfigur, zeichne und beschrifte das Dreieck und miss alle Größen: ${givenStr}${space(reservedHeight)}`;
+			textDisplay = `Skizziere eine Planfigur, zeichne und beschrifte das Dreieck und miss die fehlenden Größen: <br>${givenStr}`;
+			textPrint = `Skizziere eine Planfigur, zeichne und beschrifte das Dreieck und miss die fehlenden Größen: <br>${givenStr}${space(reservedHeight)}`;
 			// Lösungsskizze: gegebene Größen grün, berechnete blau; Längen auf 1 Stelle, Winkel ganzzahlig (wie im Text)
-			const skizze = zeichneFigurAlsSvg('MTGTriangleRenderer', {
+			const skizze = geoUtils.zeichneFigurAlsSvg('MTGTriangleRenderer', {
 				figur: 'dreieck', typ: 'dreieck',
 				masse: { a: resS[0], b: resS[1], c: resS[2], alpha: resA[0], beta: resA[1], gamma: resA[2] },
 				gegeben: Object.fromEntries([
@@ -3856,7 +3441,7 @@ function createTask(type, grade = 5, options = {}) {
 				hervorhebungen: { figur: { flaeche: 'none' } },
 				stil: { schriftgroesse: 18, schriftgewicht: 500, winkelradius: 45 }
 			}, '300px');
-			const planfigur = zeichneFigurAlsSvg('MTGTriangleRenderer', {
+			const planfigur = geoUtils.zeichneFigurAlsSvg('MTGTriangleRenderer', {
 				figur: 'dreieck', typ: 'dreieck',
 				masse: { a: 2, b: 2, c: 2 },
 				gegeben: Object.fromEntries([
@@ -3886,12 +3471,8 @@ function createTask(type, grade = 5, options = {}) {
 			const kongruenzloesung = `<div class="kongruenz-loesung" style="display:flex;align-items:center;gap:8px;width:468px;max-width:100%;margin:0.4em 0;">` +
 				`<div style="flex:0 0 160px;width:160px;">${planfigur}</div>` +
 				`<div style="flex:1 1 auto;min-width:0;">${skizze}</div></div>`;
-			const formatSeite = (index, bezeichnung) => givenSides[index]
-				? `${bezeichnung} &= ${cm(resS[index])}\\,\\text{cm}`
-				: `\\boldsymbol{${bezeichnung}} &= \\boldsymbol{${cm(resS[index])}\\,\\mathrm{cm}}`;
-			const formatWinkel = (index, bezeichnung) => givenAngles[index]
-				? `${bezeichnung} &= ${resA[index]}^\\circ`
-				: `\\boldsymbol{${bezeichnung}} &= \\boldsymbol{${resA[index]}^\\circ}`;
+			const formatSeite = (index, label) => formatUtils.formatAlignedMeasure(label, formatTenths(resS[index]), givenSides[index], 'cm');
+			const formatWinkel = (index, label) => formatUtils.formatAlignedMeasure(label, resA[index], givenAngles[index]);
 			s = `${kongruenzloesung}Kongruenzsatz ${kongruenzsatz}, alle Maße:<br>\\[ \\begin{aligned}
 				${formatSeite(0, 'a')}; &\\quad ${formatSeite(1, 'b')}; &\\quad ${formatSeite(2, 'c')} \\\\ ${formatWinkel(0, '\\alpha')}; &\\quad ${formatWinkel(1, '\\beta')}; &\\quad ${formatWinkel(2, '\\gamma')}
 			\\end{aligned} \\]`;
@@ -3902,9 +3483,8 @@ function createTask(type, grade = 5, options = {}) {
 			// Zeichenaufgabe wie 'kongruenz': Planfigur skizzieren, Viereck aus den gegebenen Stücken zeichnen und
 			// beschriften, alle Größen messen. Der MTGQuadrilateralSolver liefert alle Maße und der
 			// MTGQuadrilateralRenderer erzeugt Plan- und Echtfigur.
-			const Quad = holeSolver('MTGQuadrilateralSolver', '../js/solver/quadrilateral-solver.js');
+			const Quad = geoUtils.holeSolver('MTGQuadrilateralSolver', '../js/solver/quadrilateral-solver.js');
 			const RAD = Math.PI / 180;
-			const cm = (x) => comma(Number(x.toFixed(1)));
 			// Länge mit genau einer Nachkommastelle, nie ganzzahlig (Angabe in Zehntel)
 			const lengthDec = (minTenths, maxTenths) =>
 				trueDec(minTenths / 10, maxTenths / 10, 1);
@@ -3958,14 +3538,14 @@ function createTask(type, grade = 5, options = {}) {
 			const zeichenhoehe = Math.max(m.d * Math.sin(m.alpha * RAD), m.b * Math.sin(m.beta * RAD));
 
 			const givenStr = Object.entries(quad.eingabe).map(([key, value]) => (
-				ANGLE_KEYS.includes(key) ? `\\${key} = ${value}^\\circ` : `${TEX_NAME[key] ?? key} = ${cm(value).replace(',', '{,}')}\\,\\text{cm}`
+				ANGLE_KEYS.includes(key) ? `\\${key} = ${value}^\\circ` : `${TEX_NAME[key] ?? key} = ${formatTenths(value).replace(',', '{,}')}\\,\\text{cm}`
 			)).join('; \\; \\; ');
-			textDisplay = `Skizziere eine Planfigur, zeichne und beschrifte ${quad.name} und miss alle Größen: \\( \\; ${givenStr} \\)`;
+			textDisplay = `Skizziere eine Planfigur, zeichne und beschrifte ${quad.name} und miss die fehlenden Größen: <br>\\( ${givenStr} \\)`;
 			textPrint = `${textDisplay}${space((zeichenhoehe + 1).toFixed(1))}`;
 
 			const hilfslinien = { h: false, ha: false, hb: false, e: false, f: false, ...quad.hilfslinien };
 			const spiegeln = { h: quad.typ === 'gleichschenkliges-trapez', ha: false, hb: false, e: false, f: false };
-			const skizze = zeichneFigurAlsSvg('MTGQuadrilateralRenderer', ergebnis, {
+			const skizze = geoUtils.zeichneFigurAlsSvg('MTGQuadrilateralRenderer', ergebnis, {
 				stellen: 1,
 				zeige: { werte: false },
 				gleicheLaengen: true,
@@ -3984,7 +3564,7 @@ function createTask(type, grade = 5, options = {}) {
 				hervorhebungen: { figur: { flaeche: 'none' } },
 				stil: { schriftgroesse: 18, schriftgewicht: 500, winkelradius: 45 }
 			}, '300px');
-			const planfigur = zeichneFigurAlsSvg('MTGQuadrilateralRenderer', ergebnis, {
+			const planfigur = geoUtils.zeichneFigurAlsSvg('MTGQuadrilateralRenderer', ergebnis, {
 				stellen: 1,
 				zeige: { seiten: true, winkel: true, ecken: true, werte: false, berechneteWerte: false, bezeichnungen: true },
 				gleicheLaengen: true,
@@ -4007,12 +3587,9 @@ function createTask(type, grade = 5, options = {}) {
 				`<div style="flex:0 0 160px;width:160px;">${planfigur}</div>` +
 				`<div style="flex:1 1 auto;min-width:0;">${skizze}</div></div>`;
 			const istGegeben = (key) => Object.prototype.hasOwnProperty.call(quad.eingabe, key);
-			const formatVierecksseite = (key, bezeichnung) => istGegeben(key)
-				? `${bezeichnung} &= ${cm(m[key]).replace(',', '{,}')}\\,\\text{cm}`
-				: `\\boldsymbol{${bezeichnung}} &= \\boldsymbol{${cm(m[key]).replace(',', '{,}')}\\,\\mathrm{cm}}`;
-			const formatViereckswinkel = (key, bezeichnung) => istGegeben(key)
-				? `${bezeichnung} &= ${comma(Number(m[key].toFixed(1)))}^\\circ`
-				: `\\boldsymbol{${bezeichnung}} &= \\boldsymbol{${comma(Number(m[key].toFixed(1)))}^\\circ}`;
+			const formatVierecksseite = (key, label) =>
+				formatUtils.formatAlignedMeasure(label, formatTenths(m[key]).replace(',', '{,}'), istGegeben(key), 'cm');
+			const formatViereckswinkel = (key, label) => formatUtils.formatAlignedMeasure(label, formatTenths(m[key]), istGegeben(key));
 			s = `${viereckloesung}alle Maße:<br>\\[ \\begin{aligned}
 				${formatVierecksseite('a', 'a')}; &\\quad ${formatVierecksseite('b', 'b')}; &\\quad ${formatVierecksseite('c', 'c')}; &\\quad ${formatVierecksseite('d', 'd')} \\\\
 				${formatViereckswinkel('alpha', '\\alpha')}; &\\quad ${formatViereckswinkel('beta', '\\beta')}; &\\quad ${formatViereckswinkel('gamma', '\\gamma')}; &\\quad ${formatViereckswinkel('delta', '\\delta')}
@@ -4022,7 +3599,7 @@ function createTask(type, grade = 5, options = {}) {
 		case 'schraegbild': {
 			// 0: Quader, 1: Pyramide, 2: Zylinder, 3: Kegel, 4: Würfel
 			const type = randInt(0, 4);
-			const half = (x) => comma(x / 2);
+			const half = (x) => printNumber(x / 2);
 			let figure = '', drawingHint = '';
 
 			if (type === 0) {
@@ -4030,7 +3607,7 @@ function createTask(type, grade = 5, options = {}) {
 				const a = randInt(2, 5), b = randInt(2, 4), c = randInt(2, 6);
 				textDisplay = `Zeichne das Schrägbild eines Quaders mit<br> a = ${a} cm, b = ${b} cm, c = ${c} cm.`;
 				textPrint = `Zeichne das Schrägbild eines Quaders mit a = ${a} cm, b = ${b} cm, c = ${c} cm. ${space(a + 1)}`;
-				figure = zeichneSchraegbild('quader', { a, b, c });
+				figure = geoUtils.zeichneSchraegbild('quader', { a, b, c });
 				drawingHint = `Vorderfläche als Rechteck ${a} cm × ${c} cm zeichnen. Die Tiefe b = ${b} cm wird halbiert (${half(b)} cm) und unter 45° nach hinten gezeichnet.`;
 
 			} else if (type === 1) {
@@ -4038,7 +3615,7 @@ function createTask(type, grade = 5, options = {}) {
 				const a = randInt(2, 5), b = randInt(2, 6), h = randInt(3, 6);
 				textDisplay = `Zeichne das Schrägbild einer Pyramide mit<br> a = ${a} cm, b = ${b} cm, h = ${h} cm.`;
 				textPrint = `Zeichne das Schrägbild einer Pyramide mit a = ${a} cm, b = ${b} cm, h = ${h} cm. ${space(b / 2 + h + 1)}`;
-				figure = zeichneSchraegbild('pyramide', { a, b, h });
+				figure = geoUtils.zeichneSchraegbild('pyramide', { a, b, h });
 				drawingHint = `Grundfläche als Parallelogramm: Vorderkante a = ${a} cm, Tiefe b = ${b} cm halbiert (${half(b)} cm) unter 45°. Die Spitze liegt ${h} cm senkrecht über dem Schnittpunkt der Diagonalen.`;
 
 			} else if (type === 2) {
@@ -4046,23 +3623,23 @@ function createTask(type, grade = 5, options = {}) {
 				const r = randInt(1, 2), h = randInt(3, 5);
 				textDisplay = `Zeichne das Schrägbild eines Zylinders mit<br> r = ${r} cm, h = ${h} cm.`;
 				textPrint = `Zeichne das Schrägbild eines Zylinders mit r = ${r} cm, h = ${h} cm. ${space(r + 1)}`;
-				figure = zeichneSchraegbild('zylinder', { r, h });
-				drawingHint = `Grundkreis als Ellipse: Breite 2r = ${2 * r} cm, Höhe halbiert (${comma(r)} cm). Deckkreis ${h} cm darüber, Seitenlinien senkrecht.`;
+				figure = geoUtils.zeichneSchraegbild('zylinder', { r, h });
+				drawingHint = `Grundkreis als Ellipse: Breite 2r = ${2 * r} cm, Höhe halbiert (${printNumber(r)} cm). Deckkreis ${h} cm darüber, Seitenlinien senkrecht.`;
 
 			} else if (type === 3) {
 				// --- KREISKEGEL ---
 				const r = randInt(1, 3), h = randInt(2, 4);
 				textDisplay = `Zeichne das Schrägbild eines Kegels mit<br> r = ${r} cm, h = ${h} cm.`;
 				textPrint = `Zeichne das Schrägbild eines Kegels mit r = ${r} cm, h = ${h} cm. ${space(r + h)}`;
-				figure = zeichneSchraegbild('kegel', { r, h });
-				drawingHint = `Grundkreis als Ellipse: Breite 2r = ${2 * r} cm, Höhe halbiert (${comma(r)} cm). Die Spitze liegt ${h} cm senkrecht über dem Mittelpunkt; die Mantellinien berühren die Ellipse.`;
+				figure = geoUtils.zeichneSchraegbild('kegel', { r, h });
+				drawingHint = `Grundkreis als Ellipse: Breite 2r = ${2 * r} cm, Höhe halbiert (${printNumber(r)} cm). Die Spitze liegt ${h} cm senkrecht über dem Mittelpunkt; die Mantellinien berühren die Ellipse.`;
 
 			} else {
 				// --- WÜRFEL ---
 				const a = randInt(2, 5);
 				textDisplay = `Zeichne das Schrägbild eines Würfels mit<br> a = ${a} cm.`;
 				textPrint = `Zeichne das Schrägbild eines Würfels mit a = ${a} cm. ${space(a + 1)}`;
-				figure = zeichneSchraegbild('wuerfel', { a });
+				figure = geoUtils.zeichneSchraegbild('wuerfel', { a });
 				drawingHint = `Vorderfläche als Quadrat ${a} cm × ${a} cm. Die Tiefenkanten werden halbiert (${half(a)} cm) und unter 45° nach hinten gezeichnet.`;
 			}
 
@@ -4110,12 +3687,12 @@ function createTask(type, grade = 5, options = {}) {
 			// Damit es glatt aufgeht, muss das Ganze ein Vielfaches des Nenners sein.
 			let G = n * mult1 * scale; // Das Ganze (Grundwert)
 			let W = (G / n) * z;            // Der Anteil (Prozentwert)
-			const fracCmd = isQuizMode ? '\\dfrac' : '\\frac';
-			textDisplay = `\\( ${fracCmd}{${z}}{${n}} \\) von ${comma(G)} ${einheit} sind ${blank(3)}`;
-			s = `\\( ${fracCmd}{${z}}{${n}} \\) von ${comma(G)}  ${einheit} sind <b>${comma(W)} ${einheit}</b><br>
-			\\((${comma(G)} : ${n} \\cdot ${z} = ${comma(W)})\\)`;
+			const fraction = formatUtils.formatFraction(z, n, { inline: !isQuizMode });
+			textDisplay = `\\( ${fraction} \\) von ${printNumber(G)} ${einheit} sind ${blank(3)}`;
+			s = `\\( ${fraction} \\) von ${printNumber(G)}  ${einheit} sind <b>${printNumber(W)} ${einheit}</b><br>
+			\\((${printNumber(G)} : ${n} \\cdot ${z} = ${printNumber(W)})\\)`;
 			if (isQuizMode) {
-				answer = { kind: 'number', value: W, unit: einheit };
+				answer = numericAnswer(W, { unit: einheit });
 			}
 
 		} else if (rd > 0.25) {
@@ -4123,12 +3700,12 @@ function createTask(type, grade = 5, options = {}) {
 			// Damit es glatt aufgeht, muss der Anteil ein Vielfaches des Zählers sein.
 			let W = z * mult2 * scale; // Der Anteil
 			let G = (W / z) * n;            // Das Ganze
-			if (Math.random() < 0.5) {textDisplay = `\\( \\frac{${z}}{${n}} \\)  sind ${comma(W)} ${einheit} von ${blank(3)}`;} 
-			else {textDisplay = `${comma(W)} ${einheit} sind \\( \\frac{${z}}{${n}} \\) von ${blank(3)}`;}
-			s = `\\( \\frac{${z}}{${n}} \\) sind ${comma(W)} ${einheit} von <b>${comma(G)} ${einheit}</b><br>
-			\\((${comma(W)} : ${z} \\cdot ${n} = ${comma(G)})\\)`;
+			if (chance(0.5)) {textDisplay = `\\( ${formatUtils.formatFraction(z, n, { inline: true })} \\)  sind ${printNumber(W)} ${einheit} von ${blank(3)}`;}
+			else {textDisplay = `${printNumber(W)} ${einheit} sind \\( ${formatUtils.formatFraction(z, n, { inline: true })} \\) von ${blank(3)}`;}
+			s = `\\( ${formatUtils.formatFraction(z, n, { inline: true })} \\) sind ${printNumber(W)} ${einheit} von <b>${printNumber(G)} ${einheit}</b><br>
+			\\((${printNumber(W)} : ${z} \\cdot ${n} = ${printNumber(G)})\\)`;
 			if (isQuizMode) {
-				answer = { kind: 'number', value: G, unit: einheit };
+				answer = numericAnswer(G, { unit: einheit });
 			}
 
 		} else {
@@ -4136,10 +3713,10 @@ function createTask(type, grade = 5, options = {}) {
 			// Wir nehmen den generierten Bruch und erzeugen dazu passende glatte Werte.
 			let W = z * mult3;
 			let G = n * mult3;
-			textDisplay = `${comma(W)} ${einheit} von ${comma(G)}  ${einheit} sind ${blank(3)} (als gekürzter Bruch)`;
-			s = `${comma(W)}  ${einheit} von  ${comma(G)}  ${einheit} sind  \\(\\dfrac{${comma(W)}}{${comma(G)}} \\underset{${mult3}}{=} \\mathbf{\\dfrac{${z}}{${n}}}\\)`;
+			textDisplay = `${printNumber(W)} ${einheit} von ${printNumber(G)}  ${einheit} sind ${blank(3)} (als gekürzter Bruch)`;
+			s = `${printNumber(W)}  ${einheit} von  ${printNumber(G)}  ${einheit} sind  \\(${formatUtils.formatFraction(printNumber(W), printNumber(G))} \\underset{${mult3}}{=} \\mathbf{${formatUtils.formatFraction(z, n)}}\\)`;
 			if (isQuizMode) {
-				answer = { kind: 'fraction', num: z, den: n, requireReduced: true };
+				answer = fractionAnswer(z, n, true);
 			}
 		}
 		break;
@@ -4153,11 +3730,6 @@ function createTask(type, grade = 5, options = {}) {
 			{ einheit1: 'Minuten', einheit2: 'Seiten', objekt: 'ein Drucker', type: 'print' }
 		];
 		const sz = pick(szenarien);
-		const de = num => {
-			const rounded = Number(num.toFixed(2));
-			if (Number.isInteger(rounded)) return formatUtils.formatNumber(rounded, { maxDecimals: 0 });
-			return formatUtils.formatNumber(rounded, { decimals: 2, separator: ',' });
-		};
 
 		const menge1 = randInt(3, 6);
 		let menge2;
@@ -4171,7 +3743,7 @@ function createTask(type, grade = 5, options = {}) {
 		} else if (sz.type === 'job') {
 			einzelwert = isQuizMode
 				? randInt(5, 9)
-				: randInt(5, 9) + (Math.random() < 0.5 ? 0.5 : 0);
+				: randInt(5, 9) + (chance(0.5) ? 0.5 : 0);
 		} else {
 			einzelwert = isQuizMode
 				? randInt(1, 6) * 0.5
@@ -4180,7 +3752,7 @@ function createTask(type, grade = 5, options = {}) {
 
 		const wert1 = Number((menge1 * einzelwert).toFixed(2));
 		const wert2 = Number((menge2 * einzelwert).toFixed(2));
-		const reverseQuestion = Math.random() < 0.3;
+		const reverseQuestion = chance(0.3);
 		const einheitSingular = sz.einheit1 === 'Brötchen'
 			? 'Brötchen'
 			: sz.einheit1.replace('en', 'e');
@@ -4188,42 +3760,42 @@ function createTask(type, grade = 5, options = {}) {
 
 		if (!reverseQuestion) {
 			if (sz.type === 'job') {
-				s1 = `${de(wert1)} ${sz.einheit2} verdient ${sz.objekt} in ${menge1} ${sz.einheit1}`;
+				s1 = `${formatUtils.formatWholeOrFixed(wert1)} ${sz.einheit2} verdient ${sz.objekt} in ${menge1} ${sz.einheit1}`;
 				sFrage = `Wie viel verdient er in ${menge2} ${sz.einheit1}?`;
 			} else if (sz.type === 'print') {
-				s1 = `${de(wert1)} ${sz.einheit2} schafft ${sz.objekt} in ${menge1} ${sz.einheit1}`;
+				s1 = `${formatUtils.formatWholeOrFixed(wert1)} ${sz.einheit2} schafft ${sz.objekt} in ${menge1} ${sz.einheit1}`;
 				sFrage = `Wie viele ${sz.einheit2} schafft er in ${menge2} ${sz.einheit1}?`;
 			} else {
-				s1 = `${menge1} ${sz.einheit1} kosten ${de(wert1)} ${sz.einheit2}`;
+				s1 = `${menge1} ${sz.einheit1} kosten ${formatUtils.formatWholeOrFixed(wert1)} ${sz.einheit2}`;
 				sFrage = `Wie viel kosten ${menge2} ${sz.einheit1}?`;
 			}
 		} else if (sz.type === 'job') {
-			s1 = `${de(wert1)} ${sz.einheit2} verdient ${sz.objekt} in ${menge1} ${sz.einheit1}`;
-			sFrage = `Wie viele ${sz.einheit1} muss er für ${de(wert2)} ${sz.einheit2} arbeiten?`;
+			s1 = `${formatUtils.formatWholeOrFixed(wert1)} ${sz.einheit2} verdient ${sz.objekt} in ${menge1} ${sz.einheit1}`;
+			sFrage = `Wie viele ${sz.einheit1} muss er für ${formatUtils.formatWholeOrFixed(wert2)} ${sz.einheit2} arbeiten?`;
 		} else if (sz.type === 'print') {
-			s1 = `${de(wert1)} ${sz.einheit2} schafft ${sz.objekt} in ${menge1} ${sz.einheit1}`;
-			sFrage = `Wie viele ${sz.einheit1} braucht er für ${de(wert2)} ${sz.einheit2}?`;
+			s1 = `${formatUtils.formatWholeOrFixed(wert1)} ${sz.einheit2} schafft ${sz.objekt} in ${menge1} ${sz.einheit1}`;
+			sFrage = `Wie viele ${sz.einheit1} braucht er für ${formatUtils.formatWholeOrFixed(wert2)} ${sz.einheit2}?`;
 		} else {
-			s1 = `${menge1} ${sz.einheit1} kosten ${de(wert1)} ${sz.einheit2}`;
-			sFrage = `Wie viele ${sz.einheit1} bekommt man für ${de(wert2)} ${sz.einheit2}?`;
+			s1 = `${menge1} ${sz.einheit1} kosten ${formatUtils.formatWholeOrFixed(wert1)} ${sz.einheit2}`;
+			sFrage = `Wie viele ${sz.einheit1} bekommt man für ${formatUtils.formatWholeOrFixed(wert2)} ${sz.einheit2}?`;
 		}
 
 		textDisplay = `${s1}.<br> ${sFrage}`;
 		if (reverseQuestion) {
 			s = htmlUtils.buildSolutionTable([
-			[`${menge1} ${sz.einheit1}`, `${de(wert1)} ${sz.einheit2}`],
-			[`1 ${einheitSingular}`, `${de(einzelwert)} ${sz.einheit2}`],
-			[`<b>${menge2} ${sz.einheit1}</b>`, `${de(wert2)} ${sz.einheit2}`]
+			[`${menge1} ${sz.einheit1}`, `${formatUtils.formatWholeOrFixed(wert1)} ${sz.einheit2}`],
+			[`1 ${einheitSingular}`, `${formatUtils.formatWholeOrFixed(einzelwert)} ${sz.einheit2}`],
+			[`<b>${menge2} ${sz.einheit1}</b>`, `${formatUtils.formatWholeOrFixed(wert2)} ${sz.einheit2}`]
 			]);
 		} else { 
 			s = htmlUtils.buildSolutionTable([
-			[`${menge1} ${sz.einheit1}`, `${de(wert1)} ${sz.einheit2}`],
-			[`1 ${einheitSingular}`, `${de(einzelwert)} ${sz.einheit2}`],
-			[`${menge2} ${sz.einheit1}`, `<b>${de(wert2)} ${sz.einheit2}</b>`]
+			[`${menge1} ${sz.einheit1}`, `${formatUtils.formatWholeOrFixed(wert1)} ${sz.einheit2}`],
+			[`1 ${einheitSingular}`, `${formatUtils.formatWholeOrFixed(einzelwert)} ${sz.einheit2}`],
+			[`${menge2} ${sz.einheit1}`, `<b>${formatUtils.formatWholeOrFixed(wert2)} ${sz.einheit2}</b>`]
 			]);
 		}	
 		if (isQuizMode) {
-			answer = { kind: 'number', value: reverseQuestion ? menge2 : wert2 };
+			answer = numericAnswer(reverseQuestion ? menge2 : wert2);
 		}
 		break;
 	}
@@ -4233,7 +3805,6 @@ function createTask(type, grade = 5, options = {}) {
 		const numberMin = 2;
 		const numberMax = 13;
 
-		const f = fmt;
 		let vorrangType;
 		let taskStr, step1, res;
 		let valid = false;
@@ -4268,8 +3839,8 @@ function createTask(type, grade = 5, options = {}) {
 						res = prod - n[0];
 					} else {
 						// Typ: Klein - (Mittel * Groß)
-						taskStr = `${f(n[0])} - ${f(n[1])} \\cdot ${f(n[2])}`;
-						step1 = `${f(n[0])} - ${f(n[1] * n[2])}`;
+						taskStr = `${wrapNegative(n[0])} - ${wrapNegative(n[1])} \\cdot ${wrapNegative(n[2])}`;
+						step1 = `${wrapNegative(n[0])} - ${wrapNegative(n[1] * n[2])}`;
 						res = n[0] - (n[1] * n[2]);
 					}
 					break;
@@ -4284,8 +3855,8 @@ function createTask(type, grade = 5, options = {}) {
 							ok = false;
 							break;
 						}
-						taskStr = `${f(n[1])}^2 - ${f(n[0])} \\cdot ${f(n[2])}`;
-						step1 = `${f(square)} - ${f(prod)}`;
+						taskStr = `${wrapNegative(n[1])}^2 - ${wrapNegative(n[0])} \\cdot ${wrapNegative(n[2])}`;
+						step1 = `${wrapNegative(square)} - ${wrapNegative(prod)}`;
 						res = r;
 					}
 					break;
@@ -4299,8 +3870,8 @@ function createTask(type, grade = 5, options = {}) {
 							ok = false;
 							break;
 						}
-						taskStr = `${f(n[0])} \\cdot (${f(n[1])}^2 - ${f(n[2])})`;
-						step1 = `${f(n[0])} \\cdot ${f(inner)}`;
+						taskStr = `${wrapNegative(n[0])} \\cdot (${wrapNegative(n[1])}^2 - ${wrapNegative(n[2])})`;
+						step1 = `${wrapNegative(n[0])} \\cdot ${wrapNegative(inner)}`;
 						res = r;
 					}
 					break;
@@ -4315,8 +3886,8 @@ function createTask(type, grade = 5, options = {}) {
 						res = p1 - p2;
 					} else {
 						// Typ: (Klein * Mittel) - (Groß * Extra)
-						taskStr = `${f(n[0])} \\cdot ${f(n[1])} - ${f(n[2])} \\cdot ${f(n[3])}`;
-						step1 = `${f(n[0] * n[1])} - ${f(n[2] * n[3])}`;
+						taskStr = `${wrapNegative(n[0])} \\cdot ${wrapNegative(n[1])} - ${wrapNegative(n[2])} \\cdot ${wrapNegative(n[3])}`;
+						step1 = `${wrapNegative(n[0] * n[1])} - ${wrapNegative(n[2] * n[3])}`;
 						res = (n[0] * n[1]) - (n[2] * n[3]);
 					}
 					break;
@@ -4331,8 +3902,8 @@ function createTask(type, grade = 5, options = {}) {
 							ok = false;
 							break;
 						}
-						taskStr = `${f(n[1])} \\cdot (${f(n[0])} + ${f(n[2])}) - ${f(n[3])}`;
-						step1 = `${f(prod)} - ${f(n[3])}`;
+						taskStr = `${wrapNegative(n[1])} \\cdot (${wrapNegative(n[0])} + ${wrapNegative(n[2])}) - ${wrapNegative(n[3])}`;
+						step1 = `${wrapNegative(prod)} - ${wrapNegative(n[3])}`;
 						res = r;
 					}
 					break;
@@ -4356,16 +3927,15 @@ function createTask(type, grade = 5, options = {}) {
 		// Term mit einer Variablen (Vorrangregeln) – jetzt in beiden Modi; nur das Quiz liefert eine Antwort.
 		const n = randDistinct(2, 13, 4).sort((x, y) => x - y);
 		const xValue = randIntWhere(-5, 5, (v) => v !== 0);
-		const xSubstitution = fmt(xValue);                      // negative Zahl in Klammern
-		const f = fmt;
-		const coefficientTerm = (number) => grade >= 8 ? `${number}x` : `${number} \\cdot x`;
+		const xSubstitution = wrapNegative(xValue);                      // negative Zahl in Klammern
+		const coefficientTerm = (number) => formatUtils.formatCoefficient(number, 'x', { separator: grade >= 8 ? '' : ' \\cdot ' });
 		let termStr, substitutedTermStr, step1, result;
 
 		switch (randInt(0, 4)) {
 			case 0:
 				termStr = `${n[0]} - ${coefficientTerm(n[2])}`;
 				substitutedTermStr = `${n[0]} - ${xSubstitution} \\cdot ${n[2]}`;
-				step1 = `${n[0]} - ${f(xValue * n[2])}`;
+				step1 = `${n[0]} - ${wrapNegative(xValue * n[2])}`;
 				result = n[0] - xValue * n[2];
 				break;
 			case 1:
@@ -4377,7 +3947,7 @@ function createTask(type, grade = 5, options = {}) {
 			case 2:
 				termStr = `${n[0]} \\cdot (x^2 - ${n[2]})`;
 				substitutedTermStr = `${n[0]} \\cdot (${xSubstitution}^2 - ${n[2]})`;
-				step1 = `${n[0]} \\cdot ${f(xValue * xValue - n[2])}`;
+				step1 = `${n[0]} \\cdot ${wrapNegative(xValue * xValue - n[2])}`;
 				result = n[0] * (xValue * xValue - n[2]);
 				break;
 			case 3:
@@ -4389,7 +3959,7 @@ function createTask(type, grade = 5, options = {}) {
 			default:
 				termStr = `${n[1]} \\cdot (${n[0]} + x) - ${n[2]}`;
 				substitutedTermStr = `${n[1]} \\cdot (${n[0]} + ${xSubstitution}) - ${n[2]}`;
-				step1 = `${n[1]} \\cdot ${f(n[0] + xValue)} - ${n[2]}`;
+				step1 = `${n[1]} \\cdot ${wrapNegative(n[0] + xValue)} - ${n[2]}`;
 				result = (n[0] + xValue) * n[1] - n[2];
 				break;
 		}

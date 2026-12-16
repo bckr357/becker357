@@ -2133,11 +2133,27 @@ body.presentation-full-window .site-header {
 }
 
 .worksheet-copy {
+    --worksheet-number-width: 25px;
+    --worksheet-column-gap: 12px;
     display: grid;
-    grid-template-columns: 25px 1fr;
-    gap: 12px;
+    grid-template-columns: var(--worksheet-number-width) 1fr;
+    column-gap: var(--worksheet-column-gap);
     align-items: start;
     padding: 10px 0;
+}
+
+.worksheet-copy--with-points {
+    grid-template-columns: var(--worksheet-number-width) minmax(0, 1fr)
+        minmax(calc(2cm - var(--worksheet-column-gap)), max-content);
+}
+
+.worksheet-copy--with-points .worksheet-content {
+    overflow: auto;
+    overflow-wrap: anywhere;
+}
+
+.worksheet-copy--with-points .worksheet-math :is(img, svg, canvas) {
+    max-inline-size: 100%;
 }
 
 .worksheet-copy--empty .worksheet-num,
@@ -2169,6 +2185,15 @@ body.presentation-full-window .site-header {
     min-width: 0;
     font-size: var(--worksheet-task-font-size);
     line-height: var(--worksheet-task-line-height);
+}
+
+.worksheet-points {
+    justify-self: end;
+    padding-block-start: 5px;
+    padding-inline-start: 1cm;
+    font-size: 9pt;
+    line-height: 1;
+    white-space: nowrap;
 }
 
 .worksheet-math,
@@ -2678,13 +2703,21 @@ body.presentation-full-window .site-header {
     } */
 
     .worksheet-copy {
-        grid-template-columns: 5mm 1fr;
-        gap: 3mm;
+        --worksheet-number-width: 5mm;
+        --worksheet-column-gap: 3mm;
         box-sizing: border-box;
         align-items: start;
         padding: 2mm 0mm 2mm 0mm;
         break-inside: avoid;
         page-break-inside: avoid;
+    }
+
+    .worksheet-copy--with-points .worksheet-content {
+        overflow: clip;
+    }
+
+    .worksheet-points {
+        color: var(--print-text-color);
     }
 
     .worksheet-list--columns {

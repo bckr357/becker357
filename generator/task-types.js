@@ -16,6 +16,8 @@
 //     quiz       = automatisches Quiz
 // - hasHelp: optional; true, wenn Quiz-Aufgaben dieses Typs Hinweise enthalten können.
 //   Leeres modes = Typ ist (noch) nirgends registriert; from darf dann null sein.
+// - punkte: optionale Maximalpunktzahl für den Arbeitsblattdruck, z. B. punkte: 3.
+//   Ohne Angabe gilt 0. Ein erzeugter Aufgabenwert kann die Vorgabe überschreiben.
 // - 'grundschule' ist eine eigene Stufe vor Klasse 5: Ein Typ mit
 //   from: 'grundschule' gilt nur dort, und Typen mit from: 'klasse5' oder höher
 //   erscheinen nie in der Grundschule.
@@ -68,6 +70,7 @@ const taskTypeDefinitions = {
 	schriftliche_multiplikation_division: { shareLinkId: 41, label: 'schriftlich rechnen ×/÷', from: 'klasse5', modes: ['default'] },
 	natuerliche_zahlen_addieren_subtrahieren: { shareLinkId: 38, label: 'Natürliche Zahlen +/-', from: 'klasse5', modes: ['default', 'quiz'] },
 	natuerliche_zahlen_multiplizieren_dividieren: { shareLinkId: 39, label: 'Natürliche Zahlen ×/÷', from: 'klasse5', modes: ['default', 'quiz'] },
+	umkehraufgabe: { shareLinkId: 117, label: 'Umkehraufgabe', from: 'klasse5', modes: ['default', 'quiz'] },
 	ganze_zahlen_addieren_subtrahieren: { shareLinkId: 42, label: 'Ganze Zahlen +/-', from: 'klasse7', modes: ['default', 'quiz'], hasHelp: true },
 	ganze_zahlen_multiplizieren_dividieren: { shareLinkId: 43, label: 'Ganze Zahlen ×/÷', from: 'klasse7', modes: ['default', 'quiz'] },
 	dezimalbrueche_addieren_subtrahieren: { shareLinkId: 44, label: 'Dezimalbrüche +/-', from: 'klasse5', modes: ['default', 'quiz'] },
@@ -104,8 +107,8 @@ const taskTypeDefinitions = {
 	koerperbaukasten: { shareLinkId: 116, label: 'Körper-Baukasten', from: 'klasse5', modes: ['calculator'] },
 	winkel: { shareLinkId: 76, label: 'Winkel', from: 'klasse5', modes: ['default'] },
 	schraegbild: { shareLinkId: 77, label: 'Schrägbilder', from: null, modes: [] },
-	dreiecke_zeichnen: { shareLinkId: 78, label: 'Dreiecke zeichnen', from: 'klasse6', modes: ['default'] },
-	vierecke_zeichnen: { shareLinkId: 83, label: 'Vierecke zeichnen', from: 'klasse5', modes: ['default'] },
+	dreiecke_zeichnen: { shareLinkId: 78, label: 'Dreiecke zeichnen', from: 'klasse6', modes: ['default'], punkte: 3 },
+	vierecke_zeichnen: { shareLinkId: 83, label: 'Vierecke zeichnen', from: 'klasse5', modes: ['default'], punkte: 3 },
 	statistik: { shareLinkId: 79, label: 'Statistik', from: 'klasse9', modes: ['default', 'calculator', 'quiz'] },
 	wahrscheinlichkeiten: { shareLinkId: 80, label: 'Wahrscheinlichkeiten', from: 'klasse7', modes: ['default', 'calculator', 'quiz'] },
 	lineare_funktionen_zeichnen: { shareLinkId: 81, label: 'Lineare Funktionen zeichnen', from: 'klasse8', modes: ['default', 'calculator'] },

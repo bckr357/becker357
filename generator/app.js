@@ -714,6 +714,9 @@ createApp({
             ? state.tasks.value.length
             : builderEditingIndex.value);
         const builderEditTexts = reactive({ task: '', solution: '' });
+        const builderEditPoints = ref(null);
+        const builderPointsValid = computed(() => builderEditPoints.value === null
+            || (Number.isFinite(builderEditPoints.value) && builderEditPoints.value >= 0));
         const builderPromptFeedback = ref(null);
         const builderEditSpace = reactive({ kind: 'none', height: '2', rows: 5, columns: 12 });
         const builderCanCopyPrompt = computed(() => Boolean(builderEditTexts.task.trim()));
@@ -1221,13 +1224,14 @@ createApp({
             builderEditingIndex.value = builderNewTask.value ? null : index;
             builderEditTexts.task = text;
             builderEditTexts.solution = task.solution || '';
+            builderEditPoints.value = task.punkte > 0 ? task.punkte : null;
             Object.assign(builderEditSpace, { kind: 'none', height: '2', rows: 5, columns: 12 }, space);
         };
 
         const builderStartEmptyTask = async () => {
             if (builderActiveEditIndex.value !== null) return;
 
-            builderNewTask.value = { type: '', textDisplay: '', textPrint: '', solution: '' };
+            builderNewTask.value = { type: '', textDisplay: '', textPrint: '', solution: '', punkte: 0 };
             builderBeginInlineEdit(builderActiveEditIndex.value);
             await nextTick();
             document.querySelector('.builder-task-item textarea[name="builderEdit-task"]')?.focus();
@@ -1238,13 +1242,14 @@ createApp({
             builderNewTask.value = null;
             builderEditTexts.task = '';
             builderEditTexts.solution = '';
+            builderEditPoints.value = null;
             builderResetPrompt();
         };
 
         const builderSaveInlineEdit = async () => {
             const index = builderActiveEditIndex.value;
             const task = builderTasks.value[index];
-            if (!task || !builderSpaceValid.value
+            if (!task || !builderSpaceValid.value || !builderPointsValid.value
                 || (builderNewTask.value && !builderEditTexts.task.trim())) {
                 return;
             }
@@ -1263,7 +1268,8 @@ createApp({
                 ...task,
                 textDisplay: displayText,
                 textPrint: builderEditTexts.task + spaceMarkup,
-                solution: builderEditTexts.solution
+                solution: builderEditTexts.solution,
+                punkte: builderEditPoints.value ?? 0
             };
 
             if (builderNewTask.value) {
@@ -1805,6 +1811,8 @@ createApp({
             builderCanCopyPrompt,
             builderCopyPrompt,
             builderEditSpace,
+            builderEditPoints,
+            builderPointsValid,
             builderSpaceValid,
             builderInsertEditorMarkup,
             getBuilderTaskMarkup,

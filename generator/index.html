@@ -399,20 +399,15 @@
                     </div>
 
                     <div class="worksheet-list worksheet-list--columns">
-                        <div class="worksheet-column">
-                            <div v-for="entry in worksheetTaskColumns.left" :key="entry.key" class="worksheet-copy">
+                        <div v-for="side in ['left', 'right']" :key="side" class="worksheet-column">
+                            <div v-for="entry in worksheetTaskColumns[side]" :key="entry.key" class="worksheet-copy"
+                                :class="{ 'worksheet-copy--with-points': entry.task.punkte > 0 }">
                                 <div class="worksheet-num">{{ `${entry.number})` }}</div>
                                 <div class="worksheet-content">
                                     <div class="worksheet-math" v-html="entry.task.textPrint"></div>
                                 </div>
-                            </div>
-                        </div>
-
-                        <div class="worksheet-column">
-                            <div v-for="entry in worksheetTaskColumns.right" :key="entry.key" class="worksheet-copy">
-                                <div class="worksheet-num">{{ `${entry.number})` }}</div>
-                                <div class="worksheet-content">
-                                    <div class="worksheet-math" v-html="entry.task.textPrint"></div>
+                                <div v-if="entry.task.punkte > 0" class="worksheet-points">
+                                    / {{ String(entry.task.punkte).replace('.', ',') }}
                                 </div>
                             </div>
                         </div>
@@ -685,13 +680,24 @@
                                             class="settings-input builder-space-number">
                                     </label>
                                 </template>
+                                <button v-if="builderEditPoints === null" type="button" class="btn btn--export settings-compact-btn"
+                                    @click="builderEditPoints = 1">Punktzahl hinzufügen</button>
+                                <template v-else>
+                                    <label class="builder-edit-label">
+                                        <span>Maximalpunktzahl</span>
+                                        <input v-model.number="builderEditPoints" type="number" min="0" step="any" required
+                                            class="settings-input builder-space-number">
+                                    </label>
+                                    <button type="button" class="btn btn--back settings-compact-btn"
+                                        @click="builderEditPoints = null">Punktzahl entfernen</button>
+                                </template>
                             </div>
                             <p v-if="!builderSpaceValid" class="builder-space-error" role="status">
                                 {{ builderEditSpace.kind === 'blank' ? 'Gib eine Höhe größer als 0 cm ein.' : 'Gib für Zeilen und Spalten ganze Zahlen von 1 bis 100 ein.' }}
                             </p>
                             <div class="builder-task-actions">
                                 <button type="submit" class="btn btn--primary settings-compact-btn"
-                                    :disabled="!builderSpaceValid || (!!builderNewTask && !builderEditTexts.task.trim())">Speichern</button>
+                                    :disabled="!builderSpaceValid || !builderPointsValid || (!!builderNewTask && !builderEditTexts.task.trim())">Speichern</button>
                                 <button type="button" @click="builderCancelInlineEdit" class="btn btn--back settings-compact-btn">Abbrechen</button>
                             </div>
                         </form>

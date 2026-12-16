@@ -1,6 +1,6 @@
 // ============================================================
 // QUIZ-AUTO-SINGLE: Auswertung von Nutzereingaben gegen ein `answer`-Objekt
-// aus generator/tasks.js ({kind:'number'|'fraction'|'either'|'expression', ...})
+// aus generator/tasks.js ({kind:'number'|'fraction'|'either'|'expression'|'equation', ...})
 // ============================================================
 
 (function (global) {
@@ -328,9 +328,36 @@
 	// Prüft, ob zwei Bruchdarstellungen wertgleich sind (Kreuzprodukt-Vergleich).
 	const fractionsEqual = (num1, den1, num2, den2) => num1 * den2 === num2 * den1;
 
+	// Umkehraufgaben müssen mit Rechnung und Ergebnis einer der vorgegebenen Varianten entsprechen.
+	const normalizeArithmeticEquation = (raw) => {
+		const text = normalizeRaw(raw);
+		if (/\d\s+\d/.test(text)) return null;
+		const sides = text.split('=');
+		if (sides.length !== 2 || sides.some(side => !side.trim())) return null;
+		return sides.map(side => stripOuterParentheses(side)
+			.replace(/\s+/g, '')
+			.replace(/[−–]/g, '-')
+			.replace(/[×·⋅x]/gi, '*')
+			.replace(/[:÷⁄∕]/g, '/')
+			.replace(/²|\*\*2/g, '^2')
+			.replace(/^(-?)(?:√|sqrt)(?:\((\d+)\)|(\d+))$/i, '$1sqrt($2$3)')
+			.replace(/^\(([+-]?\d+)\)(?=[+*/-])/, '$1')
+			.replace(/^\+(?=\d)/, '')
+			.replace(/^(-?\d+[+*/-])(?:\(\+?(\d+)\)|\+(\d+))$/, '$1$2$3')
+			.replace(/^(-?\d+[+*/-])(-\d+)$/, '$1($2)')
+			.replace(/^\(\+?(\d+)\)\^2$/, '$1^2')
+			.replace(/^(-?\d+)\*(?:\1|\(\1\))$/, (_, base) => base.startsWith('-') ? `(${base})^2` : `${base}^2`));
+	};
+
 	function isCorrect(answer, raw) {
 		if (!answer) {
 			return false;
+		}
+
+		if (answer.kind === 'equation') {
+			const sides = normalizeArithmeticEquation(raw);
+			if (!sides) return false;
+			return answer.options.some(option => option === sides.join('=') || option === `${sides[1]}=${sides[0]}`);
 		}
 
 		if (answer.kind === 'expression') {

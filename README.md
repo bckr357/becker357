@@ -51,6 +51,7 @@ internen Schlüsseln in `generator/tasks.js`. Nach Änderungen an der JSON-Datei
 muss die Generator-Seite neu geladen werden.
 
 ## Entwicklung
+- Utility-Schnittstellen und Formatierungsregeln stehen in der [Utils-Spezifikation](UTILS.md).
 - Lokales Editieren: Änderungen im Projektordner vornehmen und `index.html` im Browser neu laden.
 - Tests: keine speziellen Test-Skripte vorhanden; einfache manuelle Tests im Browser.
 - Beiträge: Fork → Branch → Pull Request.

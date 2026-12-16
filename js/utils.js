@@ -8,10 +8,11 @@
 //   4. formatUtils    (Zahlenformatierung)
 //   5. htmlUtils      (HTML-Bausteine), answerUtils (Antwort-Objekte für den Quiz-Modus)
 //   6. writtenCalc    (schriftliche Rechenverfahren als Lösungstabelle)
-//   7. svgUtils       (Zahlenstrahl)
+//   7. svgUtils       (Zahlenstrahl und Funktionsgraph)
 //   8. Import-Sicherheit, Parsing, Shuffle
 //   9. Veraltete Aliase (Abwärtskompatibilität)
-//  10. Exporte
+//  10. geoUtils       (Solver, Renderer und Zahlentripel)
+//  11. Exporte
 // ============================================================
 
 // ============================================================
@@ -176,6 +177,8 @@ const mathUtils = {
 
 // ------------------------------------------------------------------
 // Kernfunktion: Zahl → formatierter String
+const toDecimalComma = (value) => String(value).replace('.', ',');
+
 // ------------------------------------------------------------------
 // Optionen:
 //   decimals     exakt n Nachkommastellen (inkl. Trailing-Nullen: 3,50)
@@ -211,7 +214,7 @@ const formatNumber = (value, {
 
     const fixed = Math.abs(rounded).toFixed(digits);
     let body = decimals !== undefined ? fixed : String(Number(fixed));
-    if (separator === ',') body = body.replace('.', ',');
+    if (separator === ',') body = toDecimalComma(body);
 
     const negative = rounded < 0;
     let out = body;
@@ -222,7 +225,77 @@ const formatNumber = (value, {
     return unit ? `${out}${NBSP}${unit}` : out;
 };
 
+const normalizeDecimalString = (value) => {
+    let [intPart, fracPart = ''] = value.split('.');
+    intPart = intPart.replace(/^0+(?=\d)/, '');
+    if (intPart === '') {
+        intPart = '0';
+    }
+    fracPart = fracPart.replace(/0+$/, '');
+    return fracPart ? `${intPart}.${fracPart}` : intPart;
+};
+
+const formatScaledInteger = (raw, decimals) => {
+    if (decimals <= 0) {
+        return String(raw) + '0'.repeat(-decimals);
+    }
+    const sign = raw < 0 ? '-' : '';
+    const absStr = String(Math.abs(raw)).padStart(decimals + 1, '0');
+    const intPart = absStr.slice(0, -decimals);
+    const fracPart = absStr.slice(-decimals);
+    return `${sign}${normalizeDecimalString(`${intPart}.${fracPart}`)}`;
+};
+
+const formatEquation = equation => equation
+    .replace(/\*/g, ' \\cdot ')
+    .replace(/\//g, ' : ')
+    .replace(/sqrt\((\d+)\)/g, '\\sqrt{$1}');
+
+const formatTerms = (terms) => terms.map(({ sign, text }, index) => {
+    if (index === 0) return sign < 0 ? `-${text}` : text;
+    return `${sign < 0 ? '-' : '+'} ${text}`;
+}).join(' ');
+
+const formatCoefficient = (coefficient, variable, {
+    format = String, separator = '', showOne = false, signed = false
+} = {}) => {
+    const magnitude = Math.abs(coefficient);
+    const term = variable && magnitude === 1 && !showOne
+        ? variable
+        : format(magnitude) + (variable ? separator + variable : '');
+    if (signed) return `${coefficient < 0 ? '-' : '+'} ${term}`;
+    return coefficient < 0 ? `-${term}` : term;
+};
+
+const appendSignedTerm = (first, coefficient, format = String) =>
+    coefficient === 0 ? String(first) : `${first} ${coefficient < 0 ? '-' : '+'} ${format(Math.abs(coefficient))}`;
+
+const formatAlignedMeasure = (label, value, given, unit = '') => {
+    const suffix = unit ? `\\,${given ? '\\text' : '\\mathrm'}{${unit}}` : '^\\circ';
+    return given
+        ? `${label} &= ${value}${suffix}`
+        : `\\boldsymbol{${label}} &= \\boldsymbol{${value}${suffix}}`;
+};
+
 const formatUtils = {
+    toDecimalComma,
+    printNumber: (value) => formatNumber(Number(value), { maxDecimals: 10 }),
+    formatTenths: (value) => formatNumber(value, { maxDecimals: 1 }),
+    substituteValue: (term, variable, value) =>
+        term.replaceAll(variable, () => `(${formatUtils.printNumber(value)})`),
+    formatScaledInteger,
+    formatEquation,
+    formatTerms,
+    formatCoefficient,
+    appendSignedTerm,
+    formatAlignedMeasure,
+    formatFraction: (num, den, { inline = false } = {}) =>
+        `${inline ? '\\frac' : '\\dfrac'}{${num}}{${den}}`,
+    formatProduct: (...factors) => factors.map(factor => formatUtils.wrapNegative(factor)).join(' \\cdot '),
+    formatWholeOrFixed: (value, decimals = 2) => {
+        const rounded = Number(value.toFixed(decimals));
+        return formatNumber(rounded, { decimals: Number.isInteger(rounded) ? 0 : decimals });
+    },
     formatNumber,
 
     // Wie formatNumber, aber Rückgabe { text, raw } für Solver-Schritte
@@ -282,7 +355,90 @@ const formatUtils = {
 // 5. HTML-BAUSTEINE UND ANTWORT-OBJEKTE
 // ============================================================
 
+const OP_TABLE_COLS = 5;
+
+const buildOpTableHTML = ({
+    colHeaders,
+    rowHeaders,
+    cellValues,
+    givenColHeader,
+    givenRowHeader,
+    givenCells,
+    opSymbol,
+    solution = false
+}) => {
+    const cell = (value, isGiven) => (solution || isGiven) ? `${value}` : '';
+    const headerCells = colHeaders.map((val, index) =>
+        `<th>${cell(val, Boolean(givenColHeader[index]))}</th>`
+    ).join('');
+
+    const bodyRows = rowHeaders.map((rowVal, rowIndex) => {
+        const rowHeader = `<th>${cell(rowVal, Boolean(givenRowHeader[rowIndex]))}</th>`;
+        const rowCells = colHeaders.map((_, colIndex) =>
+            `<td>${cell(cellValues[rowIndex][colIndex], Boolean(givenCells[`${rowIndex}-${colIndex}`]))}</td>`
+        ).join('');
+        return `<tr>${rowHeader}${rowCells}</tr>`;
+    }).join('');
+
+    return `
+		<div class="op-table-wrap">
+			<table class="op-table${solution ? ' op-table--solution' : ''}">
+				<tr><th class="op-corner">${opSymbol}</th>${headerCells}</tr>
+				${bodyRows}
+			</table>
+		</div>
+	`;
+};
+
+// Gemeinsame Aufgabe für alle drei Operationstabellen: In der letzten Zeile fehlt ein Kopfwert
+// (Spalte zufällig), zwei Hinweisfelder machen ihn eindeutig berechenbar.
+const buildOpTableTask = ({ rowHeaders, colHeaders, cellValues, opSymbol }) => {
+    const hiddenRowIndex = rowHeaders.length - 1;
+    const hiddenColIndex = randInt(2, colHeaders.length - 1);
+    const clueRowIndex = hiddenRowIndex === 0 ? 1 : 0;
+    const clueColIndex = hiddenColIndex === 0 ? 1 : 0;
+
+    const givenRowHeader = rowHeaders.map(() => true);
+    const givenColHeader = colHeaders.map(() => true);
+    givenRowHeader[hiddenRowIndex] = false;
+    givenColHeader[hiddenColIndex] = false;
+    const givenCells = {
+        [`${hiddenRowIndex}-${clueColIndex}`]: true,
+        [`${clueRowIndex}-${hiddenColIndex}`]: true
+    };
+    const common = { colHeaders, rowHeaders, cellValues, givenColHeader, givenRowHeader, givenCells, opSymbol };
+    return {
+        display: buildOpTableHTML(common),
+        solution: buildOpTableHTML({ ...common, solution: true })
+    };
+};
+
+// Leere Dreisatz-Tabelle für Arbeitsblätter
+const buildEmptyRatioTable = () => htmlUtils.buildSolutionTable(
+    [['', ''], ['', ''], ['', '']],
+    'prop-solution-table prop-solution-table--empty',
+    true
+);
+
+const buildValueTable = (xValues, getValue, { filled = false, centered = true } = {}) => {
+    const xRow = xValues.map((x, idx) =>
+        `<td style="padding:6px 10px; text-align:center; min-width:40px; border-bottom:1px solid #333; ${idx < xValues.length - 1 ? 'border-right:1px solid #333;' : ''}">${formatUtils.printNumber(x)}</td>`
+    ).join('');
+    const yRow = xValues.map((x, index) => {
+        const value = filled ? `${formatUtils.printNumber(getValue(x))}` : '&nbsp;';
+        return `<td style="padding:6px 10px; text-align:center; min-width:34px; ${index < xValues.length - 1 ? 'border-right:1px solid #333;' : ''}">${value}</td>`;
+    }).join('');
+    return `<table style="border-collapse:separate; border-spacing:0; margin:${centered ? '8px auto 0 auto' : '8px 0 0 0'};">`
+        + `<tr><th style="padding:6px 10px; min-width:30px; font-weight:400; border-right:1px solid #333; border-bottom:1px solid #333;">x</th>${xRow}</tr>`
+        + `<tr><th style="padding:6px 10px; min-width:30px; font-weight:400; border-right:1px solid #333;">y</th>${yRow}</tr>`
+        + `</table>`;
+};
+
 const htmlUtils = {
+    OP_TABLE_COLS,
+    buildOpTableTask,
+    buildEmptyRatioTable,
+    buildValueTable,
     // Lückenlinie für MathJax: \\( ___ \\), `cm` = Breite in cm.
     blank: (cm = 3) => `\\(\\underline{\\hspace{${cm}cm}}\\)`,
 
@@ -317,6 +473,7 @@ const answerUtils = {
     fraction: (num, den, requireReduced = false) => ({ kind: 'fraction', num, den, requireReduced }),
     list: (values) => ({ kind: 'list', values: values.map(Number) }),
     expression: (expr, options = {}) => ({ kind: 'expression', expr: String(expr), ...options }),
+    equation: (options) => ({ kind: 'equation', options }),
     // beliebige der Werte gilt als richtig (z. B. ±√ oder zwei Zeigerwinkel)
     either: (...options) => ({ kind: 'either', options: options.flat() }),
     // Wahrscheinlichkeit: Dezimalzahl (0,25) oder Prozent (25) werden akzeptiert
@@ -555,7 +712,178 @@ const writtenCalc = (() => {
 // 7. SVG-BAUSTEINE
 // ============================================================
 
+const createNumberLineHelp = (first, second, operation, includeText, result) => {
+    let tickCount = 7;
+    let firstPosition = 3;
+    let resultPosition = 3;
+    let gapValues = null;
+    let labels = {};
+    if (includeText) {
+        for (let index = 0; index < tickCount; index++) {
+            labels[index] = String(first + index - 3);
+        }
+    } else {
+        gapValues = [...new Set([0, first, result])].sort((a, b) => a - b);
+        tickCount = gapValues.length;
+        for (let index = 0; index < tickCount; index++) {
+            labels[index] = String(gapValues[index]);
+        }
+        firstPosition = gapValues.indexOf(first);
+        resultPosition = gapValues.indexOf(result);
+    }
+
+    const labelColors = { [firstPosition]: '#0284c7' };
+    const labelWeights = { [firstPosition]: '700' };
+    const gapMode = !includeText;
+    const markers = gapMode
+        ? [{ position: first, positionType: 'value', style: 'arrow', color: '#0284c7' }]
+        : [{ position: firstPosition, style: 'arrow', color: '#0284c7' }];
+
+    const help = {
+        graphic: svgUtils.renderNumberLine({
+            tickCount,
+            tickValues: gapMode ? gapValues : null,
+            tickValueMin: gapMode ? gapValues[0] : null,
+            tickValueMax: gapMode ? gapValues[gapValues.length - 1] : null,
+            labels,
+            labelColors,
+            labelWeights,
+            markers,
+            ticksAtEdges: !includeText,
+            viewBoxWidth: 440,
+            viewBoxHeight: 95,
+            axisY: 52,
+            renderWidthCm: 9,
+            renderHeightCm: 2,
+            scale: 1.1
+        })
+    };
+    if (includeText) {
+        const movement = operation === '+' ? second : -second;
+        const directionText = movement === 0
+            ? 'Der zweite Operand ist 0. Der Wert bleibt unverändert.'
+            : operation === '+'
+                ? (second < 0
+                    ? 'Addition einer negativen Zahl: Bewegung nach links.'
+                    : 'Addition einer positiven Zahl: Bewegung nach rechts.')
+                : (second < 0
+                    ? 'Subtraktion einer negativen Zahl: Bewegung nach rechts.'
+                    : 'Subtraktion einer positiven Zahl: Bewegung nach links.');
+        help.text = directionText;
+    }
+    return help;
+};
+
+const renderLinearGraph = (m, b) => {
+    const f = (x) => m * x + b;
+    // SVG-Grafik für Koordinatensystem
+    const svgWidth = 345;
+    const svgHeight = 285;
+    const centerX = 360 / 2 - 15;
+    const centerY = 300 / 2;
+    const scale = 30; // Pixel pro Einheit
+
+    // Konvertiere Koordinaten von mathematisch zu SVG
+    const toSVG = (x, y) => ({
+        x: centerX + x * scale,
+        y: centerY - y * scale  // SVG y ist invertiert
+    });
+
+    // Erstelle SVG
+    let svgContent = `<svg width="${svgWidth}" height="${svgHeight}" xmlns="http://www.w3.org/2000/svg" style="border: 1px solid #ccc; background: white;">`;
+
+    // Gitter: kariertes Papier mit 2 Kästchen pro Einheit
+    for (let i = -11; i <= 12; i++) {
+        const posX = toSVG(i / 2, 0);
+        svgContent += `<line x1="${posX.x}" y1="${centerY - 150}" x2="${posX.x}" y2="${centerY + 150}" stroke="#bbb" stroke-width="0.5"/>`;
+    }
+    for (let i = -9; i <= 10; i++) {
+        const posY = toSVG(0, i / 2);
+        svgContent += `<line x1="0" y1="${posY.y}" x2="${svgWidth}" y2="${posY.y}" stroke="#bbb" stroke-width="0.5"/>`;
+    }
+
+    // Achsen
+    // Zeichne die x-Achse als horizontale Linie
+    svgContent += `<line x1="0" y1="${centerY}" x2="${svgWidth}" y2="${centerY}" stroke="black" stroke-width="2"/>`;
+    // Zeichne die y-Achse als vertikale Linie
+    svgContent += `<line x1="${centerX}" y1="0" x2="${centerX}" y2="${svgHeight}" stroke="black" stroke-width="2"/>`;
+    // Pfeilspitze für die x-Achse nach rechts
+    svgContent += `<polygon points="${svgWidth - 10},${centerY - 6} ${svgWidth},${centerY} ${svgWidth - 10},${centerY + 6}" fill="black"/>`;
+    // Pfeilspitze für die y-Achse nach oben
+    svgContent += `<polygon points="${centerX - 6},10 ${centerX},0 ${centerX + 6},10" fill="black"/>`;
+    // Beschriftung für die x-Achse im Quadranten IV
+    svgContent += `<text x="${svgWidth - 5}" y="${centerY + 16}" text-anchor="end" font-size="14" fill="black">x</text>`;
+    // Beschriftung für die y-Achse im Quadranten II
+    svgContent += `<text x="${centerX - 10}" y="10" text-anchor="end" font-size="14" fill="black">y</text>`;
+
+    // Achsenticks für ganze Zahlen auf x- und y-Achse
+    for (let i = -5; i <= 5; i++) {
+        if (i !== 0) {
+            const xPos = toSVG(i, 0);
+            svgContent += `<line x1="${xPos.x}" y1="${centerY - 4}" x2="${xPos.x}" y2="${centerY + 4}" stroke="black" stroke-width="1"/>`;
+        }
+    }
+    for (let i = -4; i <= 4; i++) {
+        if (i !== 0) {
+            const yPos = toSVG(0, i);
+            svgContent += `<line x1="${centerX - 4}" y1="${yPos.y}" x2="${centerX + 4}" y2="${yPos.y}" stroke="black" stroke-width="1"/>`;
+        }
+    }
+
+    // Achsen-Beschriftungen (ganze Zahlen)
+    for (let i = -5; i <= 5; i++) {
+        if (i !== 0) {
+            const xPos = toSVG(i, 0);
+            svgContent += `<text x="${xPos.x}" y="${centerY + 15}" text-anchor="middle" font-size="11" fill="black">${i}</text>`;
+        }
+    }
+    for (let i = -4; i <= 4; i++) {
+        if (i !== 0) {
+            const yPos = toSVG(0, i);
+            svgContent += `<text x="${centerX - 15}" y="${yPos.y + 4}" text-anchor="end" font-size="11" fill="black">${i}</text>`;
+        }
+    }
+
+    // Gerade zeichnen
+    const leftPoint = toSVG(-6, f(-6));
+    const rightPoint = toSVG(6, f(6));
+    svgContent += `<line x1="${leftPoint.x}" y1="${leftPoint.y}" x2="${rightPoint.x}" y2="${rightPoint.y}" stroke="#e74c3c" stroke-width="2.5"/>`;
+
+    // y-Achsenabschnitt markieren
+    const yIntPos = toSVG(0, b);
+    svgContent += `<circle cx="${yIntPos.x}" cy="${yIntPos.y}" r="3" fill="#3498db" stroke="#2980b9" stroke-width="2"/>`;
+
+    // Horizontale Strecke von (0,b) nach (1,b)
+    const rightFromYAxis = toSVG(1, b);
+    svgContent += `<line x1="${yIntPos.x}" y1="${yIntPos.y}" x2="${rightFromYAxis.x}" y2="${rightFromYAxis.y}" stroke="#2980b9" stroke-width="2"/>`;
+    svgContent += `<polygon points="${rightFromYAxis.x - 6},${rightFromYAxis.y - 4} ${rightFromYAxis.x},${rightFromYAxis.y} ${rightFromYAxis.x - 6},${rightFromYAxis.y + 4}" fill="#2980b9"/>`;
+    svgContent += `<text x="${(yIntPos.x + rightFromYAxis.x) / 2}" y="${yIntPos.y - 6}" text-anchor="middle" font-size="16" fill="#2980b9">1</text>`;
+
+    // Vertikale Strecke von (1,b) nach (1,b+m)
+    const upFromPoint = toSVG(1, b + m);
+    svgContent += `<line x1="${rightFromYAxis.x}" y1="${rightFromYAxis.y}" x2="${upFromPoint.x}" y2="${upFromPoint.y}" stroke="#2980b9" stroke-width="2"/>`;
+    if (m >= 0) {
+        svgContent += `<polygon points="${upFromPoint.x - 4},${upFromPoint.y + 6} ${upFromPoint.x},${upFromPoint.y} ${upFromPoint.x + 4},${upFromPoint.y + 6}" fill="#2980b9"/>`;
+    } else {
+        svgContent += `<polygon points="${upFromPoint.x - 4},${upFromPoint.y - 6} ${upFromPoint.x},${upFromPoint.y} ${upFromPoint.x + 4},${upFromPoint.y - 6}" fill="#2980b9"/>`;
+    }
+
+    svgContent += `<text x="${upFromPoint.x + 12}" y="${(rightFromYAxis.y + upFromPoint.y) / 2 + 6}" text-anchor="start" font-size="16" fill="#2980b9">${formatUtils.printNumber(m)}</text>`;
+
+    // Punkt bei x = 1 markieren (1, b + m)
+    const highlightPos = toSVG(1, f(1));
+    svgContent += `<circle cx="${highlightPos.x}" cy="${highlightPos.y}" r="3" fill="#27ae60" stroke="#229954" stroke-width="2"/>`;
+
+    // Ursprung
+    svgContent += `<circle cx="${centerX}" cy="${centerY}" r="3" fill="black"/>`;
+
+    svgContent += `</svg>`;
+    return svgContent;
+};
+
 const svgUtils = {
+    createNumberLineHelp,
+    renderLinearGraph,
     renderNumberLine: ({
         tickCount,
         tickValues = null,
@@ -821,7 +1149,7 @@ const deprecated = (oldName, newName, fn) => (...args) => {
 
 Object.assign(formatUtils, {
     comma: deprecated('formatUtils.comma', 'formatNumber (separator: \',\')',
-        (val) => String(val).replace('.', ',')),
+        toDecimalComma),
 
     fmt: deprecated('formatUtils.fmt', 'formatUtils.wrapNegative',
         (value) => formatUtils.wrapNegative(value)),
@@ -854,6 +1182,74 @@ Object.assign(formatUtils, {
 // ============================================================
 // 10. GEOMETRIE-HILFEN (Zahlentripel, Aufzählungen)
 // ============================================================
+
+// Die Renderer sind optional: Fehlt einer auf der Seite (oder wirft er einen Fehler), liefert die Funktion
+// einen leeren String und die Aufgabe fällt auf ihre bisherige Lösung ohne Zeichnung zurück.
+// `rendererName`: globaler Name, z. B. 'MTGKoerperRenderer'; `maxBreite`: CSS-Breite der Zeichnung.
+const zeichneFigurAlsSvg = (rendererName, ergebnis, optionen = {}, maxBreite = '24rem') => {
+    const renderer = typeof globalThis !== 'undefined' ? globalThis[rendererName] : null;
+    if (!renderer || typeof renderer.zeichneAlsSvg !== 'function') return '';
+    try {
+        const svg = renderer.zeichneAlsSvg(ergebnis, optionen);
+        return `<div class="figur-loesung" style="max-width:${maxBreite};margin:0.4em 0;">${svg}</div>`;
+    } catch (e) {
+        console.warn(`Figur konnte nicht gezeichnet werden (${rendererName}):`, e.message);
+        return '';
+    }
+};
+
+// Solver: Browser → Global (per <script> geladen), Node → require. Optional: ohne Solver liefert die Funktion null.
+const findeSolver = (name, datei) => {
+    if (typeof globalThis !== 'undefined' && globalThis[name]) return globalThis[name];
+    if (typeof require === 'function') { try { return require(datei); } catch (e) { return null; } }
+    return null;
+};
+// Wie findeSolver, aber mit klarer Fehlermeldung, wenn der Solver fehlt.
+const holeSolver = (name, datei) => {
+    const solver = findeSolver(name, datei);
+    if (!solver) throw new Error(`${datei.split('/').pop()} nicht geladen`);
+    return solver;
+};
+
+// Alle Hilfslinien des Körper-Renderers aus – einzelne lassen sich gezielt einschalten.
+const KOERPER_OHNE_HILFSLINIEN = Object.freeze({
+    h: false, r: false, R: false, mantellinie: false, seitenkante: false, ha: false, hb: false,
+    flaechendiagonale: false, raumdiagonale: false, diagonalen: false
+});
+
+// Schrägbild (Kavalierperspektive 45°, Faktor ½, Kreise als Ellipsen) mit Ecken- und Maßbeschriftung.
+// Keine Hilfslinien – außer den Maßlinien für ein gegebenes h (Pyramide, Zylinder, Kegel) bzw. r (Zylinder, Kegel):
+// An ihnen hängt die Beschriftung dieser Maße; ohne sie wären h und r in der Zeichnung nicht ablesbar.
+// Die Maße kommen – wenn geladen – vom MTGSolidSolver (alle Kanten, Höhen, Mantellinie …); sonst genügen die gegebenen Maße.
+const zeichneSchraegbild = (typ, masse) => {
+    const Solid = findeSolver('MTGSolidSolver', '../js/solver/solid-solver.js');
+    let ergebnis;
+    try {
+        ergebnis = Solid
+            ? Solid.berechne(typ, masse, { einheit: { laenge: 'cm' }, rundung: 'exakt' })
+            : null;
+    } catch (e) {
+        console.warn('MTGSolidSolver konnte den Körper nicht berechnen:', e.message);
+    }
+    return zeichneFigurAlsSvg(
+        'MTGKoerperRenderer',
+        ergebnis || {
+            figur: 'koerper', typ, masse,
+            gegeben: Object.fromEntries(Object.keys(masse).map((k) => [k, true])),
+            einheit: { laenge: 'cm' }
+        },
+        {
+            darstellung: 'schraegbild',
+            standardgeometrie: true,
+            seitenbeschriftung: 'waagerecht',
+            hervorhebung: 'keine',
+            farben: { text: '#000000', linie: '#000000', hilfslinie: '#000000' },
+            hilfslinien: { ...KOERPER_OHNE_HILFSLINIEN, h: 'h' in masse, r: 'r' in masse },
+            ansicht: { breite: 520, hoehe: 380, rand: 60 }
+        },
+        '26rem'
+    );
+};
 
 const geoUtils = (() => {
     const cache = new Map();
@@ -899,7 +1295,7 @@ const geoUtils = (() => {
         return `${list.slice(0, -1).join(', ')} ${word} ${list[list.length - 1]}`;
     };
 
-    return { pythagoreanTriples, legPartners, tripleOrders, listJoin };
+    return { pythagoreanTriples, legPartners, tripleOrders, listJoin, zeichneFigurAlsSvg, zeichneSchraegbild, holeSolver };
 })();
 
 
