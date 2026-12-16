@@ -973,26 +973,41 @@ createApp({
             taskOrderDragIndex.value = null;
         };
 
-        const applyTaskOrder = async () => {
-            const order = taskOrderDraft.value;
-            state.individualTaskTypeOrder.value = [...new Set([...order, ...state.individualTaskTypeOrder.value])];
-
-            const groups = new Map(order.map(type => [type, []]));
-            for (const task of state.tasks.value) {
-                if (!groups.has(task.type)) groups.set(task.type, []);
-                groups.get(task.type).push(task);
+        const reorderTasks = async (mode, typeOrder = Object.keys(typeLabels)) => {
+            const currentTasks = state.tasks.value;
+            if (currentTasks.length < 2) {
+                return;
             }
-            const tasks = [...groups.values()].flat();
-            const editingTask = state.tasks.value[builderEditingIndex.value];
-            const replacingTask = state.tasks.value[builderReplaceIndex.value];
+
+            let tasks;
+            if (mode === 'random') {
+                tasks = fisherYatesShuffle(currentTasks);
+            } else {
+                const groups = new Map();
+                for (const task of currentTasks) {
+                    if (!groups.has(task.type)) groups.set(task.type, []);
+                    groups.get(task.type).push(task);
+                }
+                const orderedTypes = [...new Set([...typeOrder.filter(type => groups.has(type)), ...groups.keys()])];
+                const types = mode === 'random-ordered' ? fisherYatesShuffle(orderedTypes) : orderedTypes;
+                tasks = types.flatMap(type => groups.get(type));
+            }
+
+            const editingTask = currentTasks[builderEditingIndex.value];
+            const replacingTask = currentTasks[builderReplaceIndex.value];
             state.tasks.value = tasks;
             builderEditingIndex.value = editingTask ? tasks.indexOf(editingTask) : null;
             builderReplaceIndex.value = replacingTask ? tasks.indexOf(replacingTask) : null;
-
-            taskOrderDialog.value.close();
-            syncShareUrl();
             await nextTick();
             await typesetMathJax();
+        };
+
+        const applyTaskOrder = async () => {
+            const order = taskOrderDraft.value;
+            state.individualTaskTypeOrder.value = [...new Set([...order, ...state.individualTaskTypeOrder.value])];
+            taskOrderDialog.value.close();
+            syncShareUrl();
+            await reorderTasks('individual', order);
         };
 
         const builderResortTasks = async () => {
@@ -1002,50 +1017,7 @@ createApp({
                 return;
             }
 
-            const tasks = [...state.tasks.value];
-            if (tasks.length < 2) {
-                return;
-            }
-
-            if (mode === 'random') {
-                for (let i = tasks.length - 1; i > 0; i--) {
-                    const j = Math.floor(Math.random() * (i + 1));
-                    [tasks[i], tasks[j]] = [tasks[j], tasks[i]];
-                }
-            } else if (mode === 'ordered' || mode === 'random-ordered') {
-                const labelOrder = Object.keys(typeLabels);
-                const groups = {};
-                for (const task of tasks) {
-                    const key = task.type || '__unknown';
-                    if (!groups[key]) groups[key] = [];
-                    groups[key].push(task);
-                }
-                const orderedKeys = [
-                    ...labelOrder.filter(k => groups[k]),
-                    ...Object.keys(groups).filter(k => !labelOrder.includes(k))
-                ];
-                if (mode === 'random-ordered') {
-                    for (let i = orderedKeys.length - 1; i > 0; i--) {
-                        const j = Math.floor(Math.random() * (i + 1));
-                        [orderedKeys[i], orderedKeys[j]] = [orderedKeys[j], orderedKeys[i]];
-                    }
-                }
-                state.tasks.value = orderedKeys.flatMap(k => groups[k]);
-                builderReplaceIndex.value = null;
-                builderCancelInlineEdit();
-                syncTaskCountFromTasks();
-                await nextTick();
-                await typesetMathJax();
-                return;
-            }
-
-            state.tasks.value = tasks;
-            builderReplaceIndex.value = null;
-            builderCancelInlineEdit();
-            syncTaskCountFromTasks();
-
-            await nextTick();
-            await typesetMathJax();
+            await reorderTasks(mode);
         };
 
         const builderStartReplaceTask = index => {
@@ -1703,9 +1675,9 @@ createApp({
         watch(() => state.taskArrangementMode.value, syncShareUrl);
 
         const onWorksheetArrangementChange = async event => {
-            if (event.target.value !== 'individual' && state.hasGeneratedTasks.value) {
-                await nextTick();
-                await worksheetMode.generateWorksheet();
+            const mode = event.target.value;
+            if (mode !== 'individual') {
+                await reorderTasks(mode);
             }
         };
 
