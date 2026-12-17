@@ -826,12 +826,27 @@ ol.task-letter-list {
 .builder-task-item:not(.builder-task-item--presentation) ol.task-letter-list {
     margin-block-start: 0;
     padding-inline-start: 0;
-    list-style-position: inside;
 }
 
-.worksheet-view ol.task-letter-list > li,
-.builder-task-item:not(.builder-task-item--presentation) ol.task-letter-list > li {
+:is(.worksheet-view, .builder-task-item:not(.builder-task-item--presentation)) ol.task-letter-list > li {
+    position: relative;
     padding-block-start: 3px;
+    padding-inline-start: 2em;
+}
+
+:is(.worksheet-view, .builder-task-item:not(.builder-task-item--presentation)) ol.task-letter-list > li::marker {
+    content: "";
+}
+
+:is(.worksheet-view, .builder-task-item:not(.builder-task-item--presentation)) ol.task-letter-list > li::before {
+    content: counter(list-item, lower-alpha) ")";
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block-start: 3px;
+}
+
+:is(.worksheet-view, .builder-task-item:not(.builder-task-item--presentation)) ol.task-letter-list > li > p:first-child {
+    margin-block-start: 0;
 }
 
 .builder-empty-state {
@@ -2101,6 +2116,11 @@ body.presentation-full-window .site-header {
     width: 100%;
     padding-bottom: 2mm;
     border-bottom: 0.3mm solid var(--slate-500);
+}
+
+.worksheet-name-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .worksheet-title-copy {

@@ -385,15 +385,12 @@
         <div v-else :class="['worksheet-sheet', { 'worksheet-sheet--solutions': worksheetLayoutMode === 'presentation', 'worksheet-sheet--single': worksheetA5Pages === 1 }]">
             <template v-if="worksheetLayoutMode === 'worksheet'">
                 <template v-if="!showWorksheetSolutions">
-                    <div
-                        class="worksheet-sheet-header"
-                    >
-                        <div class="worksheet-header-copy">
-                            <span class="worksheet-name-copy">Name:</span>
-                            <span v-if="worksheetTitle.trim()" class="worksheet-title-copy">{{ worksheetTitle }}</span>
-                        </div>
-                        <div v-if="worksheetA5Pages !== 1" class="worksheet-header-copy">
-                            <span class="worksheet-name-copy">Name:</span>
+                    <div class="worksheet-sheet-header">
+                        <div v-for="copy in worksheetA5Pages" :key="copy" class="worksheet-header-copy">
+                            <div class="worksheet-name-copy worksheet-name-row">
+                                <span>Name:</span>
+                                <span v-if="/^(LK|KA|GT)/.test(worksheetTitle.trim())">Bewertung:</span>
+                            </div>
                             <span v-if="worksheetTitle.trim()" class="worksheet-title-copy">{{ worksheetTitle }}</span>
                         </div>
                     </div>
