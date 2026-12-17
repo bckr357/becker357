@@ -2074,8 +2074,9 @@ function createTask(type, grade = 5, options = {}) {
 			break;
 		}
 		
+	case 'lineare_gleichungen_einfach':
 	case 'lineare_gleichungen': {
-		const formType = randInt(0, 3);
+		const formType = type === 'lineare_gleichungen_einfach' ? 0 : randInt(0, 3);
 		let x, a, b, c;
 
 		if (formType === 0) {
@@ -2118,19 +2119,17 @@ function createTask(type, grade = 5, options = {}) {
 			do {
 				c = rnd(-10, 10);
 			} while (Math.abs(a - c) < 2 || c === 0);
-			b = (c - a) * x;
+			const cMinusA = c - a;
+			b = cMinusA * x;
 			const bPart = b >= 0 ? `+ ${b}` : `- ${Math.abs(b)}`;
-			const op1 = c >= 0 ? `- ${c}x` : `+ ${Math.abs(c)}x`;
-			const aMinusC = a - c;
-			const divOp = wrapNegative(aMinusC);
-			const op2 = b >= 0 ? `- ${b}` : `+ ${Math.abs(b)}`;
+			const op1 = a >= 0 ? `- ${a}x` : `+ ${Math.abs(a)}x`;
+			const divOp = wrapNegative(cMinusA);
 			textDisplay = `Löse die Gleichung schrittweise:<br>\\( ${a}x ${bPart} = ${c}x \\)`;
 			textPrint = `Löse die Gleichung schrittweise: \\(\\quad ${a}x ${bPart} = ${c}x \\qquad | \\)${space(2)}`;
 			s = `\\[ \\begin{aligned}
 			${a}x ${bPart} &= ${c}x &&| \\, ${op1} \\\\
-			${aMinusC}x ${bPart} &= 0 &&| \\, ${op2} \\\\
-			${aMinusC}x &= ${-b} &&| \\, : ${divOp} \\\\
-			x &= ${printNumber(x)}
+			${b} &= ${cMinusA}x &&| \\, : ${divOp} \\\\
+			${printNumber(x)} &= x
 			\\end{aligned} \\]`;
 		} else {
 			x = rnd(-12, 12);
@@ -2152,6 +2151,7 @@ function createTask(type, grade = 5, options = {}) {
 		answer = numericAnswer(x);
 		break;
 	}
+	
 	case 'lineare_gleichungen_beidseitig': {
 		const x = rnd(-13, 13);
 		const a = rnd(-10, 10);

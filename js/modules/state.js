@@ -30,34 +30,40 @@ window.MTGStateModule = {
         const quizNumber = ref('1');
         const taskMode = ref('standard');
 
+        const taskNumbers = computed(() => {
+            const bonusCount = tasks.value.filter(task => task.zusatzaufgabe).length;
+            let regularNumber = 0;
+            let bonusNumber = 0;
+            return tasks.value.map(task => {
+                if (!task.zusatzaufgabe) return ++regularNumber;
+                if (bonusCount === 1) return 'Z';
+                const index = String(++bonusNumber).replace(/\d/g, digit => '₀₁₂₃₄₅₆₇₈₉'[digit]);
+                return 'Z' + index;
+            });
+        });
+
         const rowWiseFirstColumnTasks = computed(() => tasks.value.filter((_, index) => index % 2 === 0));
         const rowWiseSecondColumnTasks = computed(() => tasks.value.filter((_, index) => index % 2 === 1));
         const presentationTaskColumns = computed(() => {
             if (presentationColumns.value === 1) {
-                return [[...tasks.value].map((task, index) => ({ task, number: index + 1 }))];
+                return [tasks.value.map((task, index) => ({ task, number: taskNumbers.value[index] }))];
             }
 
             return [
-                rowWiseFirstColumnTasks.value.map((task, index) => ({ task, number: (index * 2) + 1 })),
-                rowWiseSecondColumnTasks.value.map((task, index) => ({ task, number: (index * 2) + 2 }))
+                rowWiseFirstColumnTasks.value.map((task, index) => ({ task, number: taskNumbers.value[index * 2] })),
+                rowWiseSecondColumnTasks.value.map((task, index) => ({ task, number: taskNumbers.value[index * 2 + 1] }))
             ];
         });
         const worksheetTaskColumns = computed(() => {
+            const column = side => tasks.value.map((task, index) => ({
+                task,
+                number: taskNumbers.value[index],
+                key: `${side}-${index}`
+            }));
             if (worksheetA5Pages.value === 2) {
-                return {
-                    left: tasks.value.map((task, index) => ({ task, number: index + 1, key: `left-${index}` })),
-                    right: tasks.value.map((task, index) => ({ task, number: index + 1, key: `right-${index}` }))
-                };
+                return { left: column('left'), right: column('right') };
             }
-
-            return {
-                left: tasks.value.map((task, index) => ({
-                    task,
-                    number: index + 1,
-                    key: `single-${index}`
-                })),
-                right: []
-            };
+            return { left: column('single'), right: [] };
         });
         const hasGeneratedTasks = computed(() => tasks.value.length > 0);
         const hasSelectedTypes = computed(() => {
@@ -98,6 +104,7 @@ window.MTGStateModule = {
             quizTaskWeights,
             quizNumber,
             taskMode,
+            taskNumbers,
             rowWiseFirstColumnTasks,
             rowWiseSecondColumnTasks,
             presentationTaskColumns,

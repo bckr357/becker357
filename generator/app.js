@@ -715,6 +715,7 @@ createApp({
             : builderEditingIndex.value);
         const builderEditTexts = reactive({ task: '', solution: '' });
         const builderEditPoints = ref(null);
+        const builderEditBonus = ref(false);
         const builderPointsValid = computed(() => builderEditPoints.value === null
             || (Number.isFinite(builderEditPoints.value) && builderEditPoints.value >= 0));
         const builderPromptFeedback = ref(null);
@@ -1061,6 +1062,10 @@ createApp({
             if (!duplicate) {
                 return;
             }
+            if (sourceTask.zusatzaufgabe) {
+                duplicate.zusatzaufgabe = true;
+                duplicate.punkte = sourceTask.punkte;
+            }
 
             const nextTasks = [...state.tasks.value];
             nextTasks.splice(index + 1, 0, duplicate);
@@ -1084,7 +1089,8 @@ createApp({
                 return;
             }
 
-            const currentType = forcedType || state.tasks.value[index]?.type;
+            const currentTask = state.tasks.value[index];
+            const currentType = forcedType || currentTask?.type;
             if (!currentType) {
                 return;
             }
@@ -1092,6 +1098,10 @@ createApp({
             const replacement = taskGeneration.generateTaskByType(currentType, 'default', builderTaskOptions());
             if (!replacement) {
                 return;
+            }
+            if (currentTask.zusatzaufgabe) {
+                replacement.zusatzaufgabe = true;
+                replacement.punkte = currentTask.punkte;
             }
 
             state.tasks.value.splice(index, 1, replacement);
@@ -1225,6 +1235,7 @@ createApp({
             builderEditTexts.task = text;
             builderEditTexts.solution = task.solution || '';
             builderEditPoints.value = task.punkte > 0 ? task.punkte : null;
+            builderEditBonus.value = task.zusatzaufgabe === true;
             Object.assign(builderEditSpace, { kind: 'none', height: '2', rows: 5, columns: 12 }, space);
         };
 
@@ -1243,6 +1254,7 @@ createApp({
             builderEditTexts.task = '';
             builderEditTexts.solution = '';
             builderEditPoints.value = null;
+            builderEditBonus.value = false;
             builderResetPrompt();
         };
 
@@ -1269,7 +1281,8 @@ createApp({
                 textDisplay: displayText,
                 textPrint: builderEditTexts.task + spaceMarkup,
                 solution: builderEditTexts.solution,
-                punkte: builderEditPoints.value ?? 0
+                punkte: builderEditPoints.value ?? 0,
+                zusatzaufgabe: builderEditBonus.value
             };
 
             if (builderNewTask.value) {
@@ -1812,6 +1825,7 @@ createApp({
             builderCopyPrompt,
             builderEditSpace,
             builderEditPoints,
+            builderEditBonus,
             builderPointsValid,
             builderSpaceValid,
             builderInsertEditorMarkup,

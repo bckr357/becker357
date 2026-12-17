@@ -55,6 +55,7 @@ window.MTGPresentationModeModule = {
         const exportHTML = () => {
             const oddTasks = state.rowWiseFirstColumnTasks.value;
             const evenTasks = state.rowWiseSecondColumnTasks.value;
+            const taskNumbers = state.taskNumbers.value;
 
             const htmlContent = `
 			<!DOCTYPE html>
@@ -231,7 +232,7 @@ window.MTGPresentationModeModule = {
 					<div class="column">
 						${oddTasks.map((task, index) => `
 							<div class="task-row">
-								<div class="num">${(index * 2) + 1}</div>
+								<div class="num">${taskNumbers[index * 2]}${task.zusatzaufgabe ? ')' : ''}</div>
 								<div class="math task-text">${task.textDisplay ?? ''}</div>
 								<div class="math sol-text" style="display:none; color: #16a34a; font-weight: 500;">${task.solution}</div>
 							</div>`).join('')}
@@ -240,7 +241,7 @@ window.MTGPresentationModeModule = {
 					<div class="column">
 						${evenTasks.map((task, index) => `
 							<div class="task-row">
-								<div class="num">${(index * 2) + 2}</div>
+								<div class="num">${taskNumbers[index * 2 + 1]}${task.zusatzaufgabe ? ')' : ''}</div>
 								<div class="math task-text">${task.textDisplay ?? ''}</div>
 								<div class="math sol-text" style="display:none; color: #16a34a; font-weight: 500;">${task.solution}</div>
 							</div>`).join('')}

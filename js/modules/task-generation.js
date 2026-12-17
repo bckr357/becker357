@@ -130,7 +130,8 @@ window.MTGTaskGenerationModule = {
             textDisplay: task.textDisplay ?? '',
             textPrint: task.textPrint ?? '',
             loesung: task.solution,
-            punkte: normalizeTaskPoints(task.punkte)
+            punkte: normalizeTaskPoints(task.punkte),
+            zusatzaufgabe: task.zusatzaufgabe === true
         }));
 
         const getTaskExportDocument = () => {
@@ -209,7 +210,8 @@ window.MTGTaskGenerationModule = {
                     textDisplay: sanitize(item.textDisplay ?? item.aufgabe ?? item.task ?? ''),
                     textPrint: sanitize(item.textPrint ?? item.aufgabe ?? item.task ?? ''),
                     solution: sanitize(item.loesung ?? item.solution ?? ''),
-                    punkte: normalizeTaskPoints(item.punkte)
+                    punkte: normalizeTaskPoints(item.punkte),
+                    zusatzaufgabe: item.zusatzaufgabe === true
                 }));
         };
 

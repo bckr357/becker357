@@ -402,12 +402,12 @@
                         <div v-for="side in ['left', 'right']" :key="side" class="worksheet-column">
                             <div v-for="entry in worksheetTaskColumns[side]" :key="entry.key" class="worksheet-copy"
                                 :class="{ 'worksheet-copy--with-points': entry.task.punkte > 0 }">
-                                <div class="worksheet-num">{{ `${entry.number})` }}</div>
+                                <div class="worksheet-num">{{ entry.number }})</div>
                                 <div class="worksheet-content">
                                     <div class="worksheet-math" v-html="entry.task.textPrint"></div>
                                 </div>
                                 <div v-if="entry.task.punkte > 0" class="worksheet-points">
-                                    / {{ String(entry.task.punkte).replace('.', ',') }}
+                                    / {{ entry.task.zusatzaufgabe ? '+ ' : '' }}{{ String(entry.task.punkte).replace('.', ',') }}
                                 </div>
                             </div>
                         </div>
@@ -427,7 +427,7 @@
                     <div class="worksheet-list worksheet-list--columns">
                         <div class="worksheet-column">
                             <div v-for="entry in worksheetTaskColumns.left" :key="'sol-left-'+entry.key" class="worksheet-copy">
-                                <div class="worksheet-num">{{ `${entry.number})` }}</div>
+                                <div class="worksheet-num">{{ entry.number }})</div>
                                 <div class="worksheet-content">
                                     <div class="worksheet-solution" v-html="entry.task.solution"></div>
                                 </div>
@@ -436,7 +436,7 @@
 
                         <div class="worksheet-column">
                             <div v-for="entry in worksheetTaskColumns.right" :key="'sol-right-'+entry.key" class="worksheet-copy">
-                                <div class="worksheet-num">{{ `${entry.number})` }}</div>
+                                <div class="worksheet-num">{{ entry.number }})</div>
                                 <div class="worksheet-content">
                                     <div class="worksheet-solution" v-html="entry.task.solution"></div>
                                 </div>
@@ -510,7 +510,7 @@
                 <div class="builder-draft-card builder-draft-card--large" v-if="builderDraftTask">
                     <div class="builder-draft-header">
                         <strong>{{ typeLabels[builderDraftTask.type] ?? builderDraftTask.type }}</strong>
-                        <span v-if="builderReplaceIndex !== null">Ersetzt Aufgabe {{ builderReplaceIndex + 1 }}</span>
+                        <span v-if="builderReplaceIndex !== null">Ersetzt Aufgabe {{ taskNumbers[builderReplaceIndex] }}</span>
                     </div>
                     <div :class="['builder-draft-math', { 'is-solution': builderShowPreviewSolution }]" v-html="builderDraftMarkup"></div>
                     <div class="builder-draft-actions">
@@ -574,7 +574,7 @@
                 <div class="worksheet-toolbar-title builder-toolbar-title">
                     <strong>Aufgaben: {{ tasks.length }}</strong>
                     <span v-if="builderReplaceIndex !== null" class="builder-replace-hint">
-                        Ersetzen aktiv für Aufgabe {{ builderReplaceIndex + 1 }}: {{ builderReplaceTargetLabel }}
+                        Ersetzen aktiv für Aufgabe {{ taskNumbers[builderReplaceIndex] }}: {{ builderReplaceTargetLabel }}
                     </span>
                 </div>
 
@@ -625,9 +625,21 @@
                         @dragend="builderHandleDragEnd"
                     >
                         <div class="builder-task-meta">
-                            <span class="builder-task-number">{{ index + 1 }})</span>
+                            <span class="builder-task-number">{{ taskNumbers[index] ?? (taskNumbers.filter(Number.isInteger).length + 1) }})</span>
                             <strong>{{ typeLabels[task.type] || task.type || 'Eigene Aufgabe' }}</strong>
-                            <span class="builder-drag-hint">ziehen zum Sortieren</span>
+                            <span v-if="builderDisplayMode === 'worksheet' && builderActiveEditIndex !== index && task.punkte > 0">
+                                {{ task.zusatzaufgabe ? '+' : '' }}{{ String(task.punkte).replace('.', ',') }}
+                                {{ task.punkte === 1 ? 'Punkt' : 'Punkte' }}
+                            </span>
+                            <div v-if="builderActiveEditIndex !== index" class="builder-task-actions">
+                                <button @click="builderToggleTaskSolution(task)" class="btn btn--toggle settings-compact-btn"
+                                    :aria-pressed="builderVisibleSolutions.has(task)" :class="{ 'btn--active': builderVisibleSolutions.has(task) }">Lösung</button>
+                                <button v-if="task.type" @click="builderRerollTask(index)" class="btn btn--export settings-compact-btn">Neu</button>
+                                <button @click="builderDuplicateTask(index)" class="btn btn--export settings-compact-btn">Duplizieren</button>
+                                <button @click="builderBeginInlineEdit(index)" class="btn btn--export settings-compact-btn" :disabled="!!builderNewTask">Bearbeiten</button>
+                                <button @click="builderStartReplaceTask(index)" class="btn btn--back settings-compact-btn">Ersetzen</button>
+                                <button @click="builderRemoveTask(index)" class="btn btn--toggle settings-compact-btn">Entfernen</button>
+                            </div>
                         </div>
 
                         <form v-if="builderActiveEditIndex === index" @submit.prevent="builderSaveInlineEdit">
@@ -691,6 +703,9 @@
                                     <button type="button" class="btn btn--back settings-compact-btn"
                                         @click="builderEditPoints = null">Punktzahl entfernen</button>
                                 </template>
+                                <button type="button" class="btn btn--toggle settings-compact-btn"
+                                    :aria-pressed="builderEditBonus" :class="{ 'btn--active': builderEditBonus }"
+                                    @click="builderEditBonus = !builderEditBonus">Zusatzaufgabe</button>
                             </div>
                             <p v-if="!builderSpaceValid" class="builder-space-error" role="status">
                                 {{ builderEditSpace.kind === 'blank' ? 'Gib eine Höhe größer als 0 cm ein.' : 'Gib für Zeilen und Spalten ganze Zahlen von 1 bis 100 ein.' }}
@@ -720,15 +735,6 @@
                                     <div class="builder-task-math" v-html="getBuilderTaskMarkup(task, false)"></div>
                                     <div v-if="builderVisibleSolutions.has(task)" class="builder-task-solution" v-html="getBuilderTaskMarkup(task, true)"></div>
                                 </template>
-                            </div>
-                            <div class="builder-task-actions">
-                                <button @click="builderToggleTaskSolution(task)" class="btn btn--toggle settings-compact-btn"
-                                    :aria-pressed="builderVisibleSolutions.has(task)" :class="{ 'btn--active': builderVisibleSolutions.has(task) }">Lösung</button>
-                                <button v-if="task.type" @click="builderRerollTask(index)" class="btn btn--export settings-compact-btn">Neu</button>
-                                <button @click="builderDuplicateTask(index)" class="btn btn--export settings-compact-btn">Duplizieren</button>
-                                <button @click="builderBeginInlineEdit(index)" class="btn btn--export settings-compact-btn" :disabled="!!builderNewTask">Bearbeiten</button>
-                                <button @click="builderStartReplaceTask(index)" class="btn btn--back settings-compact-btn">Ersetzen</button>
-                                <button @click="builderRemoveTask(index)" class="btn btn--toggle settings-compact-btn">Entfernen</button>
                             </div>
                         </template>
                     </article>
@@ -917,9 +923,10 @@
             <div :class="['task-grid', { 'task-grid--single': presentationColumns === 1 }]">
                 <div v-for="(column, columnIndex) in presentationTaskColumns" :key="'presentation-column-'+columnIndex" class="column-wrapper">
                     <div v-for="entry in column" :key="'presentation-'+columnIndex+'-'+entry.number" class="task-row">
-                        <div class="task-num">{{ entry.number }}</div>
-                        <div class="content">
-                            <div v-if="!showSolutions" class="math-q" v-html="presentationColumns === 1 ? entry.task.textPrint : entry.task.textDisplay"></div>
+                        <div class="task-num">{{ entry.number }}{{ entry.task.zusatzaufgabe ? ')' : '' }}</div>
+                        <div class="content" :class="{ 'content--centered': entry.task.type === 'potenzen' }">
+                            <div v-if="!showSolutions" class="math-q"
+                                v-html="presentationColumns === 1 && entry.task.type !== 'zahlengerade' ? entry.task.textPrint : entry.task.textDisplay"></div>
                             <div v-else class="math-a" v-html="entry.task.solution"></div>
                         </div>
                     </div>

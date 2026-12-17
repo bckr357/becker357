@@ -594,11 +594,9 @@ textarea {
     color: var(--slate-800);
 }
 
-.builder-drag-hint {
-    margin-left: auto;
-    font-size: 0.78rem;
-    font-weight: 700;
-    color: var(--slate-500);
+.builder-task-meta .builder-task-actions {
+    margin-inline-start: auto;
+    justify-content: flex-end;
 }
 
 .builder-task-content {
@@ -914,11 +912,6 @@ ol.task-letter-list {
     .builder-task-math {
         min-height: 0;
         padding: 12px;
-    }
-
-    .builder-drag-hint {
-        margin-left: 0;
-        width: 100%;
     }
 }
 
@@ -1327,6 +1320,15 @@ body.presentation-full-window .site-header {
     width: 100%;
 }
 
+.presentation-view .content:has(.number-line-svg) {
+    min-width: 0;
+}
+
+.presentation-view .number-line-svg {
+    margin-inline: auto;
+    max-width: 100%;
+}
+
 .builder-drawing-layout {
     box-sizing: border-box;
 }
@@ -1382,6 +1384,10 @@ body.presentation-full-window .site-header {
     padding: 0;
     margin-bottom: 1rem;
     text-align: left;
+}
+
+.presentation-view .content.content--centered .two-column-task td {
+    text-align: center;
 }
 
 .presentation-view .math-q .two-column-task td:last-child,
@@ -2144,11 +2150,12 @@ body.presentation-full-window .site-header {
 
 .worksheet-copy--with-points {
     grid-template-columns: var(--worksheet-number-width) minmax(0, 1fr)
-        minmax(calc(2cm - var(--worksheet-column-gap)), max-content);
+        minmax(calc(1.5cm - var(--worksheet-column-gap)), max-content);
 }
 
 .worksheet-copy--with-points .worksheet-content {
-    overflow: auto;
+    overflow-x: clip;
+    overflow-y: visible;
     overflow-wrap: anywhere;
 }
 
@@ -2190,7 +2197,7 @@ body.presentation-full-window .site-header {
 .worksheet-points {
     justify-self: end;
     padding-block-start: 5px;
-    padding-inline-start: 1cm;
+    padding-inline-start: 0.7cm;
     font-size: 9pt;
     line-height: 1;
     white-space: nowrap;
@@ -2710,10 +2717,6 @@ body.presentation-full-window .site-header {
         padding: 2mm 0mm 2mm 0mm;
         break-inside: avoid;
         page-break-inside: avoid;
-    }
-
-    .worksheet-copy--with-points .worksheet-content {
-        overflow: clip;
     }
 
     .worksheet-points {
