@@ -213,7 +213,7 @@
       <h2>Aufgaben verwalten</h2>
       <div class="task-grid">
         <label class="field">Klasse
-          <select v-model="selectedClassId" @change="loadTaskSettings">
+          <select v-model="selectedClassId" @change="changeOverviewClass">
             <option v-for="classItem in classes" :key="classItem.classId" :value="classItem.classId">
               {{ classItem.name || classItem.classId }} ({{ classItem.classId }})
             </option>
@@ -343,8 +343,8 @@
       const classes=ref([]); const selectedClassId=ref('');
       const presenceByClass=ref({});
       let presenceUnsubscribe=null;
-      const classStudents=ref([]);
       const allStudents=ref([]);
+      const classStudents=computed(() => allStudents.value.filter(student => student.classId === selectedClassId.value));
       const studentPageClassId=ref('');
       const settingsMessage=ref('');
       const settingsMessageError=ref(false);
@@ -367,7 +367,7 @@
       const sortKey=ref('name');
       const sortDirection=ref('asc');
       const activeTab=ref('overview');
-      const progressTask=ref(null);
+      const progressTaskType=ref(null);
       const leaderboard=ref([]);
       const leaderboardError=ref('');
       const showAllLeaderboard=ref(false);
@@ -468,6 +468,9 @@
           students:participatingStudents
         };
       }));
+      const progressTask=computed(() =>
+        assignedClassTasks.value.find(task => task.taskType===progressTaskType.value) || null
+      );
 
       async function load() {
         const students = await window.MTGPresence.getClassStudents();
@@ -517,6 +520,7 @@
       }
 
       async function changeOverviewClass() {
+        closeProgress();
         await startPresenceListener();
         await load();
         await loadTaskSettings();
@@ -579,12 +583,9 @@
 
       async function loadClassStudents() {
         if (!selectedClassId.value) {
-          classStudents.value=[];
           taskRecipients.value=[];
           return;
         }
-        const students = await window.MTGPresence.getClassStudents();
-        classStudents.value = students.filter(student => student.classId === selectedClassId.value);
         taskRecipients.value = classStudents.value.map(student => student.studentId);
         if (!managedStudentId.value && classStudents.value.length) {
           managedStudentId.value=classStudents.value[0].studentId;
@@ -706,11 +707,11 @@
       }
 
       function openProgress(taskType) {
-        progressTask.value=assignedClassTasks.value.find(task => task.taskType===taskType) || null;
+        progressTaskType.value=taskType;
       }
 
       function closeProgress() {
-        progressTask.value=null;
+        progressTaskType.value=null;
       }
 
       async function deleteClassTask(taskType) {
