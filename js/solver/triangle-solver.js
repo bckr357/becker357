@@ -403,6 +403,10 @@
 
   /* ---------------- Einstieg ---------------- */
   function berechneDreieck(masse, optionen = {}) {
+    return Base.mitExaktenZeichnungsdaten(opt => berechneDreieckIntern(masse, opt), optionen);
+  }
+
+  function berechneDreieckIntern(masse, optionen) {
     const opt = normalizeOptions(optionen, { erlaubt: ['symbole', 'kurzFuer', 'zwischenergebnis', 'berechneteEingaben'] });
     opt.eingabeFormate = Base.eingabeFormate(masse);
     const norm = normalisiereMasse(masse, { bezeichnung: BEZEICHNUNG, felder: FELDER, labels: LABELS, einheit: opt.einheit });

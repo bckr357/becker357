@@ -366,6 +366,21 @@ textarea {
     align-items: center;
 }
 
+.settings-type-heading {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding-top: 5px;
+    border-top: 1px solid var(--slate-200, #e2e8f0);
+    color: var(--slate-800);
+    font-size: 0.83rem;
+    line-height: 1.2;
+}
+
+.settings-type-heading:first-child {
+    padding-top: 0;
+    border-top: 0;
+}
+
 .settings-type-grid .type-label {
     align-items: center;
     gap: 8px;

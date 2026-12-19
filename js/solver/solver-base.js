@@ -148,7 +148,7 @@
 
   function artFuerFeld(k) {
     if (FELDER[k]) return FELDER[k][1];
-    if (/^(alpha|beta|gamma|delta|al|be|ga)$/.test(k)) return 'winkel';
+    if (/^((alpha|beta|gamma|delta)(Strich|[1-4])?|(epsilon|phi)(Strich)?|al|be|ga)$/.test(k)) return 'winkel';
     if (/volumen/i.test(k)) return 'volumen';
     if (/flaeche|inhalt/i.test(k)) return 'flaeche';
     return 'laenge';
@@ -749,6 +749,11 @@
         };
       };
       const groessen = Object.entries({ ...masswerte, ...kennzahlen }).map(groessenzeile);
+      const zielhinweise = groessen.filter(g => auswahl?.includes(g.schluessel) && g.gegeben)
+        .map(g => 'Der gesuchte Wert ' + plain(g.symbol) + ' ist bereits gegeben.');
+      const mitZielhinweisen = abschnitte => zielhinweise.length
+        ? [...abschnitte, { titel: 'Bereits gegeben', elemente: zielhinweise.map(textSchritt) }]
+        : abschnitte;
       const zwischenwerte = Object.entries(q).filter(([key, g]) => g.hilfs && tabellenbedarf.has(key))
         .map(([key, g]) => groessenzeile([key, g.wert]));
       for (const [key, g] of Object.entries(zusatzgroessen || {})) {
@@ -758,11 +763,11 @@
         figur: p.figur, typ: p.typ, bezeichnung: p.bezeichnung, einheit: einh,
         rundung: { modus: opt.rundung, stellen: opt.stellen, zwischenstellen: opt.zwischenstellen },
         gegeben: geg, masse: masswerte, kennzahlen, groessen, zwischenwerte,
-        formeln: formeln(), schritte: sch, kurzschritte: k.sektionen,
-        html: schritteZuHtml(p.typ, p.bezeichnung, geg, sch, htmlOpt),
-        kurzHtml: schritteZuHtml(p.typ, p.bezeichnung, geg, k.sektionen, { ...htmlOpt, titel: 'Kurzlösungsweg' }),
+        formeln: formeln(), schritte: mitZielhinweisen(sch), kurzschritte: mitZielhinweisen(k.sektionen),
+        html: schritteZuHtml(p.typ, p.bezeichnung, geg, mitZielhinweisen(sch), htmlOpt),
+        kurzHtml: schritteZuHtml(p.typ, p.bezeichnung, geg, mitZielhinweisen(k.sektionen), { ...htmlOpt, titel: 'Kurzlösungsweg' }),
         kurzLoesungsweg: opt.formelsatz === 'tex' ? Object.fromEntries(Object.entries(k.text).map(([key, t]) => [key, texKurzzeile(t)])) : k.text,
-        hinweise: p.hinweise || [],
+        hinweise: [...(p.hinweise || []), ...zielhinweise],
         extra: p.extra
       });
     }
@@ -847,6 +852,17 @@
         if (nach[0] === '°') { tex += '^{\\circ}'; i++; }
         else if ((u = /^\u00A0([a-z]+(?:\/[a-z]+)?[²³]?)/.exec(nach)) && TEX_EINHEIT.test(u[1])) { tex += `\\,${texEinheit(u[1])}`; i += u[0].length; }
         out.push({ t: 'a', tex, zahl: true });
+        continue;
+      }
+      // Strecken am Strahlensatz und gestrichene Winkelbezeichnungen.
+      if ((m = /^(ZA′?|ZB′?|A′B′|AB|AA′|BB′)(?![A-Za-z])/.exec(rest))) {
+        out.push({ t: 'a', tex: '\\overline{' + m[0].replaceAll('′', "'") + '}' });
+        i += m[0].length;
+        continue;
+      }
+      if (TEX_GRIECHISCH[c] && rest[1] === '′') {
+        out.push({ t: 'a', tex: TEX_GRIECHISCH[c] + "'" });
+        i += 2;
         continue;
       }
       if ((m = /^[A-Za-z]+/.exec(rest))) {
@@ -1083,6 +1099,37 @@
     return { ...alle[0], eindeutig: alle.length === 1, anzahlLoesungen: alle.length, loesungen: alle };
   }
 
+  // Der Rechenweg behält seinen Rundungsmodus. Die Skizze verwendet einen
+  // eigenen Maßsatz aus der exakten Berechnung derselben Eingaben.
+  function mitExaktenZeichnungsdaten(berechne, optionen) {
+    const ergebnis = berechne(optionen);
+    const exakt = ergebnis.rundung.modus === 'exakt' ? ergebnis
+      : berechne({ ...optionen, rundung: 'exakt', mehrdeutigErlaubt: true, loesungFuer: undefined });
+    const werte = loesung => ({
+      ...loesung.masse, ...Object.fromEntries(loesung.groessen.map(g => [g.schluessel, g.wert]))
+    });
+    const kandidaten = exakt.loesungen.map(loesung => ({ loesung, masse: werte(loesung) }));
+    return buildSolutionSet(ergebnis.loesungen.map((loesung, index) => {
+      const masse = werte(loesung);
+      // Bei mehrdeutigen Figuren gehört die ähnlichste exakte Geometrie zu
+      // dieser Lösung. Winkel und Strecken zählen unabhängig von ihrer Einheit.
+      const abstand = kandidat => loesung.groessen.reduce((summe, g) => {
+        if (g.gegeben || !['winkel', 'laenge'].includes(g.art)) return summe;
+        const x = masse[g.schluessel], y = kandidat.masse[g.schluessel];
+        if (!Number.isFinite(y)) return summe;
+        return summe + Math.abs(x - y) / (g.art === 'winkel' ? 360 : Math.max(Math.abs(x), Math.abs(y), Number.MIN_VALUE));
+      }, 0);
+      const bevorzugt = kandidaten[index] ?? kandidaten[0];
+      const passend = exakt === ergebnis || kandidaten.length === 1 ? bevorzugt
+        : kandidaten.reduce((a, b) => abstand(a) <= abstand(b) ? a : b, bevorzugt);
+      return {
+        ...loesung, zeichnungsmasse: passend.masse,
+        darstellbar: passend.loesung.darstellbar ?? true,
+        darstellbarFehlt: passend.loesung.darstellbarFehlt ?? []
+      };
+    }));
+  }
+
   return {
     DEG_TO_RAD, RAD_TO_DEG, ALLOWED_UNITS, EINHEIT_DEFAULT, RUNDUNGSMODI, BASIS_OPTIONEN,
     CSS_GEGEBEN, CSS_BERECHNET, CSS_HILFS, CSS_ERGEBNIS, SYMBOLE, FELDER, ALIASE, DICHTEEINHEITEN, LAENGE_IN_M,
@@ -1090,6 +1137,6 @@
     artFuerFeld, einheitFuerArt, feldName, zahlAus, eingabeFormate, signifikanteStellen,
     normalisiereMasse, normalizeOptions, validateVariants,
     eq, textSchritt, abschnitt, mitErgebnis,
-    neuerRechenweg, teilGleichung, schritteZuHtml, buildResult, buildSolutionSet, braucht, texAusHtml
+    neuerRechenweg, teilGleichung, schritteZuHtml, buildResult, buildSolutionSet, mitExaktenZeichnungsdaten, braucht, texAusHtml
   };
 });

@@ -384,7 +384,8 @@
     }
     if (!rw.hat('grundflaeche') || !rw.hat('volumen')) {
       if (!rw.hat('grundflaeche')) D('grundflaeche', { abschnitt: opt.loesungFuer ? 'Grundfläche' : 'Volumen V', text: 'Grundfläche (Rechteck)', formel: '{a} · {b}', fn: v => v.a * v.b });
-      if (!rw.hat('volumen')) D('volumen', { abschnitt: 'Volumen V', ziel: true, text: 'Die Pyramide hat ein Drittel des Volumens eines Prismas mit gleicher Grundfläche und gleicher Höhe.', formel: '⅓ · {grundflaeche} · {h}', fn: v => v.grundflaeche * v.h / 3 });
+      if (!rw.hat('volumen')) D('volumen', { abschnitt: 'Volumen V', ziel: true, text: 'Die Pyramide hat ein Drittel des Volumens eines Prismas mit gleicher Grundfläche und gleicher Höhe.', ...(opt.direkteFormel ? { formel: '⅓ · {a} · {b} · {h}', fn: v => v.a * v.b * v.h / 3 }
+        : { formel: '⅓ · {grundflaeche} · {h}', fn: v => v.grundflaeche * v.h / 3 }) });
     }
     const M = 'Seitenhöhen und Seitenkante';
     if (!rw.hat('ha')) {
@@ -406,7 +407,9 @@
       '½ · {b} · {hb}', v => v.b * v.hb / 2);
     mantelAusPaaren(D, 'seitenflaeche1', 'seitenflaeche2',
       'Gegenüberliegende Dreiecke sind gleich groß. Deshalb zählen wir jede der beiden Flächen zweimal.');
-    D('oberflaecheninhalt', { abschnitt: AO, ziel: true, text:'Die Oberfläche besteht aus der rechteckigen Grundfläche und den vier Dreiecken des Mantels.', formel: '{grundflaeche} + {mantelflaeche}', fn: v => v.grundflaeche + v.mantelflaeche });
+    D('oberflaecheninhalt', { abschnitt: AO, ziel: true, text:'Die Oberfläche besteht aus der rechteckigen Grundfläche und den vier Dreiecken des Mantels.', ...(opt.direkteFormel ? {
+      formel: '{a} · {b} + {a} · {ha} + {b} · {hb}', fn: v => v.a * v.b + v.a * v.ha + v.b * v.hb
+    } : { formel: '{grundflaeche} + {mantelflaeche}', fn: v => v.grundflaeche + v.mantelflaeche }) });
     return rw;
   }
 
@@ -718,11 +721,17 @@
 
   /* ---------------- Einstieg ---------------- */
   function berechneKoerper(koerper, masse, optionen = {}) {
+    return Base.mitExaktenZeichnungsdaten(opt => berechneKoerperIntern(koerper, masse, opt), optionen);
+  }
+
+  function berechneKoerperIntern(koerper, masse, optionen) {
     if (!istObjekt(masse)) throw new Error('Die Körpermaße müssen als Objekt mit positiven Zahlen übergeben werden.');
     if (typeof koerper !== 'string' || !Object.hasOwn(KOERPER_META, koerper)) {
       throw new Error(`Unbekannter Körper: "${koerper}". Möglich sind: ${Object.keys(KOERPER_META).join(', ')}.`);
     }
-    const opt = normalizeOptions(optionen, { erlaubt: ['grundflaeche', 'diagonale'] });
+    const opt = normalizeOptions(optionen, { erlaubt: ['grundflaeche', 'diagonale', 'direkteFormel'] });
+    if (optionen?.direkteFormel !== undefined && typeof optionen.direkteFormel !== 'boolean') throw new Error('direkteFormel muss true oder false sein.');
+    opt.direkteFormel = optionen?.direkteFormel === true;
     opt.eingabeFormate = Base.eingabeFormate(masse);
     if (koerper !== 'prisma' && (opt.grundflaeche !== undefined || opt.diagonale !== undefined)) throw new Error('Die Optionen "grundflaeche" und "diagonale" gelten nur für das Prisma.');
     const meta = KOERPER_META[koerper];

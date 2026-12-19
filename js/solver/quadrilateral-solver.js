@@ -776,6 +776,10 @@
   }
 
   function berechneViereck(viereck, masse, optionen = {}) {
+    return Base.mitExaktenZeichnungsdaten(opt => berechneViereckIntern(viereck, masse, opt), optionen);
+  }
+
+  function berechneViereckIntern(viereck, masse, optionen) {
     const opt = normalizeOptions(optionen, { erlaubt: ['alleHoehen', 'diagonale', 'symbole'], standard: { alleHoehen: true } });
     opt.eingabeFormate = Base.eingabeFormate(masse);
     if (typeof opt.alleHoehen !== 'boolean') throw new Error('Die Option "alleHoehen" muss true oder false sein.');

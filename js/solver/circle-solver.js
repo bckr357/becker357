@@ -279,6 +279,10 @@
 
   /* ---------------- Einstieg ---------------- */
   function berechneKreisfigur(figur, masse, optionen = {}) {
+    return Base.mitExaktenZeichnungsdaten(opt => berechneKreisfigurIntern(figur, masse, opt), optionen);
+  }
+
+  function berechneKreisfigurIntern(figur, masse, optionen) {
     if (!istObjekt(masse)) throw new Error('Die Maße müssen als Objekt mit positiven Zahlen übergeben werden.');
     if (typeof figur !== 'string' || !Object.hasOwn(TYPEN, figur)) {
       throw new Error(`Unbekannte Kreisfigur: "${figur}". Möglich sind: ${Object.keys(TYPEN).join(', ')}.`);

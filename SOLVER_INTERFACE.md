@@ -2,13 +2,17 @@
 
 ## Überblick
 
-Alle MTG-Solver folgen einem einheitlichen Interface, basierend auf `solver-base.js`. Drei Solver existieren:
+Alle MTG-Solver folgen einem einheitlichen Interface, basierend auf `solver-base.js`. Die folgenden Solver sind verfügbar.
 
 - **Triangle**: `MTGTriangleSolver.berechneDreieck(masse, optionen)`
 - **Quadrilateral**: `MTGQuadrilateralSolver.berechneViereck(typ, masse, optionen)`
 - **Solid**: `MTGSolidSolver.berechneKoerper(koerper, masse, optionen)` / `berechne()`
+- **Circle** – `MTGCircleSolver.berechne(typ, masse, optionen)`
+- **Line (neu am 19.12.2026)** – `MTGLineSolver.berechne(typ, masse, optionen)` für Geraden, Winkel und Strahlensätze. Die [Formatdokumentation](js/solver/SOLVER-FORMAT.md) beschreibt die Typen, das Zusatzfeld `saetze` und die Erweiterungen der Winkel- und TeX-Erkennung.
 
 ---
+
+Die gemeinsame Ausgabe für Zeichnungen und der Umgang mit gegebenen Lösungszielen stehen im Abschnitt [Exakte Zeichnungsmaße und gegebene Ziele](js/solver/SOLVER-FORMAT.md#exakte-zeichnungsmaße-und-gegebene-ziele).
 
 ## 1. Eingabe: Masse-Objekt
 

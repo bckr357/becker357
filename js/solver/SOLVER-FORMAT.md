@@ -1,6 +1,6 @@
 # Solver-Format (MTG)
 
-Alle Solver (Dreieck, Viereck, Körper, Kreisfiguren, weitere) halten sich an dieses Format. Die gemeinsame Logik steckt in `solver-base.js`.
+Alle Solver (Dreieck, Viereck, Körper, Kreisfiguren, Geraden, weitere) halten sich an dieses Format. Die gemeinsame Logik steckt in `solver-base.js`.
 
 ```
 solver-base.js  →  triangle-solver.js  →  quadrilateral-solver.js  →  solid-solver.js
@@ -13,7 +13,7 @@ solver-base.js  →  triangle-solver.js  →  quadrilateral-solver.js  →  soli
 - Jeder Solver exportiert `typen` (Metadaten für Oberflächen): je Typ `bezeichnung`, `felder`, `varianten` (vollständige Eingabesätze), `labels`, `hinweis`, `beispiel`, ggf. `beispiele`. Das Viereck exportiert zusätzlich `eckenhinweis`. (Das alte Feld `name` ist entfallen.)
 
 ## Einstieg
-`Solver.berechne(typ, masse, optionen)` gilt für alle vier Solver. Beim Dreieck ist `typ` immer `'dreieck'`. Mit `Solver.typen` lassen sich Eingabefelder und Varianten ermitteln.
+`Solver.berechne(typ, masse, optionen)` gilt für alle Solver. Beim Dreieck ist `typ` immer `'dreieck'`. Mit `Solver.typen` lassen sich Eingabefelder und Varianten ermitteln.
 - `masse`: flaches Objekt, Längen > 0, Winkel in Grad (`alpha`, `beta`, `gamma`, `delta`). Aliase (`α`, `al`, `h_a`, `a_1`, `A_1`) und Texte wie `"3,5 cm"` werden angenommen; im Ergebnis stehen nur kanonische Schlüssel.
 - Ungültige Eingaben: `throw new Error('<deutsche, schülertaugliche Meldung>')`, nie `null`/stilles Ignorieren. Unbekannte Optionen und Eingabefelder werden abgelehnt. Mehrere Varianten gleichzeitig oder überzählige Angaben sind „überbestimmt“.
 
@@ -107,6 +107,31 @@ Das allgemeine Viereck nimmt beliebige Angaben aus **allen 10 Werten** (a, b, c,
 - Ergebnis zusätzlich: `diagonale` (`'AC'`/`'BD'`), `diagonaleBezeichnung` (`'A–C'`/`'B–D'`). Der Lösungsweg enthält die Abschnitte „Teildreieck ABC: …“ (jeweils mit dem Dreieck-Lösungsweg), „Teilwinkel …“, „Hilfsdreieck …“; der Kurzlösungsweg nur die benötigten Größen der Teildreiecke.
 - Für andere Solver nutzbar: Der Dreieck-Solver akzeptiert die internen Optionen `symbole` (z. B. `{ a: 'b', alpha: 'α<sub>1</sub>' }`), `kurzFuer` (Größen für den Kurzweg) und `zwischenergebnis` (Umfang/Fläche zählen als Zwischenergebnis, damit mit `zwischenstellen` gerechnet wird); `rw.block({ werte, deps, sektionen, kurzSektionen })` bindet ein Teilergebnis ein, `kurzSektionen` darf eine Funktion der benötigten Größen sein.
 
+## Neu am 19.12.2026 – Geraden und Winkel
+
+Nach `solver-base.js` die Datei `line-solver.js` laden. `MTGLineSolver.berechne(typ, masse, optionen)` und `berechneGeraden` verwenden dieselbe Schnittstelle wie die anderen Solver. Alle Varianten stehen unter `typen[typ].varianten`. Die UI nutzt `felder` für Eingaben und `zeichenmasse` für die vollständige Liste der Beschriftungen.
+
+| Typ | Eingabe | Besonderheit |
+|---|---|---|
+| `geradenkreuzung` | ein Winkel | Scheitel- und Nebenwinkel |
+| `parallelen` | ein Winkel an einer der beiden Kreuzungen | Stufen- und Wechselwinkel |
+| `geradenbuendel` | zwei verschiedene Scheitelwinkelpaare | drei Geraden durch einen Punkt |
+| `dreieck`, `dreieckBeweis` | zwei verschiedene Ecken | mit Beweisparallele zusätzlich ε, φ, ε′, φ′ als berechnete Winkel |
+| `viereck` | drei verschiedene Ecken | konvexe Figur |
+| `viereckParallel` | je eine Ecke aus 1/4 und 2/3 | Seiten 1–2 und 3–4 parallel |
+| `strahlensatz`, `sanduhr` | vier Längen, ein vollständiges Paar und je ein Wert aus den übrigen Paaren | ZA/ZA′, ZB/ZB′, AB/A′B′. AA′ und BB′ folgen aus Differenz bzw. Summe. |
+
+**Erweiterung der Basis.** `artFuerFeld` erkennt indizierte und gestrichene Winkel wie `alpha1`, `betaStrich` sowie ε und φ einschließlich ihrer gestrichenen Varianten. Das gilt auch für die Eingabeprüfung mit Gradzeichen. Der TeX-Konverter setzt gestrichene Winkel und Strecken mit Überstrich. Die Rechenweg-Engine, Optionen und das gemeinsame Ergebnisformat bleiben unverändert.
+
+**Geradenspezifisch.** `saetze[schluessel]` benennt die Regel der jeweiligen Größe für die Lösungstabelle. Ohne Zielauswahl werden alle fehlenden Größen berechnet und erklärt. `loesungFuer` filtert wie gewohnt den Rechenweg. Der Solver prüft die Dreiecksungleichungen und bei der normalen Strahlensatzfigur den Abstand der Parallelen. Verzerrung erfolgt ausschließlich im Renderer.
+
+```js
+const ergebnis = MTGLineSolver.berechne('parallelen', {alpha: 65},
+  {loesungFuer: ['betaStrich'], formelsatz: 'tex'});
+```
+
+**Oberflächen und Tests.** `geometrie-aufgaben.js` nach dem Geradensolver laden. Die Vorlagen unter `geometrieAufgaben.geraden` versorgen die Geometrie-UI und das Werkzeug in der Visualisierung. `node js/solver/test/line-solver-tests.js` prüft alle 464 Kombinationen von Eingabefeldern einschließlich Rückrechnung, Zielauswahl und Zufallswerten.
+
 ## Kreisfiguren (circle-solver.js)
 `berechneKreisfigur(figur, masse, optionen)` mit `figur` ∈ `kreis | kreisring | sektor | bogen` (API-Objekt `MTGCircleSolver`, nur `solver-base.js` nötig; Kurzformen `berechneKreis`, `berechneKreisring`, `berechneSektor`, `berechneBogen`). Ergebnis: `figur: 'kreisfigur'`, `typ`, `kreisfigur`, dazu `darstellbar`/`darstellbarFehlt`.
 
@@ -172,3 +197,11 @@ Renderer (`triangle-renderer.js` u. a.) lagen dieser Überarbeitung nicht vor un
 ## Dreieck: Rechenwegregeln (Stand 1.3)
 - Sind alle drei Seiten bekannt, werden Winkel mit dem **Kosinussatz** berechnet (Vorrang vor dem Sinussatz, der bei Winkeln nahe 90° ungenau ist); der letzte Winkel folgt aus der Winkelsumme.
 - Ist ein rechter Winkel bekannt, fallen zwei Höhen mit Katheten zusammen (`h_a = b` bei γ = 90° usw.); der Flächeninhalt wird dann aus den beiden Katheten berechnet.
+
+## Exakte Zeichnungsmaße und gegebene Ziele
+
+Jede Lösung enthält `zeichnungsmasse` aus der exakten Berechnung derselben Eingaben. `masse`, `groessen` und der Rechenweg folgen dem gewählten Rundungsmodus. Die Zeichnungsmaße enthalten auch die berechneten geometrischen Größen. Bei mehreren Lösungen werden die exakten Zeichnungsmaße anhand der Winkel und Strecken der jeweiligen Lösung zugeordnet.
+
+`darstellbar` und `darstellbarFehlt` sind für alle Familien vorhanden. Sie beziehen sich auf die exakten Maße der konkreten Figur. Ob zusätzlich eine Standardvorlage verfügbar ist, entscheidet der Renderer.
+
+`loesungFuer` akzeptiert auch gegebene Größen. Sie behalten `gegeben: true`, erhalten `ziel: true` und einen Eintrag in `hinweise`. Der kurze und der ausführliche Lösungsweg zeigen den Hinweis auch bei ausgeblendetem Gegeben-Block. Der Geradensolver verwendet für berechnete Winkel standardmäßig zwei Nachkommastellen, auch bei `rundung: 'zwischen'`.

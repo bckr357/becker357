@@ -10,7 +10,34 @@ globalThis.geometrieAufgaben = (() => {
   const drachen = () => ({a: zahl(3, 5), b: zahl(6, 9), beta: zahl(7, 11)*10});
   const allgemein = () => ({a: zahl(5, 7), b: zahl(4, 6), beta: 90, c: zahl(6, 8), d: zahl(7, 9)});
 
+  // Unabhängige Grundangaben. Andere Varianten werden wie bei den übrigen
+  // Figuren durch generiereExpertenWerte aus der exakten Lösung gewonnen.
+  function geradenWerte(typ) {
+    const schief = (min,max,weitererRechterWinkel) => {
+      const moeglich = Array.from({length:max-min+1},(_,i)=>min+i)
+        .filter(a=>a!==90 && a!==weitererRechterWinkel);
+      return moeglich[zahl(0,moeglich.length-1)];
+    };
+    if (typ==='strahlensatz'||typ==='sanduhr') {
+      const za=zahl(3,7), zb=zahl(3,7), winkel=zahl(30,58)*Math.PI/180;
+      const ab=Math.round(2*Math.sqrt(za**2+zb**2-2*za*zb*Math.cos(winkel)))/2;
+      return {za,za2:za*zahl(3,6)/2,zb,ab};
+    }
+    if (typ==='geradenkreuzung'||typ==='parallelen') return {alpha:schief(20,160)};
+    if (typ==='geradenbuendel') return {alpha:zahl(25,75),beta:zahl(25,75)};
+    if (typ==='viereckParallel') return {alpha1:schief(50,130),alpha2:schief(50,130)};
+    if (typ==='viereck') {
+      const alpha1=schief(55,125),alpha2=schief(55,125);
+      const min=Math.max(55,230-alpha1-alpha2),max=Math.min(125,310-alpha1-alpha2);
+      const alpha3=schief(min,max,270-alpha1-alpha2);
+      return {alpha1,alpha2,alpha3};
+    }
+    const alpha1=schief(30,100);
+    return {alpha1,alpha2:schief(30,Math.min(100,155-alpha1),90-alpha1)};
+  }
   return {
+    geraden: Object.entries(globalThis.MTGLineSolver?.typen || {}).map(([typ,meta]) =>
+      vorlage(meta.bezeichnung,typ,()=>geradenWerte(typ),meta.zeichenmasse.filter(k=>!Object.hasOwn(meta.beispiel,k)))),
     dreieck: [
       vorlage('Rechtwinkliges Dreieck', 'dreieck',
         () => ({a: zahl(3, 8), b: zahl(3, 8), gamma: 90}), ['c', ...flach]),

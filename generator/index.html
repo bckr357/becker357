@@ -108,13 +108,16 @@
                 </div>
             </div>
             <div class="type-grid settings-type-grid">
-                <div v-for="([key, label]) in activeVisibleTypeEntries" :key="'drawer-'+key" class="type-option">
-                    <label class="checkbox-label type-label">
-                        <input type="checkbox" v-model="activeSelectedTypes" name="selectedTypes" :value="key">
-                        <input v-if="weights && currentView !== 'quiz'" type="number" v-model.number="activeTaskWeights[key]" name="taskWeight" min="0" max="9" step="1" class="weight-input" title="Gewichte (0 = einmal pro Satz)">
-                        <span>{{ label }}</span>
-                    </label>
-                </div>
+                <template v-for="group in activeVisibleTypeGroups" :key="group.id">
+                    <h3 class="settings-type-heading">{{ group.label }}</h3>
+                    <div v-for="([key, label]) in group.entries" :key="key" class="type-option">
+                        <label class="checkbox-label type-label">
+                            <input type="checkbox" v-model="activeSelectedTypes" name="selectedTypes" :value="key">
+                            <input v-if="weights && currentView !== 'quiz'" type="number" v-model.number="activeTaskWeights[key]" name="taskWeight" min="0" max="9" step="1" class="weight-input" title="Gewichte (0 = einmal pro Satz)">
+                            <span>{{ label }}</span>
+                        </label>
+                    </div>
+                </template>
             </div>
             <div v-if="taskMode === 'calculator'" class="triangle-builder-section">
                 <details v-if="Number(selectedGrade) >= 9">
@@ -516,15 +519,18 @@
             </div>
 
             <div class="type-grid settings-type-grid builder-type-grid">
-                <button
-                    v-for="([key, label]) in activeVisibleTypeEntries"
-                    :key="'builder-type-'+key"
-                    @click="builderGenerateTaskPreview(key)"
-                    class="builder-type-btn"
-                    type="button"
-                >
-                    {{ label }}
-                </button>
+                <template v-for="group in activeVisibleTypeGroups" :key="group.id">
+                    <h3 class="settings-type-heading">{{ group.label }}</h3>
+                    <button
+                        v-for="([key, label]) in group.entries"
+                        :key="key"
+                        @click="builderGenerateTaskPreview(key)"
+                        class="builder-type-btn"
+                        type="button"
+                    >
+                        {{ label }}
+                    </button>
+                </template>
             </div>
 
             <div class="builder-stats-panel">

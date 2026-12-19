@@ -48,14 +48,6 @@ input[type=color]{width:34px;height:26px;padding:0;border:1px solid var(--line);
 .arow2{display:grid;grid-template-columns:34px 1fr 1fr 34px;gap:6px;align-items:center;font-size:.92rem}
 .arow2 label{display:flex;gap:5px;align-items:center;justify-content:flex-start}
 #svg{width:100%;height:auto;display:block}
-.ln{stroke:var(--txt);stroke-width:var(--sw,1.3);fill:none}
-.arc{fill:none;stroke:var(--txt);stroke-width:calc(var(--sw,1.3)*.6)}
-.t{font-size:var(--fs,15px);fill:var(--acc);text-anchor:middle;dominant-baseline:middle}
-.t.g{fill:var(--giv)}
-.bgl{fill:var(--surf);fill-opacity:.72}
-.dot{fill:var(--txt)}
-.dimln{stroke:var(--mut);stroke-width:.8;fill:none}
-.v{font-size:calc(var(--fs,15px) + 2px);fill:var(--txt);text-anchor:middle;dominant-baseline:middle}
 table{border-collapse:collapse;width:100%;font-size:.92rem}
 td,th{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
 th{color:var(--mut);font-weight:600;font-size:.82rem}
@@ -105,421 +97,61 @@ mjx-container{margin:0!important}
 <section class="stage">
   <div class="card"><svg id="svg" viewBox="0 0 640 460" role="img" aria-label="Geraden"></svg></div>
   <div class="card" id="tbl"></div>
-  <p class="hint">Grün = gegeben, blau = berechnet (Farben einstellbar). Die Zeichnung weicht bewusst vom realen Wert ab, damit nicht gemessen werden kann.</p>
+  <p id="legend" class="hint">Grün = gegeben, blau = berechnet (Farben einstellbar). Die Zeichnung weicht bewusst vom realen Wert ab, damit nicht gemessen werden kann.</p>
 </section>
 </div>
 </main>
 
-<!-- =================== MODUL 1: BERECHNUNG (kein DOM, keine Zeichnung) =================== -->
-<script id="mod-calc">
-window.GeoCalc=(()=>{
-const SYM={al:'α',be:'β',ga:'γ',de:'δ',al2:'α′',be2:'β′',ga2:'γ′',de2:'δ′',ep:'ε',ph:'φ',ep2:'ε′',ph2:'φ′',za:'ZA',za2:'ZA′',zb:'ZB',zb2:'ZB′',ab:'AB',ab2:'A′B′',aa2:'AA′',bb2:'BB′'};
-const TEX={al:'\\alpha',be:'\\beta',ga:'\\gamma',de:'\\delta',al2:"\\alpha'",be2:"\\beta'",ga2:"\\gamma'",de2:"\\delta'",ep:'\\varepsilon',ph:'\\varphi',ep2:"\\varepsilon'",ph2:"\\varphi'",
-  za:'\\overline{ZA}',za2:"\\overline{ZA'}",zb:'\\overline{ZB}',zb2:"\\overline{ZB'}",ab:'\\overline{AB}',ab2:"\\overline{A'B'}",aa2:"\\overline{AA'}",bb2:"\\overline{BB'}"};
-const GL={a:['α','\\alpha'],b:['β','\\beta'],c:['γ','\\gamma'],d:['δ','\\delta']},SUB=['','₁','₂','₃','₄'];
-for(const v of [1,2,3,4])for(const l of 'abcd'){SYM[l+v]=GL[l][0]+SUB[v];TEX[l+v]=GL[l][1]+'_{'+v+'}'}
-const P4=[1,2,3,4].flatMap(v=>['a','b','c','d'].map(l=>l+v));
-const RK=['za','za2','zb','zb2','ab','ab2'];
-const MODES={
-  cross:{name:'Einfache Geradenkreuzung',keys:['al','be','ga','de'],n:1,hint:'Zwei Geraden schneiden sich. Ein Winkel ist gegeben.'},
-  parallel:{name:'Doppelte Kreuzung an Parallelen',keys:['al','be','ga','de','al2','be2','ga2','de2'],n:1,hint:'Die Parallelen g und h werden von k geschnitten. Ein Winkel ist gegeben.'},
-  triangle:{name:'Dreieck aus drei Geraden',keys:P4.slice(0,12),n:2,hint:'Drei Geraden bilden ein Dreieck. An jeder Ecke (Index 1 bis 3) liegen vier Winkel α, β, γ, δ; α ist der Innenwinkel, γ sein Scheitelwinkel. Zwei Winkel an verschiedenen Ecken sind gegeben.'},
-  concurrent:{name:'Drei Geraden durch einen Punkt',keys:['al','be','ga','al2','be2','ga2'],n:2,hint:'Drei Geraden schneiden sich in einem Punkt. α′, β′, γ′ liegen jeweils gegenüber von α, β, γ. Zwei Winkel aus verschiedenen Paaren sind gegeben.'},
-  quad:{name:'Vier Geraden bilden ein Viereck',keys:P4,n:3,hint:'Vier Geraden bilden ein Viereck. An jeder Ecke (Index 1 bis 4) liegen vier Winkel α, β, γ, δ; α ist der Innenwinkel. Drei Winkel an verschiedenen Ecken sind gegeben. Mit parallelen Geraden (Seite 1–2 ∥ Seite 3–4) genügen zwei Angaben aus den Eckenpaaren 1/4 und 2/3.'},
-  rays:{name:'Strahlensätze',keys:RK.concat(['aa2','bb2']),n:4,hint:'Zwei Strahlen von Z werden von zwei Parallelen geschnitten (A, B auf der ersten, A′, B′ auf der zweiten). Vier Längen sind gegeben, darunter ein vollständiges Paar (z. B. ZA und ZA′).'}
-};
-const keys=(mode,o={})=>mode==='triangle'&&o.proof?MODES.triangle.keys.concat(['ep','ph','ep2','ph2']):MODES[mode].keys;
-const inputKeys=(mode,o)=>mode==='rays'?RK:keys(mode,o);
-const rows=(mode,o={})=>mode==='quad'&&o.par?2:MODES[mode].n;
-
-function polygon(n,given,o,set,isG){
-  const par=n===4&&!!o.par,iv=Array(n).fill(null),gk=Array(n).fill(null),pr=[3,2,1,0];
-  given.forEach(g=>{const v=+g.key[1]-1,l=g.key[0];if(iv[v]!=null)throw 'Bitte Angaben an verschiedenen Ecken machen.';iv[v]=(l==='a'||l==='c')?g.value:180-g.value;gk[v]=g.key});
-  if(par){
-    for(let v=0;v<4;v++)if(gk[v]){
-      const q=pr[v];
-      if(gk[q]){if(Math.abs(iv[q]+iv[v]-180)>0.01)throw 'Bei parallelen Geraden gilt α₁ + α₄ = 180° und α₂ + α₃ = 180°. Die Angaben widersprechen sich.'}
-      else iv[q]=180-iv[v];
-    }
-    if(iv.includes(null))throw 'Bitte je eine Angabe aus den Eckenpaaren 1/4 und 2/3 machen.';
-  }else{
-    if(iv.filter(x=>x==null).length!==1)throw `Bitte ${n-1} Winkel an ${n-1} verschiedenen Ecken angeben.`;
-    const mi=iv.indexOf(null);iv[mi]=(n===3?180:360)-iv.reduce((s,x)=>s+(x??0),0);
-  }
-  iv.forEach((x,v)=>{
-    if(Math.abs(x-180)<1e-9)throw n===4?`Entarteter Fall: α${SUB[v+1]} = 180° – die Ecke liegt auf einer Geraden, die vier Geraden bilden nur noch ein Dreieck. Bitte den Dreiecksmodus verwenden.`:'Entarteter Fall: Ein Innenwinkel von 180° ergibt kein Dreieck.';
-    if(x>180)throw `Der Innenwinkel α${SUB[v+1]} wäre größer als 180° – das Viereck wäre konkav (nicht unterstützt).`;
-    if(x<=1e-9)throw n===3?'Die Innenwinkelsumme muss 180° ergeben (Summe der Angaben zu groß).':'Die Summe der Angaben ist zu groß – so entsteht kein Viereck.';
-  });
-  for(let v=0;v<n;v++){
-    const k=v+1,ka='a'+k,kb='b'+k,kc='c'+k,kd='d'+k,I=iv[v],gl=gk[v]?gk[v][0]:null;
-    const oa=[...Array(n).keys()].filter(x=>x!==v).map(x=>'a'+(x+1));
-    if(isG(ka))set(ka,I,{type:'given',from:[]});
-    else if(gl==='c')set(ka,I,{type:'scheitel',from:[kc]});
-    else if(gl==='b'||gl==='d')set(ka,I,{type:'neben',from:[gk[v]]});
-    else if(par)set(ka,I,{type:'nachbar',from:['a'+(pr[v]+1)]});
-    else set(ka,I,{type:n===3?'innen':'innen4',from:oa});
-    if(isG(kc))set(kc,I,{type:'given',from:[]});else set(kc,I,{type:'scheitel',from:[ka]});
-    if(isG(kb))set(kb,180-I,{type:'given',from:[]});
-    else if(gl==='d')set(kb,180-I,{type:'scheitel',from:[kd]});
-    else if(n===3)set(kb,180-I,{type:'aussen',from:[ka,...oa]});
-    else set(kb,180-I,{type:'neben',from:[ka]});
-    if(isG(kd))set(kd,180-I,{type:'given',from:[]});else set(kd,180-I,{type:'scheitel',from:[kb]});
-  }
-  return iv;
-}
-const PAIRS={X:['za','za2'],Y:['zb','zb2'],P:['ab','ab2']};
-function solve(mode,given,o={}){
-  const K=keys(mode,o),res={};
-  const isLen=mode==='rays';
-  given.forEach(g=>{if(isLen?!(g.value>0):!(g.value>0&&g.value<180))throw isLen?'Längen müssen größer als 0 sein.':'Winkel müssen zwischen 0° und 180° liegen.'});
-  const set=(k,v,rule)=>{res[k]={v,rule}},isG=k=>given.some(g=>g.key===k);
-  if(mode==='cross'||mode==='parallel'){
-    const g=given[0],i=K.indexOf(g.key),p=i%4,line=i>>2;
-    K.forEach((k,j)=>{
-      if(j===i)return set(k,g.value,{type:'given',from:[]});
-      const dp=((j%4)-p+4)%4,same=(j>>2)===line,eq=dp%2===0;
-      const type=same?(dp===2?'scheitel':'neben'):(dp===0?'stufen':dp===2?'wechsel':'stufenneben');
-      set(k,eq?g.value:180-g.value,{type,from:[g.key]});
-    });
-  }else if(mode==='triangle'||mode==='quad'){
-    const iv=polygon(mode==='triangle'?3:4,given,o,set,isG);
-    if(mode==='triangle'&&o.proof){
-      set('ep',iv[0],{type:'wechsel',from:['a1']});set('ph',iv[1],{type:'wechsel',from:['a2']});
-      set('ep2',iv[0],{type:'scheitel',from:['ep']});set('ph2',iv[1],{type:'scheitel',from:['ph']});
-    }
-  }else if(mode==='concurrent'){
-    const th=[null,null,null],src=[null,null,null];
-    given.forEach(g=>{const c=K.indexOf(g.key)%3;if(th[c]!=null)throw 'Bitte Angaben aus zwei verschiedenen Paaren (α/α′, β/β′, γ/γ′) machen.';th[c]=g.value;src[c]=g.key});
-    const mc=th.indexOf(null);th[mc]=180-th.reduce((s,x)=>s+(x??0),0);
-    if(th[mc]<=0)throw 'Die drei Winkel an einer Geraden müssen 180° ergeben (Summe der Angaben zu groß).';
-    K.forEach((k,j)=>{
-      const c=j%3;
-      if(isG(k))return set(k,th[c],{type:'given',from:[]});
-      if(src[c])return set(k,th[c],{type:'scheitel',from:[src[c]]});
-      if(j<3)return set(k,th[c],{type:'summe3',from:given.map(g=>g.key)});
-      set(k,th[c],{type:'scheitel',from:[K[j-3]]});
-    });
-  }else{
-    const val={};
-    given.forEach(g=>{if(val[g.key]!=null)throw 'Jede Länge nur einmal angeben.';val[g.key]=g.value});
-    const full=Object.keys(PAIRS).filter(n=>PAIRS[n].every(k=>val[k]!=null));
-    if(!full.length)throw 'Es muss mindestens ein vollständiges Paar gegeben sein (z. B. ZA und ZA′, ZB und ZB′ oder AB und A′B′).';
-    const ref=full[0],[n1,n2]=PAIRS[ref],r=val[n2]/val[n1];
-    for(const n of full.slice(1)){const [a,b]=PAIRS[n];if(Math.abs(val[b]/val[a]-r)>1e-6*r)throw 'Die Angaben widersprechen sich: Das Verhältnis ist nicht in allen Paaren gleich.'}
-    for(const n of Object.keys(PAIRS)){
-      if(n===ref)continue;
-      const [m1,m2]=PAIRS[n],g1=val[m1]!=null,g2=val[m2]!=null;
-      if(!g1&&!g2)throw 'Für das Paar '+SYM[m1]+' / '+SYM[m2]+' fehlt eine Angabe.';
-      const satz=(ref==='P'||n==='P')?'2. Strahlensatz':'1. Strahlensatz';
-      if(!g1)val[m1]=val[m2]/r;
-      if(!g2)val[m2]=val[m1]*r;
-      [m1,m2].forEach(k=>{if(!isG(k))set(k,val[k],{type:'ss',from:[n1,n2],pair:[m1,m2],satz})});
-    }
-    for(const k of RK)if(isG(k))set(k,val[k],{type:'given',from:[]});
-    const sand=!!o.sand;
-    set('aa2',sand?val.za+val.za2:Math.abs(val.za2-val.za),{type:'strecke',from:['za','za2'],sand});
-    set('bb2',sand?val.zb+val.zb2:Math.abs(val.zb2-val.zb),{type:'strecke',from:['zb','zb2'],sand});
-  }
-  const gk2=new Set(given.map(g=>g.key));
-  return {mode,unitType:isLen?'len':'ang',angles:K.map(k=>({key:k,sym:SYM[k],tex:TEX[k],v:res[k].v,given:gk2.has(k),rule:res[k].rule})),by:res};
-}
-function explain(a,sol,f,u=''){
-  const by=sol.by,T=k=>TEX[k],D=x=>f(x).replace(',','{,}')+'^\\circ',N=k=>D(by[k].v),V=D(a.v),r=a.rule,k=a.key;
-  const Lg=x=>f(x).replace(',','{,}')+(u?'\\,\\text{'+u+'}':''),Nl=q=>Lg(by[q].v);
-  const eq=n=>[n,`${T(k)} = ${T(r.from[0])} = ${V}`];
-  const sup=n=>[n,`${T(k)} = 180^\\circ - ${T(r.from[0])} = 180^\\circ - ${N(r.from[0])} = ${V}`];
-  switch(r.type){
-    case 'given':return ['gegeben',''];
-    case 'scheitel':return eq('Scheitelwinkel');
-    case 'stufen':return eq('Stufenwinkel');
-    case 'wechsel':return eq('Wechselwinkel');
-    case 'neben':return sup('Nebenwinkel');
-    case 'stufenneben':return sup('Stufen- und Nebenwinkel');
-    case 'nachbar':return sup('Nachbarwinkel an Parallelen (180°)');
-    case 'innen':return ['Innenwinkelsumme (Dreieck)',`${T(k)} = 180^\\circ - ${T(r.from[0])} - ${T(r.from[1])} = 180^\\circ - ${N(r.from[0])} - ${N(r.from[1])} = ${V}`];
-    case 'innen4':return ['Innenwinkelsumme (Viereck)',`${T(k)} = 360^\\circ - ${r.from.map(T).join(' - ')} = 360^\\circ - ${r.from.map(N).join(' - ')} = ${V}`];
-    case 'aussen':{const [i,o1,o2]=r.from;return ['Nebenwinkel / Außenwinkelsatz',`${T(k)} = 180^\\circ - ${T(i)} = 180^\\circ - ${N(i)} = ${V}\\quad\\text{bzw.}\\quad ${T(k)} = ${T(o1)} + ${T(o2)} = ${N(o1)} + ${N(o2)} = ${V}`]}
-    case 'summe3':return ['Winkel an einer Geraden (180°)',`${T(k)} = 180^\\circ - ${T(r.from[0])} - ${T(r.from[1])} = 180^\\circ - ${N(r.from[0])} - ${N(r.from[1])} = ${V}`];
-    case 'ss':{
-      const [n1,n2]=r.from,[m1,m2]=r.pair,line1=`\\frac{${T(m2)}}{${T(m1)}} &= \\frac{${T(n2)}}{${T(n1)}}`;
-      const line2=k===m2?`${T(m2)} &= \\frac{${T(n2)}\\cdot ${T(m1)}}{${T(n1)}} = \\frac{${Nl(n2)}\\cdot ${Nl(m1)}}{${Nl(n1)}} = ${Nl(k)}`
-                         :`${T(m1)} &= \\frac{${T(n1)}\\cdot ${T(m2)}}{${T(n2)}} = \\frac{${Nl(n1)}\\cdot ${Nl(m2)}}{${Nl(n2)}} = ${Nl(k)}`;
-      return [r.satz,line1+' \\\\ '+line2];
-    }
-    case 'strecke':{
-      const [p,q]=r.from;
-      if(r.sand)return ['Strecke über Z (Summe)',`${T(k)} = ${T(p)} + ${T(q)} = ${Nl(p)} + ${Nl(q)} = ${Nl(k)}`];
-      const big=by[q].v>=by[p].v?[q,p]:[p,q];
-      return ['Strecke (Differenz)',`${T(k)} = ${T(big[0])} - ${T(big[1])} = ${Nl(big[0])} - ${Nl(big[1])} = ${Nl(k)}`];
-    }
-  }
-  return ['',''];
-}
-/* Beweis des Innenwinkelsatzes (Text für die Tabelle) */
-function proofTex(sol,f){
-  const D=x=>f(x).replace(',','{,}')+'^\\circ',b=sol.by;
-  return `\\varepsilon + \\alpha_{3} + \\varphi = 180^\\circ \\;\\text{(gestreckter Winkel)},\\quad \\varepsilon = \\alpha_{1},\\; \\varphi = \\alpha_{2} \\;\\Rightarrow\\; \\alpha_{1} + \\alpha_{2} + \\alpha_{3} = ${D(b.a1.v)} + ${D(b.a2.v)} + ${D(b.a3.v)} = 180^\\circ`;
-}
-function random(mode,o={},rng=Math.random){
-  const M=MODES[mode],K=M.keys,ri=(a,b)=>a+Math.floor(rng()*(b-a+1)),pick=a=>a[ri(0,a.length-1)];
-  if(mode==='cross'||mode==='parallel'){let v;do v=ri(20,160);while(v===90);return [{key:pick(K),value:v}]}
-  if(mode==='rays'){
-    const r=pick([1.5,2,2.5,3]),x=ri(3,7),y=ri(3,7),ps=ri(30,58)*Math.PI/180,b={X:x,Y:y,P:Math.max(2,Math.round(Math.sqrt(x*x+y*y-2*x*y*Math.cos(ps))*2)/2)},names=['X','Y','P'].sort(()=>rng()-.5),out=[];
-    names.forEach((n,i)=>{const [k1,k2]=PAIRS[n];if(i===0){out.push({key:k1,value:b[n]},{key:k2,value:b[n]*r})}else out.push(rng()<.5?{key:k1,value:b[n]}:{key:k2,value:b[n]*r})});
-    return out;
-  }
-  if(mode==='quad'){
-    const ok=x=>x>=50&&x<=130&&x!==90,pr=[3,2,1,0];
-    const mk=(v,iv)=>{const l=pick(['a','b','c','d']);return {key:l+(v+1),value:(l==='a'||l==='c')?iv[v]:180-iv[v]}};
-    if(o.par){let a,b;do a=ri(50,130);while(!ok(a));do b=ri(50,130);while(!ok(b));
-      const iv=[a,b,180-b,180-a];return [pick([0,3]),pick([1,2])].map(v=>mk(v,iv))}
-    let t;do{t=[ri(55,125),ri(55,125),ri(55,125)];t[3]=360-t[0]-t[1]-t[2]}while(!ok(t[3])||t.includes(90));
-    return [0,1,2,3].sort(()=>rng()-.5).slice(0,3).map(v=>mk(v,t));
-  }
-  let t;
-  if(mode==='triangle'){do{t=[ri(30,100),ri(30,100)];t[2]=180-t[0]-t[1]}while(t[2]<25||t.includes(90))}
-  else{do{t=[ri(25,90),ri(25,90)];t[2]=180-t[0]-t[1]}while(t[2]<30||t[2]>120)}
-  const vs=[0,1,2].sort(()=>rng()-.5).slice(0,2);
-  if(mode==='triangle')return vs.map(v=>{const l=pick(['a','b','c','d']);return {key:l+(v+1),value:(l==='a'||l==='c')?t[v]:180-t[v]}});
-  return vs.map(c=>({key:K[c+(rng()<.25?3:0)],value:t[c]}));
-}
-return {MODES,SYM,TEX,keys,inputKeys,rows,solve,explain,proofTex,random};
-})();
-</script>
-
-<!-- =================== MODUL 2: ZEICHNUNG (nur SVG-Text, kennt keine Sätze) =================== -->
-<script id="mod-draw">
-window.GeoDraw=(()=>{
-const R=Math.PI/180,W=640,H=460;
-function dev1(real,rng,on){
-  if(!on)return real;
-  for(let t=0;t<60;t++){const s=rng()<.5?-1:1,x=real+s*(5+rng()*15);if(x>=10&&x<=170)return x}
-  return real+(real<90?10:-10);
-}
-function dev3(real,rng,on){
-  if(!on)return real.slice();
-  for(const mn of [8,3,.5])for(let t=0;t<400;t++){
-    const s=rng()<.5?-1:1,d1=s*(5+rng()*10),d2=s*(5+rng()*10),d3=-(d1+d2);
-    if(Math.abs(d3)<5||Math.abs(d3)>20)continue;
-    const p=[d1,d2,d3].sort(()=>rng()-.5),x=real.map((v,i)=>v+p[i]);
-    if(x.every(v=>v>=mn))return x;
-  }
-  return real.slice();
-}
-function dev4(real,rng,on,par){
-  if(!on)return real.slice();
-  if(par){for(let k=0;k<300;k++){const da=(rng()<.5?-1:1)*(5+rng()*15),db=(rng()<.5?-1:1)*(5+rng()*15),x=[real[0]+da,real[1]+db,real[2]-db,real[3]-da];if(x.every(v=>v>=25&&v<=155))return x}return real.slice()}
-  for(const mn of [25,10,.5])for(let k=0;k<800;k++){
-    const m1=5+rng()*15,m2=5+rng()*15,m3=5+rng()*15,m4=m1+m2-m3;
-    if(m4<5||m4>20)continue;
-    const p=[m1,m2,-m3,-m4].sort(()=>rng()-.5),x=real.map((v,i)=>v+p[i]);
-    if(x.every(v=>v>=mn&&v<=165))return x;
-  }
-  return real.slice();
-}
-/* Strahlensatz-Figur: Anzeigelängen (px) weichen je 10 % bis 35 % vom realen Maßstab ab */
-function devRays(real,rng,on,sand){
-  const s=250/Math.max(real.za,real.za2,real.zb,real.zb2),sg=()=>rng()<.5?-1:1;let last=null;
-  const mk=(lo,hi,tries)=>{
-    for(let t=0;t<tries;t++){
-      const e=[0,0,0,0].map(()=>sg()*(.12+rng()*.18));
-      const x1=s*real.za*(1+e[0]),x2=s*real.za2*(1+e[1]),y1=s*real.zb*(1+e[2]),y2=y1*x2/x1;
-      const P1=s*real.ab*(1+e[3]),cs=(x1*x1+y1*y1-P1*P1)/(2*x1*y1);
-      if(!(Math.abs(cs)<1))continue;
-      const psi=Math.acos(cs)/R;if(psi<24||psi>62)continue;
-      const c=Math.cos(psi*R),sn=Math.sin(psi*R),p1=Math.hypot(x1-y1*c,y1*sn),p2=Math.hypot(x2-y2*c,y2*sn);
-      last={x1,x2,y1,y2,psi};
-      if((x2-x1)*(real.za2-real.za)<=0)continue;
-      const pairs=[[x1,real.za],[x2,real.za2],[y1,real.zb],[y2,real.zb2],[p1,real.ab],[p2,real.ab2]];
-      if(pairs.every(([d,r])=>{const q=Math.abs(d/(s*r)-1);return q>=lo&&q<=hi&&d>=25}))return last;
-    }
-    return null;
-  };
-  if(!on){const psi=28+rng()*27;return {x1:s*real.za,x2:s*real.za2,y1:s*real.zb,y2:s*real.zb2,psi}}
-  return mk(.10,.35,8000)||mk(.08,.45,8000)||last||{x1:s*real.za*1.15,x2:s*real.za2*.88,y1:s*real.zb*1.2,y2:s*real.zb2*.9,psi:40};
-}
-/* real: {schlüssel:Wert} reale Werte -> Anzeigewerte (Winkel: 5° bis 20° Abweichung) */
-function deviate(mode,real,rng=Math.random,on=true,o={}){
-  if(mode==='cross'||mode==='parallel')return {a:dev1(real.al,rng,on)};
-  if(mode==='quad')return {t:dev4([real.a1,real.a2,real.a3,real.a4],rng,on,!!o.par),bl:.55+rng()*.7};
-  if(mode==='rays')return devRays(real,rng,on,!!o.sand);
-  const t=dev3(mode==='triangle'?[real.a1,real.a2,real.a3]:[real.al,real.be,real.ga],rng,on);
-  return mode==='triangle'?{t}:{t,rot:-t[0]+(rng()*30-15)};
-}
-const ln=(a,b,c)=>`<line class="${c||'ln'}" x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}"/>`;
-const vt=(t,x,y)=>`<text class="v" x="${x.toFixed(1)}" y="${y.toFixed(1)}">${t}</text>`;
-/* L[key]: {t:Text,g:gegeben?,p:Lage 0..1,c:Textfarbe,ca:Linien-/Bogenfarbe,hide:ausgeblendet?} */
-function mark(V,a1,sw,rad,key,L,fs){
-  const lb=L[key]||{t:'',g:false};if(lb.hide)return '';
-  let d='';for(let j=0;j<=24;j++){const t=(a1+sw*j/24)*R;d+=(j?'L':'M')+(V[0]+rad*Math.cos(t)).toFixed(1)+','+(V[1]-rad*Math.sin(t)).toFixed(1)}
-  const m=(a1+sw*(lb.p!=null?lb.p:.5))*R,ux=Math.cos(m),uy=-Math.sin(m),tw=lb.t.length*.507*fs+4,hh=fs*.55;
-  let lr=rad;for(;lr<300;lr+=.5)if(Math.hypot(Math.max(Math.abs(lr*ux)-tw/2,0),Math.max(Math.abs(lr*uy)-hh,0))>=rad+6)break;
-  const tx=V[0]+lr*ux,ty=V[1]+lr*uy;
-  return `<path class="arc"${lb.ca?` style="stroke:${lb.ca}"`:''} d="${d}"/>${lbl(tx,ty,lb,tw,fs)}`;
-}
-function lbl(tx,ty,lb,tw,fs){
-  const bg=lb.t?`<rect class="bgl" x="${(tx-tw/2-3).toFixed(1)}" y="${(ty-fs*.65).toFixed(1)}" width="${(tw+6).toFixed(1)}" height="${(fs*1.3).toFixed(1)}" rx="${(fs*.35).toFixed(1)}"/>`:'';
-  return `${bg}<text class="t${lb.g?' g':''}"${lb.c?` style="fill:${lb.c}"`:''} x="${tx.toFixed(1)}" y="${ty.toFixed(1)}">${lb.t}</text>`;
-}
-/* Bemaßungslinie neben der Strecke U–W */
-function dim(U,W,off,hint,key,L,fs){
-  const lb=L[key];if(!lb||lb.hide)return '';
-  const dx=W[0]-U[0],dy=W[1]-U[1],len=Math.hypot(dx,dy)||1;let nx=-dy/len,ny=dx/len;
-  if(nx*hint[0]+ny*hint[1]<0){nx=-nx;ny=-ny}
-  const P1=[U[0]+nx*off,U[1]+ny*off],P2=[W[0]+nx*off,W[1]+ny*off],p=lb.p!=null?lb.p:.5,tw=lb.t.length*.507*fs+4;
-  const st=lb.ca?` style="stroke:${lb.ca}"`:'';
-  const mk=(a,b)=>ln(a,b,'dimln').replace('/>',`${st}/>`);
-  return mk(P1,P2)+mk(U,P1)+mk(W,P2)+lbl(P1[0]+(P2[0]-P1[0])*p,P1[1]+(P2[1]-P1[1])*p,lb,tw,fs);
-}
-function fitter(segs,m){
-  const pts=segs.flat(),xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),minx=Math.min(...xs),maxx=Math.max(...xs),miny=Math.min(...ys),maxy=Math.max(...ys);
-  const sc=Math.min((W-2*m)/(maxx-minx),(H-2*m)/(maxy-miny)),ox=(W-(maxx-minx)*sc)/2,oy=(H-(maxy-miny)*sc)/2;
-  return p=>[ox+(p[0]-minx)*sc,H-(oy+(p[1]-miny)*sc)];
-}
-const extend=(U,V,f)=>[[U[0]-(V[0]-U[0])*f,U[1]-(V[1]-U[1])*f],[V[0]+(V[0]-U[0])*f,V[1]+(V[1]-U[1])*f]];
-const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
-const cross=(a,b,c,d)=>cr(a,b,c)*cr(a,b,d)<0&&cr(c,d,a)*cr(c,d,b)<0;
-/* Geometrie des Vierecks aus den Anzeigewinkeln (konvex, ohne überzählige Schnittpunkte der verlängerten Seiten) */
-function quadGeom(t,bl){
-  const hd=[0,180-t[1]];hd[2]=hd[1]+180-t[2];hd[3]=hd[2]+180-t[3];
-  const e=a=>[Math.cos(a*R),Math.sin(a*R)],e1=e(hd[1]),e3=e(hd[2]),e4=e(hd[3]);
-  for(const b of [bl,.9,1.1,.7,1.3,.5,1.5,.4,1.7,.3,2]){
-    const rx=-(1+b*e1[0]),ry=-(b*e1[1]),det=e3[0]*e4[1]-e3[1]*e4[0];if(Math.abs(det)<1e-6)continue;
-    const c=(rx*e4[1]-ry*e4[0])/det,d=(e3[0]*ry-e3[1]*rx)/det;
-    if(!(c>.15&&d>.15))continue;
-    const Cm=[1+b*e1[0],b*e1[1]],P=[[0,0],[1,0],Cm,[Cm[0]+c*e3[0],Cm[1]+c*e3[1]]];
-    const sg=[0,1,2,3].map(i=>Math.sign(cr(P[i],P[(i+1)%4],P[(i+2)%4])));
-    if(sg.every(x=>x===sg[0]))return {P,hd};
-  }
-  return {P:[[0,0],[1,0],[1,1],[0,1]],hd:[0,90,180,270]};
-}
-/* disp: Ausgabe von deviate, L: Beschriftungen, o:{fs,rad,gap,len,proof,sand} */
-function render(mode,disp,L,o){
-  const fs=o.fs,rad=o.rad;let s='';
-  if(mode==='cross'){
-    const cx=320,cy=230,a=disp.a,P=[cx+210*Math.cos(a*R),cy-210*Math.sin(a*R)],Q=[cx-210*Math.cos(a*R),cy+210*Math.sin(a*R)];
-    s+=ln([40,cy],[600,cy])+ln(P,Q);
-    ['al','be','ga','de'].forEach((k,i)=>{s+=mark([cx,cy],[0,a,180,180+a][i],[a,180-a,a,180-a][i],rad,k,L,fs)});
-  }else if(mode==='parallel'){
-    const a=disp.a,hh=Math.min((o.gap||130)/2,Math.max(30,200*Math.abs(Math.tan(a*R)))),dx=hh/Math.tan(a*R),y1=230-hh,y2=230+hh,P=[320+dx,y1],Q=[320-dx,y2],ex=75*Math.cos(a*R),ey=75*Math.sin(a*R),hl=Math.min(305,Math.max((o.len||580)/2,Math.abs(dx)+30));
-    s+=ln([320-hl,y1],[320+hl,y1])+ln([320-hl,y2],[320+hl,y2])+ln([Q[0]-ex,Q[1]+ey],[P[0]+ex,P[1]-ey]);
-    s+=vt('g',320+hl-8,y1-14)+vt('h',320+hl-8,y2-14)+vt('k',P[0]+ex+12,P[1]-ey-6);
-    const st=[0,a,180,180+a],sw=[a,180-a,a,180-a];
-    ['al','be','ga','de'].forEach((k,i)=>{s+=mark(P,st[i],sw[i],rad-4,k,L,fs)});
-    ['al2','be2','ga2','de2'].forEach((k,i)=>{s+=mark(Q,st[i],sw[i],rad-4,k,L,fs)});
-  }else if(mode==='triangle'){
-    const [al,be,ga]=disp.t,bl=Math.sin(be*R)/Math.sin(ga*R),A=[0,0],B=[1,0],C=[bl*Math.cos(al*R),bl*Math.sin(al*R)],Pm=[A,B,C];
-    const segs=[[A,B],[B,C],[C,A]].map(([U,V])=>extend(U,V,.35)),T=fitter(segs,85);
-    segs.forEach(g=>{s+=ln(T(g[0]),T(g[1]))});
-    for(let i=0;i<3;i++){
-      const V=Pm[i],N=Pm[(i+1)%3],a1=Math.atan2(N[1]-V[1],N[0]-V[0])/R,I=disp.t[i],VS=T(V),n=i+1;
-      if(o.proof&&i===2)continue;
-      const st=[a1,a1+I,a1+180,a1+180+I],sw=[I,180-I,I,180-I];
-      ['a','b','c','d'].forEach((l,j)=>{s+=mark(VS,st[j],sw[j],rad,l+n,L,fs)});
-    }
-    if(o.proof){
-      /* Parallele zu AB durch die Spitze C: sechs Winkel an C (neue Aufteilung) */
-      const CS=T(C);s+=ln([30,CS[1]],[610,CS[1]]);
-      [['ep',180,al],['a3',180+al,ga],['ph',360-be,be],['ep2',0,al],['c3',al,ga],['ph2',180-be,be]].forEach(([k,st,sw])=>{s+=mark(CS,st,sw,rad,k,L,fs)});
-    }
-  }else if(mode==='quad'){
-    const t=disp.t,{P,hd}=quadGeom(t,disp.bl);
-    let f=.35,segs;
-    for(;f>=.06;f-=.03){segs=[0,1,2,3].map(i=>extend(P[i],P[(i+1)%4],f));if(!cross(segs[0][0],segs[0][1],segs[2][0],segs[2][1])&&!cross(segs[1][0],segs[1][1],segs[3][0],segs[3][1]))break}
-    const T=fitter(segs,90);
-    segs.forEach(g=>{s+=ln(T(g[0]),T(g[1]))});
-    for(let i=0;i<4;i++){
-      const VS=T(P[i]),a1=hd[i],I=t[i],st=[a1,a1+I,a1+180,a1+180+I],sw=[I,180-I,I,180-I];
-      ['a','b','c','d'].forEach((l,j)=>{s+=mark(VS,st[j],sw[j],rad,l+(i+1),L,fs)});
-    }
-  }else if(mode==='rays'){
-    const d=disp,sand=!!o.sand,c=Math.cos(d.psi*R),sn=Math.sin(d.psi*R),k=sand?-1:1;
-    const Z=[0,0],A=[d.x1,0],A2=[k*d.x2,0],B=[d.y1*c,d.y1*sn],B2=[k*d.y2*c,k*d.y2*sn];
-    const r1=[[sand?-d.x2*1.15:0,0],[Math.max(d.x1,sand?d.x1:d.x2)*1.15,0]],ux=Math.max(d.y1,sand?d.y1:d.y2)*1.15,lx=sand?d.y2*1.15:0;
-    const r2=[[-lx*c,-lx*sn],[ux*c,ux*sn]],g1=extend(A,B,.25),g2=extend(A2,B2,.25);
-    const T=fitter([r1,r2,g1,g2],95);
-    s+=[r1,r2,g1,g2].map(g=>ln(T(g[0]),T(g[1]))).join('');
-    const ctr=T([(A[0]+A2[0]+B[0]+B2[0])/4,(A[1]+A2[1]+B[1]+B2[1])/4]);
-    [['Z',Z],['A',A],['A′',A2],['B',B],['B′',B2]].forEach(([n,p])=>{
-      const q=T(p);let dx=q[0]-ctr[0],dy=q[1]-ctr[1];const l=Math.hypot(dx,dy)||1;dx=dx/l;dy=dy/l;if(n==='Z'){dx=-.7;dy=-.7}
-      s+=`<circle class="dot" cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="3"/>`+vt(n,q[0]+dx*17,q[1]+dy*17);
-    });
-    const h1=[0,1],h2=[-1,-.3],o2=sand?24:50;
-    s+=dim(T(Z),T(A),24,h1,'za',L,fs)+dim(T(Z),T(A2),sand?24:50,h1,'za2',L,fs)+dim(T(Z),T(B),24,h2,'zb',L,fs)+dim(T(Z),T(B2),sand?24:50,h2,'zb2',L,fs);
-    s+=dim(T(A),T(B),26,[1,0],'ab',L,fs)+dim(T(A2),T(B2),26,sand?[-1,0]:[1,0],'ab2',L,fs);
-    s+=dim(T(A),T(A2),sand?72:-26,h1,'aa2',L,fs)+dim(T(B),T(B2),sand?72:-26,h2,'bb2',L,fs);
-  }else{
-    const cx=320,cy=230,[t1,t2,t3]=disp.t,b=disp.rot||0,dirs=[b,b+t1,b+t1+t2];
-    dirs.forEach(d=>{const P=[cx+210*Math.cos(d*R),cy-210*Math.sin(d*R)],Q=[cx-210*Math.cos(d*R),cy+210*Math.sin(d*R)];s+=ln(P,Q)});
-    const st=[b,b+t1,b+t1+t2,b+180,b+180+t1,b+180+t1+t2],sw=[t1,t2,t3,t1,t2,t3];
-    ['al','be','ga','al2','be2','ga2'].forEach((k,i)=>{s+=mark([cx,cy],st[i],sw[i],rad,k,L,fs)});
-  }
-  return s;
-}
-return {deviate,render};
-})();
-</script>
-
-<!-- =================== MODUL 3: OBERFLÄCHE (verbindet Berechnung und Zeichnung) =================== -->
-<script id="mod-app">
+<script src="../../js/solver/solver-base.js"></script>
+<script src="../../js/solver/line-solver.js"></script>
+<script src="../../js/renderer/renderer-base.js"></script>
+<script src="../../js/renderer/line-renderer.js"></script>
+<script src="../../js/geometrie-aufgaben.js"></script>
+<script>
 (()=>{
-const C=window.GeoCalc,D=window.GeoDraw,$=s=>document.querySelector(s);
-/* Anzeigelogik: given = immer mit Wert; extra = zusätzlich per Häkchen eingeblendete Werte;
-   hid = komplett ausgeblendet; col = Einzelfarben.
-   sol steuert NUR die Lösungstabelle, die Häkchen steuern NUR die Zeichnung. */
-const S={mode:'cross',opt:{par:false,proof:false,sand:false},given:[],extra:new Set(),hid:new Set(),col:{},pos:{},sol:true,disp:null,sc:null};
-const EXAMPLE={cross:()=>[{key:'al',value:40}],parallel:()=>[{key:'al',value:40}],triangle:()=>[{key:'a1',value:70},{key:'a2',value:50}],concurrent:()=>[{key:'al',value:40},{key:'be',value:60}],
-  quad:o=>o.par?[{key:'a1',value:70},{key:'a2',value:100}]:[{key:'a1',value:80},{key:'a2',value:100},{key:'a3',value:70}],
-  rays:()=>[{key:'za',value:4},{key:'za2',value:6},{key:'zb',value:5},{key:'ab',value:3}]};
+const C=MTGLineSolver,D=MTGLineRenderer,$=s=>document.querySelector(s);
+const modes={cross:'geradenkreuzung',parallel:'parallelen',triangle:'dreieck',concurrent:'geradenbuendel',quad:'viereck',rays:'strahlensatz'};
+const S={mode:'cross',opt:{},given:[],extra:new Set(),hid:new Set(),col:{},pos:{},sol:true,seed:1,sc:null};
+const typ=()=>S.opt.proof?'dreieckBeweis':S.opt.par?'viereckParallel':S.opt.sand?'sanduhr':modes[S.mode];
+const meta=()=>C.typen[typ()];
+const keys=()=>meta().zeichenmasse;
 const isLen=()=>S.mode==='rays';
 const lu=()=>$('#lu').value;
-const fmt=x=>{let s=(+x).toFixed(+$('#dec').value);if(s.includes('.'))s=s.replace(/0+$/,'').replace(/\.$/,'');return s.replace('.',',')};
-const fmtU=x=>fmt(x)+(isLen()?(lu()?' '+lu():''):'°');
 const isGiven=k=>S.given.some(g=>g.key===k);
-const keys=()=>C.keys(S.mode,S.opt);
-/* lange Rechenwege umbrechen: an den Gleichheitszeichen untereinander ausrichten */
-function wrap(tx){
-  if(tx.includes('&'))return `\\begin{aligned}${tx}\\end{aligned}`;
-  const parts=tx.split('\\quad\\text{bzw.}\\quad');
-  if(tx.length<64&&parts.length===1)return tx;
-  const lines=[];
-  parts.forEach((p,pi)=>{const q=p.split(' = ');lines.push((pi?'\\text{bzw.}\\;':'')+q[0]+' &= '+q[1]);q.slice(2).forEach(x=>lines.push('&= '+x))});
-  return `\\begin{aligned}${lines.join(' \\\\ ')}\\end{aligned}`;
-}
+const entries=m=>Object.entries(m).map(([key,value])=>({key,value}));
 function buildTabs(){
-  $('#tabs').innerHTML=Object.entries(C.MODES).map(([k,m])=>`<button class="tab${k===S.mode?' on':''}" data-m="${k}">${m.name}</button>`).join('');
+  $('#tabs').innerHTML=Object.entries(modes).map(([k,id])=>`<button class="tab${k===S.mode?' on':''}" data-m="${k}">${C.typen[id].bezeichnung}</button>`).join('');
   document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
 }
 function buildInputs(){
-  const M=C.MODES[S.mode],ik=C.inputKeys(S.mode,S.opt);
-  $('#modeName').textContent=M.name;$('#hint').textContent=M.hint+' Die Zeichnung ist bewusst ungenau.';
+  const M=meta(),ik=M.felder;
+  $('#modeName').textContent=M.bezeichnung;$('#hint').textContent=M.hinweis;
   $('#gapRow').style.display=$('#lenRow').style.display=S.mode==='parallel'?'flex':'none';
   $('#luRow').style.display=isLen()?'flex':'none';
   const suffix=isLen()?(lu()||''):'°';
-  $('#given').innerHTML=S.given.map((g,i)=>`<div class="grow"><span>${i?'und':'Gegeben:'}</span><select data-i="${i}">${ik.map(k=>`<option value="${k}"${k===g.key?' selected':''}>${C.SYM[k]}</option>`).join('')}</select><input type="text" inputmode="decimal" data-v="${i}" value="${String(g.value).replace('.',',')}">${suffix}</div>`).join('');
+  $('#given').innerHTML=S.given.map((g,i)=>`<div class="grow"><span>${i?'und':'Gegeben:'}</span><select data-i="${i}">${ik.map(k=>`<option value="${k}"${k===g.key?' selected':''}>${meta().labels[k]}</option>`).join('')}</select><input type="text" inputmode="decimal" data-v="${i}" value="${String(g.value).replace('.',',')}">${suffix}</div>`).join('');
   $('#given').querySelectorAll('select,input').forEach(e=>e.oninput=()=>update(true));
   $('#modeOpts').innerHTML=S.mode==='triangle'?`<label><input type="checkbox" id="o_proof"${S.opt.proof?' checked':''}> Parallele durch die Spitze (Beweis des Innenwinkelsatzes)</label>`
     :S.mode==='quad'?`<label><input type="checkbox" id="o_par"${S.opt.par?' checked':''}> Mit parallelen Geraden (Seite 1–2 ∥ Seite 3–4)</label>`
     :S.mode==='rays'?`<label><input type="checkbox" id="o_sand"${S.opt.sand?' checked':''}> Sanduhr-Figur (Z liegt zwischen den Parallelen)</label>`:'';
   const op=$('#o_proof');if(op)op.onchange=()=>{S.opt.proof=op.checked;buildInputs();update(false)};
-  const pa=$('#o_par');if(pa)pa.onchange=()=>{S.opt.par=pa.checked;S.given=EXAMPLE.quad(S.opt);S.extra=new Set();S.pos={};buildInputs();update(true)};
-  const sa=$('#o_sand');if(sa)sa.onchange=()=>{S.opt.sand=sa.checked;update(true)};
+  const pa=$('#o_par');if(pa)pa.onchange=()=>{S.opt.par=pa.checked;S.given=entries(meta().beispiel);S.extra=new Set();S.pos={};buildInputs();update(true)};
+  const sa=$('#o_sand');if(sa)sa.onchange=()=>{S.opt.sand=sa.checked;buildInputs();update(true)};
   $('#posHint').textContent=isLen()?'Lage der Beschriftung auf der Bemaßungslinie (0 % = Anfang, 100 % = Ende)':'Lage der gegebenen Winkel (0 % = erster Schenkel, 100 % = zweiter Schenkel)';
 }
 function buildChecks(){
   $('#chk').innerHTML=keys().map(k=>{const g=isGiven(k),h=S.hid.has(k);
-    return `<div class="arow2"><b>${C.SYM[k]}</b><label><input type="checkbox" data-vis="${k}"${h?'':' checked'}> zeigen</label><label><input type="checkbox" data-k="${k}"${g||S.extra.has(k)?' checked':''}${g||h?' disabled':''}> Wert</label><input type="color" data-c="${k}" value="${S.col[k]||(g?'#1a7f37':'#1f5fbf')}" title="Farbe"></div>`}).join('');
+    return `<div class="arow2"><b>${meta().labels[k]}</b><label><input type="checkbox" data-vis="${k}"${h?'':' checked'}> zeigen</label><label><input type="checkbox" data-k="${k}"${g||S.extra.has(k)?' checked':''}${g||h?' disabled':''}> Wert</label><input type="color" data-c="${k}" value="${S.col[k]||$(g?'#cg':'#cc').value}" title="Farbe"></div>`}).join('');
   $('#chk').querySelectorAll('input[data-vis]').forEach(c=>c.onchange=()=>{c.checked?S.hid.delete(c.dataset.vis):S.hid.add(c.dataset.vis);buildChecks();render()});
   $('#chk').querySelectorAll('input[data-k]').forEach(c=>c.onchange=()=>{c.checked?S.extra.add(c.dataset.k):S.extra.delete(c.dataset.k);render()});
   $('#chk').querySelectorAll('input[data-c]').forEach(c=>c.oninput=()=>{S.col[c.dataset.c]=c.value;render()});
 }
 function buildPos(){
-  $('#posBox').innerHTML=S.given.length?S.given.map(g=>`<label>${C.SYM[g.key]} <span id="pp_${g.key}" style="color:var(--mut);min-width:3em;text-align:right"></span><input type="range" min="0" max="100" value="${Math.round((S.pos[g.key]??.5)*100)}" data-pk="${g.key}"></label>`).join(''):'';
+  $('#posBox').innerHTML=S.given.length?S.given.map(g=>`<label>${meta().labels[g.key]} <span id="pp_${g.key}" style="color:var(--mut);min-width:3em;text-align:right"></span><input type="range" min="0" max="100" value="${Math.round((S.pos[g.key]??.5)*100)}" data-pk="${g.key}"></label>`).join(''):'';
   $('#posBox').querySelectorAll('input').forEach(i=>i.oninput=()=>{S.pos[i.dataset.pk]=i.value/100;render()});
 }
 function setMode(m){
-  S.mode=m;S.opt={par:false,proof:false,sand:false};S.given=EXAMPLE[m](S.opt);S.extra=new Set();S.hid=new Set(m==='rays'?['aa2','bb2']:[]);S.col={};S.pos={};S.sol=true;$('#sol').checked=true;
+  S.mode=m;S.opt={par:false,proof:false,sand:false};S.given=entries(meta().beispiel);S.extra=new Set();S.hid=new Set(m==='rays'?['aa2','bb2']:[]);S.col={};S.pos={};S.sol=true;$('#sol').checked=true;
   $('#dstLabel').textContent=m==='rays'?'Zeichnung bewusst verzerren (Längen 10–35 %)':'Zeichnung bewusst verzerren (Winkel 5–20°)';
   buildTabs();buildInputs();update(true);
 }
@@ -532,38 +164,77 @@ function readGiven(){
 }
 function update(newDev){
   $('#err').textContent='';
-  try{S.given=readGiven();S.sc=C.solve(S.mode,S.given,S.opt)}catch(e){$('#err').textContent=typeof e==='string'?e:'Fehler: '+e.message;S.sc=null;$('#svg').innerHTML='';$('#tbl').innerHTML='';buildChecks();return}
+  try{
+    S.given=readGiven();
+    const m=Object.fromEntries(S.given.map(g=>[g.key,g.value]));
+    if(Object.keys(m).length!==S.given.length)throw Error('Jede Größe nur einmal angeben.');
+    S.sc=C.berechne(typ(),m,{einheit:{laenge:lu()},stellen:+$('#dec').value,rundung:'exakt',formelsatz:'tex'});
+  }catch(e){
+    $('#err').textContent=e.message||e;
+    S.sc=null;
+    MTGRendererBase.leere($('#svg'));
+    $('#tbl').replaceChildren();
+    buildChecks();
+    return;
+  }
   S.given.forEach(g=>S.extra.delete(g.key));
-  buildPos();
-  if(newDev||!S.disp){const real={};S.sc.angles.forEach(a=>real[a.key]=a.v);S.disp=D.deviate(S.mode,real,Math.random,$('#dst').checked,S.opt)}
-  buildChecks();render();
+  if(newDev)S.seed=1+Math.floor(Math.random()*2147483646);
+  buildPos();buildChecks();render();
 }
 function render(){
   if(!S.sc)return;
-  const gc=$('#cg').dataset.on?$('#cg').value:'',cc=$('#cc').dataset.on?$('#cc').value:'',L={};
-  S.sc.angles.forEach(a=>{const vis=a.given||S.extra.has(a.key);
-    L[a.key]={t:a.sym+(vis?' = '+fmtU(a.v):''),g:a.given,p:a.given?(S.pos[a.key]??.5):.5,c:S.col[a.key]||(a.given?gc:cc),ca:S.col[a.key]||'',hide:S.hid.has(a.key)}});
-  S.given.forEach(g=>{const e=document.getElementById('pp_'+g.key);if(e)e.textContent=Math.round((S.pos[g.key]??.5)*100)+' %'});
-  const svg=$('#svg');svg.style.setProperty('--fs',$('#fs').value+'px');svg.style.setProperty('--sw',$('#sw').value);
-  svg.innerHTML=D.render(S.mode,S.disp,L,{fs:+$('#fs').value,rad:+$('#rad').value,gap:+$('#gap').value,len:+$('#plen').value,proof:S.mode==='triangle'&&S.opt.proof,sand:S.opt.sand});
-  if(!S.sol){$('#tbl').innerHTML='<p class="hint" style="margin:0">Die Lösung ist verborgen. Mit „Lösung (Tabelle) anzeigen“ erscheinen alle Größen samt Rechenweg.</p>';return}
-  const rows=S.sc.angles.map(a=>{const [nm,tx]=C.explain(a,S.sc,fmt,isLen()?lu():'');return `<tr><td>\\(${a.tex}\\)</td><td class="${a.given?'gv':'cv'}">${fmtU(a.v)}</td><td>${nm}</td><td>${tx?`\\(${wrap(tx)}\\)`:''}</td></tr>`}).join('');
-  const proof=S.mode==='triangle'&&S.opt.proof?`<p style="margin:12px 0 0"><b>Beweis des Innenwinkelsatzes:</b> Die Parallele zu AB durch C erzeugt an C zwei Wechselwinkel ε und φ zu α₁ und α₂.<br>\\(${C.proofTex(S.sc,fmt)}\\)</p>`:'';
-  $('#tbl').innerHTML=`<div style="overflow-x:auto"><table><tr><th>Größe</th><th>Wert</th><th>Satz</th><th>Rechnung</th></tr>${rows}</table></div>${proof}`;
-  if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise([$('#tbl')]).catch(()=>{});
+  const versatz=$('#dst').checked;
+  const o={
+    formelsatz:'tex',zeichnungsversatz:{aktiv:versatz,seed:S.seed},
+    parallelenabstand:+$('#gap').value,parallelenlaenge:+$('#plen').value,
+    stil:{schriftgroesse:+$('#fs').value,linienbreite:+$('#sw').value,winkelradius:+$('#rad').value},
+    farben:{gegeben:$('#cg').value,berechnet:$('#cc').value},
+    beschriftungen:{},einzelwerte:{},hervorhebungen:{},winkelbeschriftung:{},linienbeschriftung:{}
+  };
+  for(const key of keys()){
+    o.beschriftungen[key]=!S.hid.has(key);
+    o.einzelwerte[key]=isGiven(key)||S.extra.has(key);
+    if(S.col[key])o.hervorhebungen[key]={farbe:S.col[key],linie:S.col[key]};
+    if(!isGiven(key))continue;
+    const position=S.pos[key]??.5;
+    if(isLen())o.linienbeschriftung[key]={position:2*position-1};
+    else o.winkelbeschriftung[key]={position};
+    $('#pp_'+key).textContent=Math.round(position*100)+' %';
+  }
+  D.zeichne($('#svg'),S.sc,o).catch(e=>$('#err').textContent=e.message);
+  $('#legend').textContent=versatz?'Die Zeichnung kann bewusst von den tatsächlichen Maßen abweichen.':'Die Zeichnung verwendet die berechneten Maße.';
+  const tbl=$('#tbl');
+  window.MathJax?.typesetClear?.([tbl]);
+  if(!S.sol){tbl.textContent='Die Lösung ist verborgen.';return}
+  const rows=keys().map(k=>{
+    const g=S.sc.groessen.find(g=>g.schluessel===k);
+    return `<tr><td>\\(${MTGRendererBase.SYMBOLE[k].tex}\\)</td><td class="${g.gegeben?'gv':'cv'}">${g.anzeige}</td><td>${S.sc.saetze[k]}</td><td>${S.sc.kurzLoesungsweg[k]||''}</td></tr>`;
+  }).join('');
+  const proof=S.opt.proof?String.raw`<p><b>Beweis des Innenwinkelsatzes</b></p>
+    Die Parallele durch C liefert die Wechselwinkel \(\varepsilon=\alpha_1\) und \(\varphi=\alpha_2\).
+    Am gestreckten Winkel gilt \(\varepsilon+\alpha_3+\varphi=180^\circ\).
+    Also gilt \(\alpha_1+\alpha_2+\alpha_3=180^\circ\).`:'';
+  tbl.innerHTML=`<div style="overflow-x:auto"><table><tr><th>Größe</th><th>Wert</th><th>Satz</th><th>Rechnung</th></tr>${rows}</table></div>${proof}<details><summary>Ausführlicher Lösungsweg</summary>${S.sc.html}</details>`;
+  if(window.MathJax?.typesetPromise)MathJax.startup.promise=MathJax.startup.promise.then(()=>MathJax.typesetPromise([tbl])).catch(e=>$('#err').textContent=e.message);
 }
-$('#rnd').onclick=()=>{S.given=C.random(S.mode,S.opt);S.extra=new Set();S.pos={};S.sol=false;$('#sol').checked=false;buildInputs();update(true)};
+$('#rnd').onclick=()=>{
+  const vorlage=geometrieAufgaben.geraden.find(v=>v.typ===typ());
+  const vs=meta().varianten;
+  const variante=vs[Math.floor(Math.random()*vs.length)];
+  S.given=entries(generiereExpertenWerte({vorlage,solver:C,variante,optionen:{rundung:'exakt'}}).eingabe);
+  S.extra.clear();S.pos={};S.sol=false;$('#sol').checked=false;buildInputs();update(true);
+};
 $('#redo').onclick=()=>update(true);
 $('#dst').onchange=()=>update(true);
 $('#sol').onchange=()=>{S.sol=$('#sol').checked;render()};
-$('#all').onclick=()=>{S.extra=new Set(S.sc?S.sc.angles.filter(a=>!a.given&&!S.hid.has(a.key)).map(a=>a.key):[]);buildChecks();render()};
+$('#all').onclick=()=>{S.extra=new Set(S.sc?keys().filter(k=>!isGiven(k)&&!S.hid.has(k)):[]);buildChecks();render()};
 $('#none').onclick=()=>{S.extra=new Set();buildChecks();render()};
 $('#showall').onclick=()=>{S.hid=new Set();buildChecks();render()};
-['#cg','#cc'].forEach(s=>$(s).oninput=()=>{$(s).dataset.on=1;render()});
-$('#creset').onclick=()=>{delete $('#cg').dataset.on;delete $('#cc').dataset.on;S.col={};buildChecks();render()};
+['#cg','#cc'].forEach(s=>$(s).oninput=()=>{buildChecks();render()});
+$('#creset').onclick=()=>{$('#cg').value='#1a7f37';$('#cc').value='#1f5fbf';S.col={};buildChecks();render()};
 ['#dec','#fs','#sw','#rad','#gap','#plen'].forEach(s=>$(s).oninput=render);
-$('#dec').onchange=render;
-$('#lu').onchange=()=>{buildInputs();render()};
+$('#dec').oninput=()=>update(false);
+$('#lu').onchange=()=>{buildInputs();update(false)};
 setMode('cross');
 })();
 </script>

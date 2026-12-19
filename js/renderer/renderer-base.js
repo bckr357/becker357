@@ -77,6 +77,20 @@
         sektorwinkelGrad: { klar: 'α', tex: '\\alpha' }
     };
 
+    // Geraden: indizierte Winkel, Scheitelwinkel und Strecken.
+    SYMBOLE.epsilon = { klar: 'ε', tex: '\\varepsilon' };
+    SYMBOLE.phi = { klar: 'φ', tex: '\\varphi' };
+    for (const key of ['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'phi']) {
+        const { klar, tex } = SYMBOLE[key];
+        SYMBOLE[key + 'Strich'] = { klar: klar + '′', tex: tex + "'" };
+        if (key === 'epsilon' || key === 'phi') continue;
+        for (let i = 1; i <= 4; i++) SYMBOLE[key + i] = { klar, index: String(i), tex: tex + '_' + i };
+    }
+    const strecken = { za: 'ZA', za2: 'ZA′', zb: 'ZB', zb2: 'ZB′', ab: 'AB', ab2: 'A′B′', aa2: 'AA′', bb2: 'BB′' };
+    for (const [key, klar] of Object.entries(strecken)) {
+        SYMBOLE[key] = { klar, tex: '\\overline{' + klar.replaceAll('′', "'") + '}' };
+    }
+
     const WINKEL_SCHLUESSEL = ['alpha', 'beta', 'gamma', 'delta'];
     const MARKEN = ['ring', 'unterstrich', 'plakette'];
     const FARB_SCHLUESSEL = ['gegeben', 'berechnet', 'text', 'linie', 'flaeche', 'hilfslinie'];
@@ -551,6 +565,19 @@
         if (Array.isArray(e.groessen)) {
             m = { ...m, ...Object.fromEntries(e.groessen.map(g => [g.schluessel, g.wert])) };
         }
+        const grundflaechenart = e.grundflaechenart ?? ergebnis.grundflaechenart;
+        const exakt = { typ, grundflaechenart, m: istObjekt(e.zeichnungsmasse) ? e.zeichnungsmasse : m };
+        const zeichenmasse = def.zeichenmasse ? def.zeichenmasse(exakt, o) : exakt.m;
+        if (e.darstellbar === false) {
+            if (zeichenmasse === exakt.m) {
+                const fehlt = e.darstellbarFehlt?.join(', ');
+                throw fehler(fehlt ? 'Die Figur lässt sich nicht zeichnen. Es fehlen: ' + fehlt + '.' : 'Die Figur lässt sich nicht zeichnen.');
+            }
+            // Eine Vorlage für eine unterbestimmte Figur zeigt keine Zahlen.
+            o.zeige.werte = false;
+            o.legende.aktiv = false;
+            if (o.hervorhebung === 'rolle') o.hervorhebung = 'eigen';
+        }
         const pflichtmasse = typeof def.pflichtmasse === 'function'
             ? def.pflichtmasse(typ)
             : (def.pflichtmasse || []);
@@ -562,19 +589,19 @@
                 throw fehler('Objekt „pflichtmasse“ benötigt „alle“ und „alternativen“ als Arrays.');
             }
             for (const k of pflichtmasse.alle) {
-                if (typeof m[k] !== 'number' || !isFinite(m[k]) || m[k] <= 0) {
+                if (typeof zeichenmasse[k] !== 'number' || !isFinite(zeichenmasse[k]) || zeichenmasse[k] <= 0) {
                     throw fehler(`Im Ergebnis fehlt das Maß „${k}“ oder es ist ungültig.`);
                 }
             }
             const erfuellt = pflichtmasse.alternativen.some(gruppe => gruppe.every(k =>
-                typeof m[k] === 'number' && isFinite(m[k]) && m[k] > 0
+                typeof zeichenmasse[k] === 'number' && isFinite(zeichenmasse[k]) && zeichenmasse[k] > 0
             ));
             if (!erfuellt) {
                 throw fehler(`Im Ergebnis fehlt eine gültige Maßevariante (erlaubt: ${pflichtmasse.alternativen.map(g => g.join(', ')).join(' oder ')}).`);
             }
         }
         if (Array.isArray(pflichtmasse)) for (const k of pflichtmasse) {
-            if (typeof m[k] !== 'number' || !isFinite(m[k]) || m[k] <= 0) {
+            if (typeof zeichenmasse[k] !== 'number' || !isFinite(zeichenmasse[k]) || zeichenmasse[k] <= 0) {
                 throw fehler(`Im Ergebnis fehlt das Maß „${k}“ oder es ist ungültig.`);
             }
         }
@@ -590,7 +617,7 @@
         const rundungRoh = istObjekt(e.rundung) ? e.rundung : (istObjekt(ergebnis.rundung) ? ergebnis.rundung : {});
         const stellen = Number.isInteger(rundungRoh.stellen) && rundungRoh.stellen >= 0 && rundungRoh.stellen <= 10 ? rundungRoh.stellen : 2;
 
-        return { typ, grundflaechenart: e.grundflaechenart ?? ergebnis.grundflaechenart, bezeichnung: def.typen[typ], m, gegeben: new Set([...Object.keys(gegebenRoh), ...(e.groessen || []).filter(g => g.gegeben).map(g => g.schluessel)]), laenge, stellen };
+        return { typ, grundflaechenart, bezeichnung: def.typen[typ], m, zeichenmasse, gegeben: new Set([...Object.keys(gegebenRoh), ...(e.groessen || []).filter(g => g.gegeben).map(g => g.schluessel)]), laenge, stellen };
     }
 
     // -------------------------------------------------------------------------
@@ -992,8 +1019,7 @@
         const k = {
             def, o, modus,
             typ: d.typ,
-            m: def.zeichenmasse ? def.zeichenmasse(d, o) : d.m,
-            originalM: d.m,
+            m: d.zeichenmasse,
             beschriftungsmasse: d.m,
             beschriftungsgegeben: d.gegeben,
             stellen: o.stellen !== null ? o.stellen : d.stellen,
@@ -1005,7 +1031,7 @@
         };
         const einheitKlar = d.laenge ? ` ${d.laenge}` : '';
         const einheitTex = d.laenge ? `\\,\\text{${d.laenge}}` : '';
-        const istWinkel = key => WINKEL_SCHLUESSEL.includes(key) || key === 'sektorwinkelGrad';
+        const istWinkel = key => def.winkel?.includes(key) || WINKEL_SCHLUESSEL.includes(key) || key === 'sektorwinkelGrad';
 
         k.istGegeben = key => k.beschriftungsgegeben.has(key);
         k.hatMass = key => typeof d.m[key] === 'number' && isFinite(d.m[key]);
@@ -1100,10 +1126,8 @@
         const { def, o, FS, SW, SG, AR } = k;
         const P0 = ordneEcken(def.punkte(k.m, o), o.eckendrehung);
         const n = P0.length;
-        // Rechter Winkel: nach dem Wert des Solvers (die gezeichnete Figur kann durch Rundung leicht abweichen)
-        const rechte = P0.map((_, i) => (k.hatMass(def.winkel[i])
-            ? Math.abs(k.m[def.winkel[i]] - 90) < 0.5 * Math.pow(10, -k.stellen)
-            : Math.abs(messeBogen(P0, i).it / RAD - 90) < 0.01));
+        // Für Winkelmarkierung und Versatz zählt die gezeichnete Geometrie.
+        const rechte = P0.map((_, i) => Math.abs(messeBogen(P0, i).it / RAD - 90) < 1e-6);
         const P = zeichnungsversatzPunkte(P0, rechte, o.zeichnungsversatz, typeof def.versatzArt === 'function' ? def.versatzArt(k.typ) : 'frei');
         const S = abbildung(P, o.ansicht);
 
@@ -1568,7 +1592,7 @@
 
     // Bausteine für Renderer mit eigener Zeichenroutine (def.zeichne), die zeichnePolygon nicht nutzen können
     const BAUSTEINE = {
-        koord, zahl2, fmt, fmtTex, escapeXml, abbildung, messeBogen, fusspunkt,
+        zufallsgenerator, koord, zahl2, fmt, fmtTex, escapeXml, abbildung, messeBogen, fusspunkt,
         schaetzeTextbreite, streckeSchneidetAabb, rechtwinkel, beschriftung, zeichnePolygon,
         flaechenStil, hilfsLinienStil, fokusPolygon, svgPolygon, svgEllipse, svgLinie, svgRect, svgCircle, kavalier, fehler
     };

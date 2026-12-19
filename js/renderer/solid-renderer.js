@@ -776,8 +776,8 @@
         kegelstumpf: ['mantellinie'], pyramide: ['ha', 'hb'], pyramidenstumpf: ['ha', 'hb']
     };
     function pruefeDarstellbar(k) {
-        const m = k.originalM;
-        const fehlt = PFLICHT[k.typ].filter(key => typeof m[key] !== 'number');
+        const m = k.m;
+        const fehlt = [];
         if (k.typ === 'prisma' && typeof m.a !== 'number') fehlt.push('Maße der Grundfläche');
         if (k.o.darstellung === 'netz') for (const key of NETZ_MASSE[k.typ] || []) if (typeof k.m[key] !== 'number') fehlt.push(key);
         if (fehlt.length) throw B.fehler(`Dieser Körper lässt sich nicht zeichnen: Es fehlen die Maße ${fehlt.join(', ')}.`);
@@ -901,6 +901,7 @@
         figur: 'koerper',
         name: 'Koerper',
         masse: MASSE,
+        versatzArt: () => 'ohne',
         pflichtmasse: typ => PFLICHT[typ] || [],
         hilfslinienSchluessel: HILFSLINIEN,
         typen: TYPEN,

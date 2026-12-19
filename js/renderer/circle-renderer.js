@@ -96,6 +96,7 @@
 
     const renderer = Base.erzeugeRenderer({
         figur: 'kreisfigur', name: 'Kreisfigur', typen, masse, winkel: ['alpha'],
+        versatzArt: () => 'ohne',
         pflichtmasse: typ => ({ kreis: ['r'], kreisring: ['r', 'R'], sektor: ['r', 'alpha'], bogen: ['r', 'alpha'] })[typ],
         zeichne
     });

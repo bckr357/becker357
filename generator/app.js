@@ -226,6 +226,18 @@ createApp({
         const quizVisibleTypeEntries = computed(() => quizVisibleTypeKeys.value.map(key => [key, typeLabels[key]]));
         const activeVisibleTypeEntries = computed(() => state.currentView.value === 'quiz' ? quizVisibleTypeEntries.value : visibleTypeEntries.value);
         const activeVisibleTypeKeys = computed(() => state.currentView.value === 'quiz' ? quizVisibleTypeKeys.value : visibleTypeKeys.value);
+        const activeVisibleTypeGroups = computed(() => {
+            const groups = new Map(Object.entries(taskCatalog.TOPICS).map(([id, label]) => [
+                id, { id, label, entries: [] }
+            ]));
+            const dynamicKeys = new Set(dynamicBuilderEntries.value.map(entry => entry.key));
+            for (const entry of activeVisibleTypeEntries.value) {
+                const [key] = entry;
+                const topic = dynamicKeys.has(key) ? 'geometrie' : taskCatalog.definitions[key].topic;
+                groups.get(topic).entries.push(entry);
+            }
+            return [...groups.values()].filter(group => group.entries.length > 0);
+        });
 
         if (initialShareConfig.types && initialShareConfig.types.length > 0) {
             const initialTypes = new Set(initialShareConfig.types);
@@ -1786,7 +1798,7 @@ createApp({
             gradeOptions,
             visibleTypeEntries,
             activeVisibleTypeKeys,
-            activeVisibleTypeEntries,
+            activeVisibleTypeGroups,
             activeSelectedTypes,
             activeTaskWeights,
             activeSelectedTypesCount,

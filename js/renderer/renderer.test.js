@@ -280,7 +280,7 @@ for (const [grundflaechenart, meta] of grundflaechen) {
     const daten = { ...loesung, gegeben: {}, groessen: [] };
     const optionen = { zeige: { seiten: false, bezeichnungen: false }, hervorhebung: 'keine' };
     const standard = Solid.zeichneAlsSvg(daten, { ...optionen, standardgeometrie: true });
-    const referenz = Solid.zeichneAlsSvg({ ...daten, masse: vorlage.masse }, optionen);
+    const referenz = Solid.zeichneAlsSvg({ ...daten, masse: vorlage.masse, zeichnungsmasse: vorlage.masse }, optionen);
     noInvalidSvg(standard, `standardprisma-${grundflaechenart}`);
     assert(standard === referenz, `Standardprisma verwendet die falsche Grundflaeche: ${grundflaechenart}`);
     prismaSkizzen.add(standard);
@@ -351,4 +351,15 @@ for (const darstellung of ['netz', 'schraegbild', 'zweitafelbild']) {
         return svg.match(/class="mtg-r-fokus" d="([^"]+)"/)?.[1];
     });
     assert(teile.every(Boolean) && teile[0] !== teile[1], darstellung + ': Teilflächen des Prismas fehlen');
+}
+
+for (const [renderer, typ] of [[Circle, 'sektor'], [Solid, 'quader']]) {
+    assert(!renderer.versatzMoeglich(typ), typ + ': Versatz muss als nicht unterstützt gemeldet werden');
+}
+const nurMasse = Solver.berechne('quader', { V: 6, dichte: 2 });
+assert(nurMasse.darstellbar === false && nurMasse.darstellbarFehlt.includes('a'), 'Quader ohne Seitenmaße');
+for (const darstellung of ['netz', 'schraegbild', 'zweitafelbild']) {
+    const svg = Solid.zeichneAlsSvg(nurMasse, {standardgeometrie: true, darstellung});
+    noInvalidSvg(svg, 'Standardquader ohne Seitenmaße');
+    assert(!svg.includes(' = '), 'Vorlage darf keine Ersatzmaße beschriften');
 }

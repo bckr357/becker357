@@ -17,6 +17,7 @@ Dieses Dokument legt fest, wie jeder Figurenrenderer aufgebaut sein muss. Es gil
 | `quadrilateral-renderer.js` | Viereck (alle Typen) | `MTGQuadrilateralRenderer` |
 | `solid-renderer.js` | Körper | `MTGKoerperRenderer` |
 | `circle-renderer.js` | Kreisfiguren | `MTGCircleRenderer` |
+| `line-renderer.js` | Geraden und Winkel (neu am 19.12.2026) | `MTGLineRenderer` |
 | `<figur>-renderer.js` | künftige Renderer | `MTG<Figur>Renderer` |
 
 Im Browser kommt `renderer-base.js` **vor** den Renderern. Die Node-Tests importieren die Basis und danach die Renderer.
@@ -48,7 +49,8 @@ Jeder Renderer liefert dieses Objekt (erzeugt von `MTGRendererBase.erzeugeRender
 
 Der Renderer **rechnet nichts nach**. Er liest nur:
 
-- `masse` – alle Maße als Zahlen (Pflichtmaße je Figur, siehe Figurdefinition)
+- `zeichnungsmasse` – exakte Maßzahlen für die Geometrie und die Pflichtmaße der Figurdefinition
+- `masse` und `groessen` – Maßzahlen für die Beschriftung sowie Rückfall für ältere Ergebnisse
 - `gegeben` – Objekt; nur die Schlüssel zählen (gegebene Maße werden grün, berechnete blau)
 - `einheit` – `{ laenge }`; die Option `einheit` überschreibt sie (`''` = keine Einheit)
 - `rundung` – `{ stellen }`; sie bestimmt die Nachkommastellen, solange die Option `stellen` nicht gesetzt ist (fehlt sie, gelten 2)
@@ -267,7 +269,7 @@ return Basis.erzeugeRenderer({
 - **Tests:** Die Renderer wurden in Node (Geometrie gegen den alten Viereck-Renderer, Fehlermeldungen, DOM-Ablauf mit jsdom und simuliertem MathJax) und als Klartext-SVG in Chromium geprüft. Version 1.1.0 wurde zusätzlich mit echten Ergebnissen von `triangle-solver.js` (SSS, SWS, WSW, SsW mit zwei Lösungen, Seite-Höhe-Seite; alle drei Rundungsmodi) in Node und in Chromium getestet, einschließlich Zielelement `<svg>`, Wettlauf-Schutz und Klartext-Rückfall ohne MathJax. Der TeX-Modus mit echtem MathJax muss einmal im Browser angesehen werden.
 
 ## Körper-Renderer (`solid-renderer.js`, `MTGKoerperRenderer`)
-`zeichneKoerper(ziel, ergebnis, optionen)` / `zeichneKoerperAlsSvg(…)` zeichnen das Ergebnis von `MTGSolidSolver.berechneKoerper(…)` als reine Linienzeichnung. Der Renderer rechnet keine Körpermaße nach; die Zeichengeometrie folgt aus `masse`. Ist `darstellbar` falsch (z. B. Pyramidenstumpf aus A₁, A₂), kommt eine Meldung mit den fehlenden Maßen. Das Prisma berechnet die Eckpunkte seiner Grundfläche selbst und braucht keine anderen Renderer-Dateien.
+`zeichneKoerper(ziel, ergebnis, optionen)` / `zeichneKoerperAlsSvg(…)` zeichnen das Ergebnis von `MTGSolidSolver.berechneKoerper(…)` als reine Linienzeichnung. Der Renderer rechnet keine Körpermaße nach; die Zeichengeometrie folgt aus `zeichnungsmasse` oder einer gewählten Standardvorlage. Fehlen Maße für eine maßstäbliche Zeichnung, meldet der Renderer die fehlenden Angaben. Das Prisma berechnet die Eckpunkte seiner Grundfläche selbst und braucht keine anderen Renderer-Dateien.
 
 **Darstellungen** (Option `darstellung`):
 1. **`schraegbild`** (Standard) – Kavalierperspektive: Frontfläche unverzerrt, Tiefenkanten unter 45° (`schraegbild.winkel`) um den Faktor ½ (`schraegbild.faktor`) nach rechts oben (`schraegbild.richtung: 'links'` für links oben). **Kreise (Schulansicht, `schraegbild.kreise: 'schule'`, Standard):** Bei Zylinder, Hohlzylinder, Kegel, Kegelstumpf und Kugel werden die Kreise als achsenparallele Ellipsen gezeichnet: Die Tiefe läuft bei stehenden Körpern senkrecht (90°), bei liegenden waagerecht (0°), jeweils mit dem Faktor `schraegbild.faktor`. Die Mantellinien von Kegel und Kegelstumpf sind echte **Tangenten** an die Ellipsen (Berührpunkte leicht hinter den Eckpunkten); gestrichelt ist nur der hintere Bogen von einem Berührpunkt zum anderen, der Rest der Ellipse ist durchgezogen. Bei Zylinder und Hohlzylinder liegen die Berührpunkte genau an den äußeren Eckpunkten. Die Hilfslinie `mantellinie` ist die rechte Umrisslinie. Die Kugel erscheint als Kreis mit Äquator-Ellipse. `'kavalier'` verzerrt die Kreise wie alle Kanten (45°); bei der Lage `liegend-vorn` ist das immer so, weil der vordere Kreis dort unverzerrt bleibt. Verdeckte Kanten gestrichelt (`verdeckteKanten: false` blendet sie aus). Verdeckt heißt: keine Nachbarfläche der Kante zeigt zum Betrachter; Kreise werden abgetastet, Umrisslinien von Zylinder, Kegel, Stümpfen und Kugel analytisch bestimmt. Bei Hohlzylindern ist der untere Innenkreis nur sichtbar, wenn die Sichtlinie durch die obere Öffnung geht.
@@ -286,3 +288,30 @@ return Basis.erzeugeRenderer({
 **Beschriftung:** `zeige.ecken` (Eckpunkte; Zylinder und Stümpfe M₁/M₂, Kegel M und S), `zeige.seiten` (Kanten) und `hilfslinien` für `h`, `r`, `R`, `mantellinie`, `seitenkante`, `ha`, `hb`, `flaechendiagonale`, `raumdiagonale`, `diagonalen` (beide Diagonalen der Grundfläche bei Pyramide und Pyramidenstumpf; ohne Maß, nur auf Wunsch `true`) (`null` = zeichnen, wenn das Maß gegeben ist; Hilfslinien sind punktiert). Außerdem gelten `beschriftungen`, `einzelwerte`, `einzelnamen`, `legende`, `hervorhebungen`, `farben`, `stil`, `ansicht`, `formelsatz`. `zeichnungsversatz` und `eckendrehung` gibt es bei Körpern nicht.
 
 Grundlagen in `renderer-base.js` (ab 1.4.0): `def.zusatzoptionen` (figurspezifische Optionen mit `standard` und `pruefe`), `BAUSTEINE.kavalier`, Symbole für Körpermaße, `punkte(masse)` der Vieleck-Renderer. Offen: Lage für Schrägbild von Prisma mit mehr Varianten, Beschriftungen an Netzen sind nicht überschneidungsfrei.
+
+## Neu am 19.12.2026 – Geraden und Winkel
+
+`line-renderer.js` registriert `MTGLineRenderer` mit `erzeugeRenderer` und einer eigenen Zeichenroutine. Alle neun Typen aus [dem Geradensolver](../solver/SOLVER-FORMAT.md) verwenden `figur: 'geraden'`. Der Renderer liest die Maße aus `masse` und `groessen` über den üblichen Kontext. Für DOM, eigenständiges SVG und TeX-SVG gelten die Funktionen aus Abschnitt 2.
+
+**Erweiterungen der Basis.** `SYMBOLE` enthält die zusätzlichen Winkel und Strecken. `wertAnzeige` berücksichtigt die Winkel der Figurdefinition (`def.winkel`) bei der Wahl der Einheit. `BAUSTEINE.zufallsgenerator(seed)` stellt den bereits vorhandenen Zufallsgenerator auch eigenen Zeichenroutinen zur Verfügung. Die öffentlichen Zeichenfunktionen und das Optionsformat bleiben gleich.
+
+**Vorhandener Zeichnungsversatz.** `zeichnungsversatz: {aktiv: true, seed: 7}` erzeugt reproduzierbare Skizzen. Winkel, Parallelen und Strahlensatzfiguren erfordern jeweils eigene geometrische Konstruktionen. Die Beschriftungen verwenden stets die Solverwerte. Angestrebt werden 5–20° Abweichung bzw. 10–35 % bei Strecken. Grenzfälle können kleinere oder größere Abweichungen erfordern oder unverzerrt bleiben. Ohne Versatz folgt der Öffnungswinkel der Strahlensatzfigur aus ZA, ZB und AB.
+
+**Neue Optionen nur für den Geradenrenderer.** Die Figurdefinition nutzt die vorhandenen `zusatzoptionen`. Bei `parallelen` steuert `parallelenabstand` den Abstand (80–260, Standard 130) und `parallelenlaenge` die Länge (240–600, Standard 580) in der Referenzansicht 640 × 460. Sehr flache Schnittwinkel begrenzen den Abstand. Die Ansicht skaliert die Geometrie gleichmäßig. Beschriftungen lassen sich mit `winkelbeschriftung`, `linienbeschriftung`, `einzelwerte`, `beschriftungen`, `hervorhebungen` und `labelversatz` steuern.
+
+```js
+const bild = MTGLineRenderer.zeichneAlsTexSvg(ergebnis, {
+    zeichnungsversatz: {aktiv: true, seed: 7},
+    zeige: {berechneteWerte: false}
+});
+```
+
+**Tests.** `node js/renderer/line-renderer.test.js` prüft alle Typen, Beschriftungen, Export, Versatz und Streckenverhältnisse.
+
+## Exakte Zeichnungsmaße, Vorlagen und Versatz
+
+Der Renderer verwendet `zeichnungsmasse` für die Geometrie und die Pflichtmaßprüfung. Für Beschriftungen gelten weiterhin `masse` und `groessen`. Bei älteren Ergebnisobjekten ohne `zeichnungsmasse` dienen diese Felder auch als Zeichenmaße.
+
+Eine Figurdefinition mit `zeichenmasse(daten, optionen)` darf vor der Pflichtmaßprüfung eine Standardvorlage einsetzen. So kann der Körperrenderer bei `standardgeometrie: true` auch ein Ergebnis aus Volumen und Dichte zeichnen. In diesem Fall blendet er Zahlenwerte und Legende aus. Eine maßstäbliche Zeichnung erfordert die Maße der konkreten Figur.
+
+`versatzMoeglich(typ)` liefert bei Kreis- und Körperrenderern ebenso wie beim Quadrat `false`. Die Figurdefinition meldet das über `versatzArt: () => 'ohne'`. Die Standardoption `zeichnungsversatz` kann weiterhin übergeben werden und bleibt für diese Typen ohne Wirkung.

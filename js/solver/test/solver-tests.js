@@ -265,4 +265,13 @@ const wasserstoff = Solid.stoffe.find(s => s.name === 'Wasserstoff');
 ok(wasserstoff.einheit === 'kg/m³' && wasserstoff.dichte === 0.0899, 'Gasdichte hat die Einheit der Wertetafel');
 ok(Math.abs(Solid.stoffdichte(wasserstoff, 'g/cm³') - 0.0000899) < 1e-14, 'Gasdichte in g/cm³');
 ok(!Solid.stoffe.some(s => s.name === 'Benzin'), 'Stoffe mit Dichtespannweite entfallen');
+const direkteOberflaeche = Solid.berechne('pyramide', { a: 6, b: 8, ha: 5, hb: Math.sqrt(18) },
+  { direkteFormel: true, loesungFuer: ['oberflaecheninhalt'] });
+const direkt = direkteOberflaeche.schritte.flatMap(s => s.elemente).filter(e => e.typ === 'gleichung');
+ok(direkt.length === 1 && direkt[0].abhaengigkeiten.join(',') === 'a,b,ha,hb',
+  'Pyramidenoberfläche lässt sich mit gegebenen Seitenhöhen direkt einsetzen');
+const ausKoerperhoehe = Solid.berechne('pyramide', { a: 6, b: 8, h: 12 },
+  { direkteFormel: true, loesungFuer: ['oberflaecheninhalt'] });
+const reihenfolge = ausKoerperhoehe.schritte.flatMap(s => s.elemente).filter(e => e.typ === 'gleichung').map(e => e.schluessel);
+ok(reihenfolge.join(',') === 'ha,hb,oberflaecheninhalt', 'Seitenhöhen vor der Pyramidenoberfläche berechnen');
 process.exit(fehler === 0 ? 0 : 1);
