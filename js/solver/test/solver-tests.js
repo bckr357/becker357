@@ -49,6 +49,9 @@ for (const [fig, typ, masse, extra] of FAELLE) {
     ok(r.kurzHtml.length > 0 && r.kurzschritte.length > 0, `${name}: Kurzlösungsweg vorhanden`);
     ok(r.html.length > r.kurzHtml.length - 60, `${name}: ausführlich nicht kürzer als kurz`);
     r.loesungen.forEach((l, i) => {
+      for (const g of l.groessen) {
+        ok(g.bezeichnung.includes(g.symbol) && !g.bezeichnung.startsWith(`${g.schluessel} `), `${name}: Beschriftung für ${g.schluessel}`);
+      }
       const kenn = KENN.filter(k => l[k] !== undefined);
       ok(kenn.length >= 1 && kenn.every(k => Number.isFinite(l[k]) && l[k] > 0), `${name}: Kennzahlen endlich und positiv`);
       const ex = exakt.loesungen[i];
@@ -109,6 +112,50 @@ ok(Solid.berechneKoerper('prisma', { h: 5, a: 5, b: 6, alpha: 50 }, { grundflaec
   wirft(() => Solid.berechneKoerper('wuerfel', { a: 2, dichte: -1 }), 'größer als 0', 'negative Dichte');
   wirft(() => Solid.berechneKoerper('wuerfel', { a: 2, dichte: 1 }, { einheit: { dichte: 'g/l' } }), 'Dichteeinheit', 'unbekannte Dichteeinheit');
   wirft(() => Solid.berechneKoerper('kugel', { r: 0.1, dichte: 7850 }, { einheit: { laenge: 'm', dichte: 'kg/m³' } }), 'Rundung', 'Volumen rundet auf 0');
+}
+
+/* ---------- Formeln im Kurzlösungsweg und in der Übersicht ---------- */
+{
+  const formelGroessen = new Set([
+    'volumen', 'oberflaecheninhalt', 'koerpermasse', 'grundflaeche', 'grundflaecheOben',
+    'grundflaecheUnten', 'grundflaecheAussen', 'grundflaecheInnen', 'ringflaeche'
+  ]);
+  const gleichung = (schritte, symbol) => schritte.flatMap(s => s.elemente)
+    .find(el => el.typ === 'gleichung' && Base.plain(el.links) === Base.plain(symbol));
+  const pruefeFormeln = (r, name) => {
+    for (const g of r.groessen.filter(g => formelGroessen.has(g.schluessel) && !g.gegeben)) {
+      const ausfuehrlich = gleichung(r.schritte, g.symbol);
+      const kurz = gleichung(r.kurzschritte, g.symbol);
+      const formel = Base.plain(ausfuehrlich.zeilen[0].ausdruck);
+      ok(kurz?.zeilen.length === 3 && Base.plain(kurz.zeilen[0].ausdruck) === formel,
+        `${name}: ${g.schluessel} beginnt im Kurzlösungsweg mit der Formel`);
+      ok(Base.plain(r.kurzLoesungsweg[g.schluessel]).startsWith(`${Base.plain(g.symbol)} = ${formel} = `),
+        `${name}: ${g.schluessel} beginnt in der Übersicht mit der Formel`);
+    }
+  };
+  for (const [typ, meta] of Object.entries(Solid.typen)) {
+    if (typ === 'prisma') continue;
+    pruefeFormeln(Solid.berechne(typ, { ...meta.beispiel, dichte: 2 }), typ);
+  }
+  for (const [grundflaeche, meta] of Object.entries(Solid.grundflaechenTypen)) {
+    pruefeFormeln(Solid.berechne('prisma', { ...meta.beispiel, h: 5, dichte: 2 }, { grundflaeche }), `Prisma mit ${grundflaeche}`);
+  }
+  const gegeben = Solid.berechne('quader', { V: 3, dichte: 2 }, { loesungFuer: ['koerpermasse'] });
+  ok(gegeben.kurzLoesungsweg.volumen === undefined, 'Für gegebenes Volumen gibt es keine Berechnung');
+  ok(Base.plain(gegeben.kurzLoesungsweg.koerpermasse).startsWith('m = ρ · V = '), 'Massenformel auch bei gegebenem Volumen');
+}
+
+/* ---------- Farben für eingesetzte Werte ---------- */
+{
+  const berechnet = Solid.berechne('pyramide', { a: 4, b: 6, h: 4 });
+  const gegeben = Solid.berechne('pyramide', { a: 4, b: 6, ha: 5 });
+  for (const [result, klasse] of [[berechnet, 'ks'], [gegeben, 'kg']]) {
+    const text = result.kurzLoesungsweg.seitenflaeche1;
+    ok(text.startsWith('A<sub>1</sub> = '), 'Formelzeichen A₁ links bleibt neutral');
+    ok(text.includes(`<span class="${klasse}">h<sub>a</sub></span>`) &&
+      text.includes(`<span class="${klasse}">5\u00A0cm</span>`), 'Symbol und eingesetzte Seitenhöhe verwenden ihre Rollenfarbe');
+    ok(text.endsWith('= 10\u00A0cm²'), 'Ergebnis der Seitenfläche bleibt neutral');
+  }
 }
 
 /* ---------- Optionen und Eingaben ---------- */
@@ -189,6 +236,21 @@ ok(Solid.berechneKoerper('wuerfel', { a: 2 }, { einheit: { laenge: 'm' } }).html
   wirft(() => Quad.berechneViereck('allgemein', { a: 5, b: 4, c: 3, d: 4, alpha: 70 }, { diagonale: 'x' }), 'diagonale', 'ungültige Diagonale');
   wirft(() => Quad.berechneViereck('raute', { a: 5, alpha: 60 }, { diagonale: 'AC' }), 'allgemeine', 'diagonale bei Raute');
   ok(Solid.berechneKoerper('prisma', { h: 4, a: 7, b: 5, beta: 100, c: 4, d: 6 }, { grundflaeche: 'allgemein', diagonale: 'AC' }).volumen > 0, 'Prisma mit allgemeinem Viereck als Grundfläche');
+}
+
+for (const [diagonale, winkel, teile] of [['AC', { beta: 90 }, ['ABC', 'ACD']], ['BD', { alpha: 90 }, ['ABD', 'BCD']]]) {
+  const prisma = Solid.berechne('prisma', { a: 5, b: 4, c: 5, d: 4, h: 7, ...winkel },
+    { grundflaeche: 'allgemein', diagonale, loesungFuer: ['volumen'] });
+  const rechnung = prisma.schritte.flatMap(s => s.elemente).filter(el => el.typ === 'gleichung');
+  for (const el of rechnung) {
+    ok(el.schluessel && el.kurz.schluessel === el.schluessel, 'Kurzschritt zur Gleichung ' + el.schluessel);
+    ok(prisma.formeln[el.schluessel]?.zeilen.length === 1, 'Einzelformel für ' + el.schluessel);
+  }
+  teile.forEach((teil, i) => ok(rechnung.find(el => el.schluessel === 'flaeche' + (i + 1))?.teilflaeche === teil,
+    'Gleich große Teildreiecke sind eindeutig zugeordnet ' + teil));
+  ok(rechnung.at(-1).abhaengigkeiten.includes('grundflaeche'), 'Volumen benötigt Grundfläche');
+  ok(prisma.formeln.oberflaecheninhalt && !rechnung.some(el => el.schluessel === 'oberflaecheninhalt'),
+    'Tabellenformeln unabhängig vom gewählten Rechenweg');
 }
 
 console.log(fehler === 0 ? `Alle ${gesamt} Prüfungen bestanden.` : `${fehler} von ${gesamt} Prüfungen fehlgeschlagen.`);

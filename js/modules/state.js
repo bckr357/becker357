@@ -19,8 +19,11 @@ window.MTGStateModule = {
         const presentationColumns = ref(2);
         const presentationFullWindow = ref(false);
         const worksheetTitle = ref('');
+        const showWorksheetGrading = computed(() =>
+            !showWorksheetSolutions.value && /^(LK|KA|GT)/.test(worksheetTitle.value.trim()));
         const gtNumber = ref(1);
         const worksheetA5Pages = ref(2);
+        const worksheetGroupByType = ref(false);
         const weights = ref(false);
         const detailedSolutions = ref(true);
         const quizSelectedTypes = ref([]);
@@ -30,17 +33,18 @@ window.MTGStateModule = {
         const quizNumber = ref('1');
         const taskMode = ref('standard');
 
-        const taskNumbers = computed(() => {
-            const bonusCount = tasks.value.filter(task => task.zusatzaufgabe).length;
+        const numberTasks = taskList => {
+            const bonusCount = taskList.filter(task => task.zusatzaufgabe).length;
             let regularNumber = 0;
             let bonusNumber = 0;
-            return tasks.value.map(task => {
+            return taskList.map(task => {
                 if (!task.zusatzaufgabe) return ++regularNumber;
                 if (bonusCount === 1) return 'Z';
                 const index = String(++bonusNumber).replace(/\d/g, digit => '₀₁₂₃₄₅₆₇₈₉'[digit]);
                 return 'Z' + index;
             });
-        });
+        };
+        const taskNumbers = computed(() => numberTasks(tasks.value));
 
         const rowWiseFirstColumnTasks = computed(() => tasks.value.filter((_, index) => index % 2 === 0));
         const rowWiseSecondColumnTasks = computed(() => tasks.value.filter((_, index) => index % 2 === 1));
@@ -54,16 +58,45 @@ window.MTGStateModule = {
                 rowWiseSecondColumnTasks.value.map((task, index) => ({ task, number: taskNumbers.value[index * 2 + 1] }))
             ];
         });
-        const worksheetTaskColumns = computed(() => {
-            const column = side => tasks.value.map((task, index) => ({
-                task,
-                number: taskNumbers.value[index],
-                key: `${side}-${index}`
-            }));
-            if (worksheetA5Pages.value === 2) {
-                return { left: column('left'), right: column('right') };
+
+        const getWorksheetTaskPoints = (task, defaultPoints = 0) => {
+            const points = task.punkte > 0 ? task.punkte : defaultPoints;
+            if (task.textPrint?.includes('<table class="two-column-task">')) {
+                return (points || 1) * 2;
             }
-            return { left: column('single'), right: [] };
+            return points;
+        };
+
+        const worksheetTaskColumns = computed(() => {
+            const entries = [];
+            const regularGroups = new Map();
+            const bonusGroups = new Map();
+            for (const task of tasks.value) {
+                if (!worksheetGroupByType.value || !task.type) {
+                    entries.push({ task });
+                    continue;
+                }
+
+                const groups = task.zusatzaufgabe ? bonusGroups : regularGroups;
+                let entry = groups.get(task.type);
+                if (!entry) {
+                    entry = { task, title: typeLabels[task.type] ?? task.type, subtasks: [] };
+                    groups.set(task.type, entry);
+                    entries.push(entry);
+                }
+                entry.subtasks.push(task);
+            }
+
+            const numbers = numberTasks(entries.map(entry => entry.task));
+            const left = entries.map((entry, index) => {
+                const number = numbers[index];
+                if (entry.subtasks?.length > 1) {
+                    const total = entry.subtasks.reduce((sum, task) => sum + getWorksheetTaskPoints(task, 1), 0);
+                    return { ...entry, number, points: Number(total.toPrecision(15)) };
+                }
+                return { task: entry.task, number, points: getWorksheetTaskPoints(entry.task) };
+            });
+            return { left, right: worksheetA5Pages.value === 2 ? left : [] };
         });
         const hasGeneratedTasks = computed(() => tasks.value.length > 0);
         const hasSelectedTypes = computed(() => {
@@ -96,8 +129,10 @@ window.MTGStateModule = {
             presentationColumns,
             presentationFullWindow,
             worksheetTitle,
+            showWorksheetGrading,
             gtNumber,
             worksheetA5Pages,
+            worksheetGroupByType,
             weights,
             detailedSolutions,
             quizSelectedTypes,

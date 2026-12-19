@@ -824,13 +824,14 @@ ol.task-letter-list {
 
 .worksheet-view ol.task-letter-list,
 .builder-task-item:not(.builder-task-item--presentation) ol.task-letter-list {
+    --task-padding-start: 3px;
     margin-block-start: 0;
     padding-inline-start: 0;
 }
 
 :is(.worksheet-view, .builder-task-item:not(.builder-task-item--presentation)) ol.task-letter-list > li {
     position: relative;
-    padding-block-start: 3px;
+    padding-block-start: var(--task-padding-start);
     padding-inline-start: 2em;
 }
 
@@ -842,7 +843,7 @@ ol.task-letter-list {
     content: counter(list-item, lower-alpha) ")";
     position: absolute;
     inset-inline-start: 0;
-    inset-block-start: 3px;
+    inset-block-start: var(--task-padding-start);
 }
 
 :is(.worksheet-view, .builder-task-item:not(.builder-task-item--presentation)) ol.task-letter-list > li > p:first-child {
@@ -1102,28 +1103,22 @@ ol.task-letter-list {
 
 .presentation-view .kongruenz-loesung {
     width: 702px !important;
-    max-width: 150% !important;
+    max-width: 100% !important;
+    margin-inline: auto !important;
 }
 
 .presentation-view .kongruenz-loesung > div:first-child {
-    flex-basis: 240px !important;
-    width: 240px !important;
-    max-width: 240px !important;
-}
-
-.presentation-view .kongruenz-loesung > div:last-child {
-    flex: 1 1 auto;
+    flex: 8 1 0 !important;
     min-width: 0;
 }
 
-.presentation-view .kongruenz-loesung > div:first-child .figur-loesung {
-    width: 240px;
-    max-width: 240px !important;
+.presentation-view .kongruenz-loesung > div:last-child {
+    flex: 15 1 0 !important;
+    min-width: 0;
 }
 
-.presentation-view .kongruenz-loesung > div:last-child .figur-loesung {
-    width: 450px;
-    max-width: 450px !important;
+.presentation-view .kongruenz-loesung .figur-loesung {
+    width: 100%;
 }
 
 body.presentation-full-window .site-header {
@@ -1335,7 +1330,7 @@ body.presentation-full-window .site-header {
     width: 100%;
 }
 
-.presentation-view .content:has(.number-line-svg) {
+.presentation-view .content:has(.number-line-svg, .sw-table, .kongruenz-loesung) {
     min-width: 0;
 }
 
@@ -1386,6 +1381,7 @@ body.presentation-full-window .site-header {
 
 .presentation-view .math-q .two-column-task tr,
 .builder-task-item--presentation .math-q .two-column-task tr,
+.presentation-view .math-a .two-column-task > tbody,
 .presentation-view .math-a .two-column-task tr {
     display: block;
 }
@@ -1401,8 +1397,17 @@ body.presentation-full-window .site-header {
     text-align: left;
 }
 
-.presentation-view .content.content--centered .two-column-task td {
+.presentation-view .math-a .two-column-task td,
+.presentation-view .content--centered .math-q .two-column-task td {
     text-align: center;
+}
+
+.presentation-view .math-a:has(.sw-table) {
+    overflow-x: auto;
+}
+
+.presentation-view .math-a .sw-table {
+    margin-inline: auto !important;
 }
 
 .presentation-view .math-q .two-column-task td:last-child,
@@ -1920,6 +1925,7 @@ body.presentation-full-window .site-header {
     --worksheet-task-line-height: 1.35;
     --worksheet-task-font-size-print: 11pt;
     --worksheet-task-line-height-print: 1.35;
+    --worksheet-task-padding: 10px;
 }
 
 
@@ -1969,6 +1975,14 @@ body.presentation-full-window .site-header {
 .worksheet-toolbar .settings-topbar-select {
     padding: 2px 3px;
     font-size: 0.8rem;
+}
+
+.worksheet-toolbar .settings-topbar-label--numbering {
+    flex: 0 0 auto;
+}
+
+.settings-topbar-label--numbering .settings-topbar-select {
+    width: max-content;
 }
 
 .worksheet-toolbar-actions {
@@ -2158,6 +2172,17 @@ body.presentation-full-window .site-header {
     page-break-inside: avoid;
 }
 
+.worksheet-copy,
+.worksheet-subtask {
+    --task-padding-start: var(--worksheet-task-padding);
+    padding-block: var(--task-padding-start) var(--worksheet-task-padding);
+}
+
+.worksheet-copy + .worksheet-copy,
+.worksheet-subtask + .worksheet-subtask {
+    --task-padding-start: var(--worksheet-following-task-padding, var(--worksheet-task-padding));
+}
+
 .worksheet-copy {
     --worksheet-number-width: 25px;
     --worksheet-column-gap: 12px;
@@ -2165,7 +2190,6 @@ body.presentation-full-window .site-header {
     grid-template-columns: var(--worksheet-number-width) 1fr;
     column-gap: var(--worksheet-column-gap);
     align-items: start;
-    padding: 10px 0;
 }
 
 .worksheet-copy--with-points {
@@ -2180,6 +2204,31 @@ body.presentation-full-window .site-header {
 }
 
 .worksheet-copy--with-points .worksheet-math :is(img, svg, canvas) {
+    max-inline-size: 100%;
+}
+
+.worksheet-group-title {
+    break-after: avoid;
+}
+
+.worksheet-subtasks {
+    grid-column: 2 / -1;
+    margin-block-end: 0;
+}
+
+.worksheet-subtask {
+    break-inside: avoid;
+}
+
+.worksheet-subtask:last-child {
+    padding-block-end: 0;
+}
+
+.worksheet-subtask > :is(.worksheet-math, .worksheet-solution) > p:first-child {
+    margin-block-start: 0;
+}
+
+.worksheet-subtask :is(img, svg, canvas) {
     max-inline-size: 100%;
 }
 
@@ -2383,7 +2432,8 @@ body.presentation-full-window .site-header {
     border-collapse: collapse;
 }
 
-.worksheet-view .worksheet-solution-board .two-column-task tr {
+.worksheet-view .worksheet-solution-board .two-column-task tr,
+.worksheet-view .worksheet-solution-board .math-a .two-column-task > tbody {
     display: block;
 }
 
@@ -2394,6 +2444,10 @@ body.presentation-full-window .site-header {
     padding: 0;
     margin-bottom: 1rem;
     text-align: left;
+}
+
+.worksheet-view .worksheet-solution-board .math-a .two-column-task td {
+    text-align: center;
 }
 
 .worksheet-view .worksheet-solution-board .two-column-task td:last-child {
@@ -2569,9 +2623,8 @@ body.presentation-full-window .site-header {
         gap: 12px;
     }
 
-    .worksheet-copy + .worksheet-copy {
-        padding-left: 0;
-        padding-top: 12px;
+    .worksheet-view {
+        --worksheet-following-task-padding: 12px;
     }
 
     .worksheet-solution-board {
@@ -2670,6 +2723,8 @@ body.presentation-full-window .site-header {
         padding: 0;
         background: white;
         color: var(--print-text-color);
+        --worksheet-task-padding: 2mm;
+        --worksheet-following-task-padding: var(--worksheet-task-padding);
     }
 
     .worksheet-content,
@@ -2734,13 +2789,17 @@ body.presentation-full-window .site-header {
         --worksheet-column-gap: 3mm;
         box-sizing: border-box;
         align-items: start;
-        padding: 2mm 0mm 2mm 0mm;
         break-inside: avoid;
         page-break-inside: avoid;
     }
 
     .worksheet-points {
         color: var(--print-text-color);
+    }
+
+    .worksheet-copy--grouped {
+        break-inside: auto;
+        page-break-inside: auto;
     }
 
     .worksheet-list--columns {

@@ -57,6 +57,7 @@
     s: ['Länge s', 'laenge'], r: ['Radius r', 'laenge'], R: ['Radius R', 'laenge'], u: ['Umfang u', 'laenge'], A: ['Flächeninhalt A', 'flaeche'],
     a1: ['Seite a₁', 'laenge'], b1: ['Seite b₁', 'laenge'], a2: ['Seite a₂', 'laenge'], b2: ['Seite b₂', 'laenge'],
     A1: ['Grundfläche A₁', 'flaeche'], A2: ['Grundfläche A₂', 'flaeche'], V: ['Volumen V', 'volumen'],
+    AO: ['Oberflächeninhalt', 'flaeche'], AM: ['Mantelfläche', 'flaeche'],
     alpha: ['Winkel α', 'winkel'], beta: ['Winkel β', 'winkel'], gamma: ['Winkel γ', 'winkel'], delta: ['Winkel δ', 'winkel'],
     dichte: ['Dichte ρ', 'dichte']
   };
@@ -78,8 +79,15 @@
   function runde(x, stellen = 2) {
     if (!Number.isFinite(x)) return x;
     const ax = Math.abs(x);
-    if (ax >= 1e15 || ax < 1e-7) return Number(x.toFixed(stellen));
-    const r = Number(Math.round(Number(ax + 'e' + stellen)) + 'e-' + stellen);
+    if (stellen >= 0 && stellen <= 10) {
+      if (ax >= 1e15 || ax < 1e-7) return Number(x.toFixed(stellen));
+      const r = Number(Math.round(Number(ax + 'e' + stellen)) + 'e-' + stellen);
+      return x < 0 ? -r : r;
+    }
+    const [mantisse, exponent] = ax.toExponential().split('e');
+    const verschoben = Number(`${mantisse}e${Number(exponent) + stellen}`);
+    const [gerundeteMantisse, gerundeterExponent] = Math.round(verschoben).toExponential().split('e');
+    const r = Number(`${gerundeteMantisse}e${Number(gerundeterExponent) - stellen}`);
     return x < 0 ? -r : r;
   }
 
@@ -89,7 +97,9 @@
 
   function fmtZahl(x, stellen = 2) {
     if (x === undefined || x === null || !Number.isFinite(+x)) return '';
-    let s = runde(+x, stellen).toFixed(stellen);
+    const wert = runde(+x, stellen);
+    if (stellen > 100 || Math.abs(wert) >= 1e21) return fmtEingabe(wert);
+    let s = wert.toFixed(Math.max(0, stellen));
     if (s.includes('.')) s = s.replace(/0+$/, '').replace(/\.$/, '');
     if (/^-0$/.test(s)) s = '0';
     return s.replace('.', ',').replace(/^-/, '−');
@@ -97,14 +107,35 @@
 
   // Text mit Einheit; Winkel ohne Leerzeichen („60°“), sonst mit festem Leerzeichen.
   function fmtWert(x, einheit = '', stellen = 2) {
-    const z = fmtZahl(x, stellen);
+    return mitEinheit(fmtZahl(x, stellen), einheit);
+  }
+
+  function mitEinheit(z, einheit) {
     if (!einheit) return z;
     return einheit === '°' ? `${z}°` : `${z}\u00A0${einheit}`;
   }
 
+  const dezimalformat = new Intl.NumberFormat('de-DE', { useGrouping: false, maximumSignificantDigits: 17 });
+  const fmtEingabe = x => dezimalformat.format(x);
+  // Zwei signifikante Stellen können bei der Rundung auch vor dem Komma liegen.
+  const signifikanteStellen = x => x === 0 ? 0 : 1 - Number(x.toExponential().split('e')[1]);
+
   const hatWert = v => v !== undefined && v !== null;
   const istObjekt = x => x !== null && typeof x === 'object' && !Array.isArray(x);
   const plain = html => String(html ?? '').replace(/<sub>(.*?)<\/sub>/g, '$1').replace(/<[^>]+>/g, '');
+  const htmlText = text => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  function groessenbeschriftung(name, symbol) {
+    const symbolHtml = htmlText(symbol).replace(/&lt;(\/?sub)&gt;/g, '<$1>');
+    if (name === symbol) return symbolHtml;
+    const vergleich = plain(symbol).normalize('NFKC');
+    const teile = name.split(/([\p{L}\p{N}_]+)/u);
+    const index = teile.findIndex(teil => teil.normalize('NFKC').replaceAll('_', '') === vergleich);
+    if (index === -1) return `${htmlText(name)} ${symbolHtml}`;
+    teile[index] = symbolHtml;
+    return teile.map((teil, i) => i === index ? teil : htmlText(teil)).join('');
+  }
+
   const span = (klasse, html) => `<span class="${klasse}">${html}</span>`;
 
   function pruefePositiv(obj, kontext = '') {
@@ -123,19 +154,41 @@
     return 'laenge';
   }
   const einheitFuerArt = (art, einheit) => ({ laenge: einheit.laenge, flaeche: einheit.flaeche, volumen: einheit.volumen, winkel: '°', dichte: einheit.dichte, masse: einheit.masse, volumenD: einheit.dichteVolumen }[art] || '');
-  const feldName = (k, labels) => (labels && labels[k]) || (FELDER[k] && FELDER[k][0]) || k;
+  const feldName = (k, labels, fallback = k) => labels?.[k] || FELDER[k]?.[0] || fallback;
 
   /* ---------------------------------------------------------------- */
   /* Eingaben & Optionen                                               */
   /* ---------------------------------------------------------------- */
-  function zahlAus(roh, name) {
+  const EINHEITSSUFFIX = /(°|(?:g|kg|t)\/(?:cm|dm|m)(?:³|\^?3)|(?:mm|cm|dm|km|m)(?:[²³]|\^?[23])?)$/i;
+
+  function zahlAus(roh, name, einheit) {
     let x = roh;
     if (typeof roh === 'string') {
-      const t = roh.trim().replace(/\s+/g, '').replace(',', '.').replace(/(°|mm|cm|dm|km|m)$/i, '');
+      let t = roh.trim().replace(/\s+/g, '').replace(',', '.');
+      const suffix = t.match(EINHEITSSUFFIX);
+      if (suffix) {
+        const angegeben = suffix[0].toLowerCase().replace(/\^?2$/, '²').replace(/\^?3$/, '³');
+        if (einheit !== undefined && angegeben !== einheit) {
+          throw new Error(einheit ? `Erwartete Einheit: ${einheit}. Eingegeben: ${angegeben}.`
+            : `Gib den Wert ohne Einheit ein. Eingegeben: ${angegeben}.`);
+        }
+        t = t.slice(0, suffix.index);
+      }
       x = t === '' ? NaN : Number(t);
     }
     if (typeof x !== 'number' || !Number.isFinite(x)) throw new Error(`Die Angabe "${name}" muss eine Zahl sein.`);
     return x;
+  }
+
+  function eingabeFormate(masse) {
+    const formate = {};
+    for (const [k, roh] of Object.entries(masse || {})) {
+      if (typeof roh !== 'string') continue;
+      const text = roh.trim().replace(/\s+/g, '').replace(EINHEITSSUFFIX, '');
+      const dezimal = /^\+?(\d*)(?:[.,](\d+))?$/.exec(text);
+      if (dezimal?.[2]) formate[ALIASE[k.trim()] ?? k.trim()] = `${dezimal[1].replace(/^0+(?=\d)/, '') || '0'},${dezimal[2]}`;
+    }
+    return formate;
   }
 
   /**
@@ -152,7 +205,8 @@
         throw new Error(`Für "${cfg.bezeichnung}" ist die Angabe "${roh}" nicht vorgesehen. Erlaubt sind: ${cfg.felder.join(', ')}.`);
       }
       const name = feldName(k, cfg.labels);
-      const x = zahlAus(wert, name);
+      const einheit = cfg.einheit && einheitFuerArt(artFuerFeld(k), cfg.einheit);
+      const x = zahlAus(wert, name, einheit);
       if (x <= 0) throw new Error(`Der Wert für "${name}" muss größer als 0 sein.`);
       if (artFuerFeld(k) === 'winkel') {
         const max = (cfg.winkelMax && cfg.winkelMax[k]) || 180;
@@ -272,7 +326,10 @@
   /* ---------------------------------------------------------------- */
   /* Rechenweg-Engine                                                  */
   /* ---------------------------------------------------------------- */
-  const ZIELTITEL = { volumen: 'Volumen V', oberflaecheninhalt: 'Oberflächeninhalt A<sub>O</sub>', umfang: 'Umfang u', flaecheninhalt: 'Flächeninhalt A' };
+  const ERGEBNISNAMEN = {
+    volumen: 'Volumen', oberflaecheninhalt: 'Oberflächeninhalt',
+    umfang: 'Umfang', flaecheninhalt: 'Flächeninhalt', koerpermasse: 'Masse'
+  };
   const TOKEN = /\{([A-Za-z0-9_]+)(?:\^([23]))?\}/g;
   const HOCH = { 2: '²', 3: '³' };
   const zeile = (operator, ausdruck, ergebnis = false) => ({ operator, ausdruck, ergebnis });
@@ -295,8 +352,13 @@
     });
     const tokenKeys = tpl => { const out = []; String(tpl || '').replace(TOKEN, (m, k) => { out.push(k); return m; }); return out; };
     const pruefeKey = k => { if (!q[k]) throw new Error(`Interner Fehler: Größe "${k}" ist noch nicht definiert.`); };
-    const klasse = k => (q[k].rolle === 'g' ? CSS_GEGEBEN : CSS_BERECHNET);
-    const anzeige = k => fmtWert(q[k].wert, unit(q[k].art), q[k].ds);
+    const klasse = k => q[k].rolle === 'g' && !opt.berechneteEingaben?.includes(k) ? CSS_GEGEBEN : CSS_BERECHNET;
+    const anzeige = k => {
+      const g = q[k];
+      if (g.rolle === 'g') return mitEinheit(g.eingabetext, unit(g.art));
+      if (g.ausgabe) return fmtWert(g.wert * g.ausgabe.faktor, g.ausgabe.einheit, g.ausgabe.stellen);
+      return fmtWert(g.wert, unit(g.art), Math.max(0, g.ds));
+    };
 
     const symbolisch = tpl => String(tpl).replace(TOKEN, (m, k, e) => { pruefeKey(k); return span(klasse(k), q[k].sym + (e ? HOCH[e] : '')); });
     const eingesetzt = tpl => String(tpl).replace(TOKEN, (m, k, e) => {
@@ -309,10 +371,10 @@
     const WEGTOKEN = /\{([A-Za-z0-9_]+)(?:\^([23]))?\}|\[\[([A-Za-z0-9_]+)\]\]/g;
     const wegSym = tpl => String(tpl).replace(WEGTOKEN, (m, k, e, u) => {
       const key = k || u; pruefeKey(key);
-      return span(klasse(key), q[key].sym + (k && e ? HOCH[e] : ''));
+      return u ? q[key].sym : span(klasse(key), q[key].sym + (e ? HOCH[e] : ''));
     });
     const wegNum = tpl => String(tpl).replace(WEGTOKEN, (m, k, e, u) => {
-      if (u) { pruefeKey(u); return span(klasse(u), q[u].sym); }
+      if (u) { pruefeKey(u); return q[u].sym; }
       pruefeKey(k);
       const s = span(klasse(k), anzeige(k));
       return e ? `(${s})${HOCH[e]}` : s;
@@ -329,6 +391,7 @@
     // Hilfswerte für freie Zwischenzeilen (Quadrate usw.), gezeigt mit Zwischenstellen
     const f = {
       zs,
+      eingesetzt,
       n: x => span(CSS_HILFS, fmtZahl(x, zs)),
       l: x => span(CSS_HILFS, fmtWert(x, unit('laenge'), zs)),
       fl: x => span(CSS_HILFS, fmtWert(x, unit('flaeche'), zs)),
@@ -336,15 +399,13 @@
       w: x => span(CSS_HILFS, fmtWert(x, '°', zs))
     };
 
-    const verwendet = (roh, ziel) => {
-      if (opt.rundung === 'exakt') return roh;
-      return runde(roh, ziel || opt.rundung === 'durchgehend' ? opt.stellen : opt.zwischenstellen);
-    };
-
-    function registriere(key, art, sym, roh, ziel, deps, hilfs) {
-      const ds = ziel ? opt.stellen : zs;
-      const wert = verwendet(roh, ziel);
-      q[key] = { wert, roh, art, sym, rolle: 'b', deps, ds, ziel, hilfs: !!hilfs, inMasse: true };
+    function registriere(key, art, sym, roh, ziel, deps, spec = {}) {
+      const ds = spec.stellen?.(roh) ?? (ziel ? opt.stellen : zs);
+      const ausgabe = spec.ausgabe?.(roh, ds);
+      const wert = opt.rundung === 'exakt' ? roh : ausgabe
+        ? runde(roh * ausgabe.faktor, ausgabe.stellen) / ausgabe.faktor
+        : runde(roh, ds);
+      q[key] = { wert, roh, art, sym, rolle: 'b', deps, ds, ausgabe, ziel, hilfs: !!spec.hilfs, inMasse: true, bezeichnung: spec.bezeichnung };
       werte[key] = wert;
       return q[key];
     }
@@ -353,11 +414,17 @@
     const istZiel = key => opt.loesungFuer ? opt.loesungFuer.includes(key) : q[key].ziel;
     function ergebnisZeile(key, roh) {
       const g = q[key];
-      return zeile(gerundet(roh, g.ds) ? '≈' : '=', fmtWert(g.wert, unit(g.art), g.ds), istZiel(key));
+      const faktor = g.ausgabe?.faktor ?? 1;
+      const stellen = g.ausgabe?.stellen ?? g.ds;
+      const gerundeterWert = runde(roh * faktor, stellen);
+      const istGerundet = g.ausgabe || stellen !== (g.ziel ? opt.stellen : zs)
+        ? Math.abs(gerundeterWert - roh * faktor) > 1e-12 * Math.abs(roh * faktor)
+        : gerundet(roh, stellen);
+      return zeile(istGerundet ? '≈' : '=', anzeige(key), istZiel(key));
     }
 
     function linksFuer(key) {
-      return istZiel(key) ? q[key].sym : span(CSS_BERECHNET, q[key].sym);
+      return q[key].sym;
     }
 
     /** Gegebene Größe. o: { art, sym, eingabe (Schlüssel in `gegeben`), inMasse } */
@@ -365,7 +432,8 @@
       if (q[key]) throw new Error(`Interner Fehler: Größe "${key}" doppelt definiert.`);
       q[key] = {
         wert, roh: wert, art: o.art || artFuerFeld(key), sym: o.sym ?? SYMBOLE[key] ?? key, rolle: 'g',
-        deps: new Set(), ds: 10, ziel: !!o.ziel, hilfs: false, inMasse: o.inMasse !== false, eingabe: o.eingabe || key
+        deps: new Set(), ds: 10, ziel: !!o.ziel, hilfs: false, inMasse: o.inMasse !== false, eingabe: o.eingabe || key,
+        eingabetext: opt.eingabeFormate?.[o.eingabe || key] ?? fmtEingabe(wert)
       };
       werte[key] = wert;
     }
@@ -383,9 +451,10 @@
         const meldung = spec.pruefe(v);
         if (meldung) throw new Error(meldung);
       }
-      const roh = bereinige(spec.fn(v));
+      const berechnet = spec.fn(v);
+      const roh = spec.stellen || spec.ausgabe ? berechnet : bereinige(berechnet);
       if (!Number.isFinite(roh)) throw new Error(spec.fehler || `Die Größe ${plain(sym)} lässt sich mit diesen Angaben nicht berechnen.`);
-      const g = registriere(key, art, sym, roh, !!spec.ziel, deps, spec.hilfs);
+      const g = registriere(key, art, sym, roh, !!spec.ziel, deps, spec);
 
       const ergZ = ergebnisZeile(key, roh);
       const zeilen = [];
@@ -406,8 +475,18 @@
           for (const z of spec.zwischen(v, f)) zeilen.push(typeof z === 'string' ? zeile('=', z) : zeile(z.operator || '=', z.ausdruck));
         }
         zeilen.push(spec.weg && spec.weg.length ? { ...ergZ, links: '' } : ergZ);
-        kurzZeilen = [zeile('=', spec.ohneEinges ? symbolisch(spec.formel) : eingesetzt(spec.formel)), ergZ];
-        if (spec.kurzMitFormel && !spec.ohneEinges) kurzZeilen.unshift(zeile('=', symbolisch(spec.formel)));
+        kurzZeilen = [zeile('=', symbolisch(spec.formel))];
+        if (!spec.ohneEinges && kurzZeilen[0].ausdruck !== eingesetzt(spec.formel)) {
+          kurzZeilen.push(zeile('=', eingesetzt(spec.formel)));
+        }
+        kurzZeilen.push(ergZ);
+      }
+      if (g.ausgabe) {
+        const nativeStellen = g.ausgabe.stellen + Math.log10(g.ausgabe.faktor);
+        const native = zeile(ergZ.operator, fmtWert(g.wert, unit(art), nativeStellen));
+        zeilen.splice(zeilen.length - 1, 0, native);
+        kurzZeilen.splice(kurzZeilen.length - 1, 0, native);
+        ergZ.operator = '=';
       }
       const elemente = [];
       if (spec.text) elemente.push(textSchritt(spec.text));
@@ -446,10 +525,11 @@
       const umkehr = { sin: Math.asin, cos: Math.acos, tan: Math.atan }[spec.fkt];
       const w0 = umkehr(spec.fkt === 'tan' ? qWert : Math.max(-1, Math.min(1, qWert))) * RAD_TO_DEG;
       const roh = bereinige(spec.umrechnung ? spec.umrechnung.f(w0) : w0);
-      const g = registriere(key, 'winkel', sym, roh, false, deps, spec.hilfs);
+      const g = registriere(key, 'winkel', sym, roh, false, deps, spec);
 
-      const qText = fmtZahl(qWert, qz);
-      const qOp = gerundet(qRoh, qz) ? '≈' : '=';
+      const qText = opt.rundung === 'exakt' ? fmtEingabe(qWert) : fmtZahl(qWert, qz);
+      const qEingesetzt = span(CSS_BERECHNET, qText);
+      const qOp = qRoh !== qWert ? '≈' : '=';
       const selbst = linksFuer(key);
       const links1 = (spec.links || `${spec.fkt}(§)`).replace('§', selbst);
       const praefix = spec.umrechnung ? spec.umrechnung.text : '';
@@ -472,19 +552,25 @@
       zeilen.push({ links: links1, operator: qOp, ausdruck: qText, ergebnis: false, umformung: nebenwinkel ? `${inv} (Nebenwinkel)` : inv });
       if (innen) {
         const links2 = innen.replace('§', selbst);
-        zeilen.push({ links: links2, operator: '=', ausdruck: `${inv}(${qText})`, ergebnis: false, umformung: spec.umrechnung && spec.umrechnung.umf ? spec.umrechnung.umf : 'umstellen' });
-        zeilen.push({ links: selbst, operator: '=', ausdruck: `${praefix}${inv}(${qText})`, ergebnis: false });
+        zeilen.push({ links: links2, operator: '=', ausdruck: `${inv}(${qEingesetzt})`, ergebnis: false, umformung: spec.umrechnung && spec.umrechnung.umf ? spec.umrechnung.umf : 'umstellen' });
+        zeilen.push({ links: selbst, operator: '=', ausdruck: `${praefix}${inv}(${qEingesetzt})`, ergebnis: false });
         zeilen.push({ ...ergZ, links: '' });
       } else if (praefix) {
-        zeilen.push({ links: selbst, operator: '=', ausdruck: `${praefix}${inv}(${qText})`, ergebnis: false });
+        zeilen.push({ links: selbst, operator: '=', ausdruck: `${praefix}${inv}(${qEingesetzt})`, ergebnis: false });
         zeilen.push({ ...ergZ, links: '' });
       } else {
         zeilen.push({ ...ergZ, links: selbst });
       }
       elemente.push({ typ: 'gleichung', links: links1, zeilen });
+      const kurzZeilen = [
+        zeile('=', `${praefix}${inv}(${symbolisch(spec.formel)})`),
+        zeile('=', `${praefix}${inv}(${eingesetzt(spec.formel)})`)
+      ];
+      if (qOp === '≈') kurzZeilen.push(zeile('≈', `${praefix}${inv}(${qEingesetzt})`));
+      kurzZeilen.push(ergZ);
       eintraege.push({
         typ: 'def', key, abschnitt: spec.abschnitt, elemente,
-        kurz: { typ: 'gleichung', links: selbst, zeilen: [zeile('=', `${praefix}${spec.fkt}⁻¹(${eingesetzt(spec.formel)})`), ergZ] }
+        kurz: { typ: 'gleichung', links: selbst, zeilen: kurzZeilen }
       });
       return g;
     }
@@ -493,10 +579,10 @@
     function block(b) {
       for (const [key, w] of Object.entries(b.werte)) {
         (b.deps || []).forEach(pruefeKey);
-        q[key] = { wert: w.wert, roh: w.wert, art: w.art, sym: w.sym, rolle: 'b', deps: new Set(b.deps || []), ds: w.ds !== undefined ? w.ds : opt.stellen, ziel: false, hilfs: !!w.hilfs, inMasse: true };
+        q[key] = { wert: w.wert, roh: w.wert, art: w.art, sym: w.sym, rolle: 'b', deps: new Set(b.deps || []), ds: w.ds !== undefined ? w.ds : opt.stellen, ziel: false, hilfs: !!w.hilfs, inMasse: true, bezeichnung: w.bezeichnung };
         werte[key] = w.wert;
       }
-      eintraege.push({ typ: 'block', keys: Object.keys(b.werte), sektionen: b.sektionen, kurzSektionen: b.kurzSektionen, kurzText: b.kurzText || {} });
+      eintraege.push({ typ: 'block', formeln: b.formeln, keys: Object.keys(b.werte), sektionen: b.sektionen, kurzSektionen: b.kurzSektionen, kurzText: b.kurzText || {}, zwischenwerte: b.zwischenwerte });
     }
 
     function vorfahren(keys) {
@@ -510,27 +596,55 @@
       return menge;
     }
 
-    function schritte(noetig) {
+    function zieltitel(key, labels) {
+      const name = ERGEBNISNAMEN[key];
+      return name && groessenbeschriftung(labels?.[key] || name, q[key].sym);
+    }
+
+    const blockSektionen = (sektionen, noetig) => typeof sektionen === 'function' ? sektionen(noetig) : sektionen;
+
+    // Formeln bleiben auch für Größen außerhalb des gewählten Rechenwegs verfügbar.
+    function formeln() {
+      const result = {};
+      for (const e of eintraege) {
+        if (e.typ === 'block') Object.assign(result, e.formeln);
+        else {
+          result[e.key] = { ...e.kurz, schluessel: e.key, abhaengigkeiten: [...q[e.key].deps],
+            zeilen: [{ ...e.kurz.zeilen[0], ergebnis: false }] };
+        }
+      }
+      return result;
+    }
+
+    function schritte(noetig, labels) {
       const out = [];
       for (const e of eintraege) {
         if (e.typ === 'block') {
-          if (!noetig || e.keys.some(k => noetig.has(k))) out.push(...e.sektionen);
+          if (!noetig || e.keys.some(k => noetig.has(k))) out.push(...blockSektionen(e.sektionen, noetig));
           continue;
         }
         if (noetig && !noetig.has(e.key)) continue;
         const letzte = out[out.length - 1];
-        const titel = (noetig && ZIELTITEL[e.key]) || e.abschnitt || (letzte && letzte.titel) || `Größe ${plain(q[e.key].sym)}`;
-        if (letzte && letzte.titel === titel) letzte.elemente.push(...e.elemente);
-        else out.push({ titel, elemente: [...e.elemente] });
+        const titel = (noetig && zieltitel(e.key, labels)) || e.abschnitt || (letzte && letzte.titel) || `Größe ${plain(q[e.key].sym)}`;
+        const meta = { schluessel: e.key, abhaengigkeiten: [...q[e.key].deps] };
+        const elemente = e.elemente.map(el => el.typ !== 'gleichung' ? el :
+          { ...el, ...meta, kurz: { ...e.kurz, ...meta } });
+        if (letzte && letzte.titel === titel) letzte.elemente.push(...elemente);
+        else out.push({ titel, elemente });
       }
       return out;
     }
 
-    function kurz(ziele) {
+    function kurz(ziele, labels, zusatz = []) {
       const noetig = vorfahren(ziele);
-      const vor = [];
-      const zielSektionen = [];
-      const bloecke = [];
+      const zusaetzlich = vorfahren(zusatz);
+      const sektionen = [];
+      const weitere = [];
+      const anfuegen = (liste, titel, element) => {
+        const letzte = liste.at(-1);
+        if (letzte?.titel === titel) letzte.elemente.push(element);
+        else liste.push({ titel, elemente: [element] });
+      };
       const text = {};
       const textAusSektionen = (key, sektionen) => {
         const sym = plain(q[key] && q[key].sym);
@@ -547,25 +661,31 @@
       for (const e of eintraege) {
         if (e.typ === 'block') {
           Object.assign(text, e.kurzText);
-          const blockKurz = typeof e.kurzSektionen === 'function' ? e.kurzSektionen(noetig) : e.kurzSektionen;
-          for (const key of e.keys) if (!text[key]) text[key] = textAusSektionen(key, blockKurz);
-          if (e.keys.some(k => noetig.has(k))) bloecke.push(...blockKurz);
+          const benoetigt = e.keys.some(k => noetig.has(k));
+          const ergaenzt = !benoetigt && e.keys.some(k => zusaetzlich.has(k));
+          if (benoetigt || ergaenzt) {
+            const blockKurz = blockSektionen(e.kurzSektionen, benoetigt ? noetig : zusaetzlich);
+            for (const key of e.keys) if (!text[key]) text[key] = textAusSektionen(key, blockKurz);
+            (benoetigt ? sektionen : weitere).push(...blockKurz);
+          }
           continue;
         }
         if (q[e.key].rolle === 'g') continue;
-        const zl = e.kurz.zeilen;
+        const kurz = { ...e.kurz, schluessel: e.key, abhaengigkeiten: [...q[e.key].deps] };
+        const zl = kurz.zeilen;
         text[e.key] = `${e.kurz.links} ${zl.map((z, i) => (i ? `${z.operator} ` : '= ') + z.ausdruck).join(' ')}`;
-        if (!noetig.has(e.key)) continue;
+        if (!noetig.has(e.key)) {
+          if (zusaetzlich.has(e.key)) anfuegen(weitere, 'Weitere Größen', kurz);
+          continue;
+        }
         if (istZiel(e.key)) {
-          zielSektionen.push({ titel: ZIELTITEL[e.key] || e.abschnitt || `Größe ${plain(q[e.key].sym)}`, elemente: [{ ...e.kurz, zeilen: zl.map((z, i) => ({ ...z, ergebnis: i === zl.length - 1 })) }] });
+          anfuegen(sektionen, zieltitel(e.key, labels) || e.abschnitt || `Größe ${plain(q[e.key].sym)}`,
+            { ...kurz, zeilen: zl.map((z, i) => ({ ...z, ergebnis: i === zl.length - 1 })) });
         } else {
-          vor.push(e.kurz);
+          anfuegen(sektionen, 'Benötigte Zwischenwerte', kurz);
         }
       }
-      const sektionen = [...bloecke];
-      if (vor.length) sektionen.push({ titel: 'Benötigte Größen', elemente: vor });
-      sektionen.push(...zielSektionen);
-      return { sektionen, text };
+      return { sektionen: [...sektionen, ...weitere], text };
     }
 
     function masse(ziele = []) {
@@ -584,7 +704,7 @@
     }
     function gegebenInfo() {
       const out = {};
-      for (const k of Object.keys(q)) if (q[k].rolle === 'g') out[q[k].eingabe || k] = { sym: q[k].sym, art: q[k].art };
+      for (const k of Object.keys(q)) if (q[k].rolle === 'g') out[q[k].eingabe || k] = { sym: q[k].sym, art: q[k].art, klasse: klasse(k), text: q[k].eingabetext };
       return out;
     }
 
@@ -595,32 +715,50 @@
         throw new Error('Das gewählte Lösungsziel ist für diese Figur nicht verfügbar.');
       }
       const noetig = auswahl && vorfahren(auswahl);
-      const sch = schritte(noetig);
-      const k = kurz(auswahl || p.kurzZiele || p.ziele);
+      const tabellenbedarf = new Set(noetig || vorfahren(p.ziele));
+      for (const e of eintraege) {
+        if (e.zwischenwerte && e.keys.some(k => tabellenbedarf.has(k))) {
+          for (const k of e.zwischenwerte(tabellenbedarf)) tabellenbedarf.add(k);
+        }
+      }
+      const zusatzgroessen = typeof p.groessenZusatz === 'function' ? p.groessenZusatz(tabellenbedarf) : p.groessenZusatz;
+      const sch = schritte(noetig, p.labels);
+      const k = kurz(auswahl || p.kurzZiele || p.ziele, p.labels, auswahl ? [] : p.kurzZusatz);
       const geg = p.gegeben || gegebenMap();
       const info = { ...gegebenInfo(), ...(p.gegebenInfo || {}) };
       const htmlOpt = { einheit: einh, stellen: opt.stellen, given: opt.given, inlineStil: opt.inlineStil, formelsatz: opt.formelsatz, gegebenInfo: info };
       const kennzahlen = {};
       const masswerte = { ...(p.masseZusatz || {}), ...masse(p.ziele) };
       for (const z of p.ziele) if (q[z]) kennzahlen[z] = q[z].wert;
-      const groessen = Object.entries({ ...masswerte, ...kennzahlen }).map(([schluessel, wert]) => {
+      const groessenzeile = ([schluessel, wert]) => {
         const g = q[schluessel];
         const eingabe = g?.eingabe || schluessel;
-        const meta = p.groessenZusatz?.[schluessel] || info[eingabe];
+        const zusatz = zusatzgroessen?.[schluessel];
+        const meta = zusatz || info[eingabe];
         const art = g?.art || meta?.art || artFuerFeld(schluessel);
+        const symbol = g?.sym || meta?.symbol || meta?.sym || SYMBOLE[schluessel] || schluessel;
+        const name = meta?.bezeichnung || g?.bezeichnung || feldName(eingabe, p.labels, ERGEBNISNAMEN[schluessel] || eingabe);
         return {
           schluessel, wert, art, einheit: einheitFuerArt(art, einh),
-          symbol: g?.sym || meta?.symbol || meta?.sym || SYMBOLE[schluessel] || schluessel,
-          bezeichnung: meta?.bezeichnung || feldName(eingabe, p.labels),
+          stellen: g?.ds ?? meta?.stellen ?? opt.stellen,
+          anzeige: g ? anzeige(schluessel) : (meta?.anzeige ?? fmtWert(wert, einheitFuerArt(art, einh), opt.stellen)),
+          symbol,
+          bezeichnung: zusatz?.bezeichnung || groessenbeschriftung(name, symbol),
           gegeben: Object.hasOwn(geg, eingabe), ziel: auswahl ? auswahl.includes(schluessel) : Object.hasOwn(kennzahlen, schluessel),
-          ...(noetig && { benoetigt: noetig.has(schluessel) })
+          benoetigt: tabellenbedarf.has(schluessel) || !!zusatz?.benoetigt
         };
-      });
+      };
+      const groessen = Object.entries({ ...masswerte, ...kennzahlen }).map(groessenzeile);
+      const zwischenwerte = Object.entries(q).filter(([key, g]) => g.hilfs && tabellenbedarf.has(key))
+        .map(([key, g]) => groessenzeile([key, g.wert]));
+      for (const [key, g] of Object.entries(zusatzgroessen || {})) {
+        if (g.hilfs && g.benoetigt && !q[key]) zwischenwerte.push(groessenzeile([key, g.wert]));
+      }
       return buildResult({
         figur: p.figur, typ: p.typ, bezeichnung: p.bezeichnung, einheit: einh,
         rundung: { modus: opt.rundung, stellen: opt.stellen, zwischenstellen: opt.zwischenstellen },
-        gegeben: geg, masse: masswerte, kennzahlen, groessen,
-        schritte: sch, kurzschritte: k.sektionen,
+        gegeben: geg, masse: masswerte, kennzahlen, groessen, zwischenwerte,
+        formeln: formeln(), schritte: sch, kurzschritte: k.sektionen,
         html: schritteZuHtml(p.typ, p.bezeichnung, geg, sch, htmlOpt),
         kurzHtml: schritteZuHtml(p.typ, p.bezeichnung, geg, k.sektionen, { ...htmlOpt, titel: 'Kurzlösungsweg' }),
         kurzLoesungsweg: opt.formelsatz === 'tex' ? Object.fromEntries(Object.entries(k.text).map(([key, t]) => [key, texKurzzeile(t)])) : k.text,
@@ -632,7 +770,7 @@
     return {
       gegeben, def, defWinkel, block, f, zs,
       hat: k => !!q[k], wert: k => q[k] && q[k].wert,
-      vorfahren, schritte, kurz, masse, ergebnis,
+      vorfahren, schritte, kurz, masse, ergebnis, anzeige,
       kosten: keys => [...vorfahren(keys)].filter(k => q[k].rolle !== 'g').length
     };
   }
@@ -652,7 +790,7 @@
   // Gelingt die Umwandlung einer Zelle nicht, bleibt sie unverändert als HTML stehen.
   const TEX_GRIECHISCH = { 'α': '\\alpha', 'β': '\\beta', 'γ': '\\gamma', 'δ': '\\delta', 'ε': '\\varepsilon', 'ψ': '\\psi', 'φ': '\\varphi', 'ρ': '\\rho', 'π': '\\pi', 'θ': '\\theta', 'λ': '\\lambda', 'σ': '\\sigma', 'ω': '\\omega', 'Δ': '\\Delta' };
   const TEX_BRUCH = { '½': '\\frac{1}{2}', '⅓': '\\frac{1}{3}', '⅔': '\\frac{2}{3}', '¼': '\\frac{1}{4}', '¾': '\\frac{3}{4}' };
-  const TEX_EINHEIT = /^(?:(?:mm|cm|dm|m|km)[²³]?|(?:g|kg|t)(?:\/(?:cm|dm|m)³)?)$/;
+  const TEX_EINHEIT = /^(?:(?:mm|cm|dm|m|km)[²³]?|(?:mg|g|kg|t)(?:\/(?:cm|dm|m)³)?)$/;
   const TEX_FKT = ['sin', 'cos', 'tan'];
 
   function texBaum(html) {
@@ -722,14 +860,18 @@
       if (TEX_GRIECHISCH[c]) { out.push({ t: 'a', tex: TEX_GRIECHISCH[c], buchstabe: true }); i++; continue; }
       if (TEX_BRUCH[c]) { out.push({ t: 'a', tex: TEX_BRUCH[c] }); i++; continue; }
       if (c === '∠') { out.push({ t: 'a', tex: '\\angle', buchstabe: true }); i++; continue; }
-      if (c === '²' || c === '³') { out.push({ t: 'sup', tex: c === '²' ? '2' : '3' }); i++; continue; }
-      if (rest.startsWith('⁻¹')) { out.push({ t: 'sup', tex: '-1' }); i += 2; continue; }
+      if ((m = /^[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+/.exec(rest))) {
+        const exponent = [...m[0]].map(z => z === '⁻' ? '-' : '⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(z)).join('');
+        out.push({ t: 'sup', tex: exponent });
+        i += m[0].length;
+        continue;
+      }
       if (c === '°') { out.push({ t: 'sup', tex: '\\circ' }); i++; continue; }
       if (c >= '₀' && c <= '₉') { out.push({ t: 'sub', tex: String(c.charCodeAt(0) - 0x2080) }); i++; continue; }
       if ('·:/+−-'.includes(c)) { out.push({ t: 'op', v: c === '-' ? '−' : c }); i++; continue; }
       if (c === '=' || c === '≈') { out.push({ t: 'rel', v: c }); i++; continue; }
       if (c === '(' || c === ')') { out.push({ t: c }); i++; continue; }
-      if (c === '√') { out.push({ t: 'sqrt' }); i++; continue; }
+      if ('√∛∜'.includes(c)) { out.push({ t: 'sqrt', grad: { '√': '', '∛': '[3]', '∜': '[4]' }[c] }); i++; continue; }
       throw new Error('tex');
     }
     return out;
@@ -754,8 +896,9 @@
       if (!t) throw new Error('tex');
       let f;
       if (t.t === 'sqrt') {
-        if (peek() && peek().t === '(') f = { tex: `\\sqrt{${gruppe().innen}}` };
-        else if (umf) f = { tex: '\\sqrt{\\,\\,\\,}' };
+        if (peek()?.t === '(') f = { tex: `\\sqrt${t.grad}{${gruppe().innen}}` };
+        else if (['a', 'sqrt', 'fn'].includes(peek()?.t)) f = { tex: `\\sqrt${t.grad}{${faktor().tex}}` };
+        else if (umf) f = { tex: `\\sqrt${t.grad}{\\,\\,\\,}` };
         else throw new Error('tex');
       } else if (t.t === '(') {
         p--;
@@ -841,7 +984,7 @@
     lw: 'font-size:1.15em;margin:0 0 .5em', sec: 'margin:.8em 0', st: 'margin:.3em 0',
     eq: 'border-collapse:collapse;margin:.3em 0', l: 'text-align:right;padding-right:.4em;white-space:nowrap',
     um: 'padding-left:1.5em;white-space:nowrap', res: 'display:inline-block;border-bottom:3px double currentColor',
-    leg: 'margin:.3em 0 .65em;font-size:.85em', kg: 'color:#1d4ed8', ks: 'color:#b91c1c'
+    leg: 'margin:.3em 0 .65em;font-size:.85em', kg: 'color:#1a7f37', ks: 'color:inherit'
   };
 
   // Aufruf: schritteZuHtml(typ, gegeben, schritte, optionen) oder schritteZuHtml(typ, bezeichnung, gegeben, schritte, optionen)
@@ -856,8 +999,9 @@
     const gegebenText = Object.entries(gegeben || {}).map(([k, v]) => {
       const art = (info[k] && info[k].art) || artFuerFeld(k);
       const sym = (info[k] && info[k].sym) ?? SYMBOLE[k] ?? k;
-      const wert = typeof v === 'number' ? fmtWert(v, einheitFuerArt(art, einheit), 10) : String(v);
-      const zeile = `${span(CSS_GEGEBEN, sym)} = ${span(CSS_GEGEBEN, wert)}`;
+      const wert = typeof v === 'number' ? mitEinheit(info[k]?.text ?? fmtEingabe(v), einheitFuerArt(art, einheit)) : String(v);
+      const zeile = info[k]?.klasse === CSS_BERECHNET
+        ? `${sym} = ${wert}` : `${span(CSS_GEGEBEN, sym)} = ${span(CSS_GEGEBEN, wert)}`;
       return tex ? texKurzzeile(zeile) : zeile;
     }).join(', ');
 
@@ -890,7 +1034,8 @@
     }).join('');
 
     const block = (gegebenText && optionen.given !== false) ? `<p class="st">Gegeben: ${gegebenText}</p>` : '';
-    const legende = body ? `<p class="leg">${span(CSS_GEGEBEN, 'Blau')}: gegebene Werte · ${span(CSS_BERECHNET, 'Rot')}: berechnete Größen</p>` : '';
+    const legende = body && Object.keys(info).some(k => info[k].klasse !== CSS_BERECHNET)
+      ? `<p class="leg">${span(CSS_GEGEBEN, 'Grün')}: gegebene Werte</p>` : '';
     const html = `<h2 class="lw">${optionen.titel || 'Lösungsweg'} – ${bezeichnung}</h2>${block}${legende}${body}`;
     if (!optionen.inlineStil) return html;
     return html
@@ -901,18 +1046,31 @@
   /* ---------------------------------------------------------------- */
   /* Ergebnisobjekt                                                    */
   /* ---------------------------------------------------------------- */
+  // Beim Einbetten von Teildreiecken und Prismengrundflächen die lokalen Schlüssel übersetzen.
+  function teilGleichung(el, keys, teilflaeche) {
+    if (el.typ !== 'gleichung') return el;
+    const key = k => keys[k] ?? k;
+    return {
+      ...el, schluessel: key(el.schluessel),
+      abhaengigkeiten: (el.abhaengigkeiten || []).map(key),
+      teilflaeche: teilflaeche || el.teilflaeche,
+      zeilen: el.zeilen.map(z => ({ ...z, ergebnis: false })),
+      ...(el.kurz ? { kurz: teilGleichung(el.kurz, keys, teilflaeche) } : {})
+    };
+  }
+
   function buildResult(p) {
     if (!p.figur) throw new Error('buildResult: "figur" ist Pflichtfeld.');
     const typ = p.typ || p.figur;
     const r = {
-      figur: p.figur, typ, groessen: p.groessen || [],
+      figur: p.figur, typ, groessen: p.groessen || [], zwischenwerte: p.zwischenwerte || [],
       bezeichnung: p.bezeichnung, einheit: p.einheit, rundung: p.rundung,
       gegeben: { ...p.gegeben }, masse: { ...p.masse }
     };
     for (const [k, v] of Object.entries(p.kennzahlen || {})) if (hatWert(v)) r[k] = v;
     Object.assign(r, {
       hinweise: p.hinweise || [],
-      schritte: p.schritte, kurzschritte: p.kurzschritte || [],
+      formeln: p.formeln || {}, schritte: p.schritte, kurzschritte: p.kurzschritte || [],
       html: p.html, kurzHtml: p.kurzHtml || '', kurzLoesungsweg: p.kurzLoesungsweg || {}
     }, p.extra || {});
     return r;
@@ -929,9 +1087,9 @@
     DEG_TO_RAD, RAD_TO_DEG, ALLOWED_UNITS, EINHEIT_DEFAULT, RUNDUNGSMODI, BASIS_OPTIONEN,
     CSS_GEGEBEN, CSS_BERECHNET, CSS_HILFS, CSS_ERGEBNIS, SYMBOLE, FELDER, ALIASE, DICHTEEINHEITEN, LAENGE_IN_M,
     bereinige, runde, gerundet, fmtZahl, fmtWert, hatWert, istObjekt, plain, pruefePositiv,
-    artFuerFeld, einheitFuerArt, feldName, zahlAus,
+    artFuerFeld, einheitFuerArt, feldName, zahlAus, eingabeFormate, signifikanteStellen,
     normalisiereMasse, normalizeOptions, validateVariants,
     eq, textSchritt, abschnitt, mitErgebnis,
-    neuerRechenweg, schritteZuHtml, buildResult, buildSolutionSet, braucht, texAusHtml
+    neuerRechenweg, teilGleichung, schritteZuHtml, buildResult, buildSolutionSet, braucht, texAusHtml
   };
 });

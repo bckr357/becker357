@@ -39,7 +39,9 @@
             const p = k.linienparameter(key, t, ax * nx + ay * ny);
             k.label(key, a[0] + dx * p.t + nx * p.abstand, a[1] + dy * p.t + ny * p.abstand, 0);
         };
-        const fuellung = svg.flaechenStil(k).replace('fill:none', 'fill:var(--mtg-r-flaeche)');
+        const fokus = k.o.aktiveFlaeche;
+        const hervorhebung = 'fill:#f59e0b;fill-opacity:.32;stroke:#d97706;stroke-width:1.6';
+        const fuellung = fokus === 'flaecheninhalt' ? hervorhebung : svg.flaechenStil(k).replace('fill:none', 'fill:var(--mtg-r-flaeche)');
         let bild;
         if (k.typ === 'kreis') {
             bild = kreis(radius, fuellung);
@@ -52,6 +54,7 @@
             const innen = radius * k.m.r / k.m.R;
             const ring = r => `M${punkt(r, 0).join(' ')}${bogen(r, 0, 360)}Z`;
             bild = path(ring(radius) + ring(innen), fuellung + ';fill-rule:evenodd');
+            if (fokus === 'flaecheAussen' || fokus === 'flaecheInnen') bild += kreis(fokus === 'flaecheAussen' ? radius : innen, hervorhebung);
             if (k.o.zeige.seiten) {
                 const aussenEnde = punkt(radius, 60), innenEnde = punkt(innen, 140);
                 const breiteVon = punkt(innen, -75), breiteBis = punkt(radius, -75);
@@ -69,6 +72,7 @@
                 ? path(`M${mitte.join(' ')}L${a.join(' ')}${arc}Z`, fuellung)
                 : kreis(radius, 'fill:none;' + svg.hilfsLinienStil(k))
                     + path(`M${a.join(' ')}${arc}`, `fill:none;stroke:${k.spec('bogenlaenge').linie || 'currentColor'};stroke-width:${k.SW * 1.5}`);
+            if (fokus === 'kreisflaeche') bild += kreis(radius, hervorhebung);
             if (k.o.zeige.seiten) {
                 if (k.typ === 'bogen') {
                     bild += svg.svgLinie(k, mitte, a) + svg.svgLinie(k, mitte, b) + linie(a, b, 'sehne');

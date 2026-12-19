@@ -197,12 +197,14 @@ window.MTGShareLinkModule = {
                     .filter(Boolean))];
                 const worksheetTitle = url.searchParams.get('h');
                 const weights = decodeWeights(url.searchParams.get('w'));
-                return { grade, types, taskCount, arrangement, individualTaskTypeOrder, pages, presentationColumns,
+                const worksheetGroupByType = url.searchParams.get('group') === 'type';
+                return { grade, types, taskCount, arrangement, individualTaskTypeOrder, pages, presentationColumns, worksheetGroupByType,
                     worksheetTitle: worksheetTitle || null, weights, taskMode };
             } catch (error) {
                 console.warn('MTG: Fehler beim Lesen der URL.', error);
                 return { grade: null, types: [], taskCount: null, arrangement: null, individualTaskTypeOrder: [],
-                    pages: null, presentationColumns: null, worksheetTitle: null, weights: null, taskMode: 'standard' };
+                    pages: null, presentationColumns: null, worksheetGroupByType: false,
+                    worksheetTitle: null, weights: null, taskMode: 'standard' };
             }
         };
 
@@ -213,6 +215,7 @@ window.MTGShareLinkModule = {
             arrangement,
             individualTaskTypeOrder = [],
             pages,
+            worksheetGroupByType,
             presentationColumns,
             worksheetTitle,
             weights,
@@ -265,6 +268,9 @@ window.MTGShareLinkModule = {
             const normalizedTitle = typeof worksheetTitle === 'string' ? worksheetTitle.trim() : '';
             if (normalizedTitle) url.searchParams.set('h', normalizedTitle);
             else url.searchParams.delete('h');
+
+            if (worksheetGroupByType) url.searchParams.set('group', 'type');
+            else url.searchParams.delete('group');
 
             const selectedSet = new Set(Array.isArray(types) ? types : []);
             const filteredWeights = {};

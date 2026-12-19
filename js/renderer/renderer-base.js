@@ -82,7 +82,7 @@
     const FARB_SCHLUESSEL = ['gegeben', 'berechnet', 'text', 'linie', 'flaeche', 'hilfslinie'];
     const ZEIGE_SCHLUESSEL = ['seiten', 'winkel', 'ecken', 'werte', 'berechneteWerte', 'bezeichnungen'];
     const OPTIONS_SCHLUESSEL = [
-        'ansicht', 'stellen', 'einheit', 'formelsatz', 'zeige', 'beschriftungen', 'einzelwerte', 'einzelnamen', 'legende', 'zeichnungsversatz', 'hilfslinien', 'spiegeln', 'linienbeschriftung', 'labelanker',
+        'ansicht', 'stellen', 'einheit', 'formelsatz', 'zeige', 'beschriftungen', 'einzelwerte', 'einzelnamen', 'legende', 'zeichnungsversatz', 'hilfslinien', 'spiegeln', 'linienbeschriftung', 'labelanker', 'labelversatz', 'aktiveFlaeche',
         'winkelbeschriftung', 'eckenbeschriftung', 'seitenbeschriftung', 'gleicheLaengen', 'eckendrehung', 'darstellung', 'hervorhebung', 'hervorhebungen', 'farben', 'stil', 'loesung'
     ];
 
@@ -132,6 +132,12 @@
 
     function hilfsLinienStil(k, faktor = 0.6) {
         return `stroke-width:${zahl2(k.SW * faktor)};stroke:var(--mtg-r-hilfslinie);stroke-dasharray:5 3`;
+    }
+
+    function fokusPolygon(punkte, loch) {
+        const d = punkte.map(p => `${koord(p[0])},${koord(p[1])}`).join(' ');
+        const innen = loch ? 'M' + loch.map(p => `${koord(p[0])},${koord(p[1])}`).join(' ') + 'Z' : '';
+        return `<path class="mtg-r-fokus" d="M${d}Z${innen}" style="fill:#f59e0b;fill-rule:evenodd;fill-opacity:.32;stroke:#d97706;stroke-width:1.6;stroke-linejoin:round"/>`;
     }
 
     function svgPolygon(k, punkte, klasse = 'mtg-r-flaeche', stil) {
@@ -261,7 +267,7 @@
             beschriftungen,
             einzelwerte,
             linienbeschriftung: {},
-            labelanker: {},
+            labelanker: {}, labelversatz: {}, aktiveFlaeche: null,
             einzelnamen,
             legende: { aktiv: false, x: 16, y: 16, titel: 'Gegeben' },
             zeichnungsversatz: { aktiv: false, seed: 0 },
@@ -269,7 +275,7 @@
             spiegeln,
             winkelbeschriftung,
             eckenbeschriftung: {},
-            seitenbeschriftung: 'parallel',
+            seitenbeschriftung: 'waagerecht',
             gleicheLaengen: false,
             eckendrehung: 0,
             ...Object.fromEntries(Object.entries(def.zusatzoptionen || {}).map(([n, z]) => [n, z.standard])),
@@ -277,7 +283,7 @@
             hervorhebung: 'rolle',
             hervorhebungen: {},
             farben: {},
-            stil: { schriftgroesse: 15, schriftgewicht: 400, linienbreite: 1.3, winkelradius: 30, seitenabstand: 6 },
+            stil: { labelDeckkraft: 0.8, schriftgroesse: 15, schriftgewicht: 400, linienbreite: 1.3, winkelradius: 30, seitenabstand: 6 },
             loesung: 0
         };
     }
@@ -340,6 +346,19 @@
             for (const k of Object.keys(b)) o.beschriftungen[k] = boolWert(b[k], `beschriftungen.${k}`);
         }
 
+        if (opt.aktiveFlaeche != null) {
+            if (typeof opt.aktiveFlaeche !== 'string' || !/^[a-zA-Z0-9]+$/.test(opt.aktiveFlaeche)) throw fehler('Ungültige aktiveFlaeche.');
+            o.aktiveFlaeche = opt.aktiveFlaeche;
+        }
+        if (opt.labelversatz !== undefined) {
+            for (const [id, wert] of Object.entries(objektWert(opt.labelversatz, 'labelversatz'))) {
+                if (!/^.{1,100}#[0-9]+$/.test(id)) throw fehler('Ungültige Label-ID.');
+                const pfad = 'labelversatz.' + id;
+                const v = objektWert(wert, pfad);
+                pruefeSchluessel(v, ['x', 'y'], pfad);
+                o.labelversatz[id] = { x: zahlWert(v.x, pfad + '.x', -10000, 10000), y: zahlWert(v.y, pfad + '.y', -10000, 10000) };
+            }
+        }
         if (opt.labelanker !== undefined) {
             const anker = objektWert(opt.labelanker, 'labelanker');
             pruefeSchluessel(anker, Object.keys(o.beschriftungen), 'labelanker');
@@ -473,6 +492,7 @@
         if (opt.stil !== undefined) {
             const s = objektWert(opt.stil, 'stil');
             pruefeSchluessel(s, Object.keys(o.stil), 'stil');
+            if (s.labelDeckkraft !== undefined) o.stil.labelDeckkraft = zahlWert(s.labelDeckkraft, 'stil.labelDeckkraft', 0, 1);
             if (s.schriftgroesse !== undefined) o.stil.schriftgroesse = zahlWert(s.schriftgroesse, 'stil.schriftgroesse', 6, 60);
             if (s.schriftgewicht !== undefined) o.stil.schriftgewicht = zahlWert(s.schriftgewicht, 'stil.schriftgewicht', 100, 900, true);
             if (s.linienbreite !== undefined) o.stil.linienbreite = zahlWert(s.linienbreite, 'stil.linienbreite', 0.2, 10);
@@ -874,13 +894,13 @@
             return drehen(inhalt);
         }
 
-        const hintergrund = `<rect class="mtg-r-label-bg" x="${links}" y="${oben}" width="${koord(bw)}" height="${koord(bh)}" rx="2" fill="white" fill-opacity="0.8"/>`;
+        const hintergrund = `<rect class="mtg-r-label-bg" x="${links}" y="${oben}" width="${koord(bw)}" height="${koord(bh)}" rx="2" fill="white" fill-opacity="${L.deckkraft}"/>`;
         let plakette = '';
         if (spec.marke === 'plakette') {
             const pw = schaetzeTextbreite(klar.length, FS) + 8;
             const ph = FS * 1.6;
             plakette = `<rect class="mtg-r-plakette-svg ${spec.klasse}" x="${koord(L.x - pw * faktor)}" y="${koord(L.y - ph / 2)}" ` +
-                `width="${koord(pw)}" height="${koord(ph)}" rx="6" style="${farbStil(spec)}"/>`;
+                `width="${koord(pw)}" height="${koord(ph)}" rx="6" fill-opacity="${L.deckkraft}" style="${farbStil(spec)}"/>`;
         }
         if (!L.sym) {
             const t = `<text class="mtg-r-text ${klassen.join(' ')}" x="${x}" y="${y}" style="${textanker}${farbStil(spec)}font-size:${FS}px;font-weight:${L.FW}">${escapeXml(L.wert.klar)}</text>`;
@@ -896,17 +916,17 @@
     }
 
     // -------------------------------------------------------------------------
-    // CSS: nur mtg-r-… und --mtg-…; Seitenvariablen (--txt, --acc, --fill, --surf) werden nur gelesen
+    // CSS: nur mtg-r-… und --mtg-…; Seitenvariablen (--txt, --fill, --surf) werden nur gelesen
     // -------------------------------------------------------------------------
     const DUNKEL = '--mtg-text:#e8eaf0;--mtg-linie:#e8eaf0;--mtg-hilfslinie:#e8eaf0;--mtg-flaeche:#22304a;' +
-        '--mtg-gegeben:#5fd38a;--mtg-berechnet:#7fb0ff;--mtg-grund:#1c2029';
+        '--mtg-gegeben:#5fd38a;--mtg-grund:#1c2029';
 
     const CSS = [
-        ':where(:root){--mtg-text:#1d2433;--mtg-linie:#1d2433;--mtg-hilfslinie:#1d2433;--mtg-flaeche:#e8f0fc;--mtg-gegeben:#1a7f37;--mtg-berechnet:#1f5fbf;--mtg-grund:#fff}',
+        ':where(:root){--mtg-text:#1d2433;--mtg-linie:#1d2433;--mtg-hilfslinie:#1d2433;--mtg-flaeche:#e8f0fc;--mtg-gegeben:#1a7f37;--mtg-grund:#fff}',
         `@media (prefers-color-scheme:dark){:where(:root:not([data-theme="light"])){${DUNKEL}}}`,
         `:where(:root[data-theme="dark"]){${DUNKEL}}`,
         '.mtg-r-svg{--mtg-r-text:var(--txt,var(--mtg-text));--mtg-r-linie:var(--txt,var(--mtg-linie));--mtg-r-hilfslinie:var(--txt,var(--mtg-hilfslinie));' +
-            '--mtg-r-flaeche:var(--fill,var(--mtg-flaeche));--mtg-r-berechnet:var(--acc,var(--mtg-berechnet));--mtg-r-gegeben:var(--mtg-gegeben);' +
+            '--mtg-r-flaeche:var(--fill,var(--mtg-flaeche));--mtg-r-berechnet:var(--mtg-r-text);--mtg-r-gegeben:var(--mtg-gegeben);' +
             '--mtg-r-grund:var(--surf,var(--mtg-grund));display:block;width:100%;height:auto;color:var(--mtg-r-text);' +
             'font-family:"STIX Two Math","STIX Two Text",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}',
         '.mtg-r-svg mjx-container{margin:0!important;display:inline-block!important}',
@@ -931,11 +951,12 @@
         '.mtg-r-inline-tex:has(mjx-container) > .mtg-r-label-fallback{display:none}',
         '.mtg-r-inline-tex:has(mjx-container) > .mtg-r-label-tex,.mtg-r-inline-tex:has(mjx-container) .mtg-r-tex{visibility:visible}',
         '.mtg-r-tex-inner{display:inline-flex;align-items:center;justify-content:center;padding:1px 5px;border-radius:6px}',
-        '.mtg-r-labels .mtg-r-tex-inner{padding:1px 1px 2px 1px;border-radius:3px;background:rgba(255,255,255,.8)}',
+        '.mtg-r-labels :is(.mtg-r-label-bg,.mtg-r-plakette-svg){fill-opacity:var(--mtg-label-alpha,.8)}',
+        '.mtg-r-labels .mtg-r-tex-inner{padding:1px 1px 2px 1px;border-radius:3px;background:rgba(255,255,255,var(--mtg-label-alpha,.8))}',
         '.mtg-r-labels .mtg-r-neutral{color:var(--mtg-r-label-text,#1d2433)}',
         '.mtg-r-labels .mtg-r-gegeben{color:var(--mtg-r-label-gegeben,#1a7f37)}',
-        '.mtg-r-labels .mtg-r-berechnet{color:var(--mtg-r-label-berechnet,#1756a4)}',
-        '.mtg-r-plakette-html,.mtg-r-labels .mtg-r-plakette-html{background:color-mix(in srgb,currentColor 14%,#fff);border:1.5px solid currentColor;box-shadow:0 1px 4px rgba(0,0,0,.12)}'
+        '.mtg-r-labels .mtg-r-berechnet{color:var(--mtg-r-label-berechnet,var(--mtg-r-label-text,#1d2433))}',
+        '.mtg-r-plakette-html,.mtg-r-labels .mtg-r-plakette-html{background:color-mix(in srgb,color-mix(in srgb,currentColor 14%,#fff) calc(100% * var(--mtg-label-alpha,.8)),transparent);border:1.5px solid currentColor;box-shadow:0 1px 4px rgba(0,0,0,.12)}'
     ].join('\n');
 
     function stilEinfuegen(doc) {
@@ -1039,16 +1060,28 @@
             : null);
         k.klarLaenge = key => klartextVon(k.symbol(key), k.wert(key)).length;
         k.labels = [];
+        const anzahl = new Map();
+        // Wiederholte Angaben im Netz und im Zweitafelbild unabhängig verschieben.
+        function labelGruppe(key, label, art) {
+            const nr = anzahl.get(key) || 0;
+            anzahl.set(key, nr + 1);
+            const id = key + '#' + nr;
+            const v = o.labelversatz[id];
+            const transform = v ? ` transform="translate(${koord(v.x)} ${koord(v.y)})"` : '';
+            label.deckkraft = o.stil.labelDeckkraft;
+            const inhalt = art === 'tex-inline'
+                ? inlineTex(beschriftung('tex', label), beschriftung('klartext', label))
+                : beschriftung(art, label);
+            k.labels.push(`<g data-label="${escapeXml(id)}"${transform}>${inhalt}</g>`);
+        }
         k.label = (key, x, y, drehung) => {
             if (!k.sichtbar(key)) return;
             const anker = o.labelanker[key];
             const label = { x, y, drehung, anker, sym: k.symbol(key), wert: k.wert(key), spec: k.spec(key), FS: k.FS, FW: k.FW, SW: k.SW };
-            k.labels.push(modus === 'tex-inline'
-                ? inlineTex(beschriftung('tex', label), beschriftung('klartext', label))
-                : beschriftung(modus, label));
+            labelGruppe(key, label, modus);
         };
         k.freitext = (klar, x, y, FS = k.FS, FW = k.FW) => {
-            k.labels.push(beschriftung('klartext', { x, y, anker: o.labelanker[klar], sym: { klar }, spec: { klasse: 'mtg-r-neutral' }, FS, FW, SW: k.SW }));
+            labelGruppe(klar, { x, y, anker: o.labelanker[klar], sym: { klar }, spec: { klasse: 'mtg-r-neutral' }, FS, FW, SW: k.SW }, 'klartext');
         };
         k.linienparameter = (key, t, abstand) => {
             const manuell = o.linienbeschriftung[key];
@@ -1081,7 +1114,12 @@
         if (fs.linie) flaechenStil += `;stroke:${fs.linie}`;
         let out = `<polygon class="mtg-r-flaeche" points="${S.map(q => `${koord(q[0])},${koord(q[1])}`).join(' ')}" style="${flaechenStil}"/>`;
 
-        // Seiten entsprechend der Rollenfarbe hervorheben: gegeben rot, berechnet blau.
+        if (o.aktiveFlaeche === 'flaecheninhalt') out += fokusPolygon(S);
+        if (n === 4 && /^(ABC|ACD|ABD|BCD)$/.test(o.aktiveFlaeche)) {
+            out += fokusPolygon([...o.aktiveFlaeche].map(name => S[def.ecken.indexOf(name)]));
+        }
+
+        // Seiten entsprechend ihrer Rolle und den Zeichenoptionen hervorheben.
         for (let i = 0; i < n; i++) {
             const V = S[i];
             const N = S[(i + 1) % n];
@@ -1334,7 +1372,7 @@
             if (['text', 'gegeben', 'berechnet'].includes(name)) stil += `--mtg-r-label-${name}:${o.farben[name]};`;
         }
         const zeichnung = def.zeichne ? def.zeichne(k, BAUSTEINE) : zeichnePolygon(k);
-        const labels = k.labels.length ? `<g class="mtg-r-labels">${k.labels.join('')}</g>` : '';
+        const labels = k.labels.length ? `<g class="mtg-r-labels" style="--mtg-label-alpha:${o.stil.labelDeckkraft}">${k.labels.join('')}</g>` : '';
         const legende = modus === 'tex-inline' && o.legende.aktiv
             ? inlineTex(legendeSvg(k, 'tex'), legendeSvg(k, 'klartext'))
             : legendeSvg(k, modus);
@@ -1532,7 +1570,7 @@
     const BAUSTEINE = {
         koord, zahl2, fmt, fmtTex, escapeXml, abbildung, messeBogen, fusspunkt,
         schaetzeTextbreite, streckeSchneidetAabb, rechtwinkel, beschriftung, zeichnePolygon,
-        flaechenStil, hilfsLinienStil, svgPolygon, svgEllipse, svgLinie, svgRect, svgCircle, kavalier, fehler
+        flaechenStil, hilfsLinienStil, fokusPolygon, svgPolygon, svgEllipse, svgLinie, svgRect, svgCircle, kavalier, fehler
     };
 
     return {

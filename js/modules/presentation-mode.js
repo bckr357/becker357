@@ -30,14 +30,17 @@ window.MTGPresentationModeModule = {
 
         const exportJSON = () => {
 			const date = new Date().toISOString().slice(0, 10);
-            taskGeneration.downloadJSONFile(`becker357-präsentation-${date}.json`, taskGeneration.getTaskExportDocument());
+            taskGeneration.downloadJSONFile(
+                `becker357-präsentation-${date}.json`,
+                taskGeneration.getTaskExportDocument(),
+                { syncDocumentLocation: true }
+            );
         };
 
         const presentationImportInput = Vue.ref(null);
 
-        const openPresentationImportDialog = () => {
-            presentationImportInput.value?.click();
-        };
+        const openPresentationImportDialog = () =>
+            taskGeneration.openJSONDocument(presentationImportInput.value, importPresentationJSON);
 
         const importPresentationJSON = createJsonImportHandler({
             loadTasks: taskGeneration.loadTasksFromJSON,

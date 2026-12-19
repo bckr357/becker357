@@ -41,15 +41,15 @@ window.MTGWorksheetModeModule = {
             const date = new Date().toISOString().slice(0, 10);
             taskGeneration.downloadJSONFile(
                 `becker357-arbeitsblatt-${date}.json`,
-                taskGeneration.getTaskExportDocument()
+                taskGeneration.getTaskExportDocument(),
+                { syncDocumentLocation: true }
             );
         };
 
         const worksheetImportInput = Vue.ref(null);
 
-        const openWorksheetImportDialog = () => {
-            worksheetImportInput.value?.click();
-        };
+        const openWorksheetImportDialog = () =>
+            taskGeneration.openJSONDocument(worksheetImportInput.value, importWorksheetJSON);
 
         const importWorksheetJSON = createJsonImportHandler({
             loadTasks: taskGeneration.loadTasksFromJSON,

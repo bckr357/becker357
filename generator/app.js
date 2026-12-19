@@ -177,6 +177,7 @@ createApp({
         if (initialShareConfig.pages !== null) {
             state.worksheetA5Pages.value = initialShareConfig.pages;
         }
+        state.worksheetGroupByType.value = initialShareConfig.worksheetGroupByType;
         if (state.taskMode.value === 'calculator' && initialShareConfig.pages === null) {
             state.worksheetA5Pages.value = 1;
         }
@@ -297,6 +298,7 @@ createApp({
             if ([1, 2].includes(metadata.pages)) {
                 state.worksheetA5Pages.value = metadata.pages;
             }
+            state.worksheetGroupByType.value = metadata.worksheetGroupByType === true;
 
             if ([1, 2].includes(metadata.presentationColumns)) {
                 state.presentationColumns.value = metadata.presentationColumns;
@@ -322,63 +324,59 @@ createApp({
             }
         };
 
-        const createJsonImportHandler = ({ loadTasks, getVisibleKeys, setSelectedTypes, onAfterLoad }) => async event => {
-            const file = event.target.files?.[0];
-            if (!file) return;
+        const createJsonImportHandler = ({ loadTasks, getVisibleKeys, setSelectedTypes, onAfterLoad }) => async source => {
+            const input = source.target;
+            const file = input ? input.files?.[0] : source;
+            if (!file) return false;
 
-            const reader = new FileReader();
-            reader.onload = async ev => {
-                try {
-                    const parseResult = safeJSONParse(ev.target.result);
-                    if (!parseResult.ok) {
-                        window.alert('Fehler beim Laden der JSON-Datei. Bitte prüfe das Format.');
-                        return;
-                    }
-
-                    const data = parseResult.data;
-                    const importedGrade = getImportedGrade(data);
-                    if (importedGrade !== null) {
-                        selectedGrade.value = importedGrade;
-                    }
-                    applyImportedShareMetadata(data);
-                    const loaded = loadTasks(data);
-                    if (!loaded) {
-                        window.alert('Die JSON-Datei enthält keine gültigen Aufgaben.');
-                        return;
-                    }
-                    applyImportedShareMetadata(data);
-
-                    const metadata = getImportMetadata(data);
-                    if (setSelectedTypes && getVisibleKeys) {
-                        const rawTasks = parseRawTaskArray(data);
-                        const importedTypes = extractImportedTypes(rawTasks);
-                        const visibleKeys = new Set(getVisibleKeys());
-                        const metadataTypes = Array.isArray(metadata.types)
-                            ? metadata.types.filter(type => typeof type === 'string')
-                            : [];
-                        const typesToSelect = metadataTypes.length > 0
-                            ? metadataTypes
-                            : importedTypes;
-                        setSelectedTypes(typesToSelect.filter(type => visibleKeys.has(type)));
-                    }
-
-                    if (typeof onAfterLoad === 'function') {
-                        await onAfterLoad(data);
-                    }
-
-                    await nextTick();
-                    syncShareUrl();
-                    await typesetMathJax();
-                } catch (error) {
+            try {
+                const parseResult = safeJSONParse(await file.text());
+                if (!parseResult.ok) {
                     window.alert('Fehler beim Laden der JSON-Datei. Bitte prüfe das Format.');
-                } finally {
-                    if (event.target) {
-                        event.target.value = '';
-                    }
+                    return false;
                 }
-            };
 
-            reader.readAsText(file);
+                const data = parseResult.data;
+                const importedGrade = getImportedGrade(data);
+                if (importedGrade !== null) {
+                    selectedGrade.value = importedGrade;
+                }
+                applyImportedShareMetadata(data);
+                const loaded = loadTasks(data);
+                if (!loaded) {
+                    window.alert('Die JSON-Datei enthält keine gültigen Aufgaben.');
+                    return false;
+                }
+                applyImportedShareMetadata(data);
+
+                const metadata = getImportMetadata(data);
+                if (setSelectedTypes && getVisibleKeys) {
+                    const rawTasks = parseRawTaskArray(data);
+                    const importedTypes = extractImportedTypes(rawTasks);
+                    const visibleKeys = new Set(getVisibleKeys());
+                    const metadataTypes = Array.isArray(metadata.types)
+                        ? metadata.types.filter(type => typeof type === 'string')
+                        : [];
+                    const typesToSelect = metadataTypes.length > 0
+                        ? metadataTypes
+                        : importedTypes;
+                    setSelectedTypes(typesToSelect.filter(type => visibleKeys.has(type)));
+                }
+
+                if (typeof onAfterLoad === 'function') {
+                    await onAfterLoad(data);
+                }
+
+                await nextTick();
+                syncShareUrl();
+                await typesetMathJax();
+                return true;
+            } catch (error) {
+                window.alert('Fehler beim Laden der JSON-Datei. Bitte prüfe das Format.');
+                return false;
+            } finally {
+                if (input) input.value = '';
+            }
         };
 
         watch(visibleTypeKeys, keys => {
@@ -542,6 +540,7 @@ createApp({
                 arrangement: state.taskArrangementMode.value,
                 individualTaskTypeOrder: state.individualTaskTypeOrder.value,
                 pages: state.worksheetA5Pages.value,
+                worksheetGroupByType: state.worksheetGroupByType.value,
                 presentationColumns: state.presentationColumns.value,
                 worksheetTitle: state.worksheetTitle.value,
                 weights: state.taskWeights.value,
@@ -691,10 +690,14 @@ createApp({
         const builderDraftType = ref('');
         const builderReplaceIndex = ref(null);
         const builderImportInput = ref(null);
-        const builderShowPreviewSolution = ref(false);
-        const builderVisibleSolutions = reactive(new WeakSet());
-        const builderAllSolutionsVisible = computed(() => state.tasks.value.length > 0
-            && state.tasks.value.every(task => builderVisibleSolutions.has(task)));
+        const builderDraftGrade = ref(null);
+        const builderAllSolutionsVisible = ref(false);
+        const builderPreviewSolutionOverrides = reactive(new Map());
+        const builderTaskSolutionOverrides = ref(new WeakMap());
+        const builderShowPreviewSolution = computed(() =>
+            builderPreviewSolutionOverrides.get(builderDraftGrade.value) ?? builderAllSolutionsVisible.value);
+        const builderIsTaskSolutionVisible = task =>
+            builderTaskSolutionOverrides.value.get(task) ?? builderAllSolutionsVisible.value;
         const builderDisplayMode = ref('worksheet');
         const builderQuizMode = ref(false);
         const builderSidebarWidth = ref(585);
@@ -843,33 +846,30 @@ createApp({
 
             builderDraftTask.value = task;
             builderDraftType.value = type;
-            builderShowPreviewSolution.value = false;
+            builderDraftGrade.value = selectedGrade.value;
 
             await nextTick();
             await typesetMathJax();
         };
 
         const builderTogglePreviewSolution = async () => {
-            builderShowPreviewSolution.value = !builderShowPreviewSolution.value;
+            builderPreviewSolutionOverrides.set(builderDraftGrade.value, !builderShowPreviewSolution.value);
 
             await nextTick();
             await typesetMathJax();
         };
 
         const builderToggleTaskSolutions = async () => {
-            const show = !builderAllSolutionsVisible.value;
-            for (const task of state.tasks.value) {
-                if (show) builderVisibleSolutions.add(task);
-                else builderVisibleSolutions.delete(task);
-            }
+            builderAllSolutionsVisible.value = !builderAllSolutionsVisible.value;
+            builderTaskSolutionOverrides.value = new WeakMap();
+            builderPreviewSolutionOverrides.clear();
 
             await nextTick();
             await typesetMathJax();
         };
 
         const builderToggleTaskSolution = async task => {
-            if (builderVisibleSolutions.has(task)) builderVisibleSolutions.delete(task);
-            else builderVisibleSolutions.add(task);
+            builderTaskSolutionOverrides.value.set(task, !builderIsTaskSolutionVisible(task));
 
             await nextTick();
             await typesetMathJax();
@@ -896,7 +896,9 @@ createApp({
                 return;
             }
 
-            builderAppendTask({ ...builderDraftTask.value });
+            const task = { ...builderDraftTask.value };
+            if (builderShowPreviewSolution.value) builderTaskSolutionOverrides.value.set(task, true);
+            builderAppendTask(task);
 
             await nextTick();
             await typesetMathJax();
@@ -1042,7 +1044,9 @@ createApp({
                 return;
             }
 
-            state.tasks.value.splice(index, 1, { ...builderDraftTask.value });
+            const replacement = { ...builderDraftTask.value };
+            builderTaskSolutionOverrides.value.set(replacement, builderIsTaskSolutionVisible(state.tasks.value[index]));
+            state.tasks.value.splice(index, 1, replacement);
             if (builderEditingIndex.value === index) builderCancelInlineEdit();
             builderReplaceIndex.value = null;
 
@@ -1067,6 +1071,7 @@ createApp({
                 duplicate.punkte = sourceTask.punkte;
             }
 
+            builderTaskSolutionOverrides.value.set(duplicate, builderIsTaskSolutionVisible(sourceTask));
             const nextTasks = [...state.tasks.value];
             nextTasks.splice(index + 1, 0, duplicate);
             state.tasks.value = nextTasks;
@@ -1104,6 +1109,7 @@ createApp({
                 replacement.punkte = currentTask.punkte;
             }
 
+            builderTaskSolutionOverrides.value.set(replacement, builderIsTaskSolutionVisible(currentTask));
             state.tasks.value.splice(index, 1, replacement);
 
             await nextTick();
@@ -1156,7 +1162,7 @@ createApp({
 
             const importHandler = globalJsonImportHandlers[state.currentView.value]
                 || worksheetMode.importWorksheetJSON;
-            importHandler({ target: { files: [file] } });
+            importHandler(file);
         };
 
         const exportBuilderJSON = () => {
@@ -1288,7 +1294,7 @@ createApp({
             if (builderNewTask.value) {
                 builderAppendTask(updatedTask);
             } else {
-                if (builderVisibleSolutions.has(task)) builderVisibleSolutions.add(updatedTask);
+                builderTaskSolutionOverrides.value.set(updatedTask, builderIsTaskSolutionVisible(task));
                 state.tasks.value.splice(index, 1, updatedTask);
             }
             builderCancelInlineEdit();
@@ -1681,7 +1687,7 @@ createApp({
             await typesetMathJax();
         }, { immediate: true });
 
-        watch(() => state.worksheetA5Pages.value, async () => {
+        watch([state.worksheetA5Pages, state.worksheetGroupByType], async () => {
             syncShareUrl();
             if (state.currentView.value !== 'worksheet' || !state.hasGeneratedTasks.value) {
                 return;
@@ -1809,7 +1815,7 @@ createApp({
             builderReplaceIndex,
             builderReplaceTargetLabel,
             builderShowPreviewSolution,
-            builderVisibleSolutions,
+            builderIsTaskSolutionVisible,
             builderAllSolutionsVisible,
             builderToolbar,
             builderDisplayMode,

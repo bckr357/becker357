@@ -169,7 +169,8 @@ globalThis.koerperAufgabe = function koerperAufgabe(vorlage, ziel, schwer, optio
   const {typ} = vorlage;
   const opt = {...optionen};
   if (typ === 'prisma') opt.grundflaeche ??= 'dreieck';
-  const basis = aufgabenMasse(vorlage, opt);
+  const basis = Object.fromEntries(Object.entries(aufgabenMasse(vorlage, opt))
+    .map(([key, wert]) => [key, Number(wert.toFixed(2))]));
   const masse = ziel === 'koerpermasse';
   const stoffe = MTGSolidSolver.stoffe;
   const stoff = masse ? stoffe[Math.floor(Math.random() * stoffe.length)] : null;

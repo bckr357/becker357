@@ -42,6 +42,7 @@ function createTask(type, grade = 5, options = {}) {
 		grade = 5;
 	}
 
+	const coefficientSeparator = grade <= 7 ? ' \\cdot ' : '';
 	let answer = null;
 	let taskHelp = null;
 
@@ -71,14 +72,13 @@ function createTask(type, grade = 5, options = {}) {
 			const squareEquation = `${wrapNegative(base)}^2=${square}`;
 			const root = `sqrt(${square})`;
 			const rootEquation = `${root}=${magnitude}`;
-			const signedRootEquation = `${root}=${base}`;
 			const variants = [
 				[additions, subtractions], [...subtractionTask, true],
 				[multiplications, divisions], [divisions, multiplications, true],
 				[[rootEquation], [`${magnitude}^2=${square}`]]
 			];
 			if (!isQuizMode || options.allowRootAnswers) {
-				variants.push([[squareEquation], [signedRootEquation]]);
+				variants.push([[squareEquation], [`${root}=${base}`]]);
 			}
 			const [givenVariants, inverses, commutativeInverse] = pick(variants);
 			const given = pick(givenVariants);
@@ -133,13 +133,12 @@ function createTask(type, grade = 5, options = {}) {
 
 		case 'termtabellen': {
 			const useNaturalNumbers = grade <= 6;
-			const termSeparator = grade <= 8 ? '\\cdot ' : '';
 			const createTermDescriptor = (patternIndex = null) => {
 				const patterns = [
 					() => {
 						const a = useNaturalNumbers ? randInt(2, 6) : rnd(-6, 6);
 						const b = useNaturalNumbers ? randInt(3, 20) : rnd(-20, 20);
-						const expr = formatUtils.appendSignedTerm(formatUtils.formatCoefficient(a, 'x', { separator: termSeparator, showOne: true }), b);
+						const expr = formatUtils.appendSignedTerm(formatUtils.formatCoefficient(a, 'x', { separator: coefficientSeparator, showOne: true }), b);
 						return {
 							expr,
 							evalFn: x => a * x + b,
@@ -149,7 +148,7 @@ function createTask(type, grade = 5, options = {}) {
 					() => {
 						const a = useNaturalNumbers ? randInt(2, 6) : rnd(-6, 6);
 						const b = useNaturalNumbers ? randInt(3, 20) : rnd(-20, 20);
-						const expr = formatUtils.appendSignedTerm(formatUtils.formatCoefficient(a, 'x^2', { separator: termSeparator, showOne: true }), b);
+						const expr = formatUtils.appendSignedTerm(formatUtils.formatCoefficient(a, 'x^2', { separator: coefficientSeparator, showOne: true }), b);
 						return {
 							expr,
 							evalFn: x => a * x * x + b,
@@ -159,8 +158,8 @@ function createTask(type, grade = 5, options = {}) {
 					() => {
 						const a = useNaturalNumbers ? randInt(2, 6) : rnd(-6, 6);
 						const b = useNaturalNumbers ? randInt(3, 20) : rnd(-20, 20);
-						const expr = formatUtils.appendSignedTerm(formatUtils.formatCoefficient(a, 'x', { separator: termSeparator, showOne: true }), b,
-							abs => formatUtils.formatCoefficient(abs, 'x^2', { separator: termSeparator, showOne: true }));
+						const expr = formatUtils.appendSignedTerm(formatUtils.formatCoefficient(a, 'x', { separator: coefficientSeparator, showOne: true }), b,
+							abs => formatUtils.formatCoefficient(abs, 'x^2', { separator: coefficientSeparator, showOne: true }));
 						return {
 							expr,
 							evalFn: x => a * x + (b >= 0 ? 1 : -1) * Math.abs(b) * x * x,
@@ -1874,15 +1873,9 @@ function createTask(type, grade = 5, options = {}) {
 				? `\\[ \\sqrt{${value * value}} = \\]`
 				: `\\( \\sqrt{${value * value}} = \\)`;
 			s = isQuizMode
-				? (grade <= 7
-					? `\\[ \\sqrt{${value * value}} = ${value} \\]`
-					: `\\[ \\sqrt{${value * value}} = \\pm ${value} \\]`)
-				: (grade <= 7
-					? `\\( \\sqrt{${value * value}} = ${value} \\)`
-					: `\\( \\sqrt{${value * value}} = \\pm ${value} \\)`);
-			answer = grade <= 7
-				? numericAnswer(value)
-				: { kind: 'either', options: [value, -value] };
+				? `\\[ \\sqrt{${value * value}} = ${value} \\]`
+				: `\\( \\sqrt{${value * value}} = ${value} \\)`;
+			if (isQuizMode) answer = answerUtils.either(value, -value);
 		} else if (rdLocal > 0.2) {
 			const value = randInt(0, 9);
 			const result = Math.pow(2, value);
@@ -2077,6 +2070,7 @@ function createTask(type, grade = 5, options = {}) {
 	case 'lineare_gleichungen_einfach':
 	case 'lineare_gleichungen': {
 		const formType = type === 'lineare_gleichungen_einfach' ? 0 : randInt(0, 3);
+		const coefficientTerm = number => formatUtils.formatCoefficient(number, 'x', { separator: coefficientSeparator });
 		let x, a, b, c;
 
 		if (formType === 0) {
@@ -2086,11 +2080,11 @@ function createTask(type, grade = 5, options = {}) {
 			c = a * x + b;
 			const bPart = b >= 0 ? `+ ${b}` : `- ${Math.abs(b)}`;
 			const cMinusB = c - b;
-			textDisplay = `Löse die Gleichung schrittweise: <br> \\( ${a}x ${bPart} = ${c} \\)`;
-			textPrint = `Löse die Gleichung schrittweise: \\(\\quad ${a}x ${bPart} = ${c} \\qquad |\\)${space(1.5)}`;
+			textDisplay = `Löse die Gleichung schrittweise: <br> \\( ${coefficientTerm(a)} ${bPart} = ${c} \\)`;
+			textPrint = `Löse die Gleichung schrittweise: \\(\\quad ${coefficientTerm(a)} ${bPart} = ${c} \\qquad |\\)${space(1.5)}`;
 			s = `\\[ \\begin{aligned}
-			${a}x ${bPart} &= ${c} &&| \\, ${b >= 0 ? '-' : '+'} ${Math.abs(b)} \\\\
-			${a}x &= ${cMinusB} &&| \\, : ${wrapNegative(a)} \\\\
+			${coefficientTerm(a)} ${bPart} &= ${c} &&| \\, ${b >= 0 ? '-' : '+'} ${Math.abs(b)} \\\\
+			${coefficientTerm(a)} &= ${cMinusB} &&| \\, : ${wrapNegative(a)} \\\\
 			x &= ${printNumber(x)}
 			\\end{aligned} \\]`;
 		} else if (formType === 1) {
@@ -2102,14 +2096,14 @@ function createTask(type, grade = 5, options = {}) {
 			} while (Math.abs(a - b) < 2 || b === 0);
 			c = (a - b) * x;
 			const cPart = c >= 0 ? `+ ${c}` : `- ${Math.abs(c)}`;
-			const op1 = b >= 0 ? `- ${b}x` : `+ ${Math.abs(b)}x`;
+			const op1 = b >= 0 ? `- ${coefficientTerm(b)}` : `+ ${coefficientTerm(Math.abs(b))}`;
 			const aMinusB = a - b;
 			const divOp = wrapNegative(aMinusB);
-			textDisplay = `Löse die Gleichung schrittweise:<br>\\( ${a}x = ${b}x ${cPart} \\)`;
-			textPrint = `Löse die Gleichung schrittweise: \\(\\quad ${a}x = ${b}x ${cPart} \\qquad | \\)${space(2)}`;
+			textDisplay = `Löse die Gleichung schrittweise:<br>\\( ${coefficientTerm(a)} = ${coefficientTerm(b)} ${cPart} \\)`;
+			textPrint = `Löse die Gleichung schrittweise: \\(\\quad ${coefficientTerm(a)} = ${coefficientTerm(b)} ${cPart} \\qquad | \\)${space(2)}`;
 			s = `\\[ \\begin{aligned}
-			${a}x &= ${b}x ${cPart} &&| \\, ${op1} \\\\
-			${aMinusB}x &= ${c} &&| \\, : ${divOp} \\\\
+			${coefficientTerm(a)} &= ${coefficientTerm(b)} ${cPart} &&| \\, ${op1} \\\\
+			${coefficientTerm(aMinusB)} &= ${c} &&| \\, : ${divOp} \\\\
 			x &= ${printNumber(x)}
 			\\end{aligned} \\]`;
 		} else if (formType === 2) {
@@ -2122,13 +2116,13 @@ function createTask(type, grade = 5, options = {}) {
 			const cMinusA = c - a;
 			b = cMinusA * x;
 			const bPart = b >= 0 ? `+ ${b}` : `- ${Math.abs(b)}`;
-			const op1 = a >= 0 ? `- ${a}x` : `+ ${Math.abs(a)}x`;
+			const op1 = a >= 0 ? `- ${coefficientTerm(a)}` : `+ ${coefficientTerm(Math.abs(a))}`;
 			const divOp = wrapNegative(cMinusA);
-			textDisplay = `Löse die Gleichung schrittweise:<br>\\( ${a}x ${bPart} = ${c}x \\)`;
-			textPrint = `Löse die Gleichung schrittweise: \\(\\quad ${a}x ${bPart} = ${c}x \\qquad | \\)${space(2)}`;
+			textDisplay = `Löse die Gleichung schrittweise:<br>\\( ${coefficientTerm(a)} ${bPart} = ${coefficientTerm(c)} \\)`;
+			textPrint = `Löse die Gleichung schrittweise: \\(\\quad ${coefficientTerm(a)} ${bPart} = ${coefficientTerm(c)} \\qquad | \\)${space(2)}`;
 			s = `\\[ \\begin{aligned}
-			${a}x ${bPart} &= ${c}x &&| \\, ${op1} \\\\
-			${b} &= ${cMinusA}x &&| \\, : ${divOp} \\\\
+			${coefficientTerm(a)} ${bPart} &= ${coefficientTerm(c)} &&| \\, ${op1} \\\\
+			${b} &= ${coefficientTerm(cMinusA)} &&| \\, : ${divOp} \\\\
 			${printNumber(x)} &= x
 			\\end{aligned} \\]`;
 		} else {
@@ -2140,11 +2134,11 @@ function createTask(type, grade = 5, options = {}) {
 			a = b * x + c;
 			const cPart = c >= 0 ? `+ ${c}` : `- ${Math.abs(c)}`;
 			const aMinusC = a - c;
-			textDisplay = `Löse die Gleichung schrittweise: <br> \\( ${a} = ${b}x ${cPart} \\)`;
-			textPrint = `Löse die Gleichung schrittweise: \\(\\quad ${a} = ${b}x ${cPart} \\qquad |\\)${space(1.5)}`;
+			textDisplay = `Löse die Gleichung schrittweise: <br> \\( ${a} = ${coefficientTerm(b)} ${cPart} \\)`;
+			textPrint = `Löse die Gleichung schrittweise: \\(\\quad ${a} = ${coefficientTerm(b)} ${cPart} \\qquad |\\)${space(1.5)}`;
 			s = `\\[ \\begin{aligned}
-			${a} &= ${b}x ${cPart} &&| \\, ${c >= 0 ? '-' : '+'} ${Math.abs(c)} \\\\
-			${aMinusC} &= ${b}x &&| \\, : ${wrapNegative(b)} \\\\
+			${a} &= ${coefficientTerm(b)} ${cPart} &&| \\, ${c >= 0 ? '-' : '+'} ${Math.abs(c)} \\\\
+			${aMinusC} &= ${coefficientTerm(b)} &&| \\, : ${wrapNegative(b)} \\\\
 			${printNumber(x)} &= x
 			\\end{aligned} \\]`;
 		}
@@ -3924,44 +3918,63 @@ function createTask(type, grade = 5, options = {}) {
 
 
 	case 'terme_berechnen': {
-		// Term mit einer Variablen (Vorrangregeln) – jetzt in beiden Modi; nur das Quiz liefert eine Antwort.
-		const n = randDistinct(2, 13, 4).sort((x, y) => x - y);
-		const xValue = randIntWhere(-5, 5, (v) => v !== 0);
-		const xSubstitution = wrapNegative(xValue);                      // negative Zahl in Klammern
-		const coefficientTerm = (number) => formatUtils.formatCoefficient(number, 'x', { separator: grade >= 8 ? '' : ' \\cdot ' });
+		const useNaturalNumbers = grade <= 6;
+		const n = randDistinct(2, 13, 4).sort((x, y) => x - y)
+			.map(value => !useNaturalNumbers && chance(0.5) ? -value : value);
+		const xValue = useNaturalNumbers ? randInt(2, 5) : rnd(-5, 5);
+		const xSubstitution = wrapNegative(xValue);
+		const coefficientTerm = number => formatUtils.formatCoefficient(number, 'x', { separator: coefficientSeparator });
+		const { appendSignedTerm, formatProduct } = formatUtils;
+		const differenceSign = (left, right) => useNaturalNumbers && left < right ? 1 : -1;
 		let termStr, substitutedTermStr, step1, result;
 
 		switch (randInt(0, 4)) {
-			case 0:
-				termStr = `${n[0]} - ${coefficientTerm(n[2])}`;
-				substitutedTermStr = `${n[0]} - ${xSubstitution} \\cdot ${n[2]}`;
-				step1 = `${n[0]} - ${wrapNegative(xValue * n[2])}`;
-				result = n[0] - xValue * n[2];
+			case 0: {
+				const coefficient = differenceSign(n[0], xValue * n[2]) * n[2];
+				termStr = appendSignedTerm(n[0], coefficient, coefficientTerm);
+				substitutedTermStr = appendSignedTerm(n[0], coefficient, abs => formatProduct(abs, xValue));
+				step1 = appendSignedTerm(n[0], coefficient * xValue);
+				result = n[0] + coefficient * xValue;
 				break;
-			case 1:
-				termStr = `x^2 - ${n[0]} \\cdot ${n[2]}`;
-				substitutedTermStr = `${xSubstitution}^2 - ${n[0]} \\cdot ${n[2]}`;
-				step1 = `${xValue * xValue} - ${n[0] * n[2]}`;
-				result = xValue * xValue - n[0] * n[2];
+			}
+			case 1: {
+				const product = n[0] * n[2];
+				const sign = differenceSign(xValue ** 2, product);
+				const productText = formatProduct(n[0], n[2]);
+				termStr = appendSignedTerm('x^2', sign, () => productText);
+				substitutedTermStr = appendSignedTerm(`${xSubstitution}^2`, sign, () => productText);
+				step1 = appendSignedTerm(xValue ** 2, sign * product);
+				result = xValue ** 2 + sign * product;
 				break;
-			case 2:
-				termStr = `${n[0]} \\cdot (x^2 - ${n[2]})`;
-				substitutedTermStr = `${n[0]} \\cdot (${xSubstitution}^2 - ${n[2]})`;
-				step1 = `${n[0]} \\cdot ${wrapNegative(xValue * xValue - n[2])}`;
-				result = n[0] * (xValue * xValue - n[2]);
+			}
+			case 2: {
+				const constant = differenceSign(xValue ** 2, n[2]) * n[2];
+				const inner = xValue ** 2 + constant;
+				termStr = `${n[0]}${coefficientSeparator}(${appendSignedTerm('x^2', constant)})`;
+				substitutedTermStr = `${n[0]}${coefficientSeparator}(${appendSignedTerm(`${xSubstitution}^2`, constant)})`;
+				step1 = `${n[0]} \\cdot ${wrapNegative(inner)}`;
+				result = n[0] * inner;
 				break;
-			case 3:
-				termStr = `${coefficientTerm(n[1])} - ${n[2]} \\cdot ${n[3]}`;
-				substitutedTermStr = `${xSubstitution} \\cdot ${n[1]} - ${n[2]} \\cdot ${n[3]}`;
-				step1 = `${xValue * n[1]} - ${n[2] * n[3]}`;
-				result = xValue * n[1] - n[2] * n[3];
+			}
+			case 3: {
+				const product = n[2] * n[3];
+				const sign = differenceSign(xValue * n[1], product);
+				const productText = formatProduct(n[2], n[3]);
+				termStr = appendSignedTerm(coefficientTerm(n[1]), sign, () => productText);
+				substitutedTermStr = appendSignedTerm(formatProduct(xValue, n[1]), sign, () => productText);
+				step1 = appendSignedTerm(xValue * n[1], sign * product);
+				result = xValue * n[1] + sign * product;
 				break;
-			default:
-				termStr = `${n[1]} \\cdot (${n[0]} + x) - ${n[2]}`;
-				substitutedTermStr = `${n[1]} \\cdot (${n[0]} + ${xSubstitution}) - ${n[2]}`;
-				step1 = `${n[1]} \\cdot ${wrapNegative(n[0] + xValue)} - ${n[2]}`;
-				result = (n[0] + xValue) * n[1] - n[2];
+			}
+			default: {
+				const product = (n[0] + xValue) * n[1];
+				const constant = differenceSign(product, n[2]) * n[2];
+				termStr = appendSignedTerm(`${n[1]}${coefficientSeparator}(${n[0]} + x)`, constant);
+				substitutedTermStr = appendSignedTerm(`${n[1]}${coefficientSeparator}(${appendSignedTerm(n[0], xValue)})`, constant);
+				step1 = appendSignedTerm(`${n[1]} \\cdot ${wrapNegative(n[0] + xValue)}`, constant);
+				result = product + constant;
 				break;
+			}
 		}
 
 		textDisplay = `Berechne \\( ${termStr} \\; \\) mit \\( \\; x = ${xValue}\\).`;

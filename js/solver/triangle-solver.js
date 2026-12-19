@@ -403,8 +403,9 @@
 
   /* ---------------- Einstieg ---------------- */
   function berechneDreieck(masse, optionen = {}) {
-    const opt = normalizeOptions(optionen, { erlaubt: ['symbole', 'kurzFuer', 'zwischenergebnis'] });
-    const norm = normalisiereMasse(masse, { bezeichnung: BEZEICHNUNG, felder: FELDER, labels: LABELS });
+    const opt = normalizeOptions(optionen, { erlaubt: ['symbole', 'kurzFuer', 'zwischenergebnis', 'berechneteEingaben'] });
+    opt.eingabeFormate = Base.eingabeFormate(masse);
+    const norm = normalisiereMasse(masse, { bezeichnung: BEZEICHNUNG, felder: FELDER, labels: LABELS, einheit: opt.einheit });
     const loesungen = loese(norm, opt).map(sol => baueRechenweg(sol, norm, opt).ergebnis({
       figur: FIGUR, typ: FIGUR, bezeichnung: BEZEICHNUNG, labels: LABELS, ziele: ['umfang', 'flaecheninhalt'], kurzZiele: opt.kurzFuer
     }));

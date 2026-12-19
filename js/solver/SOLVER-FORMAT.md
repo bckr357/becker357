@@ -19,7 +19,7 @@ solver-base.js  →  triangle-solver.js  →  quadrilateral-solver.js  →  soli
 
 ### Optionen (für alle Solver gleich)
 
-Mit `loesungFuer: ['oberflaecheninhalt']` beschränkt der Solver den ausführlichen und den kurzen Rechenweg auf die ausgewählten Größen und ihre Abhängigkeiten. Die Einträge sind Schlüssel aus `groessen`. Ohne diese Option bleibt die bisherige Ausgabe erhalten. Die vollständigen Maße stehen dem Renderer weiterhin zur Verfügung. Bei gesetzter Auswahl kennzeichnet `groessen[].ziel` die angefragten Größen und `groessen[].benoetigt` die ausgewählten Größen einschließlich ihrer Abhängigkeiten im jeweiligen Rechenweg.
+Mit `loesungFuer: ['oberflaecheninhalt']` beschränkt der Solver den ausführlichen und den kurzen Rechenweg auf die ausgewählten Größen und ihre Abhängigkeiten. Die vollständigen Maße stehen dem Renderer weiterhin zur Verfügung. Für die Übersicht kennzeichnet `groessen[].ziel` die angefragten Größen und `groessen[].benoetigt` deren Abhängigkeiten einschließlich der Ziele selbst. Ohne Auswahl gelten die Kennzahlen der Figur als Ziele.
 
 Für MathJax übergibt die Geometrie-UI `formelsatz: 'tex'` und verwendet `html` und `kurzHtml` direkt.
 | Option | Standard | Bedeutung |
@@ -53,7 +53,7 @@ Gegebene Werte werden nie gerundet (sie stehen so da, wie eingegeben); π bleibt
 ## Ergebnis
 ```
 { figur, typ, <domäne>, bezeichnung, einheit, rundung, gegeben, masse, <kennzahlen…>, hinweise,
-  schritte, kurzschritte, html, kurzHtml, kurzLoesungsweg,
+  schritte, kurzschritte, html, kurzHtml, kurzLoesungsweg, formeln, groessen, zwischenwerte,
   eindeutig, anzahlLoesungen, loesungen, loesungsnummer }
 ```
 | Feld | Inhalt |
@@ -62,14 +62,16 @@ Gegebene Werte werden nie gerundet (sie stehen so da, wie eingegeben); π bleibt
 | `<domäne>` | Zusätzlich Typkennung unter dem Domänennamen (`viereck: 'raute'`, `koerper: 'kegel'`) |
 | `rundung` | `{ modus, stellen, zwischenstellen }` (tatsächlich verwendet) |
 | `gegeben` | tatsächlich verwendete Eingaben, kanonische Schlüssel |
-| `groessen` | Metadaten je sichtbarer Ergebnisgröße: `schluessel`, `wert`, `art`, `einheit`, `symbol`, `bezeichnung`, `gegeben` und `ziel`. Bei Eingabealiasen bezieht sich `gegeben` auf die zugehörige Ergebnisgröße. |
+| `groessen` | Metadaten je sichtbarer Ergebnisgröße: `schluessel`, `wert`, `art`, `einheit`, `symbol`, `bezeichnung`, `gegeben` und `ziel`. `bezeichnung` enthält das Formelzeichen und verwendet für Tiefindizes HTML (`<sub>`), etwa `Grundfläche A<sub>G</sub>`. Bei Eingabealiasen bezieht sich `gegeben` auf die zugehörige Ergebnisgröße. |
 | `masse` | alle Maße (gegeben + berechnet) ohne Kennzahlen und Hilfsgrößen, keine doppelten Schlüssel |
 | `<kennzahlen>` | Dreieck/Viereck `umfang`, `flaecheninhalt`; Körper `volumen`, `oberflaecheninhalt` (+ `koerpermasse` bei gegebener Dichte). Nicht berechenbare Kennzahlen fehlen (kein `null`). |
 | `hinweise` | Liste deutscher Hinweise (z. B. „Oberfläche aus A₁, A₂ nicht berechenbar“) |
 | `schritte` | ausführlicher Lösungsweg (Abschnitte, s. u.): alle berechneten Größen |
-| `kurzschritte` | Kurzlösungsweg im selben Format: nur Größen, von denen die Endergebnisse abhängen; je Größe eine Zeile „eingesetzt → Ergebnis“ |
+| `zwischenwerte` | Benötigte Hilfsgrößen im selben Zeilenformat wie `groessen`, etwa Teilflächen eines Vierecks. Sie stehen der Übersicht zur Verfügung. |
+| `kurzschritte` | Kurzlösungsweg im selben Format mit den benötigten Größen in Rechenreihenfolge. Wo eine Formel vorliegt, folgen auf die Formel die eingesetzten Werte und das Ergebnis. |
 | `html`, `kurzHtml` | `schritteZuHtml(…)` der beiden Wege |
-| `kurzLoesungsweg` | Objekt `{ größe: 'A = … ≈ …' }` (HTML-Zeile je benötigter Größe) |
+| `formeln` | Pro berechneter Größe eine einzelne symbolische Gleichung für die Tabelle, auch für Größen außerhalb von `loesungFuer`. Konstante Werte wie rechte Winkel erscheinen als direkte Gleichung. |
+| `kurzLoesungsweg` | Objekt `{ größe: 'A = … ≈ …' }` mit den Kurzgleichungen für beide Bereiche der Übersicht |
 
 **Alle Lösungen:** `loesungen` enthält immer alle Lösungen (auch bei nur einer), jede im selben Format mit `loesungsnummer`; die oberste Ebene entspricht Lösung 1 plus `eindeutig` und `anzahlLoesungen`. Mehrere Lösungen gibt es z. B. bei SsW und Seite+Höhe+Seite (Dreieck), Teildreiecke mit SsW im allgemeinen Viereck (auch konkav) und beim Prisma mit mehrdeutiger Grundfläche.
 
@@ -127,8 +129,10 @@ Die Solver beschreiben Größen weiter als HTML-Zeichenketten. Erst beim Ausgebe
 ```
 schritte = [ { titel, elemente: [ Element, … ] }, … ]
 Element  = { typ: 'text', text }                                   // HTML
-         | { typ: 'gleichung', links, zeilen: [ { operator, ausdruck, ergebnis } ] }
+         | { typ: 'gleichung', schluessel, abhaengigkeiten, links, zeilen: [ { operator, ausdruck, ergebnis } ] }
 ```
+- `schluessel` ordnet die Gleichung der berechneten Größe zu. `abhaengigkeiten` enthält die direkt verwendeten Schlüssel. Der ausführliche Schritt enthält mit `kurz` seine Kurzgleichung. Die Reihenfolge für die Schrittnavigation folgt `schritte`.
+- Eingebettete Gleichungen verwenden die Schlüssel der übergeordneten Figur. Bei Teildreiecken enthält `teilflaeche` die Ecken, etwa `ABC` oder `ACD`. Diese Zuordnung bleibt auch in der Grundfläche eines Prismas erhalten.
 - `operator` ist `'='` oder `'≈'`; `≈` setzt der Solver automatisch; `links`/`ausdruck`/`text` sind HTML.
 - **Äquivalenzumformung (nur ausführlicher Weg):** Eine Zeile darf zusätzlich eine eigene linke Seite `links` (sonst gilt die des Elements; `''` = Fortsetzungszeile) und eine Umformung `umformung` (HTML, erscheint als `| · c` hinter der Gleichung) haben. Gleichungen mit Sinus, Kosinus, Tangens, Sinus-/Kosinussatz, Pythagoras (Kathete, Seitenhöhe, Höhe im Kegel/in der Pyramide) und Flächengleichheit beginnen mit dem Ansatz (erst mit Symbolen, dann mit Werten), es folgen die Umformungen, dann die aufgelöste Gleichung und das Ergebnis. Der Kurzlösungsweg nutzt diese Zeilen nicht und bleibt unverändert.
 - Zeilen je Gleichung: Formel → eingesetzt → (Zwischenschritte) → Ergebnis. Winkel über Umkehrfunktion: erst das Verhältnis (`sin(α) = …`), dann `α = sin⁻¹(…)`.

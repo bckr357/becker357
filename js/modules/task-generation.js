@@ -161,6 +161,7 @@ window.MTGTaskGenerationModule = {
                 arrangement: state.taskArrangementMode.value,
                 individualTaskTypeOrder: [...state.individualTaskTypeOrder.value],
                 pages: state.worksheetA5Pages.value,
+                worksheetGroupByType: state.worksheetGroupByType.value,
                 presentationColumns: state.presentationColumns.value,
                 worksheetTitle: state.worksheetTitle.value,
                 weights: { ...state.taskWeights.value },
@@ -231,6 +232,8 @@ window.MTGTaskGenerationModule = {
         const FILE_HANDLE_DB = 'mtg-file-handles';
         const FILE_HANDLE_STORE = 'handles';
         const JSON_EXPORT_HANDLE_KEY = 'json-export-handle';
+        const JSON_DOCUMENT_PICKER_ID = 'mtg-json-document';
+        let documentFileHandle = null;
 
         const openHandleDB = () => new Promise((resolve, reject) => {
             if (!window.indexedDB) {
@@ -249,14 +252,14 @@ window.MTGTaskGenerationModule = {
             request.onerror = () => resolve(null);
         });
 
-        const getSavedFileHandle = async () => {
+        const getSavedFileHandle = async (key = JSON_EXPORT_HANDLE_KEY) => {
             const db = await openHandleDB();
             if (!db) return null;
 
             return new Promise(resolve => {
                 const tx = db.transaction(FILE_HANDLE_STORE, 'readonly');
                 const store = tx.objectStore(FILE_HANDLE_STORE);
-                const getReq = store.get(JSON_EXPORT_HANDLE_KEY);
+                const getReq = store.get(key);
                 getReq.onsuccess = () => {
                     resolve(getReq.result ?? null);
                     db.close();
@@ -268,14 +271,14 @@ window.MTGTaskGenerationModule = {
             });
         };
 
-        const saveFileHandle = async handle => {
+        const saveFileHandle = async (handle, key = JSON_EXPORT_HANDLE_KEY) => {
             const db = await openHandleDB();
             if (!db) return;
 
             return new Promise(resolve => {
                 const tx = db.transaction(FILE_HANDLE_STORE, 'readwrite');
                 const store = tx.objectStore(FILE_HANDLE_STORE);
-                const putReq = store.put(handle, JSON_EXPORT_HANDLE_KEY);
+                const putReq = store.put(handle, key);
                 putReq.onsuccess = () => {
                     resolve();
                     db.close();
@@ -298,18 +301,48 @@ window.MTGTaskGenerationModule = {
             return request === 'granted';
         };
 
-        const downloadJSONFile = async (filename, data) => {
+        const jsonFileTypes = [{
+            description: 'JSON Datei',
+            accept: { 'application/json': ['.json'] }
+        }];
+
+        const openJSONDocument = async (input, importFile) => {
+            if (!window.showOpenFilePicker) {
+                input?.click();
+                return;
+            }
+
+            let handle;
+            let file;
+            try {
+                [handle] = await window.showOpenFilePicker({
+                    id: JSON_DOCUMENT_PICKER_ID,
+                    types: jsonFileTypes
+                });
+                file = await handle.getFile();
+            } catch (error) {
+                if (error?.name !== 'AbortError') input?.click();
+                return;
+            }
+
+            if (await importFile(file)) {
+                documentFileHandle = handle;
+                await saveFileHandle(handle, JSON_DOCUMENT_PICKER_ID);
+            }
+        };
+
+        const downloadJSONFile = async (filename, data, { syncDocumentLocation = false } = {}) => {
             const dataStr = JSON.stringify(data, null, 2);
 
             if (window.showSaveFilePicker) {
-                let handle = await getSavedFileHandle();
-                let options = {
+                let handle = syncDocumentLocation
+                    ? documentFileHandle ?? await getSavedFileHandle(JSON_DOCUMENT_PICKER_ID) ?? await getSavedFileHandle()
+                    : await getSavedFileHandle();
+                const options = {
                     suggestedName: filename,
-                    types: [{
-                        description: 'JSON Datei',
-                        accept: { 'application/json': ['.json'] }
-                    }]
+                    types: jsonFileTypes
                 };
+                if (syncDocumentLocation) options.id = JSON_DOCUMENT_PICKER_ID;
 
                 if (handle) {
                     options.startIn = handle;
@@ -331,7 +364,7 @@ window.MTGTaskGenerationModule = {
                                 return;
                             }
 
-                            if (handle && handle.name) {
+                            if (!syncDocumentLocation && handle?.name) {
                                 try {
                                     if (await verifyPermission(handle)) {
                                         const writable = await handle.createWritable();
@@ -355,7 +388,7 @@ window.MTGTaskGenerationModule = {
                             return;
                         }
                     } else {
-                        if (handle && handle.name) {
+                        if (!syncDocumentLocation && handle?.name) {
                             try {
                                 if (await verifyPermission(handle)) {
                                     const writable = await handle.createWritable();
@@ -384,6 +417,10 @@ window.MTGTaskGenerationModule = {
                     const writable = await handle.createWritable();
                     await writable.write(dataStr);
                     await writable.close();
+                    if (syncDocumentLocation) {
+                        documentFileHandle = handle;
+                        await saveFileHandle(handle, JSON_DOCUMENT_PICKER_ID);
+                    }
                     await saveFileHandle(handle);
                     return;
                 } catch (error) {
@@ -581,6 +618,7 @@ window.MTGTaskGenerationModule = {
         return {
             getTaskExportData,
             getTaskExportDocument,
+            openJSONDocument,
             downloadJSONFile,
             loadTasksFromJSON,
             buildTasks,

@@ -41,6 +41,9 @@ for (const [figur, saetze] of Object.entries(FAELLE)) {
       const name = `${figur} ${JSON.stringify(g)} aus ${v.join('+')}`;
       let r;
       try { r = C.berechneKreisfigur(figur, eingabe, { rundung: 'exakt' }); } catch (e) { ok(false, `${name}: ${e.message}`); continue; }
+      for (const g of r.groessen) {
+        ok(g.bezeichnung.includes(g.symbol) && !g.bezeichnung.startsWith(`${g.schluessel} `), `${name}: Beschriftung für ${g.schluessel}`);
+      }
       const alle = { ...r.masse, ...r };
       for (const [k, soll] of Object.entries(w)) if (alle[k] !== undefined) ok(nah(alle[k], soll), `${name}: ${k} = ${alle[k]}, erwartet ${soll}`);
       for (const k of meta.ziele) ok(typeof r[k] === 'number', `${name}: Kennzahl ${k} fehlt`);
@@ -51,6 +54,19 @@ for (const [figur, saetze] of Object.entries(FAELLE)) {
       }
     }
   }
+}
+
+for (const [figur, eingabe, bezeichnung, symbol] of [
+  ['kreisring', { r: 2, R: 3 }, 'Ringfläche', 'A<sub>R</sub>'],
+  ['sektor', { r: 5, alpha: 72 }, 'Sektorfläche', 'A<sub>S</sub>']
+]) {
+  const berechnet = C.berechne(figur, eingabe, { rundung: 'exakt', loesungFuer: ['flaecheninhalt'] });
+  const gegeben = C.berechne(figur, { r: eingabe.r, A: berechnet.flaecheninhalt }, { rundung: 'exakt' });
+  for (const ergebnis of [berechnet, gegeben]) {
+    const flaeche = ergebnis.groessen.find(g => g.schluessel === 'flaecheninhalt');
+    ok(flaeche?.bezeichnung === `${bezeichnung} ${symbol}` && flaeche.symbol === symbol, `${figur}: Bezeichnung und Symbol der Fläche`);
+  }
+  ok(berechnet.kurzschritte.some(s => s.titel === `${bezeichnung} ${symbol}`), `${figur}: Titel im Kurzlösungsweg`);
 }
 
 // Fehlerfälle (deutsche Meldungen, kein stilles Ignorieren)

@@ -172,6 +172,78 @@ test('Masse aus Volumen und Dichte berücksichtigt die Einheit', () => {
   assert.equal(l.darstellbar, false);
   assert.ok(l.nurMasse);
 });
+
+test('Gegebene Größen behalten ihre Dezimalstellen und verlangen passende Einheiten', () => {
+  const l = MTGSolidSolver.berechne('zylinder', {V:'50,000 cm^3', dichte:'0,9970 g/cm³'}, optionen);
+  assert.equal(l.groessen.find(g => g.schluessel === 'volumen').anzeige, '50,000\u00a0cm³');
+  assert.equal(l.groessen.find(g => g.schluessel === 'dichte').anzeige, '0,9970\u00a0g/cm³');
+  assert.match(l.kurzLoesungsweg.koerpermasse, /0\{,\}9970/);
+  assert.throws(() => MTGSolidSolver.berechne('wuerfel', {a:'2 m'}, optionen), /Erwartete Einheit: cm/);
+  assert.throws(() => MTGCircleSolver.berechne('sektor', {r:3, alpha:'60 cm'}, optionen), /Erwartete Einheit: °/);
+  assert.throws(() => MTGSolidSolver.berechne('zylinder', {V:500, dichte:2.7},
+    {...optionen, einheit:{laenge:''}}), /Volumeneinheit/);
+});
+
+test('Umrechnungen behalten zwei signifikante Stellen und zeigen kleine Massen in g oder mg', () => {
+  const opt = {...optionen, rundung:'durchgehend', einheit:{laenge:'cm',dichte:'kg/m³'}};
+  const l = MTGSolidSolver.berechne('zylinder', {V:51.23, dichte:2700}, opt);
+  assert.equal(l.koerpermasse, 0.1377);
+  assert.equal(l.groessen.find(g => g.schluessel === 'koerpermasse').anzeige, '137,7\u00a0g');
+  assert.match(l.kurzLoesungsweg.koerpermasse, /0\{,\}000051.*mathrm\{m\}.*137\{,\}7.*mathrm\{g\}/);
+  for (const html of [l.html, l.kurzHtml]) assert.match(html, /51\{,\}23.*0\{,\}000051/s);
+  const gas = MTGSolidSolver.berechne('zylinder', {V:500, dichte:1.29}, opt);
+  assert.equal(gas.groessen.find(g => g.schluessel === 'koerpermasse').anzeige, '645\u00a0mg');
+});
+
+test('Zwischenwerte und trigonometrische Verhältnisse behalten die Genauigkeit des Rechenwegs', () => {
+  const opt = {...optionen, rundung:'zwischen'};
+  const l = MTGCircleSolver.berechne('kreis', {A:10}, opt);
+  assert.equal(l.groessen.find(g => g.schluessel === 'r').anzeige, '1,7841\u00a0cm');
+  assert.match(l.kurzLoesungsweg.umfang, /1\{,\}7841/);
+  const t = MTGTriangleSolver.berechne('dreieck', {a:3,b:5,alpha:30}, opt);
+  assert.match(t.kurzLoesungsweg.beta, /0\{,\}8333/);
+});
+
+test('TeX setzt Wurzeln mit Zahlen, geklammerten Ausdrücken und Kubikwurzeln', () => {
+  const l = MTGSolidSolver.berechne('wuerfel', {V:27}, optionen);
+  assert.match(l.kurzLoesungsweg.a, /\\sqrt\[3\]\{/);
+  assert.match(l.kurzLoesungsweg.flaechendiagonale, /\\sqrt\{2\}/);
+  assert.match(l.kurzLoesungsweg.raumdiagonale, /\\sqrt\{3\}/);
+  assert.equal(MTGSolverBase.texAusHtml('√(2 + ∛8)'), '\\sqrt{2 + \\sqrt[3]{8}}');
+});
+
+test('Kurzlösungen zeigen den Ansatz vor den Zahlen und markieren nur das gesuchte Ergebnis', () => {
+  const l = MTGTriangleSolver.berechne('dreieck', {a:3,b:5,alpha:30}, {...optionen, loesungFuer:['beta'], rundung:'durchgehend'});
+  const gleichung = l.kurzschritte.flatMap(s => s.elemente).find(e => e.links === 'β');
+  assert.match(gleichung.zeilen[0].ausdruck, /sin⁻¹.*>b<.*>α<.*>a</);
+  assert.match(gleichung.zeilen[1].ausdruck, /5.*30°.*3/);
+  assert.match(gleichung.zeilen[2].ausdruck, /0,8333/);
+  assert.deepEqual(gleichung.zeilen.map(z => z.ergebnis), [false,false,false,true]);
+  const wuerfel = MTGSolidSolver.berechne('wuerfel', {a:3}, {...optionen, loesungFuer:['volumen']});
+  assert.doesNotMatch(wuerfel.kurzHtml, /Weitere Größen|A_\{G\}/);
+  assert.equal(wuerfel.groessen.find(g => g.schluessel === 'grundflaeche').benoetigt, false);
+  assert.ok(wuerfel.kurzLoesungsweg.grundflaeche);
+});
+
+test('Das Prisma verwendet im Lösungsweg nur die für das Körperziel benötigten Grundflächengrößen', () => {
+  const basis = {a:5,b:4,c:6,d:7,beta:90};
+  const opt = {...optionen, grundflaeche:'allgemein', rundung:'durchgehend'};
+  const volumen = MTGSolidSolver.berechne('prisma', {...basis,h:7}, {...opt,loesungFuer:['volumen']});
+  const voll = MTGSolidSolver.berechne('prisma', {...basis,h:7}, opt);
+  assert.deepEqual(volumen.masse, voll.masse);
+  assert.deepEqual(volumen.grundflaechenMasse, voll.grundflaechenMasse);
+  assert.match(volumen.html,/Diagonale.*Teildreieck ABC.*Teildreieck ACD.*Addiere.*Volumen V/s);
+  assert.doesNotMatch(volumen.html + volumen.kurzHtml,/Umfang u|Hilfsdreieck|Oberflächeninhalt/);
+  assert.ok(volumen.zwischenwerte.some(g => g.schluessel === 'flaeche1'));
+  assert.ok(volumen.zwischenwerte.some(g => g.schluessel === 'alpha2'));
+  assert.ok(volumen.zwischenwerte.every(g => g.benoetigt && volumen.kurzLoesungsweg[g.schluessel]));
+  assert.match(volumen.kurzLoesungsweg.e, /\\sqrt/);
+  const oberflaeche = MTGSolidSolver.berechne('prisma', {...basis,AM:88}, {...opt,loesungFuer:['oberflaecheninhalt']});
+  assert.doesNotMatch(oberflaeche.html + oberflaeche.kurzHtml,/Umfang u|Prismenhöhe/);
+  const vAusMantel = MTGSolidSolver.berechne('prisma', {...basis,AM:88}, {...opt,loesungFuer:['volumen']});
+  assert.match(vAusMantel.html,/Umfang u.*Prismenhöhe.*Volumen V/s);
+});
+
 for (const vorlage of geometrieAufgaben.koerper) {
   for (const ziel of ['volumen', 'oberflaecheninhalt', 'koerpermasse']) {
     for (const schwer of [false, true]) {

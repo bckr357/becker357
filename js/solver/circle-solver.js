@@ -40,6 +40,13 @@
   const ART = { alpha: 'winkel', flaecheninhalt: 'flaeche', kreisflaeche: 'flaeche', flaecheAussen: 'flaeche', flaecheInnen: 'flaeche' };
   const dfn = rw => (key, spec) => rw.def(key, { sym: S[key], art: ART[key] || 'laenge', ...spec });
   const PI = Math.PI;
+  const FLAECHENNAMEN = { kreisring: 'Ringfläche', sektor: 'Sektorfläche' };
+  const GROESSENNAMEN = {
+    bogenlaenge: 'Bogenlänge', sehne: 'Sehnenlänge',
+    kreisumfang: 'Umfang des ganzen Kreises', kreisflaeche: 'Flächeninhalt des ganzen Kreises',
+    umfangAussen: 'Außenumfang', umfangInnen: 'Innenumfang',
+    flaecheAussen: 'Flächeninhalt des Außenkreises', flaecheInnen: 'Flächeninhalt des Innenkreises'
+  };
 
   const TYPEN = {
     kreis: {
@@ -56,7 +63,7 @@
       hinweis: 'Zwei Angaben aus Innenradius r, Außenradius R, Ringbreite b = R − r und Ringfläche A. Der Umfang ist die Randlänge (Außen- plus Innenumfang).',
       beispiel: { r: 2, R: 3 },
       beispiele: [{ name: 'Innen- und Außenradius', masse: { r: 2, R: 3 } }, { name: 'Radius und Ringbreite', masse: { R: 5, b: 1.5 } }, { name: 'Ringbreite und Fläche', masse: { b: 2, A: 60 } }],
-      labels: { r: 'Innenradius r', R: 'Außenradius R', b: 'Ringbreite b', A: 'Ringfläche A' }
+      labels: { r: 'Innenradius r', R: 'Außenradius R', b: 'Ringbreite b', A: `${FLAECHENNAMEN.kreisring} A` }
     },
     sektor: {
       zeichenmasse: ['r', 'alpha'], ziele: ['umfang', 'flaecheninhalt'],
@@ -65,7 +72,7 @@
       hinweis: 'Zwei Angaben aus Radius r, Mittelpunktswinkel α, Bogenlänge b und Sektorfläche A. Der Umfang ist Bogenlänge plus zwei Radien.',
       beispiel: { r: 5, alpha: 72 },
       beispiele: [{ name: 'Radius und Winkel', masse: { r: 5, alpha: 72 } }, { name: 'Radius und Bogenlänge', masse: { r: 4, b: 6 } }, { name: 'Bogenlänge und Fläche', masse: { b: 6, A: 15 } }],
-      labels: { r: 'Radius r', alpha: 'Mittelpunktswinkel α', b: 'Bogenlänge b', A: 'Sektorfläche A' }
+      labels: { r: 'Radius r', alpha: 'Mittelpunktswinkel α', b: 'Bogenlänge b', A: `${FLAECHENNAMEN.sektor} A` }
     },
     bogen: {
       zeichenmasse: ['r', 'alpha'], ziele: ['bogenlaenge', 'sehne'],
@@ -210,7 +217,7 @@
       });
     } else if (has('b') && has('A')) {
       D('r', {
-        abschnitt: 'Radius r aus Bogenlänge b und Sektorfläche A', text: 'Der Sektor ist ein „Dreieck“ mit der Grundseite b und der Höhe r: A = b · r : 2.',
+        abschnitt: 'Radius r aus Bogenlänge b und Sektorfläche A', text: 'Bogenlänge und Sektorfläche haben denselben Anteil am jeweiligen ganzen Kreis. Weil die Kreisfläche gleich Kreisumfang mal Radius durch zwei ist, gilt auch für den Sektor A = b · r : 2.',
         weg: [{ l: '{flaecheninhalt}', r: '{bogenlaenge} · [[r]] : 2', umf: '· 2' }, { l: '2 · {flaecheninhalt}', r: '{bogenlaenge} · [[r]]', umf: ': {bogenlaenge}' }],
         formel: '2 · {flaecheninhalt} : {bogenlaenge}', fn: v => 2 * v.flaecheninhalt / v.bogenlaenge
       });
@@ -240,7 +247,7 @@
     const { rw, D, has, SA } = sektorBasis(masse, opt, meta, true);
     if (!rw.hat('flaecheninhalt')) {
       if (has('b')) {
-        D('flaecheninhalt', { abschnitt: 'Sektorfläche A<sub>S</sub>', sym: SA, ziel: true, text: 'Der Sektor ist ein „Dreieck“ mit der Grundseite b und der Höhe r.', formel: '{bogenlaenge} · {r} : 2', fn: v => v.bogenlaenge * v.r / 2 });
+        D('flaecheninhalt', { abschnitt: 'Sektorfläche A<sub>S</sub>', sym: SA, ziel: true, text: 'Die Bogenlänge hat denselben Anteil am Kreisumfang wie die Sektorfläche an der Kreisfläche. Deshalb gilt für den Sektor wie für den ganzen Kreis: Fläche = Randbogen mal Radius durch zwei.', formel: '{bogenlaenge} · {r} : 2', fn: v => v.bogenlaenge * v.r / 2 });
       } else {
         D('flaecheninhalt', {
           abschnitt: 'Sektorfläche A<sub>S</sub>', sym: SA, ziel: true, text: 'Der Sektor verhält sich zum Kreis wie der Mittelpunktswinkel zu 360°.',
@@ -283,9 +290,16 @@
       const t = k.trim();
       roh[meta.felder.includes(t) ? t : (ALIASE[t] ?? t)] = w;
     }
-    const v = normalisiereMasse(roh, { bezeichnung: meta.bezeichnung, felder: meta.felder, labels: meta.labels, winkelMax: { alpha: 360 } });
+    opt.eingabeFormate = Base.eingabeFormate(roh);
+    const v = normalisiereMasse(roh, { bezeichnung: meta.bezeichnung, felder: meta.felder, labels: meta.labels, einheit: opt.einheit, winkelMax: { alpha: 360 } });
     const rw = FIGUREN[figur](v, opt, meta);
-    const erg = rw.ergebnis({ figur: 'kreisfigur', typ: figur, bezeichnung: meta.bezeichnung, labels: meta.labels, ziele: meta.ziele });
+    const flaechenname = FLAECHENNAMEN[figur];
+    const labels = { ...meta.labels, ...GROESSENNAMEN };
+    if (flaechenname) {
+      labels.A = flaechenname;
+      labels.flaecheninhalt = flaechenname;
+    }
+    const erg = rw.ergebnis({ figur: 'kreisfigur', typ: figur, bezeichnung: meta.bezeichnung, labels, ziele: meta.ziele });
     return buildSolutionSet([Object.assign(erg, darstellbarkeit(figur, erg))]);
   }
 

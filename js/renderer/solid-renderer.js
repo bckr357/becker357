@@ -423,7 +423,8 @@
         const texte = [];
         const reg = p => { P.push([p[0], p[1]]); return P.length - 1; };
         return {
-            P, linien, texte,
+            P, linien, texte, markierungen: [],
+            markiere(pts, loch) { this.markierungen.push({ aussen: pts.map(reg), innen: loch?.map(reg) }); },
             linie(pts, vis, stil, gruppe) { linien.push({ idx: pts.map(reg), vis, stil: stil || 'kante', gruppe: gruppe || 0 }); },
             punkt: reg,
             ecke(name, p, gruppe) { texte.push({ art: 'ecke', name, i: reg(p), gruppe }); },
@@ -444,6 +445,9 @@
             achse: `fill:none;stroke:var(--mtg-r-linie);stroke-width:${B.zahl2(sw * 0.7)}`
         };
         const linie = l => `<polyline points="${l.idx.map(i => `${B.koord(S[i][0])},${B.koord(S[i][1])}`).join(' ')}" style="${stile[l.vis ? l.stil : 'verdeckt']}"/>`;
+        for (const { aussen, innen } of sz.markierungen) {
+            out.push(B.fokusPolygon(aussen.map(i => S[i]), innen?.map(i => S[i])));
+        }
         // Verdecktes zuerst, damit sichtbare Linien darüber liegen
         if (o.verdeckteKanten) for (const l of sz.linien) if (!l.vis) out.push(linie(l));
         for (const l of sz.linien) if (l.vis && l.stil !== 'hilfs') out.push(linie(l));
@@ -516,6 +520,67 @@
     }
 
     // ---------------------------------------------------------------- Schrägbild und Zweitafelbild
+    // Die Markierung nutzt dieselbe Projektion wie Kanten und Hilfslinien.
+    function markiereAnsicht(sz, k, modell, eben, ls, av) {
+        const ziel = k.o.aktiveFlaeche;
+        if (!ziel) return;
+        const alles = ziel === 'oberflaecheninhalt';
+        const P = modell.pts;
+        if (modell.kugel) {
+            if (alles || ziel === 'grosskreisFlaeche') sz.markiere(ls[0].pts.map(av.versch || (p => p)));
+            return;
+        }
+        if (modell.kurven) {
+            const kreis = kv => Array.from({ length: N }, (_, i) => {
+                const t = 2 * Math.PI * i / N;
+                return eben(add(kv.c, mul(add(mul(kv.u, Math.cos(t)), mul(kv.w, Math.sin(t))), kv.r)));
+            });
+            const [unten, oben, , innen] = modell.kurven;
+            if (['grundflaeche', 'grundflaecheUnten', 'grundflaecheAussen'].includes(ziel)) sz.markiere(kreis(unten));
+            if (ziel === 'grundflaecheOben' && oben) sz.markiere(kreis(oben));
+            if (ziel === 'grundflaecheInnen' && innen) sz.markiere(kreis(innen));
+            if (ziel === 'ringflaeche' && innen) sz.markiere(kreis(unten), kreis(innen));
+            if (alles || ziel.startsWith('mantelflaeche')) {
+                for (const fl of modell.drehflaechen) {
+                    if (ziel === (fl.innen ? 'mantelflaecheAussen' : 'mantelflaecheInnen')) continue;
+                    // Nur die zugewandte Mantelhälfte füllen. Sonst heben sich Vorder-
+                    // und Rückseite in der Projektion bei gerader Sicht gegenseitig auf.
+                    const mitte = Math.atan2(dot(fl.w, av.ans.w), dot(fl.u, av.ans.w)) + (fl.innen ? Math.PI : 0);
+                    const tangente = fl.h * Math.hypot(dot(fl.w, av.ans.w), dot(fl.u, av.ans.w));
+                    const grenze = fl.innen ? 0 : (fl.R1 - fl.R0) * dot(fl.a, av.ans.w);
+                    if (grenze >= tangente) continue;
+                    const halb = grenze <= -tangente ? Math.PI : Math.acos(grenze / tangente);
+                    const rand = Array.from({length: N + 1}, (_, i) => fl.er(mitte + (2 * i / N - 1) * halb));
+                    const c1 = add(fl.c0, mul(fl.a, fl.h));
+                    sz.markiere([...rand.map(v => eben(add(fl.c0, mul(v, fl.R0)))),
+                        ...rand.reverse().map(v => eben(add(c1, mul(v, fl.R1))))]);
+                }
+                if (alles && oben) sz.markiere(kreis(oben), innen && kreis(modell.kurven[2]));
+            }
+            return;
+        }
+        let unten = 'ABCD', oben = 'EFGH';
+        if (k.typ === 'pyramide') oben = 'SSSS';
+        if (k.typ === 'prisma' && !P.G) { unten = 'ABC'; oben = 'DEF'; }
+        if (k.typ === 'quader') {
+            // Die Kante c kann je nach Lage in jede der drei Achsen zeigen.
+            const achse = modell.seiten.findIndex(s => s.key === 'c');
+            if (achse === 0) { unten = 'ADHE'; oben = 'BCGF'; }
+            if (achse === 1) { unten = 'ABFE'; oben = 'DCGH'; }
+        }
+        const markieren = namen => sz.markiere([...namen].map(n => eben(P[n])));
+        if (/^(ABC|ACD|ABD|BCD)$/.test(ziel) && unten.length === 4) markieren(ziel);
+        if (alles || ['grundflaeche', 'grundflaecheUnten'].includes(ziel)) markieren(unten);
+        if ((alles || ziel === 'grundflaecheOben') && !P.S) markieren(oben);
+        for (let i = 0; i < unten.length; i++) {
+            const j = (i + 1) % unten.length;
+            const nr = (P.S ? 1 : 3) + (modell.seiten[i % 2].key.startsWith('b') ? 1 : 0);
+            if (alles || ziel === 'mantelflaeche' || ziel === 'seitenflaeche' + nr) {
+                markieren(unten[i] + unten[j] + oben[j] + oben[i]);
+            }
+        }
+    }
+
     function szeneAnsichten(k, modell, ansichten) {
         const sz = neueSzene();
         const hl = gewaehlteHilfslinien(modell, k);
@@ -524,6 +589,7 @@
             const versch = av.versch || (p => p);
             const eben = p => versch(av.ans.proj(p));
             const ls = linienDerAnsicht(modell, av.ans);
+            markiereAnsicht(sz, k, modell, eben, ls, av);
             for (const l of ls) sz.linie(l.pts.map(versch), l.vis, 'kante', gi);
             // Mantellinie bei Drehkörpern: die rechte Umrisslinie (Tangente an die Ellipsen)
             const sils = ls.filter(l => l.sil).map(l => l.pts.map(versch));
@@ -593,7 +659,16 @@
         const m = k.m;
         const typ = k.typ;
         const sz = neueSzene();
-        const F = pts => sz.linie(pts, true);
+        const ziel = k.o.aktiveFlaeche;
+        const F = (pts, rolle = 'mantelflaeche', loch) => {
+            sz.linie(pts, true);
+            if (!ziel) return;
+            if (ziel === 'oberflaecheninhalt' || ziel === rolle ||
+                (ziel === 'mantelflaeche' && /^(seitenflaeche|mantelflaeche)/.test(rolle))) sz.markiere(pts, loch);
+            if (typ === 'prisma' && rolle === 'grundflaeche' && /^(ABC|ACD|ABD|BCD)$/.test(ziel)) {
+                sz.markiere([...ziel].map(n => pts['ABCD'.indexOf(n)]));
+            }
+        };
         const S = (key, a, b) => sz.seite(key, a, b, 0);
         const hl = (key, a, b) => {
             if (!k.hatMass(key)) return;
@@ -603,19 +678,19 @@
         if (typ === 'wuerfel') {
             const a = m.a;
             for (let i = 0; i < 4; i++) F(rechteck(i * a, 0, a, a));
-            F(rechteck(a, a, a, a));
-            F(rechteck(a, -a, a, a));
+            F(rechteck(a, a, a, a), 'grundflaeche');
+            F(rechteck(a, -a, a, a), 'deckflaeche');
             S('a', [0, 0], [a, 0]); S('a', [0, 0], [0, a]); S('a', [a, 2 * a], [2 * a, 2 * a]);
         } else if (typ === 'quader') {
             const { a, b, c } = m;
             F(rechteck(0, 0, a, c)); F(rechteck(a, 0, b, c)); F(rechteck(a + b, 0, a, c)); F(rechteck(2 * a + b, 0, b, c));
-            F(rechteck(0, c, a, b)); F(rechteck(0, -b, a, b));
+            F(rechteck(0, c, a, b), 'grundflaeche'); F(rechteck(0, -b, a, b), 'deckflaeche');
             S('a', [0, 0], [a, 0]); S('c', [0, 0], [0, c]); S('b', [a, c], [a, c + b]);
         } else if (typ === 'pyramide') {
             const { a, b, ha, hb } = m;
-            F(rechteck(0, 0, a, b));
-            F([[0, 0], [a, 0], [a / 2, -ha], [0, 0]]); F([[0, b], [a, b], [a / 2, b + ha], [0, b]]);
-            F([[0, 0], [0, b], [-hb, b / 2], [0, 0]]); F([[a, 0], [a, b], [a + hb, b / 2], [a, 0]]);
+            F(rechteck(0, 0, a, b), 'grundflaeche');
+            F([[0, 0], [a, 0], [a / 2, -ha], [0, 0]], 'seitenflaeche1'); F([[0, b], [a, b], [a / 2, b + ha], [0, b]], 'seitenflaeche1');
+            F([[0, 0], [0, b], [-hb, b / 2], [0, 0]], 'seitenflaeche2'); F([[a, 0], [a, b], [a + hb, b / 2], [a, 0]], 'seitenflaeche2');
             S('a', [0, b], [a, b]); S('b', [a, 0], [a, b]);
             if (k.o.hilfslinien.diagonalen === true) { sz.linie([[0, 0], [a, b]], true, 'hilfs'); sz.linie([[a, 0], [0, b]], true, 'hilfs'); }
             hl('ha', [a / 2, -ha], [a / 2, 0]); hl('hb', [a + hb, b / 2], [a, b / 2]); hl('seitenkante', [0, 0], [a / 2, -ha]);
@@ -623,12 +698,12 @@
             const { a1, b1, a2, b2, ha, hb } = m;
             const dxa = (a1 - a2) / 2;
             const dyb = (b1 - b2) / 2;
-            F(rechteck(0, 0, a1, b1));
-            F([[0, 0], [a1, 0], [a1 - dxa, -ha], [dxa, -ha], [0, 0]]);
-            F([[0, b1], [a1, b1], [a1 - dxa, b1 + ha], [dxa, b1 + ha], [0, b1]]);
-            F([[0, 0], [0, b1], [-hb, b1 - dyb], [-hb, dyb], [0, 0]]);
-            F([[a1, 0], [a1, b1], [a1 + hb, b1 - dyb], [a1 + hb, dyb], [a1, 0]]);
-            F(rechteck(dxa, b1 + ha, a2, b2));
+            F(rechteck(0, 0, a1, b1), 'grundflaecheUnten');
+            F([[0, 0], [a1, 0], [a1 - dxa, -ha], [dxa, -ha], [0, 0]], 'seitenflaeche3');
+            F([[0, b1], [a1, b1], [a1 - dxa, b1 + ha], [dxa, b1 + ha], [0, b1]], 'seitenflaeche3');
+            F([[0, 0], [0, b1], [-hb, b1 - dyb], [-hb, dyb], [0, 0]], 'seitenflaeche4');
+            F([[a1, 0], [a1, b1], [a1 + hb, b1 - dyb], [a1 + hb, dyb], [a1, 0]], 'seitenflaeche4');
+            F(rechteck(dxa, b1 + ha, a2, b2), 'grundflaecheOben');
             if (k.o.hilfslinien.diagonalen === true) { sz.linie([[0, 0], [a1, b1]], true, 'hilfs'); sz.linie([[a1, 0], [0, b1]], true, 'hilfs'); }
             S('a1', [0, 0], [a1, 0]); S('b1', [a1, 0], [a1, b1]); S('a2', [dxa, b1 + ha], [dxa + a2, b1 + ha]); S('b2', [dxa + a2, b1 + ha], [dxa + a2, b1 + ha + b2]);
             hl('ha', [a1 / 2, 0], [a1 / 2, -ha]); hl('hb', [a1, b1 / 2], [a1 + hb, b1 / 2]); hl('seitenkante', [0, 0], [dxa, -ha]);
@@ -641,13 +716,13 @@
                 const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
                 F(rechteck(x, 0, l, m.h)); S(schluessel[i], [x, m.h], [x + l, m.h]); x += l;
             });
-            F([...P2.map(p => [p[0], p[1] + m.h]), [P2[0][0], P2[0][1] + m.h]]);
-            F([...P2.map(p => [p[0], -p[1]]), [P2[0][0], -P2[0][1]]]);
+            F([...P2.map(p => [p[0], p[1] + m.h]), [P2[0][0], P2[0][1] + m.h]], 'grundflaeche');
+            F([...P2.map(p => [p[0], -p[1]]), [P2[0][0], -P2[0][1]]], 'deckflaeche');
             S('h', [0, 0], [0, m.h]);
         } else if (typ === 'zylinder') {
             const u = m.umfangGrundkreis;
             F(rechteck(0, 0, u, m.h));
-            F(vollkreis([u / 2, m.h + m.r], m.r)); F(vollkreis([u / 2, -m.r], m.r));
+            F(vollkreis([u / 2, m.h + m.r], m.r), 'grundflaeche'); F(vollkreis([u / 2, -m.r], m.r), 'deckflaeche');
             S('umfangGrundkreis', [0, 0], [u / 2 - m.r, 0]); S('h', [0, 0], [0, m.h]);
             hl('r', [u / 2, m.h + m.r], [u / 2 + m.r, m.h + m.r]);
         } else if (typ === 'hohlzylinder') {
@@ -655,9 +730,15 @@
             const ua = m.umfangGrundkreisAussen;
             const ui = m.umfangGrundkreisInnen;
             const x0 = ua + 0.4 * R;
-            F(rechteck(0, 0, ua, h));
-            for (const cy of [h + R, -R]) { F(vollkreis([ua / 2, cy], R)); F(vollkreis([ua / 2, cy], r)); }
-            F(rechteck(x0, 0, ui, h));
+            F(rechteck(0, 0, ua, h), 'mantelflaecheAussen');
+            for (const cy of [h + R, -R]) {
+                const aussen = vollkreis([ua / 2, cy], R), innen = vollkreis([ua / 2, cy], r);
+                F(aussen, 'ringflaeche', innen);
+                sz.linie(innen, true);
+                if (ziel === 'grundflaecheInnen') sz.markiere(innen);
+                if (ziel === 'grundflaecheAussen') sz.markiere(aussen);
+            }
+            F(rechteck(x0, 0, ui, h), 'mantelflaecheInnen');
             S('umfangGrundkreisAussen', [0, 0], [ua / 2 - R, 0]); S('umfangGrundkreisInnen', [x0, h], [x0 + ui, h]); S('h', [0, 0], [0, h]);
             hl('R', [ua / 2, h + R], [ua / 2 + R, h + R]); hl('r', [ua / 2, -R], [ua / 2 - r, -R]);
         } else if (typ === 'kegel') {
@@ -665,7 +746,7 @@
             const al = m.sektorwinkelGrad * RAD;
             const t0 = -Math.PI / 2 - al / 2;
             F([[0, 0], ...kreisPunkte([0, 0], s, t0, t0 + al, 72), [0, 0]]);
-            F(vollkreis([0, -s - m.r], m.r));
+            F(vollkreis([0, -s - m.r], m.r), 'grundflaeche');
             S('mantellinie', [0, 0], [s * Math.cos(t0), s * Math.sin(t0)]);
             S('sektorwinkelGrad', [0, 0], [0, -s * 0.35]);
             hl('r', [0, -s - m.r], [m.r, -s - m.r]);
@@ -676,10 +757,10 @@
             const t0 = -Math.PI / 2 - al / 2;
             const aussen = kreisPunkte([0, 0], s2, t0, t0 + al, 72);
             F([...aussen, ...kreisPunkte([0, 0], s1, t0 + al, t0, 72), aussen[0]]);
-            F(vollkreis([0, -s2 - m.R], m.R));
+            F(vollkreis([0, -s2 - m.R], m.R), 'grundflaecheUnten');
             const cx = s2 * Math.sin(Math.min(al, Math.PI) / 2) + m.r + 0.3 * m.R;
             const cy = -(s1 + s2) / 2;
-            F(vollkreis([cx, cy], m.r));
+            F(vollkreis([cx, cy], m.r), 'grundflaecheOben');
             S('mantellinie', [s1 * Math.cos(t0), s1 * Math.sin(t0)], [s2 * Math.cos(t0), s2 * Math.sin(t0)]);
             hl('R', [0, -s2 - m.R], [m.R, -s2 - m.R]); hl('r', [cx, cy], [cx + m.r, cy]);
         } else {

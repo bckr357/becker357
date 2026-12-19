@@ -330,3 +330,25 @@ for (const [typ, meta] of Object.entries(CircleSolver.typen)) {
     noInvalidSvg(svg, typ);
     assert(svg.includes('mtg-r-svg--kreisfigur') && svg.includes('<text '), `${typ}: Figur oder Beschriftung fehlt`);
 }
+
+const testKreis = CircleSolver.berechne('kreis', { r: 4 });
+const labelOptionen = { labelversatz: { 'r#0': { x: 13, y: -7 } }, stil: { labelDeckkraft: 0 } };
+for (const svg of [Circle.zeichneAlsSvg(testKreis, labelOptionen), Circle.zeichneAlsTexSvg(testKreis, labelOptionen)]) {
+    assert(svg.includes('data-label="r#0" transform="translate(13.0 -7.0)"'), 'Versatz im SVG fehlt');
+    assert(svg.includes('--mtg-label-alpha:0'), 'Transparenz im SVG fehlt');
+}
+for (const optionen of [{ stil: { labelDeckkraft: 1.1 } }, { labelversatz: { 'r#0': { x: NaN, y: 1 } } }]) {
+    let abgelehnt = false;
+    try { Circle.zeichneAlsSvg(testKreis, optionen); } catch { abgelehnt = true; }
+    assert(abgelehnt, 'Ungültige Beschriftungsoption wurde akzeptiert');
+}
+const testPrisma = Solver.berechne('prisma', { h: 4, a: 7, b: 5, beta: 100, c: 4, d: 6 },
+    { grundflaeche: 'allgemein', diagonale: 'AC', loesungFuer: ['volumen'] });
+for (const darstellung of ['netz', 'schraegbild', 'zweitafelbild']) {
+    const teile = ['ABC', 'ACD'].map(aktiveFlaeche => {
+        const svg = Solid.zeichneAlsSvg(testPrisma, { darstellung, aktiveFlaeche });
+        noInvalidSvg(svg, darstellung);
+        return svg.match(/class="mtg-r-fokus" d="([^"]+)"/)?.[1];
+    });
+    assert(teile.every(Boolean) && teile[0] !== teile[1], darstellung + ': Teilflächen des Prismas fehlen');
+}

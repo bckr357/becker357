@@ -362,7 +362,11 @@
       'gleichschenkliges-trapez': { formel: '(({a} + {c}) : 2) · {h}', fn: x => (x.a + x.c) / 2 * x.h, text: 'Trapezformel: Mittellinie mal Höhe.' },
       drachen: { formel: '({e} · {f}) : 2', fn: x => x.e * x.f / 2, text: 'Die Diagonalen stehen senkrecht aufeinander.' }
     }[viereck];
-    rw.def('flaecheninhalt', { abschnitt: 'Flächeninhalt ' + (opt.symbole?.flaecheninhalt || 'A'), art: 'flaeche', ziel: true, sym: opt.symbole?.flaecheninhalt || 'A', text: F.text, formel: F.formel, fn: F.fn });
+    rw.def('flaecheninhalt', {
+      abschnitt: 'Flächeninhalt ' + (opt.symbole?.flaecheninhalt || 'A'), art: 'flaeche', ziel: true,
+      sym: opt.symbole?.flaecheninhalt || 'A',
+      text: F.text, formel: F.formel, fn: F.fn
+    });
     return rw;
   }
 
@@ -432,7 +436,6 @@
   };
 
   const nichtLoesbar = msg => /Unzureichende|Drei Winkel|mindestens 3/.test(msg);
-  const fmtQ = (v, k, einheit) => Base.fmtWert(v, Base.einheitFuerArt(istW(k) ? 'winkel' : 'laenge', einheit), 10);
 
   function triSymbole(tri) {
     const s = {};
@@ -601,14 +604,19 @@
       }
       return best;
     };
-    const sektionen = (sek, titel) => sek.map(s => ({
+    const sektionen = (sek, titel, keys, teil) => sek.map(s => ({
       titel: `${titel}: ${s.titel}`,
-      elemente: s.elemente.map(el => (el.typ === 'gleichung' ? { ...el, zeilen: el.zeilen.map(z => ({ ...z, ergebnis: false })) } : el))
+      elemente: s.elemente.map(el => Base.teilGleichung(el, keys, teil))
     }));
-    const uebergabe = (titel, known, ein, mapTk) => {
-      const teile = ein.map(qk => `${rw.sym ? '' : ''}<span class="kg">${SYMQ[qk]}</span> = ${fmtQ(rw.wert(qk), qk, e)}`).join(', ');
-      return { titel, elemente: [{ typ: 'text', text: `Dieses Dreieck wird mit ${teile} an den Dreieck-Solver übergeben; die Ergebnisse gelten für das Viereck.` }] };
+    const uebergabe = (titel, ein) => {
+      const teile = ein.map(qk => {
+        const angabe = `${SYMQ[qk]} = ${rw.anzeige(qk)}`;
+        return Object.hasOwn(geg, qk) ? `<span class="${Base.CSS_GEGEBEN}">${angabe}</span>` : angabe;
+      }).join(', ');
+      return { titel, elemente: [{ typ: 'text', text: `Für dieses Dreieck verwenden wir ${teile}.` }] };
     };
+    const teildreieckAnsicht = (known, o, res, sol, tks) =>
+      Tri.berechne('dreieck', known, { ...o, loesungFuer: tks }).loesungen[res.loesungen.indexOf(sol)];
 
     for (const st of L.schritte) {
       if (st.typ === 'summe') {
@@ -622,54 +630,82 @@
       } else if (st.typ === 'tri') {
         const tri = cfg.tri[st.i];
         const known = {};
-        for (const [tk, qk] of Object.entries(tri.map)) if (st.ein.includes(qk)) known[tk] = rw.wert(qk);
-        const o = { ...triOpt, symbole: triSymbole(tri) };
+        for (const [tk, qk] of Object.entries(tri.map)) if (st.ein.includes(qk)) known[tk] = opt.eingabeFormate[qk] ?? rw.wert(qk);
+        const berechneteEingaben = Object.entries(tri.map)
+          .filter(([tk, qk]) => Object.hasOwn(known, tk) && !Object.hasOwn(geg, qk)).map(([tk]) => tk);
+        const o = { ...triOpt, symbole: triSymbole(tri), berechneteEingaben };
         const res = Tri.berechne('dreieck', known, o);
         const ref = { ...st.ref.masse };
         const sol = naechste(res.loesungen, ref);
-        const idx = res.loesungen.indexOf(sol);
         const werte = {};
-        for (const [tk, qk] of Object.entries(tri.map)) if (!rw.hat(qk)) werte[qk] = { wert: sol.masse[tk], art: art(qk), sym: SYMQ[qk], hilfs: istTeil(qk), ds: rw.zs };
-        werte['flaeche' + tri.nr] = { wert: sol.flaecheninhalt, art: 'flaeche', sym: SYMQ['flaeche' + tri.nr], hilfs: true, ds: rw.zs };
-        werte['umfang' + tri.nr] = { wert: sol.umfang, art: 'laenge', sym: SYMQ['umfang' + tri.nr], hilfs: true, ds: rw.zs };
+        for (const [tk, qk] of Object.entries(tri.map)) if (!rw.hat(qk)) werte[qk] = {
+          wert: sol.masse[tk], art: art(qk), sym: SYMQ[qk], hilfs: istTeil(qk), ds: rw.zs,
+          bezeichnung: istTeil(qk) ? `Teilwinkel im Dreieck ${tri.name}` : undefined
+        };
+        werte['flaeche' + tri.nr] = { wert: sol.flaecheninhalt, art: 'flaeche', sym: SYMQ['flaeche' + tri.nr], hilfs: true, ds: rw.zs, bezeichnung: `Flächeninhalt des Teildreiecks ${tri.name}` };
+        werte['umfang' + tri.nr] = { wert: sol.umfang, art: 'laenge', sym: SYMQ['umfang' + tri.nr], hilfs: true, ds: rw.zs, bezeichnung: `Umfang des Teildreiecks ${tri.name}` };
         const titel = `Teildreieck ${tri.name}`;
-        const rueck = Object.fromEntries(Object.entries(tri.map).map(([tk, qk]) => [qk, tk]));
-        rueck['flaeche' + tri.nr] = 'flaecheninhalt'; rueck['umfang' + tri.nr] = 'umfang';
+        const keys = { ...tri.map, flaecheninhalt: 'flaeche' + tri.nr, umfang: 'umfang' + tri.nr };
+        const rueck = Object.fromEntries(Object.entries(keys).map(([tk, qk]) => [qk, tk]));
+        let gefiltert, letzteZiele;
+        const ansicht = noetig => {
+          if (!noetig) return sol;
+          const tks = Object.keys(werte).filter(k => noetig.has(k)).map(k => rueck[k]);
+          const ziele = tks.join(',');
+          if (ziele !== letzteZiele) {
+            gefiltert = teildreieckAnsicht(known, o, res, sol, tks);
+            letzteZiele = ziele;
+          }
+          return gefiltert;
+        };
         rw.block({
           werte, deps: st.ein,
-          sektionen: [uebergabe(titel, known, st.ein), ...sektionen(sol.schritte, titel)],
-          kurzText: Object.fromEntries(Object.entries(rueck).map(([qk, tk]) => [qk, sol.kurzLoesungsweg?.[tk] || '–'])),
-          kurzSektionen: noetig => {
-            const tks = Object.keys(werte).filter(k => noetig.has(k)).map(k => rueck[k]);
-            const r2 = Tri.berechne('dreieck', known, { ...o, kurzFuer: tks });
-            return sektionen((r2.loesungen[idx] || r2.loesungen[0]).kurzschritte, titel);
+          formeln: Object.fromEntries(Object.keys(werte).filter(k => sol.formeln[rueck[k]])
+            .map(k => [k, Base.teilGleichung(sol.formeln[rueck[k]], keys, tri.name)])),
+          sektionen: noetig => {
+            const einleitung = uebergabe(titel, st.ein);
+            einleitung.elemente.unshift({ typ: 'text', text: `Die Diagonale ${cfg.name} teilt das Viereck in die Teildreiecke ${cfg.tri.map(t => t.name).join(' und ')}.` });
+            return [einleitung, ...sektionen(ansicht(noetig).schritte, titel, keys, tri.name)];
+          },
+          kurzText: Object.fromEntries(Object.keys(werte).map(qk => [qk, sol.kurzLoesungsweg?.[rueck[qk]] || '–'])),
+          kurzSektionen: noetig => sektionen(ansicht(noetig).kurzschritte, titel, keys, tri.name),
+          zwischenwerte: noetig => {
+            const gebraucht = new Set(ansicht(noetig).groessen.filter(g => g.benoetigt).map(g => g.schluessel));
+            return Object.keys(werte).filter(k => gebraucht.has(rueck[k]));
           }
         });
       } else if (st.typ === 'aussen') {
         const h = cfg.hilfs;
         const reflex = rw.hat(h.winkel + 'K');
         const wk = reflex ? h.winkel + 'K' : h.winkel;
-        const known = { [h.winkelTri]: rw.wert(wk) };
-        for (const [tk, qk] of h.ein) known[tk] = rw.wert(qk);
+        const known = { [h.winkelTri]: opt.eingabeFormate[wk] ?? rw.wert(wk) };
+        for (const [tk, qk] of h.ein) known[tk] = opt.eingabeFormate[qk] ?? rw.wert(qk);
         const symbole = { ...h.symbole, [h.winkelTri]: SYMQ[wk], umfang: 'u<sub>h</sub>', flaecheninhalt: 'A<sub>h</sub>' };
-        const o = { ...triOpt, symbole };
+        const berechneteEingaben = [[h.winkelTri, wk], ...h.ein]
+          .filter(([, qk]) => !Object.hasOwn(geg, qk)).map(([tk]) => tk);
+        const o = { ...triOpt, symbole, berechneteEingaben };
         const res = Tri.berechne('dreieck', known, o);
         const sol = naechste(res.loesungen, st.ref.masse);
-        const idx = res.loesungen.indexOf(sol);
+        let gefiltert;
+        const ansicht = () => gefiltert ??= teildreieckAnsicht(known, o, res, sol, [h.aus]);
         const titel = `Hilfsdreieck ${h.name} (für ${SYMQ[st.ziel]})`;
+        const keys = { ...Object.fromEntries(h.ein), [h.winkelTri]: wk, [h.aus]: st.ziel };
         rw.block({
+          formeln: { [st.ziel]: Base.teilGleichung(sol.formeln[h.aus], keys, h.name) },
           werte: { [st.ziel]: { wert: sol.masse[h.aus], art: 'laenge', sym: SYMQ[st.ziel], ds: rw.zs } }, deps: st.ein,
-          sektionen: [uebergabe(titel, known, st.ein), ...sektionen(sol.schritte, titel)],
+          sektionen: noetig => [uebergabe(titel, st.ein), ...sektionen((noetig ? ansicht() : sol).schritte, titel, keys, h.name)],
           kurzText: { [st.ziel]: sol.kurzLoesungsweg?.[h.aus] || '–' },
-          kurzSektionen: () => {
-            const r2 = Tri.berechne('dreieck', known, { ...o, kurzFuer: [h.aus] });
-            return sektionen((r2.loesungen[idx] || r2.loesungen[0]).kurzschritte, titel);
-          }
+          kurzSektionen: () => sektionen(ansicht().kurzschritte, titel, keys, h.name)
         });
       }
     }
     rw.def('umfang', { abschnitt: 'Umfang u', art: 'laenge', ziel: true, sym: 'u', text: 'Der Umfang ist die Summe der vier Seiten.', formel: '{a} + {b} + {c} + {d}', fn: v => v.a + v.b + v.c + v.d });
-    rw.def('flaecheninhalt', { abschnitt: 'Flächeninhalt ' + (opt.symbole?.flaecheninhalt || 'A'), art: 'flaeche', ziel: true, sym: opt.symbole?.flaecheninhalt || 'A', text: 'Die Fläche des Vierecks ist die Summe der Flächen der beiden Teildreiecke.', formel: '{flaeche1} + {flaeche2}', fn: v => v.flaeche1 + v.flaeche2 });
+    rw.def('flaecheninhalt', {
+      abschnitt: 'Flächeninhalt ' + (opt.symbole?.flaecheninhalt || 'A'), art: 'flaeche', ziel: true,
+      sym: opt.symbole?.flaecheninhalt || 'A',
+      text: `Die beiden Teildreiecke ${cfg.tri.map(t => t.name).join(' und ')} füllen das Viereck. Addiere ihre Flächeninhalte.`,
+      formel: '{flaeche1} + {flaeche2}', fn: v => v.flaeche1 + v.flaeche2
+    });
     return rw;
   }
 
@@ -685,7 +721,7 @@
   function berechneAllgemein(masse, opt) {
     const Tri = Base.braucht('MTGTriangleSolver', './triangle-solver.js');
     const typ = TYPEN.allgemein;
-    const geg = normalisiereMasse(masse, { bezeichnung: typ.bezeichnung, felder: typ.felder, labels: LABELS, winkelMax: { alpha: 360, beta: 360, gamma: 360, delta: 360 } });
+    const geg = normalisiereMasse(masse, { bezeichnung: typ.bezeichnung, felder: typ.felder, labels: LABELS, einheit: opt.einheit, winkelMax: { alpha: 360, beta: 360, gamma: 360, delta: 360 } });
     if (Object.keys(geg).length < 5) throw new Error('Für ein allgemeines Viereck sind mindestens 5 voneinander unabhängige Angaben nötig (2·4 − 3).');
     const bekW = WINKEL.filter(k => geg[k] !== undefined);
     if (bekW.length === 4 && Math.abs(bekW.reduce((s, k) => s + geg[k], 0) - 360) > TOL_W) {
@@ -731,21 +767,22 @@
   }
 
   /* ---------------- Einstieg ---------------- */
-  function pruefeEingabe(viereck, masse) {
+  function pruefeEingabe(viereck, masse, einheit) {
     const typ = TYPEN[viereck];
     if (!typ) throw new Error(`Unbekanntes Viereck "${viereck}". Möglich sind: ${Object.keys(TYPEN).join(', ')}.`);
-    const v = normalisiereMasse(masse, { bezeichnung: typ.bezeichnung, felder: typ.felder, labels: LABELS });
+    const v = normalisiereMasse(masse, { bezeichnung: typ.bezeichnung, felder: typ.felder, labels: LABELS, einheit });
     validateVariants(v, typ.varianten, typ.bezeichnung);
     return { v };
   }
 
   function berechneViereck(viereck, masse, optionen = {}) {
     const opt = normalizeOptions(optionen, { erlaubt: ['alleHoehen', 'diagonale', 'symbole'], standard: { alleHoehen: true } });
+    opt.eingabeFormate = Base.eingabeFormate(masse);
     if (typeof opt.alleHoehen !== 'boolean') throw new Error('Die Option "alleHoehen" muss true oder false sein.');
     if (viereck !== 'allgemein' && optionen.diagonale !== undefined) throw new Error('Die Option "diagonale" gilt nur für das allgemeine Viereck.');
     opt.diagonale = normDiagonale(opt.diagonale);
     if (viereck === 'allgemein') return berechneAllgemein(masse, opt);
-    const { v } = pruefeEingabe(viereck, masse);
+    const { v } = pruefeEingabe(viereck, masse, opt.einheit);
     const passend = [];
     let falsch = null;
     for (const p of konstruiere(viereck, v)) {
