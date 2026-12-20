@@ -3783,12 +3783,13 @@ function createTask(type, grade = 5, options = {}) {
 	case 'bruchterme_berechnen': {
 		// Positive Dezimalzahlen als Text mit Punkt.
 		const dezimalbrueche = ['0.1', '0.2', '0.25', '0.3', '0.4', '0.5', '0.75', '0.8', '1.2', '1.25', '1.5', '1.75', '2.5'];
-		const gemeineBrueche = [[1, 2], [1, 4], [3, 4], [1, 5], [2, 5], [3, 5], [4, 5], [3, 2], [5, 4], [4, 5], [1, 10], [3, 10]]; // [Zähler, Nenner]
+		// [Zähler, Nenner] mit höchstens drei Dezimalstellen nach der Umwandlung.
+		const gemeineBrueche = [[1, 2], [1, 4], [3, 4], [1, 5], [2, 5], [3, 5], [4, 5], [3, 2], [5, 4], [4, 5], [1, 10], [3, 10]];
 
 		const { reduceFraction } = mathUtils;
 		const { formatFraction } = formatUtils;
-		const asFraction = ({ num, den }) =>
-			den === 1 ? String(num) : `${num < 0 ? '-' : ''}${formatFraction(Math.abs(num), den)}`;
+		const asDecimal = ({ num, den }) => printNumber(num / den);
+		const isShortDecimal = ({ den }) => 1000 % den === 0;
 		const decimals = dezimalbrueche.map(value => {
 			const [whole, digits] = value.split('.');
 			const den = 10 ** digits.length;
@@ -3797,67 +3798,56 @@ function createTask(type, grade = 5, options = {}) {
 		const fractions = gemeineBrueche.map(([num, den]) => ({
 			...reduceFraction(num, den),
 			text: formatFraction(num, den)
-		}));
+		})).filter(isShortDecimal);
 		const pool = [...decimals, ...fractions];
-		const operators = {
+		const addSubtract = {
 			'+': (a, b) => reduceFraction(a.num * b.den + b.num * a.den, a.den * b.den),
-			'-': (a, b) => reduceFraction(a.num * b.den - b.num * a.den, a.den * b.den),
-			'\\cdot': (a, b) => reduceFraction(a.num * b.num, a.den * b.den),
-			':': (a, b) => reduceFraction(a.num * b.den, a.den * b.num)
+			'-': (a, b) => reduceFraction(a.num * b.den - b.num * a.den, a.den * b.den)
 		};
-		const point = () => pick(['\\cdot', ':']);
-		const line = () => pick(['+', '-']);
+		const multiply = (a, b) => reduceFraction(a.num * b.num, a.den * b.den);
 		const variants = [
-			([a, b, c], strich, punkt) => {
-				const right = operators[punkt](b, c);
+			([a, b, c], strich) => {
+				const right = multiply(b, c);
 				return {
-					render: fmt => `${fmt(a)} ${strich} ${fmt(b)} ${punkt} ${fmt(c)}`,
-					step: `${asFraction(a)} ${strich} ${wrapNegative(asFraction(right))}`,
-					intermediates: [right],
-					result: operators[strich](a, right)
+					render: fmt => `${fmt(a)} ${strich} ${fmt(b)} \\cdot ${fmt(c)}`,
+					step: `${asDecimal(a)} ${strich} ${asDecimal(right)}`,
+					intermediate: right,
+					result: addSubtract[strich](a, right)
 				};
 			},
-			([a, b, c], strich, punkt) => {
-				const inner = operators[strich](b, c);
-				if (punkt === ':' && inner.num === 0) return null;
+			([a, b, c], strich) => {
+				const inner = addSubtract[strich](b, c);
+				const innerDecimal = asDecimal(inner);
+				const factor = inner.num < 0 ? `\\left(${innerDecimal}\\right)` : innerDecimal;
 				return {
-					render: fmt => `${fmt(a)} ${punkt} (${fmt(b)} ${strich} ${fmt(c)})`,
-					step: `${asFraction(a)} ${punkt} ${wrapNegative(asFraction(inner))}`,
-					intermediates: [inner],
-					result: operators[punkt](a, inner)
-				};
-			},
-			([a, b, c, d], strich, punkt, secondPoint) => {
-				const left = operators[punkt](a, b);
-				const right = operators[secondPoint](c, d);
-				return {
-					render: fmt => `${fmt(a)} ${punkt} ${fmt(b)} ${strich} ${fmt(c)} ${secondPoint} ${fmt(d)}`,
-					step: `${asFraction(left)} ${strich} ${wrapNegative(asFraction(right))}`,
-					intermediates: [left, right],
-					result: operators[strich](left, right)
+					render: fmt => `${fmt(a)} \\cdot \\left(${fmt(b)} ${strich} ${fmt(c)}\\right)`,
+					step: `${asDecimal(a)} \\cdot ${factor}`,
+					intermediate: inner,
+					result: multiply(a, inner)
 				};
 			}
 		];
 
 		let term;
 		for (let attempt = 0; attempt < 100; attempt++) {
-			const variant = randInt(0, variants.length - 1);
 			const operands = [pick(decimals), pick(fractions), pick(pool)];
-			if (variant === 2) operands.push(pick(pool));
-			const candidate = variants[variant](fisherYatesShuffle(operands), line(), point(), point());
-			if (!candidate) continue;
-			const values = [...candidate.intermediates, candidate.result];
-			if (values.every(({ num, den }) => den <= 10 && Math.abs(num / den) <= 12 && (grade >= 7 || num > 0))) {
+			const candidate = pick(variants)(fisherYatesShuffle(operands), pick(['+', '-']));
+			const values = [candidate.intermediate, candidate.result];
+			if (values.every(value => isShortDecimal(value) && Math.abs(value.num / value.den) <= 12 && (grade >= 7 || value.num > 0))) {
 				term = candidate;
 				break;
 			}
 		}
-		// Auch bei sehr kleinen, geänderten Zahlenvorräten bleibt ein Term möglich.
-		term ??= variants[0]([pick(fractions), pick(decimals), pick(pool)], '+', '\\cdot');
+		if (!term) {
+			// Ein Faktor in Zehnteln hält das Produkt mit den Standardwerten kurz.
+			const tenths = decimals.filter(({ den }) => 10 % den === 0);
+			const factor = pick(tenths.length ? tenths : decimals);
+			term = variants[0]([pick(fractions), factor, pick(pool)], '+');
+		}
 
 		const expression = term.render(value => value.text);
 		textDisplay = `\\( ${expression} = \\)`;
-		s = `\\[ ${expression} = ${term.render(asFraction)} = ${term.step} = ${asFraction(term.result)} \\]`;
+		s = `\\[ ${expression} = ${term.render(asDecimal)} = ${term.step} = ${asDecimal(term.result)} \\]`;
 		if (isQuizMode) answer = fractionAnswer(term.result.num, term.result.den);
 		break;
 	}
