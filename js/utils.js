@@ -1011,7 +1011,7 @@ const RENDERER_COLOR_PROPS = new Set([
 const SAFE_CSS_VALUE = /^[\w\s.,%#()+\-/*]*$/;
 
 /** Gibt den bereinigten style-String zurück (nur Whitelist-Properties), sonst ''. */
-const sanitizeStyleValue = (styleValue, { isSvg = false, isRendererSvg = false } = {}) => {
+const sanitizeStyleValue = (styleValue, { isSvg = false, isRendererSvg = false, isRendererLabelGroup = false } = {}) => {
     const kept = [];
     String(styleValue ?? '').split(';').forEach(decl => {
         const idx = decl.indexOf(':');
@@ -1020,7 +1020,8 @@ const sanitizeStyleValue = (styleValue, { isSvg = false, isRendererSvg = false }
         const val = decl.slice(idx + 1).trim();
         const allowed = ALLOWED_CSS_PROPS.has(prop)
             || (isSvg && ALLOWED_SVG_CSS_PROPS.has(prop))
-            || (isRendererSvg && RENDERER_COLOR_PROPS.has(prop));
+            || (isRendererSvg && RENDERER_COLOR_PROPS.has(prop))
+            || (isRendererLabelGroup && prop === '--mtg-label-alpha' && /^(?:0|1|0?\.\d+)$/.test(val));
         if (!allowed || !val || !SAFE_CSS_VALUE.test(val)) return;
         if (/\/\*|(?:url|image-set|expression)\s*\(/i.test(val)) return;
         kept.push(`${prop}: ${val}`);
@@ -1077,7 +1078,11 @@ const sanitizeImportedHtml = (input) => {
         }
 
         const tagName = node.tagName.toLowerCase();
-        if (!IMPORT_ALLOWED_TAGS.has(tagName)) {
+        const isSvg = node.namespaceURI === SVG_NAMESPACE;
+        const isRendererLabel = isSvg && (tagName === 'foreignobject' || tagName === 'g')
+            && !!node.closest('svg.mtg-r-svg');
+        const isTexLabel = isRendererLabel && tagName === 'foreignobject' && node.classList.contains('mtg-r-fo');
+        if (!IMPORT_ALLOWED_TAGS.has(tagName) && !isTexLabel) {
             if (IMPORT_DROP_TAGS.has(tagName)) {
                 node.remove();
                 return;
@@ -1087,8 +1092,8 @@ const sanitizeImportedHtml = (input) => {
             return;
         }
 
-        const isSvg = node.namespaceURI === SVG_NAMESPACE;
         const isRendererSvg = isSvg && tagName === 'svg' && node.classList.contains('mtg-r-svg');
+        const isRendererLabelGroup = isRendererLabel && tagName === 'g' && node.classList.contains('mtg-r-labels');
 
         [...node.attributes].forEach(attr => {
             const name = attr.name.toLowerCase();
@@ -1101,7 +1106,7 @@ const sanitizeImportedHtml = (input) => {
                 return;
             }
             if (name === 'style') {
-                const safeStyle = sanitizeStyleValue(attr.value, { isSvg, isRendererSvg });
+                const safeStyle = sanitizeStyleValue(attr.value, { isSvg, isRendererSvg, isRendererLabelGroup });
                 if (safeStyle) node.setAttribute('style', safeStyle);
                 else node.removeAttribute('style');
             }
@@ -1186,11 +1191,13 @@ Object.assign(formatUtils, {
 // Die Renderer sind optional: Fehlt einer auf der Seite (oder wirft er einen Fehler), liefert die Funktion
 // einen leeren String und die Aufgabe fällt auf ihre bisherige Lösung ohne Zeichnung zurück.
 // `rendererName`: globaler Name, z. B. 'MTGKoerperRenderer'; `maxBreite`: CSS-Breite der Zeichnung.
-const zeichneFigurAlsSvg = (rendererName, ergebnis, optionen = {}, maxBreite = '24rem') => {
+const zeichneFigurAlsSvg = (rendererName, ergebnis, optionen = {}, maxBreite = '24rem', { mathJax = false } = {}) => {
     const renderer = typeof globalThis !== 'undefined' ? globalThis[rendererName] : null;
     if (!renderer || typeof renderer.zeichneAlsSvg !== 'function') return '';
     try {
-        const svg = renderer.zeichneAlsSvg(ergebnis, optionen);
+        const svg = mathJax && typeof renderer.zeichneAlsTexSvg === 'function'
+            ? renderer.zeichneAlsTexSvg(ergebnis, optionen)
+            : renderer.zeichneAlsSvg(ergebnis, optionen);
         return `<div class="figur-loesung" style="max-width:${maxBreite};margin:0.4em 0;">${svg}</div>`;
     } catch (e) {
         console.warn(`Figur konnte nicht gezeichnet werden (${rendererName}):`, e.message);
@@ -1217,11 +1224,11 @@ const KOERPER_OHNE_HILFSLINIEN = Object.freeze({
     flaechendiagonale: false, raumdiagonale: false, diagonalen: false
 });
 
-// Schrägbild (Kavalierperspektive 45°, Faktor ½, Kreise als Ellipsen) mit Ecken- und Maßbeschriftung.
+// Schrägbild aus den Aufgabenmaßen mit Buchstabenbeschriftung.
 // Keine Hilfslinien – außer den Maßlinien für ein gegebenes h (Pyramide, Zylinder, Kegel) bzw. r (Zylinder, Kegel):
 // An ihnen hängt die Beschriftung dieser Maße; ohne sie wären h und r in der Zeichnung nicht ablesbar.
 // Die Maße kommen – wenn geladen – vom MTGSolidSolver (alle Kanten, Höhen, Mantellinie …); sonst genügen die gegebenen Maße.
-const zeichneSchraegbild = (typ, masse) => {
+const zeichneSchraegbild = (typ, masse, lagen = [null]) => {
     const Solid = findeSolver('MTGSolidSolver', '../js/solver/solid-solver.js');
     let ergebnis;
     try {
@@ -1231,24 +1238,28 @@ const zeichneSchraegbild = (typ, masse) => {
     } catch (e) {
         console.warn('MTGSolidSolver konnte den Körper nicht berechnen:', e.message);
     }
-    return zeichneFigurAlsSvg(
-        'MTGKoerperRenderer',
-        ergebnis || {
-            figur: 'koerper', typ, masse,
-            gegeben: Object.fromEntries(Object.keys(masse).map((k) => [k, true])),
-            einheit: { laenge: 'cm' }
-        },
-        {
-            darstellung: 'schraegbild',
-            standardgeometrie: true,
-            seitenbeschriftung: 'waagerecht',
-            hervorhebung: 'keine',
-            farben: { text: '#000000', linie: '#000000', hilfslinie: '#000000' },
-            hilfslinien: { ...KOERPER_OHNE_HILFSLINIEN, h: 'h' in masse, r: 'r' in masse },
-            ansicht: { breite: 520, hoehe: 380, rand: 60 }
-        },
-        '26rem'
-    );
+    ergebnis ||= {
+        figur: 'koerper', typ, masse,
+        gegeben: Object.fromEntries(Object.keys(masse).map((k) => [k, true])),
+        einheit: { laenge: 'cm' }
+    };
+    const optionen = {
+        darstellung: 'schraegbild',
+        zeige: { bezeichnungen: true, werte: false, ecken: false },
+        seitenbeschriftung: 'waagerecht',
+        hervorhebung: 'keine',
+        farben: { text: '#000000', linie: '#000000', hilfslinie: '#000000' },
+        hilfslinien: { ...KOERPER_OHNE_HILFSLINIEN, h: 'h' in masse, r: 'r' in masse },
+        ansicht: { breite: 520, hoehe: 380, rand: 60 },
+        stil: { schriftgroesse: 22 }
+    };
+    const figuren = lagen.map(lage => zeichneFigurAlsSvg(
+        'MTGKoerperRenderer', ergebnis, { ...optionen, lage }, '26rem', { mathJax: true }
+    ));
+    if (figuren.length === 1) return figuren[0];
+    return `<div class="schraegbild-loesung" style="display:flex;gap:0.5rem;">${figuren.map(figur =>
+        `<div style="flex:0 1 26rem;min-width:0;">${figur}</div>`
+    ).join('')}</div>`;
 };
 
 const geoUtils = (() => {

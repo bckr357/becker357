@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/x-icon" href="../img/favicon.ico">
   <title>Lehrer-Dashboard</title>
   <script>
     const systemTheme = matchMedia('(prefers-color-scheme: dark)');
@@ -15,7 +16,7 @@
   <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
   <script src="../generator/task-types.js"></script>
   <link rel="stylesheet" href="../css/base.css">
-  <link rel="stylesheet" href="./teacher-dashboard.css?v=assignment-streak">
+  <link rel="stylesheet" href="./teacher-dashboard.css?v=practice-participation">
 </head>
 <body>
 <div id="app" class="wrap" v-cloak>
@@ -46,6 +47,7 @@
   <section v-else>
     <nav class="tabs" aria-label="Dashboard-Bereiche">
       <button type="button" :aria-pressed="activeTab==='overview'" @click="activeTab='overview'">Übersicht</button>
+      <button type="button" :aria-pressed="activeTab==='practice'" @click="openPracticeStats">Übungsstatistik</button>
       <button type="button" :aria-pressed="activeTab==='leaderboard'" @click="openLeaderboard">Leaderboard</button>
       <button type="button" :aria-pressed="activeTab==='tasks'" @click="activeTab='tasks'">Aufgaben</button>
       <button type="button" :aria-pressed="activeTab==='students'" @click="activeTab='students'">Schüler bearbeiten</button>
@@ -147,6 +149,84 @@
         </tbody>
       </table></div>
     </div>
+    <div v-if="activeTab==='practice'" class="panel">
+      <h2>Übungsstatistik</h2>
+      <div class="toolbar">
+        <label class="field">Klasse
+          <select v-model="practiceClassId" @change="practiceStudentId=''" :disabled="!classes.length">
+            <option v-if="!classes.length" value="">Keine freigegebene Klasse</option>
+            <option v-for="classItem in classes" :key="classItem.classId" :value="classItem.classId">
+              {{ classItem.name || classItem.classId }}
+            </option>
+          </select>
+        </label>
+        <label class="field">Auswertung für
+          <select v-model="practiceStudentId" :disabled="!practiceStudents.length">
+            <option value="">Ganze Klasse</option>
+            <option v-for="student in practiceStudents" :key="student.studentId" :value="student.studentId">
+              {{ student.profile?.displayName || student.studentId }}
+            </option>
+          </select>
+        </label>
+        <label class="field">Sortierung
+          <select v-model="practiceSort">
+            <option value="lowest">Niedrigste Trefferquote zuerst</option>
+            <option value="highest">Höchste Trefferquote zuerst</option>
+            <option value="attempted">Meiste Versuche zuerst</option>
+          </select>
+        </label>
+        <label v-if="!practiceStudentId" class="field practice-participation-field">Mindestens so viele Kinder mit Versuchen
+          <input v-model.number="practiceMinStudents" type="number" min="1" step="1" placeholder="1">
+        </label>
+        <button type="button" @click="refreshPracticeStats" :disabled="practiceLoading || !practiceClassId">
+          {{ practiceLoading ? 'Lädt …' : 'Aktualisieren' }}
+        </button>
+      </div>
+      <p v-if="practiceError" class="error" role="alert">{{ practiceError }}</p>
+      <p v-if="!practiceDetailType && practiceResetMessage" :class="practiceResetMessageClass" role="status">{{ practiceResetMessage }}</p>
+      <p v-if="practiceTotals.attempted" class="practice-summary">
+        <strong>Gesamter Übungszeitraum</strong> · {{ practiceTotals.correct }} von {{ practiceTotals.attempted }} richtig
+        ({{ formatPracticePercent(practiceTotals.correct, practiceTotals.attempted) }})
+      </p>
+      <div v-if="practiceRows.length" class="table-wrap">
+        <table class="practice-table">
+          <thead><tr>
+            <th scope="col">Aufgabentyp</th>
+            <th scope="col">Versuche</th>
+            <th scope="col">Richtig</th>
+            <th scope="col">Falsch</th>
+            <th scope="col">Trefferquote</th>
+            <th v-if="!practiceStudentId" scope="col">Kinder mit Versuchen</th>
+            <th v-if="!practiceStudentId" scope="col">Davon mit Fehlern</th>
+            <th v-else scope="col">Aktion</th>
+          </tr></thead>
+          <tbody>
+            <tr v-for="row in practiceRows" :key="row.taskType">
+              <td>
+                <button v-if="!practiceStudentId" type="button" class="practice-task-button" @click="openPracticeDetails(row.taskType)">
+                  {{ row.label }}
+                </button>
+                <template v-else>{{ row.label }}</template>
+              </td>
+              <td>{{ row.attempted }}</td>
+              <td>{{ row.correct }}</td>
+              <td>{{ row.attempted - row.correct }}</td>
+              <td>{{ formatPracticePercent(row.correct, row.attempted) }}</td>
+              <td v-if="!practiceStudentId">{{ row.students }}</td>
+              <td v-if="!practiceStudentId">{{ row.studentsWithErrors }}</td>
+              <td v-else>
+                <button type="button" class="danger" :disabled="practiceResetPending" @click="resetPracticeStats(practiceStudentId, row.taskType)">
+                  Statistik löschen
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p v-else-if="practiceClassId && !practiceLoading && !practiceError" class="empty">
+        {{ practiceTotals.attempted ? 'Kein Aufgabentyp wurde von so vielen Kindern geübt.' : 'Noch keine gespeicherten Übungsversuche.' }}
+      </p>
+    </div>
     <div v-if="activeTab==='leaderboard'" class="panel">
       <header class="panel-header">
         <h2>Leaderboard</h2>
@@ -190,7 +270,7 @@
                 <p class="leaderboard-breakdown-heading">Zielerreichung + Trefferquote + Serie</p>
                 <ul>
                   <li v-for="assignment in entry.assignments" :key="assignment.assignmentId">
-                    <span class="leaderboard-task-name">{{ leaderboardTaskLabel(assignment.taskType) }}</span>
+                    <span class="leaderboard-task-name">{{ taskTypeLabel(assignment.taskType) }}</span>
                     <span class="leaderboard-metrics">
                       <span>{{ assignment.correct }} / {{ assignment.attempted }} richtig</span>
                       <span>{{ assignment.accuracyPercent }} % </span>
@@ -294,6 +374,36 @@
 
     </div>
   </section>
+  <dialog ref="practiceDialog" class="progress-dialog practice-dialog" aria-labelledby="practice-dialog-title" @close="practiceDetailType=''">
+    <header class="panel-header">
+      <h2 id="practice-dialog-title">Übungsstatistik: {{ taskTypeLabel(practiceDetailType) }}</h2>
+      <button type="button" class="secondary" autofocus @click="practiceDialog.close()">Schließen</button>
+    </header>
+    <p v-if="practiceResetMessage" :class="practiceResetMessageClass" role="status">{{ practiceResetMessage }}</p>
+    <div class="table-wrap"><table class="practice-table">
+      <thead><tr>
+        <th scope="col">Schüler</th><th scope="col">Versuche</th><th scope="col">Richtig</th>
+        <th scope="col">Falsch</th><th scope="col">Trefferquote</th><th scope="col">Aktion</th>
+      </tr></thead>
+      <tbody>
+        <tr v-for="student in practiceDetailRows" :key="student.studentId">
+          <td>{{ student.name }}</td><td>{{ student.attempted }}</td><td>{{ student.correct }}</td>
+          <td>{{ student.attempted - student.correct }}</td>
+          <td v-if="student.attempted" class="practice-detail-percent">
+            <div class="progress-bar" aria-hidden="true"><div class="progress-fill" :class="{complete: student.accuracy === 1}" :style="{width: student.accuracy * 100 + '%'}"></div></div>
+            <strong>{{ formatPracticePercent(student.correct, student.attempted) }}</strong>
+          </td>
+          <td v-else class="empty">Keine Versuche</td>
+          <td>
+            <button type="button" class="danger" :disabled="!student.attempted || practiceResetPending"
+              :aria-label="'Statistik löschen für ' + student.name" @click="resetPracticeStats(student.studentId, practiceDetailType)">
+              Statistik löschen
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table></div>
+  </dialog>
   <div v-if="progressTask" class="progress-backdrop" @click.self="closeProgress">
     <div class="progress-dialog" role="dialog" aria-modal="true" :aria-label="'Fortschritt: ' + progressTask.label">
       <header class="panel-header">
@@ -323,7 +433,7 @@
     </div>
   </div>
 </div>
-<script type="module" src="./presence.js?v=assignment-streak"></script>
+<script type="module" src="./presence.js?v=practice-details"></script>
 <script type="module">
   const { createApp, ref, computed, watch, onMounted, onBeforeUnmount } = Vue;
   createApp({
@@ -344,6 +454,7 @@
       const presenceByClass=ref({});
       let presenceUnsubscribe=null;
       const allStudents=ref([]);
+      let studentDataVersion=0;
       const classStudents=computed(() => allStudents.value.filter(student => student.classId === selectedClassId.value));
       const studentPageClassId=ref('');
       const settingsMessage=ref('');
@@ -368,6 +479,131 @@
       const sortDirection=ref('asc');
       const activeTab=ref('overview');
       const progressTaskType=ref(null);
+      const practiceClassId=ref('');
+      const practiceStudentId=ref('');
+      const practiceSort=ref('lowest');
+      const practiceMinStudents=ref(3);
+      const practiceLoading=ref(false);
+      const practiceError=ref('');
+      const practiceDialog=ref(null);
+      const practiceDetailType=ref('');
+      const practiceResetPending=ref(false);
+      const practiceResetMessage=ref('');
+      const practiceResetMessageClass=ref('');
+      const practiceStudents=computed(() => allStudents.value
+        .filter(student => student.classId === practiceClassId.value)
+        .sort((left,right) => (left.profile?.displayName || left.studentId)
+          .localeCompare(right.profile?.displayName || right.studentId,'de')));
+      watch(practiceStudents, students => {
+        if (practiceStudentId.value && !students.some(student => student.studentId === practiceStudentId.value)) {
+          practiceStudentId.value='';
+        }
+      });
+      const practiceStats=computed(() => {
+        const byTask=new Map();
+        const totals={attempted:0,correct:0};
+        for (const student of practiceStudents.value) {
+          if (practiceStudentId.value && student.studentId !== practiceStudentId.value) continue;
+          for (const [taskType,stat] of Object.entries(student.practiceStats || {})) {
+            const attempted=stat?.attempted || 0;
+            if (attempted <= 0) continue;
+            const correct=stat.correct || 0;
+            if (!byTask.has(taskType)) {
+              byTask.set(taskType, {taskType,label:taskTypeLabel(taskType),attempted:0,correct:0,students:0,studentsWithErrors:0});
+            }
+            const row=byTask.get(taskType);
+            row.attempted+=attempted;
+            row.correct+=correct;
+            row.students++;
+            if (correct < attempted) row.studentsWithErrors++;
+            totals.attempted+=attempted;
+            totals.correct+=correct;
+          }
+        }
+        return {byTask,totals};
+      });
+      const practiceTotals=computed(() => practiceStats.value.totals);
+      const practiceRows=computed(() => {
+        const minStudents=practiceStudentId.value ? 1 : Math.max(1, Number(practiceMinStudents.value) || 1);
+        return [...practiceStats.value.byTask.values()]
+          .filter(row => row.students >= minStudents)
+          .sort((left,right) => {
+            const accuracyOrder=left.correct / left.attempted - right.correct / right.attempted;
+            const attemptOrder=right.attempted - left.attempted;
+            const order=practiceSort.value === 'attempted' ? attemptOrder || accuracyOrder
+              : practiceSort.value === 'highest' ? -accuracyOrder : accuracyOrder;
+            return order || attemptOrder || left.label.localeCompare(right.label,'de');
+          });
+      });
+      const practicePercentFormatter=new Intl.NumberFormat('de-DE',{style:'percent',maximumFractionDigits:1});
+      const formatPracticePercent=(correct,attempted) => practicePercentFormatter.format(correct / attempted);
+      const practiceDetailRows=computed(() => practiceStudents.value.map(student => {
+        const stats=student.practiceStats?.[practiceDetailType.value];
+        const attempted=stats?.attempted || 0;
+        const correct=stats?.correct || 0;
+        return {
+          studentId:student.studentId,
+          name:student.profile?.displayName || student.studentId,
+          attempted,
+          correct,
+          accuracy:attempted ? correct / attempted : Infinity
+        };
+      }).sort((left,right) => left.accuracy - right.accuracy || right.attempted - left.attempted));
+
+      function openPracticeDetails(taskType) {
+        practiceResetMessage.value='';
+        practiceDetailType.value=taskType;
+        practiceDialog.value.showModal();
+      }
+
+      async function resetPracticeStats(studentId,taskType) {
+        if (practiceResetPending.value) return;
+        const student=practiceStudents.value.find(item => item.studentId === studentId);
+        if (!student?.practiceStats?.[taskType]?.attempted) return;
+        const name=student.profile?.displayName || studentId;
+        const label=taskTypeLabel(taskType);
+        if (!window.confirm(`Übungsstatistik für ${name} bei „${label}“ dauerhaft löschen?`)) return;
+        const dataVersion=studentDataVersion;
+        practiceResetPending.value=true;
+        practiceResetMessage.value='';
+        try {
+          await window.MTGPresence.clearStudentPracticeStats(studentId,taskType);
+          if (dataVersion !== studentDataVersion) return;
+          studentDataVersion++;
+          const currentStudent=allStudents.value.find(item => item.studentId === studentId);
+          if (currentStudent?.practiceStats) delete currentStudent.practiceStats[taskType];
+          practiceResetMessage.value=`Übungsstatistik für ${name} bei „${label}“ gelöscht.`;
+          practiceResetMessageClass.value='success';
+        } catch {
+          if (dataVersion !== studentDataVersion) return;
+          practiceResetMessage.value=`Übungsstatistik für ${name} bei „${label}“ konnte nicht gelöscht werden.`;
+          practiceResetMessageClass.value='error';
+        } finally {
+          practiceResetPending.value=false;
+        }
+      }
+
+      function openPracticeStats() {
+        if (!classes.value.some(item => item.classId === practiceClassId.value)) {
+          const currentClass=classes.value.find(item => item.classId === selectedClassId.value);
+          practiceClassId.value=currentClass?.classId || classes.value[0]?.classId || '';
+          practiceStudentId.value='';
+        }
+        activeTab.value='practice';
+      }
+
+      async function refreshPracticeStats() {
+        practiceLoading.value=true;
+        practiceError.value='';
+        try {
+          await load();
+        } catch {
+          practiceError.value='Die Übungsstatistik konnte nicht aktualisiert werden.';
+        } finally {
+          practiceLoading.value=false;
+        }
+      }
+
       const leaderboard=ref([]);
       const leaderboardError=ref('');
       const showAllLeaderboard=ref(false);
@@ -378,7 +614,7 @@
       const visibleLeaderboard=computed(() => showAllLeaderboard.value
         ? leaderboard.value
         : leaderboard.value.slice(0, Math.max(1, Number(leaderboardLimit.value) || 7)));
-      function leaderboardTaskLabel(taskType) {
+      function taskTypeLabel(taskType) {
         const definition = window.MTGTaskTypes?.definitions?.[taskType];
         return definition?.quizLabel || definition?.label || taskType;
       }
@@ -473,7 +709,9 @@
       );
 
       async function load() {
+        const dataVersion=studentDataVersion;
         const students = await window.MTGPresence.getClassStudents();
+        if (dataVersion !== studentDataVersion) return;
         allStudents.value=students;
         const visibleStudents = selectedClassId.value
           ? students.filter(student => student.classId === selectedClassId.value)
@@ -876,8 +1114,15 @@
       }
       async function logout() {
         await window.MTGPresence.logout();
+        studentDataVersion++;
         loggedIn.value=false;
         rows.value=[];
+        allStudents.value=[];
+        practiceClassId.value='';
+        practiceStudentId.value='';
+        practiceError.value='';
+        practiceResetMessage.value='';
+        if (activeTab.value==='practice') activeTab.value='overview';
         stopLeaderboardRefresh();
         if (presenceUnsubscribe) presenceUnsubscribe();
       }
@@ -915,7 +1160,11 @@
         managedStudentId,managedStudent,studentMessage,studentMessageError,
         presenceFilter,showPersonalCodes,sortKey,sortDirection,activeTab,visibleRows,
         allStudents,studentPageClassId,studentPageStudents,
-        leaderboard,leaderboardDate,leaderboardError,showAllLeaderboard,leaderboardLimit,visibleLeaderboard,risingIds,leaderboardTaskLabel,
+        practiceClassId,practiceStudentId,practiceSort,practiceMinStudents,practiceStudents,practiceRows,practiceTotals,
+        practiceLoading,practiceError,openPracticeStats,refreshPracticeStats,formatPracticePercent,
+        practiceDialog,practiceDetailType,practiceDetailRows,openPracticeDetails,resetPracticeStats,
+        practiceResetPending,practiceResetMessage,practiceResetMessageClass,
+        leaderboard,leaderboardDate,leaderboardError,showAllLeaderboard,leaderboardLimit,visibleLeaderboard,risingIds,taskTypeLabel,
         formatDate,load,login,logout,loadTaskSettings,loadSelectedClassTask,
         saveClassTask,editClassTask,openProgress,closeProgress,deleteClassTask,
         selectAllTaskRecipients,selectNoTaskRecipients,changeOverviewClass,

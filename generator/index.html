@@ -912,7 +912,7 @@
                 <div v-for="(column, columnIndex) in presentationTaskColumns" :key="'presentation-column-'+columnIndex" class="column-wrapper">
                     <div v-for="entry in column" :key="'presentation-'+columnIndex+'-'+entry.number" class="task-row">
                         <div class="task-num">{{ entry.number }}{{ entry.task.zusatzaufgabe ? ')' : '' }}</div>
-                        <div class="content" :class="{ 'content--centered': entry.task.type === 'potenzen' }">
+                        <div class="content" :class="{ 'content--centered': entry.task.type === 'potenzen', 'content--schraegbild': entry.task.type === 'schraegbild' }">
                             <div v-if="!showSolutions" class="math-q"
                                 v-html="presentationColumns === 1 && entry.task.type !== 'zahlengerade' ? entry.task.textPrint : entry.task.textDisplay"></div>
                             <div v-else class="math-a" v-html="entry.task.solution"></div>

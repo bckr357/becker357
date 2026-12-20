@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" type="image/x-icon" href="../img/favicon.ico">
 <title>MTG Geometrie</title>
 <style>
 :root{--bg:#f3f5f4;--surf:#fff;--txt:#17201d;--mut:#5f6d68;--line:#d9e0dd;--acc:#0b6b5c;--accs:#e1f0ec;--err:#a4271b;--errbg:#fbeae7;--kg:#1a7f37;--rechenwert:#000;color-scheme:light}
@@ -111,12 +112,17 @@ button[aria-pressed=true],.pri{color:var(--surf);background:var(--acc)}
 .tools select,.tools input{width:auto;max-width:100%}
 .tools .seg,.kopfzeile .tools{margin:0}
 .wide{width:100%;margin-top:12px}
+@supports (appearance:base-select){
+ #var,#var::picker(select),#goal,#goal::picker(select),#eigenesZiel,#eigenesZiel::picker(select){appearance:base-select}
+ #var::picker(select),#goal::picker(select),#eigenesZiel::picker(select){background:var(--surf);color:var(--txt);border:1px solid var(--line);border-radius:8px}
+}
 #choices label,#choices small{display:block;padding:4px}
 #choices{max-height:35vh;overflow:auto;border:1px solid var(--line);border-radius:8px;margin:12px 0 0;padding:4px 8px}
 body:not(.focus) #again{display:none}
 #history #again{margin-left:auto}
 #task h2{font-size:1.15em;margin:0}
 #task p{margin:.4em 0}
+#task .werttrenner{white-space:break-spaces}
 #task .hint{font-size:.84em}
 #task .tools{margin:10px 0 0}
 #task,#overview,#steps{font-size:var(--work,1.05rem)}
@@ -199,15 +205,19 @@ body.expert:not(.focus) #skizze [data-label] .mtg-r-tex-inner{pointer-events:aut
     <div id="gfW"><label class="l" for="gf">Grundfläche des Prismas</label><select id="gf"></select></div>
 
 <div id="training">
+<div id="dreieckThemaW" hidden>
+<label class="l" for="dreieckThema">Aufgabenart</label>
+<select id="dreieckThema"></select>
+</div>
 <label class="l" for="goal">Gesucht</label>
 <select id="goal"></select>
 <fieldset id="choices" hidden><legend>Gesuchte Größen</legend><div id="goalChecks"></div></fieldset>
-<label class="l" for="niveau">Schwierigkeit</label>
+<label class="l" for="niveau" id="niveauLabel">Schwierigkeit</label>
 <select id="niveau" aria-describedby="levelHint"><option>Normal</option><option>Fortgeschritten</option></select>
 <p class="hint" id="levelHint" role="status"></p>
 <button id="neu" class="btn pri wide">Neue Aufgabe</button>
 <details><summary>Mehr Optionen</summary>
-<label class="l" id="artW">Aufgabenart<select id="art"></select></label>
+<label class="l" id="artW"><span id="artLabel">Aufgabenart</span><select id="art"></select></label>
 <label class="l"><input type="checkbox" id="multiple"> Mehrere Größen suchen</label>
 <label class="l">Anzahl<input id="count" type="number" min="2" max="25" value="5"></label>
 <button id="series">Serie erstellen</button> <button id="random">Anderer Aufgabentyp</button></details>
@@ -277,6 +287,7 @@ body.expert:not(.focus) #skizze [data-label] .mtg-r-tex-inner{pointer-events:aut
       </span>
 
 <label><input id="follow" type="checkbox" checked>Schritten folgen</label></div></details>
+<p class="hint" id="bildHinweis" role="status" hidden></p>
 <div id="skFehler" class="msg err" hidden></div><div id="skizze"></div>
 </section>
 <section class="card" id="solution">
@@ -284,6 +295,7 @@ body.expert:not(.focus) #skizze [data-label] .mtg-r-tex-inner{pointer-events:aut
 </div>
 <div class="tools" id="nav"><button id="prevStep" aria-label="Vorheriger Schritt">◀</button><strong id="stepCount" aria-live="polite"></strong><button id="nextStep" aria-label="Nächster Schritt">▶</button>
 <button id="expand" aria-pressed="false">Alle Schritte anzeigen</button></div>
+<p id="direktErgebnis" role="status" hidden></p>
 <button id="returnPath" hidden>Gesamter Lösungsweg</button><div id="steps"></div></section>
 </div>
 <section class="card loesungstabelle" id="overview">
@@ -300,7 +312,7 @@ body.expert:not(.focus) #skizze [data-label] .mtg-r-tex-inner{pointer-events:aut
 <input id="labelOpacity" type="range" min="0" max="100" step="1"></label>
 <button id="resetLabels">Verschiebungen zurücksetzen</button>
 <div class="tools" id="quick"></div><div id="rows"></div></div>
-<div id="viewOptions"><div class="tools" id="kopf"></div><div class="tools"><button id="rot"></button><button id="vers">Zeichnung verziehen</button></div><div id="projection"></div></div>
+<div id="viewOptions"><div class="tools" id="kopf"></div><div class="tools"><button id="rot"></button><button id="vers">Zeichnung verziehen</button><button id="neuVersatz">Neu verziehen</button></div><div id="projection"></div></div>
 <div id="design"></div></details>
 </section></main></div>
 <script src="solver/solver-base.js"></script>
@@ -333,7 +345,15 @@ const DOM={
   get winkel(){return this.masse.filter(k=>Base.artFuerFeld(k)==='winkel')},
   get seiten(){return this.masse.filter(k=>Base.artFuerFeld(k)==='laenge')} },
  dreieck:{S:MTGTriangleSolver,R:MTGTriangleRenderer,ecken:'ABC',seiten:['a','b','c'],winkel:['alpha','beta','gamma'],hl:['ha','hb','hc'],masse:['a','b','c','alpha','beta','gamma','ha','hb','hc'],
-  typen:()=>MTGTriangleSolver.typen,hlTyp:()=>['ha','hb','hc']},
+  typen:()=>({
+   mitHoehe:{...MTGTriangleSolver.typen.dreieck,bezeichnung:'Dreieck mit Höhe',
+    felder:['a','b','c','hc'],varianten:[['a','b','c','hc'],['c','hc']],
+    hinweis:'Für den Flächeninhalt genügen die Grundseite c und ihre Höhe h_c. Für den Umfang brauchst du alle drei Seiten.'},
+   dreieck:{...MTGTriangleSolver.typen.dreieck,bezeichnung:'Allgemeines Dreieck'},
+   rechtwinklig:{...MTGTriangleSolver.typen.dreieck,bezeichnung:'Rechtwinkliges Dreieck',
+    varianten:[['a','b'],['a','c'],['b','c'],...['a','b','c'].flatMap(k=>[[k,'alpha'],[k,'beta']])],
+    hinweis:'Der rechte Winkel liegt bei γ = 90°. Gib zwei Seiten oder eine Seite und einen spitzen Winkel an.'}
+  }),hlTyp:()=>['ha','hb','hc']},
  koerper:{S:MTGSolidSolver,R:MTGKoerperRenderer,ecken:'',winkel:[],hl:HLK,
   get seiten(){return KS[st.typ]||[]},get masse(){return [...this.seiten,...(HLT[st.typ]||[]).filter(k=>k!=='diagonalen')]},hlTyp:t=>HLT[t]||[],
   typen:()=>MTGSolidSolver.typen},
@@ -418,24 +438,53 @@ function massfelderPruefen(felder,optionen){
  }
  return erstesUngueltigesFeld;
 }
+const tiefgestellt=Object.fromEntries(Array.from('0123456789aehijklmnoprstuvx', (c,i)=>[c,'₀₁₂₃₄₅₆₇₈₉ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ'[i]]));
+const optionText=html=>Base.plain(sub(html).replace(/<sub>([^<]+)<\/sub>/g,
+ (_,index)=>[...index].every(c=>tiefgestellt[c])?[...index].map(c=>tiefgestellt[c]).join(''):'_'+index));
+function beschrifteteOption(label,key){
+ const option=new Option(optionText(label),key);
+ if(CSS.supports('appearance','base-select'))option.innerHTML=sub(label);
+ return option;
+}
 function variantenName(sp,felder,typ){
- return typ!=='wuerfel'&&felder.length===1&&felder[0]==='V'?'Volumen und Dichte (nur Masse)':felder.map(k=>Base.plain(lab(sp,k))).join(', ');
+ if(typ==='rechtwinklig'){
+  if(felder.includes('alpha')||felder.includes('beta')){
+   const [seite,winkel]=felder;
+   return (seite==='c'?'Hypotenuse ':'Kathete ')+seite+' und '+lab(sp,winkel);
+  }
+  return felder.includes('c')
+   ?'Kathete '+felder.find(k=>k!=='c')+' und Hypotenuse c'
+   :'Katheten a und b';
+ }
+ return typ!=='wuerfel'&&felder.length===1&&felder[0]==='V'?'Volumen und Dichte (nur Masse)':felder.map(k=>lab(sp,k)).join(', ');
 }
 function build(){try{build0()}catch(e){console.error(e);$('#out').innerHTML=`<div class="msg err">Die Einstellungen für diese Figur konnten nicht aufgebaut werden: ${esc(e.message)}</div>`}}
-function build0(){
- const groups={dreieck:'Dreiecke',viereck:'Vierecke',koerper:'Körper',kreis:'Kreise',geraden:'Geraden und Winkel'};
+const lehrerFiguren=new Set(['koerper:kegelstumpf','koerper:pyramidenstumpf','kreis:sektor','kreis:bogen']);
+function figurVerfuegbar(dom,typ){
+ return expert()||(dom!=='geraden'&&!lehrerFiguren.has(dom+':'+typ));
+}
+function figurAuswahl(){
+ const gruppen={dreieck:'Dreiecke',viereck:'Vierecke',koerper:'Körper',kreis:'Kreise',geraden:'Geraden und Winkel'};
  const select=$('#figur');
- if(!select.options.length){
-  for(const [dom,name] of Object.entries(groups)){
-   const group=document.createElement('optgroup');
-   group.label=name;
-   for(const [typ,meta] of Object.entries(DOM[dom].typen()))group.append(new Option(meta.bezeichnung,dom+':'+typ));
-   select.append(group);
+ select.replaceChildren();
+ for(const [dom,name] of Object.entries(gruppen)){
+  const group=document.createElement('optgroup');
+  group.label=name;
+  for(const [typ,meta] of Object.entries(DOM[dom].typen())){
+   if(figurVerfuegbar(dom,typ))group.append(new Option(meta.bezeichnung,dom+':'+typ));
   }
+  if(group.children.length)select.append(group);
  }
  select.value=st.dom+':'+st.typ;
+}
+function build0(){
+ figurAuswahl();
  const sp=spec(),vs=sp.varianten;$('#varW').hidden=!(vs&&vs.length>1);
- if(vs){if(st.vi>=vs.length)st.vi=0;$('#var').innerHTML=vs.map((v,i)=>`<option value="${i}" ${i===st.vi?'selected':''}>${esc(variantenName(sp,v,st.typ))}</option>`).join('')}
+ if(vs){
+  if(st.vi>=vs.length)st.vi=0;
+  $('#var').replaceChildren(...vs.map((v,i)=>beschrifteteOption(variantenName(sp,v,st.typ),i)));
+  $('#var').selectedIndex=st.vi;
+ }
  const kor=st.dom==='koerper',pr=kor&&st.typ==='prisma';
  $('#gfW').hidden=!pr;$('#stoffW').hidden=!kor;$('#duW').hidden=!kor;
  if(pr){const G=MTGSolidSolver.grundflaechenTypen;$('#gf').innerHTML=Object.keys(G).map(k=>`<option value="${k}" ${k===st.gf?'selected':''}>${esc(G[k].bezeichnung)}</option>`).join('')}
@@ -444,7 +493,11 @@ function build0(){
  const felder=vs?vs[Math.min(st.vi,vs.length-1)]:sp.felder;
  $('#fields').innerHTML=[...felder,...(kor?['dichte']:[])].map(k=>massfeld(sp,k,'k',st.werte[k]??'')).join('');
  $('#hint').textContent=sp.hinweis;
- $('#dreieckW').hidden=st.dom!=='dreieck';
+ const dreieckModelle=st.dom==='dreieck'?templates():[];
+ const art=$('#dreieckArt'), bisher=art.value;
+ art.replaceChildren(...dreieckModelle.map(v=>new Option(v.name)));
+ if(dreieckModelle.some(v=>v.name===bisher))art.value=bisher;
+ $('#dreieckW').hidden=dreieckModelle.length<2;
  $('#auftragExperte').textContent='';
  $('#rd').value=st.rd;$('#unit').value=st.unit;
  massfelderPruefen(document.querySelectorAll('[data-k]'),expertenOptionen());
@@ -468,7 +521,7 @@ const hlRel=()=>D().hlTyp(st.typ);
 const linienRel=()=>[...new Set([...D().seiten,...hlRel().filter(k=>k!=='diagonalen')])];
 function opt(){
  const d=D(),o={ansicht:{breite:zahl(sk.ansicht.breite),hoehe:zahl(sk.ansicht.hoehe),rand:zahl(sk.ansicht.rand)},eckendrehung:sk.eckendrehung,formelsatz:sk.formelsatz,zeige:{...sk.zeige},
-  zeichnungsversatz:{aktiv:sk.versatz.aktiv,seed:sk.versatz.seed},seitenbeschriftung:sk.seitenbeschriftung,hervorhebung:sk.hervorhebung,loesung:st.lsg,
+  zeichnungsversatz:{aktiv:d.R.versatzMoeglich(st.typ)&&sk.versatz.aktiv,seed:sk.versatz.seed},seitenbeschriftung:sk.seitenbeschriftung,hervorhebung:sk.hervorhebung,loesung:st.lsg,
   hilfslinien:{},spiegeln:{},winkelbeschriftung:{},linienbeschriftung:{},beschriftungen:{},einzelwerte:{},einzelnamen:{},legende:{aktiv:sk.legende.aktiv,x:zahl(sk.legende.x),y:zahl(sk.legende.y),titel:sk.legende.titel||'Gegeben'},
   stil:{schriftgroesse:zahl(sk.stil.schriftgroesse),schriftgewicht:zahl(sk.stil.schriftgewicht),linienbreite:zahl(sk.stil.linienbreite),winkelradius:zahl(sk.stil.winkelradius),seitenabstand:zahl(sk.stil.seitenabstand)}};
  const kor=st.dom==='koerper';
@@ -481,7 +534,7 @@ function opt(){
  o.labelanker=Object.fromEntries([...d.ecken,...d.masse].map(k=>[k,sk.labelanker[k]]));
  if(st.dom==='viereck')o.gleicheLaengen=sk.gleicheLaengen;
  for(const k of d.hl){o.hilfslinien[k]=sk.hl[k]==='auto'?null:sk.hl[k]==='an';o.spiegeln[k]=!!sk.sp[k]}
- if(kor){const K=sk.kd,lg=d.R.lagen(st.typ,K.darstellung).map(x=>x.wert);Object.assign(o,{darstellung:K.darstellung,lage:lg.includes(K.lage)?K.lage:null,standardgeometrie:st.drawingMode==='standard',schraegbild:{winkel:zahl(K.winkel),faktor:zahl(K.faktor),richtung:K.richtung,kreise:K.kreise},verdeckteKanten:!!K.verdeckt,zweitafelbild:{abstand:zahl(K.abstand)}});delete o.eckendrehung;delete o.zeichnungsversatz}
+ if(kor){const K=sk.kd,lg=d.R.lagen(st.typ,K.darstellung).map(x=>x.wert);Object.assign(o,{darstellung:K.darstellung,lage:lg.includes(K.lage)?K.lage:null,standardgeometrie:st.drawingMode==='standard',schraegbild:{winkel:zahl(K.winkel),faktor:zahl(K.faktor),richtung:K.richtung,kreise:K.kreise},verdeckteKanten:!!K.verdeckt,zweitafelbild:{abstand:zahl(K.abstand)}});delete o.eckendrehung}
  for(const k of d.winkel){const w=sk.wb[k];o.winkelbeschriftung[k]={position:w.position===''?.5:zahl(w.position),abstand:w.abstand===''?null:zahl(w.abstand)}}
  for(const k of linienRel()){
   const {position,abstand}=sk.lb[k];
@@ -544,11 +597,23 @@ function panel(){
  $('#kopf').innerHTML=kopf;$('#kopf').hidden=!kopf;
  $('#quick').innerHTML=QUICK.filter(([p])=>!(kor&&p==='zeige.winkel')&&!(kr&&p==='zeige.ecken')).map(([p,t])=>`<button class="chip" type="button" data-q="${p}" aria-pressed="${!!gp(p)}">${t}</button>`).join('');
  renderTools();
- $('#rot').hidden=kor||kr||st.dom==='geraden';$('#vers').hidden=kor||kr;
- if(!kor&&!kr){const e=D().ecken,r=sk.eckendrehung;$('#rot').textContent='Bezeichnung drehen: '+e.slice(r)+e.slice(0,r);
-  const vm=R.versatzMoeglich(st.typ),vb=$('#vers');vb.disabled=!vm;vb.title=vm?'':'Bei diesem Typ ergibt Verzerren keinen Sinn (alle Winkel sind rechte Winkel und alle Seiten gleich lang).';vb.setAttribute('aria-pressed',vm&&sk.versatz.aktiv)}}
+ const ecken=D().ecken;
+ $('#rot').hidden=!ecken.length;
+ if(ecken.length)$('#rot').textContent='Bezeichnung drehen: '+ecken.slice(sk.eckendrehung)+ecken.slice(0,sk.eckendrehung);
+ const moeglich=R.versatzMoeglich(st.typ);
+ $('#vers').hidden=!moeglich;
+ $('#vers').setAttribute('aria-pressed',moeglich&&sk.versatz.aktiv);
+ $('#neuVersatz').hidden=!moeglich||!sk.versatz.aktiv;
+}
 $('#rot').addEventListener('click',()=>{remember();sk.eckendrehung=(sk.eckendrehung+1)%D().ecken.length;panel();save();skizze()});
-$('#vers').addEventListener('click',()=>{remember();sk.versatz.aktiv=!sk.versatz.aktiv;if(sk.versatz.aktiv)sk.versatz.seed=(Math.random()*2147483646|0)+1;panel();save();skizze()});
+function setzeVersatz(aktiv){
+ remember();
+ sk.versatz.aktiv=aktiv;
+ if(aktiv)sk.versatz.seed=Math.floor(Math.random()*2147483646)+1;
+ panel();save();skizze();
+}
+$('#vers').onclick=()=>setzeVersatz(!sk.versatz.aktiv);
+$('#neuVersatz').onclick=()=>setzeVersatz(true);
 $('#reset').addEventListener('click',()=>{remember();sk=sk0();tab=0;save();panel();skizze()});
 $('#svg').addEventListener('click',()=>{try{
  const [daten,optionen]=zeichnungsdaten();
@@ -590,6 +655,7 @@ function paket(){sammle();const m=$('#pwerte').checked;return{version:2,dom:st.d
 function anwenden(P, prismaGrundflaecheBehalten=false){
  if(!P||!Object.hasOwn(DOM,P.dom)||!Object.hasOwn(DOM[P.dom].typen(),P.typ)||
   (P.typ==='prisma'&&!Object.hasOwn(MTGSolidSolver.grundflaechenTypen,P.gf)))throw new Error('Das ist keine gültige Voreinstellung.');
+ if(!figurVerfuegbar(P.dom,P.typ))throw new Error('Diese Figur ist im Lehrermodus verfügbar.');
  sammle();
  if(practice&&current&&st.dom===P.dom&&st.typ===P.typ){
   remember();
@@ -631,11 +697,10 @@ $('#alles').addEventListener('click',()=>{if(!confirm('Alle Eingaben löschen un
 $('#pimp').addEventListener('click',()=>$('#pin').click());
 $('#pin').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{anwenden(JSON.parse(t));if(!current)configure();$('#pn').value='';liste()}catch(x){$('#out').innerHTML=`<div class="msg err">${esc(x.message)}</div>`}}).finally(()=>{e.target.value=''})});
 const dreieckArt=$('#dreieckArt');
-for(const v of geometrieAufgaben.dreieck)dreieckArt.add(new Option(v.name));
 let letzteExpertenAufgabe;
 function generateValues(){
  const {dom,typ}=st;
- const vorlage=dom==='dreieck'?geometrieAufgaben.dreieck[dreieckArt.selectedIndex]:
+ const vorlage=dom==='dreieck'?templates()[dreieckArt.selectedIndex]:
   geometrieAufgaben[dom].find(v=>v.typ===typ);
  const auftrag=$('#auftragExperte');
  try{
@@ -656,7 +721,7 @@ function generateValues(){
    else if(manuell)dichte=manuell;
   }
   const {eingabe,kennung}=generiereExpertenWerte({
-   vorlage,solver:D().S,variante:sp.varianten?.[st.vi],optionen,dichte,letzte:letzteExpertenAufgabe,
+   vorlage,solver:vorlagenSolver(),variante:sp.varianten?.[st.vi],optionen,dichte,letzte:letzteExpertenAufgabe,
    freieGrundflaeche:typ==='prisma'&&!MTGSolidSolver.grundflaechenTypen[st.gf].varianten
   });
   st.lsg=0;
@@ -676,12 +741,61 @@ const visible=(id,on)=>$(id).hidden=!on;
 const expert=()=>document.body.classList.contains('expert');
 const solution=()=>current.result.loesungen[st.lsg];
 const display=()=>selected||solution();
-const targets=()=>$('#multiple').checked
+const targets=()=>checkboxZiele()
  ? [...document.querySelectorAll('#choices input:checked')].map(e=>e.value)
  : [$('#goal').value].filter(Boolean);
-const templates=()=>geometrieAufgaben[st.dom].filter(v=>v.typ===st.typ);
+const figurtyp=v=>v.mitHoehe?'mitHoehe':v.rechtwinklig?'rechtwinklig':v.typ;
+const templates=()=>geometrieAufgaben[st.dom].filter(v=>figurtyp(v)===st.typ);
+const beideFlaechenziele='__flaecheninhaltUndUmfang';
+const flaechenThema={ziel:beideFlaechenziele};
+const dreieckThemen={
+ rechtwinklig:{
+  'Satz des Pythagoras':{ziel:'c',varianten:[['a','b']]},
+  'Sinus, Kosinus, Tangens':{ziel:'alpha',varianten:[['a','c'],['b','c'],['a','b']]},
+  'Flächeninhalt und Umfang':flaechenThema
+ },
+ dreieck:{
+  Sinussatz:{ziel:'b',varianten:[['a','alpha','beta']],vorlagenZiel:'gamma'},
+  Kosinussatz:{ziel:'c',varianten:[['a','b','gamma']],vorlagenZiel:'c'},
+  'Flächeninhalt und Umfang':flaechenThema
+ }
+};
+const aktuelleDreieckThemen=()=>st.dom==='dreieck'?dreieckThemen[st.typ]:undefined;
+const alleZiele='__alle';
+const koerperZiele=['koerpermasse','oberflaecheninhalt','volumen'];
+const umfangUndFlaeche=['umfang','flaecheninhalt'];
+const istDreieckMitHoehe=()=>st.dom==='dreieck'&&st.typ==='mitHoehe';
+const freieVieleckZiele=()=>!!aktuelleDreieckThemen()||(st.dom==='viereck'&&st.typ==='allgemein');
+const hatAlleZiele=()=>freieVieleckZiele()||istDreieckMitHoehe()||['geraden','koerper'].includes(st.dom);
+const checkboxZiele=()=>st.dom!=='koerper'&&!istDreieckMitHoehe()&&$('#multiple').checked;
+function zielReihenfolge(){
+ if(st.dom==='koerper')return koerperZiele;
+ if(istDreieckMitHoehe())return ['flaecheninhalt','umfang'];
+ if(freieVieleckZiele())return [...D().seiten,...D().winkel,...umfangUndFlaeche];
+ if(st.dom==='viereck')return umfangUndFlaeche;
+ if(st.dom==='geraden')return D().masse;
+ return [];
+}
+function istZiel(key){
+ if(['koerper','dreieck','viereck'].includes(st.dom))return zielReihenfolge().includes(key);
+ return true;
+}
+function nachZielSortiert(liste,schluessel){
+ const reihenfolge=new Map(zielReihenfolge().map((key,i)=>[key,i]));
+ const rang=eintrag=>reihenfolge.get(schluessel(eintrag))??reihenfolge.size;
+ return [...liste].sort((a,b)=>rang(a)-rang(b));
+}
+const alleZieleText=()=>st.dom==='geraden'?'Alle fehlenden Größen':istDreieckMitHoehe()?'Beides':'Alles';
+const aufgeloesteZiele=(wahl,verfuegbar)=>{
+ const ziele=wahl.includes(beideFlaechenziele)||(istDreieckMitHoehe()&&wahl.includes(alleZiele))?umfangUndFlaeche:
+  wahl.includes(alleZiele)?(st.dom==='koerper'?koerperZiele:verfuegbar):wahl;
+ return nachZielSortiert(ziele,key=>key);
+};
 const template=()=>templates()[$('#art').selectedIndex]||templates()[0];
-const names=gs=>new Intl.ListFormat('de').format(gs.map(g=>g.bezeichnung));
+const alternativeVorlagen=()=>geometrieAufgaben[st.dom].filter(v=>
+ figurVerfuegbar(st.dom,figurtyp(v))&&v.name!==template()?.name);
+const vorlagenSolver=()=>st.dom==='dreieck'&&st.typ==='rechtwinklig'
+ ?{berechne:(_typ,masse,optionen)=>compute(masse,optionen)}:D().S;
 const practiceOptions=()=>({
  einheit:{laenge:'cm'},rundung:'durchgehend',formelsatz:'tex',
  ...(st.typ==='prisma'?{grundflaeche:st.gf}:st.typ==='pyramide'?{direkteFormel:true}:{})
@@ -702,19 +816,34 @@ function invalidate(){
 }
 const groundKey=k=>k==='hG'?'h':k;
 function compute(input,options,goals){
- return D().S.berechne(st.typ,input,goals?.length?{...options,loesungFuer:goals}:options);
+ const rechtwinklig=st.dom==='dreieck'&&st.typ==='rechtwinklig';
+ const typ=st.dom==='dreieck'?'dreieck':st.typ;
+ if(rechtwinklig){
+  const n=key=>input[key]===undefined?undefined:Base.zahlAus(input[key],key,key==='alpha'||key==='beta'?'°':options.einheit?.laenge);
+  const c=n('c');
+  for(const key of ['a','b'])if(c>0&&n(key)>=c)
+   throw Error('Die Hypotenuse c muss länger als die Kathete '+key+' sein.');
+  for(const key of ['alpha','beta'])if(n(key)>=90)
+   throw Error('Gib für '+(key==='alpha'?'α':'β')+' einen spitzen Winkel kleiner als 90° ein.');
+ }
+ const masse=rechtwinklig?{...input,gamma:90}:input;
+ return D().S.berechne(typ,masse,goals?.length?{...options,loesungFuer:goals}:options);
 }
-function exercise(kind,goal,hard){
- const v=template(), opt=practiceOptions();
+function exercise(kind,goal,hard,v=template()){
+ const opt=practiceOptions();
  if(kind==='standard'){
   const task=generiereGeometrieAufgabe({dom:st.dom,vorlage:v,solver:D().S,ziel:goal,schwer:hard,grundflaeche:st.gf,letzte:current?.kennung});
   if(task.stoff)opt.einheit={laenge:task.loesung.einheit.laenge,dichte:task.stoff.einheit};
   return {input:task.eingabe,options:opt,bild:task.loesung.darstellbar===false?task.bild:null,stoff:task.stoff,kennung:task.kennung};
  }
- const variante=spec().varianten[kind];
- const {eingabe}=generiereExpertenWerte({vorlage:v,solver:D().S,variante,optionen:opt,
+ const variante=Array.isArray(kind)?kind:spec().varianten[kind];
+ const {eingabe}=generiereExpertenWerte({vorlage:v,solver:vorlagenSolver(),variante,optionen:opt,
   freieGrundflaeche:st.typ==='prisma'&&!MTGSolidSolver.grundflaechenTypen[st.gf].varianten});
  return {input:eingabe,options:opt};
+}
+function figurTitel(){
+ const name=D().typen()[st.typ].bezeichnung;
+ return st.typ==='prisma'?name+' · '+$('#gf').selectedOptions[0].text:name;
 }
 function configure(){
  clearTimeout(rechenTimer);
@@ -728,33 +857,60 @@ function configure(){
  panel();
  if(!practice)return;
  if(!current)$('#out').textContent='Wähle die gesuchten Größen und erstelle eine neue Aufgabe.';
+ const themaFeld=$('#dreieckThema'), bisherigesThema=themaFeld.value;
+ const themen=aktuelleDreieckThemen();
+ themaFeld.replaceChildren(new Option('Freie Auswahl',''),...Object.keys(themen||{}).map(name=>new Option(name)));
+ if(themen&&Object.hasOwn(themen,bisherigesThema))themaFeld.value=bisherigesThema;
+ visible('#dreieckThemaW',!!themen);
+ $('#artLabel').textContent=themen?'Angabenvorlage':'Aufgabenart';
+ const thema=themen?.[themaFeld.value];
  const list=templates(), previous=$('#art').value;
  $('#art').replaceChildren(...list.map(v=>new Option(v.name)));
- $('#random').disabled=geometrieAufgaben[st.dom].length<2;
+ $('#random').disabled=alternativeVorlagen().length===0;
  if(list.some(v=>v.name===previous))$('#art').value=previous;
  visible('#artW',list.length>1);
- const defaults=template().ziele||['volumen'];
+ const defaults=istDreieckMitHoehe()?zielReihenfolge():template().ziele||['volumen'];
  const possible=new Map();
  candidates=[];
- function add(kind,goal,hard){
+ function add(kind,goal,hard,vorlage=template(),thema){
   try{
-   const sample=exercise(kind,goal,hard);
+   const sample=exercise(kind,goal,hard,vorlage);
    const result=compute(sample.input,sample.options);
    const available=[];
    for(const g of result.loesungen[0].groessen){
-    if(g.gegeben)continue;
+    if(g.gegeben||!istZiel(g.schluessel))continue;
     if(st.typ==='prisma'&&g.schluessel!=='h'&&Object.hasOwn(result.loesungen[0].grundflaechenMasse||{},groundKey(g.schluessel)))continue;
     possible.set(g.schluessel,g.bezeichnung);
     available.push(g.schluessel);
    }
-   candidates.push({kind,goal,hard,available,sample});
+   candidates.push({kind,goal,hard,available,sample,vorlage,thema});
   }catch{
    // Die Figur unterstützt diese Kombination von Angaben nicht.
   }
  }
  if(st.dom==='koerper'){
   for(const goal of ['volumen','oberflaecheninhalt','koerpermasse'])for(const hard of [false,true])add('standard',goal,hard);
+ }else if(st.dom==='dreieck'){
+  // Ein Ziel kann eine andere Kombination gegebener Größen erfordern.
+  for(const vorlage of list)add('standard',vorlage.ziele[0],false,vorlage);
+  if(thema===flaechenThema){
+   const vorlage=list.find(v=>v.flaechenWerte);
+   add('standard',thema.ziel,false,{...vorlage,werte:vorlage.flaechenWerte,ziele:umfangUndFlaeche},thema);
+  }else if(thema){
+   const vorlage=list.find(v=>v.ziele[0]===thema.vorlagenZiel)||list[0];
+   for(const variante of thema.varianten)add(variante,thema.ziel,false,vorlage,thema);
+  }
  }else if(st.dom!=='geraden')add('standard',defaults[0],false);
+ if(st.dom==='viereck'&&st.typ==='allgemein'){
+  // Die Standardvorlage gibt alle Seiten vor. Diese Varianten lassen
+  // jeweils eine Seite oder den Winkel β offen.
+  const varianten=[
+   ['b','c','d','e','beta'], ['a','c','d','e','beta'],
+   ['a','b','d','e','delta'], ['a','b','c','e','delta'],
+   ['a','b','c','d','e']
+  ];
+  for(const variante of varianten)add(variante,null,true);
+ }
  for(const [index,fields] of (spec().varianten||[]).entries()){
   if(fields.length===1&&fields[0]==='V'&&st.typ!=='wuerfel')continue;
   if(st.dom==='geraden'){
@@ -765,19 +921,32 @@ function configure(){
    candidates.push({kind:index,available});
   }else add(index,null,true);
  }
- const entries=[...possible];
- const defaultGoal=defaults.find(k=>possible.has(k))||entries[0]?.[0];
- $('#goal').replaceChildren(...entries.map(([key,name])=>new Option(Base.plain(name),key)));
+ const entries=nachZielSortiert([...possible],([key])=>key);
+ const defaultGoal=thema===flaechenThema?beideFlaechenziele:
+  [thema?.ziel,...defaults].find(k=>possible.has(k))||entries[0]?.[0];
+ const optionen=entries.map(([key,name])=>beschrifteteOption(name,key));
+ if(thema===flaechenThema)optionen.push(new Option('Flächeninhalt und Umfang',beideFlaechenziele));
+ if(hatAlleZiele())optionen.push(new Option(alleZieleText(),alleZiele));
+ $('#goal').replaceChildren(...optionen);
+ $('#multiple').closest('label').hidden=st.dom==='koerper'||istDreieckMitHoehe();
  $('#goal').value=defaultGoal||'';
- $('#goalChecks').innerHTML=entries.map(([key,name])=>'<label><input type="checkbox" value="'+key+'"> '+name+'</label>').join('');
+ $('#goalChecks').innerHTML=(hatAlleZiele()?[...entries,[alleZiele,alleZieleText()]]:entries).map(([key,name])=>'<label><input type="checkbox" value="'+key+'"> '+name+'</label>').join('');
+ if(thema)$('#niveau').value='Normal';
  syncTargetChecks();
- refreshTargets(true);
+ refreshTargets();
 }
 function syncTargetChecks(){
- for(const field of document.querySelectorAll('#choices input'))field.checked=field.value===$('#goal').value;
+ const ziel=$('#goal').value;
+ const ziele=ziel===beideFlaechenziele?umfangUndFlaeche:[ziel];
+ for(const field of document.querySelectorAll('#choices input'))field.checked=ziele.includes(field.value);
 }
 function matchingTasks(goals){
- return candidates.filter(c=>(c.goal!=='koerpermasse'||goals.includes(c.goal))&&goals.every(k=>c.available.includes(k)));
+ const nurFlaecheMitHoehe=istDreieckMitHoehe()&&goals.length===1&&goals[0]==='flaecheninhalt';
+ return candidates.filter(c=>{
+  if(nurFlaecheMitHoehe&&c.available.includes('umfang'))return false;
+  const ziele=aufgeloesteZiele(goals,c.available);
+  return ziele.length&&(c.goal!=='koerpermasse'||ziele.includes(c.goal))&&ziele.every(k=>c.available.includes(k));
+ });
 }
 function taskLevel(result,goals){
  const found=result.loesungen.every(l=>goals.every(k=>l.groessen.some(g=>g.schluessel===k&&g.ziel&&!g.gegeben)));
@@ -794,52 +963,72 @@ function matchingLevel(goals,level){
   c.levels??=new Map();
   const key=goals.join(',');
   if(!c.levels.has(key)){
-   try{c.sample??=exercise(c.kind,c.goal,c.hard);c.levels.set(key,taskLevel(compute(c.sample.input,c.sample.options,goals),goals))}
+   try{
+    c.sample??=exercise(c.kind,c.goal,c.hard);
+    const ziele=aufgeloesteZiele(goals,c.available);
+    c.levels.set(key,taskLevel(compute(c.sample.input,c.sample.options,ziele),ziele));
+   }
    catch{c.levels.set(key,null)}
   }
   return c.levels.get(key)===level;
  });
 }
-function refreshTargets(preferAvailable=false){
+function refreshTargets(){
  const goals=targets();
- visible('#choices',$('#multiple').checked);
- visible('#goal',!$('#multiple').checked);
- visible('label[for="goal"]',!$('#multiple').checked);
+ const mehrfach=checkboxZiele();
+ visible('#choices',mehrfach);
+ visible('#goal',!mehrfach);
+ visible('label[for="goal"]',!mehrfach);
  for(const field of document.querySelectorAll('#choices input')){
-  field.disabled=!field.checked&&!matchingTasks([...goals,field.value]).length;
+  field.disabled=!field.checked&&field.value!==alleZiele&&(goals.includes(alleZiele)||!matchingTasks([...goals,field.value]).length);
  }
  const level=$('#niveau');
- for(const option of level.options)option.disabled=!goals.length||!matchingLevel(goals,option.value).length;
- if(preferAvailable&&level.selectedOptions[0]?.disabled){
-  const first=[...level.options].find(option=>!option.disabled);
-  if(first)level.value=first.value;
- }
- const valid=!!goals.length&&!level.selectedOptions[0]?.disabled;
+ const stufen=[...level.options].filter(o=>o.value);
+ for(const option of stufen)option.disabled=!goals.length||!matchingLevel(goals,option.value).length;
+ const verfuegbar=stufen.filter(o=>!o.disabled);
+ if(!verfuegbar.some(o=>o.value===level.value))level.value=verfuegbar[0]?.value||'';
+ const stufenAnzeigen=verfuegbar.length>1||(verfuegbar.length===1&&!!$('#dreieckThema').value);
+ visible('#niveau',stufenAnzeigen);
+ visible('#niveauLabel',stufenAnzeigen);
+ const valid=!!level.value&&verfuegbar.some(o=>o.value===level.value);
  $('#neu').disabled=$('#again').disabled=$('#series').disabled=!valid;
- $('#levelHint').textContent=!goals.length?'Wähle mindestens eine gesuchte Größe.':!valid?'Für diese Auswahl ist diese Stufe nicht verfügbar.':
-  level.options[0].disabled?'Für dieses Ziel sind Zwischenrechnungen nötig.':
-  level.options[1].disabled?'Für dieses Ziel ist eine direkte Berechnung verfügbar.':
+ $('#levelHint').textContent=!goals.length?'Wähle mindestens eine gesuchte Größe.':
+  !verfuegbar.length?'Für diese Auswahl gibt es keine passende Aufgabe.':
+  !valid?'':
   level.value==='Normal'?'Alle benötigten Werte sind gegeben.':'Mindestens eine benötigte Größe wird zuerst berechnet.';
+ return valid;
+}
+function zieleGeaendert(){
+ invalidate();
+ $('#niveau').value='';
+ if(refreshTargets())generate();
 }
 function makeTask(previous=current){
- const goals=targets();
+ const wahl=targets();
  const level=$('#niveau').value;
- const choices=matchingLevel(goals,level);
+ const choices=matchingLevel(wahl,level);
  if(!choices.length)throw Error('Für diese Auswahl ist die Stufe nicht verfügbar.');
- const samePyramid=st.typ==='pyramide'&&level==='Fortgeschritten'&&goals.includes('oberflaecheninhalt');
+ const samePyramid=st.typ==='pyramide'&&level==='Fortgeschritten'&&wahl.includes('oberflaecheninhalt');
  const preferred=choices.filter(c=>samePyramid?Object.hasOwn(c.sample.input,'h'):
   c.kind==='standard'&&(level==='Fortgeschritten'?c.hard:!c.hard));
- const options=preferred.length?preferred:choices;
+ const passendeVorlage=choices.filter(c=>c.vorlage===template());
+ const passendeAufgabenart=choices.filter(c=>c.thema&&wahl.length===1&&wahl[0]===c.thema.ziel&&level==='Normal');
+ const pool=passendeAufgabenart.length?passendeAufgabenart:
+  st.dom==='dreieck'&&passendeVorlage.length?passendeVorlage:choices;
+ const bevorzugt=preferred.filter(c=>pool.includes(c));
+ const options=bevorzugt.length?bevorzugt:pool;
  let lastError;
  for(let attempt=0;attempt<24;attempt++){
   try{
    const c=options[Math.floor(Math.random()*options.length)];
-   const a=exercise(c.kind,c.goal,c.hard);
+   const a=exercise(c.kind,c.goal,c.hard,c.vorlage);
+   const goals=aufgeloesteZiele(wahl,c.available);
    const result=compute(a.input,a.options,goals);
    if(taskLevel(result,goals)!==level)continue;
    if(attempt<23&&JSON.stringify(previous?.input)===JSON.stringify(a.input))continue;
-   return {...a,result,goals,dom:st.dom,typ:st.typ,gf:st.gf,level,art:$('#art').value,
-    title:st.typ==='prisma'?'Prisma · '+$('#gf').selectedOptions[0].text:template().name};
+   return {...a,result,goals,wahl,dom:st.dom,typ:st.typ,gf:st.gf,level,art:c.vorlage?.name||$('#art').value,
+    thema:$('#dreieckThema').value,
+    title:figurTitel()};
   }catch(e){lastError=e}
  }
  throw lastError||Error('Die Aufgabe konnte mit dieser Auswahl nicht erstellt werden.');
@@ -853,31 +1042,47 @@ function generate(count=1){
   loadTask(history[historyIndex]);
  }catch(e){$('#message').textContent=e.message}
 }
+function sichtbarerVerlauf(){
+ return history.map((a,i)=>i).filter(i=>figurVerfuegbar(history[i].dom,history[i].typ));
+}
+function nachbarAufgabe(delta){
+ const sichtbar=sichtbarerVerlauf();
+ return delta<0
+  ?sichtbar.findLast(i=>i<historyIndex||(!current&&i===historyIndex))
+  :sichtbar.find(i=>i>historyIndex);
+}
 function historyControls(){
+ const sichtbar=sichtbarerVerlauf();
  visible('#history',practice);
- for(const id of ['#back','#next','#counter'])visible(id,history.length>1);
- $('#counter').textContent=(current&&practice?historyIndex+1:'–')+' / '+history.length;
- $('#back').disabled=historyIndex<(current?1:0);
- $('#next').disabled=historyIndex>=history.length-1;
+ const navigation=sichtbar.length>1||(!current&&sichtbar.length>0);
+ for(const id of ['#back','#counter'])visible(id,navigation);
+ visible('#next',sichtbar.length>1);
+ const position=sichtbar.indexOf(historyIndex);
+ $('#counter').textContent=(current&&practice&&position>=0?position+1:'–')+' / '+sichtbar.length;
+ $('#back').disabled=nachbarAufgabe(-1)===undefined;
+ $('#next').disabled=nachbarAufgabe(1)===undefined;
 }
 function goHistory(delta){
- const i=historyIndex+(!current&&delta<0?0:delta);
+ const i=nachbarAufgabe(delta);
  const a=history[i];
- if(!a)return;
+ if(!a)return false;
  historyIndex=i;
  if(a.dom!==st.dom||a.typ!==st.typ){sk=sk0();undo=[]}
  if(a.dom!==st.dom||a.typ!==st.typ||a.gf!==st.gf)Object.assign(st,{vi:0,werte:{},stoff:''});
  Object.assign(st,{dom:a.dom,typ:a.typ,gf:a.gf});
  build();
  configure();
+ $('#dreieckThema').value=a.thema||'';
  $('#art').value=a.art;
  configure();
  $('#niveau').value=a.level;
- $('#multiple').checked=a.goals.length>1;
- $('#goal').value=a.goals[0];
- for(const f of document.querySelectorAll('#choices input'))f.checked=a.goals.includes(f.value);
+ const wahl=a.wahl||a.goals;
+ $('#multiple').checked=wahl.length>1;
+ $('#goal').value=wahl[0];
+ for(const f of document.querySelectorAll('#choices input'))f.checked=wahl.includes(f.value);
  refreshTargets();
  loadTask(a);
+ return true;
 }
 function rechne(auto=false){
  if(practice)return;
@@ -899,14 +1104,16 @@ function rechne(auto=false){
   if(spec().nurMasse&&!input.dichte)throw Error('Wähle einen Stoff oder gib die Dichte ein.');
   const alle=compute(input,options);
   const zielwahl=$('#eigenesZiel'), bisher=zielwahl.value;
-  zielwahl.replaceChildren(new Option('Alle Ergebnisse',''));
-  for(const g of alle.groessen){
-   zielwahl.add(new Option(Base.plain(g.bezeichnung)+(g.gegeben?' (gegeben)':''),g.schluessel));
+  const alleBeschriftung=hatAlleZiele()?alleZieleText():'Alle Ergebnisse';
+  zielwahl.replaceChildren(new Option(alleBeschriftung,''));
+  for(const g of nachZielSortiert(alle.groessen.filter(g=>istZiel(g.schluessel)),g=>g.schluessel)){
+   zielwahl.add(beschrifteteOption(g.bezeichnung+(g.gegeben?' (gegeben)':''),g.schluessel));
   }
-  zielwahl.value=alle.groessen.some(g=>g.schluessel===bisher)?bisher:'';
-  const result=zielwahl.value?compute(input,options,[zielwahl.value]):alle;
+  zielwahl.value=[...zielwahl.options].some(o=>o.value===bisher)?bisher:'';
   visible('#eigenesZielW',true);
-  loadTask({result,input,options,title:result.bezeichnung});
+  const ziele=hatAlleZiele()?alle.groessen.filter(g=>!g.gegeben&&istZiel(g.schluessel)).map(g=>g.schluessel):[];
+  const result=ziele.length?compute(input,options,ziele):alle;
+  loadTask({result,input,options,title:figurTitel()});
  }catch(e){$('#out').textContent=e.message}
 }
 let showPracticePicture=true, stepStyle=0;
@@ -937,15 +1144,25 @@ function showResult(){
  selected=null;
  $('#complete').hidden=$('#returnPath').hidden=true;
  const given=l.groessen.filter(g=>g.gegeben);
- const goals=l.groessen.filter(g=>g.ziel&&!g.gegeben);
+ const goals=nachZielSortiert(l.groessen.filter(g=>g.ziel&&!g.gegeben),g=>g.schluessel);
  const variants=current.result.loesungen;
- let html='<h2>'+esc(current.title)+'</h2><p>Gegeben · '+given.map(g=>'<span class="kg">'+g.symbol+' = '+esc(g.anzeige)+'</span>').join(' · ')+'</p>';
+ let html='<h2>'+esc(current.title)+'</h2>';
+ if(practice&&st.dom==='dreieck'&&current.art&&current.art!==current.title)
+  html+='<p class="hint">'+esc(current.art)+'</p>';
+ const trenner='<span class="werttrenner">  |  </span>';
+ const doppelpunkt='<span class="werttrenner">:  </span>';
+ html+='<p>Gegeben'+doppelpunkt+given.map(g=>'<span class="kg">'+g.symbol+' = '+esc(g.anzeige)+'</span>').join(trenner)+'</p>';
  if(practice){
-  if(st.typ==='pyramide'&&Object.hasOwn(current.input,'s'))html+='<p>Die Seitenkante s verbindet eine Ecke der Grundfläche mit der Spitze.</p>';
+  html+='<p>Gesucht'+doppelpunkt+'<strong>'+goals.map(g=>g.bezeichnung).join(trenner)+'</strong></p>';
+  if(st.typ==='pyramide'&&Object.hasOwn(current.input,'s'))html+='<p class="hint">Die Seitenkante s verbindet eine Ecke der Grundfläche mit der Spitze.</p>';
   if(current.stoff)html+='<p>Material · '+esc(current.stoff.name)+'</p>';
-  html+='<p>Gesucht · <strong>'+names(goals)+'</strong></p><p class="hint">Skizziere die Figur. Runde auf zwei Nachkommastellen und rechne damit weiter. '+(st.dom!=='geraden'&&l.groessen.some(g=>g.art==='winkel')?'Bei Winkelverhältnissen mindestens vier Stellen verwenden.':'')+'</p>';
-  html+='<div class="tools"><button id="hintBtn" type="button" aria-controls="help">Hilfe</button></div><div id="help" aria-live="polite"></div>';
-  html+='<details><summary>Ergebnisse prüfen</summary><form id="check">'+goals.map(g=>'<label class="l">'+g.bezeichnung+' ('+esc(answerUnit(g))+')<input required type="text" inputmode="decimal" name="'+g.schluessel+'"><span></span></label>').join('')+'<button>Prüfen</button></form></details>';
+  html+='<p class="hint">Skizziere die Figur. Runde auf zwei Nachkommastellen und rechne damit weiter. '+(st.dom!=='geraden'&&l.groessen.some(g=>g.art==='winkel')?'Bei Winkelverhältnissen mindestens vier Stellen verwenden.':'')+'</p>';
+  const hilfeZiele=goals.length>1
+   ?'<label for="hilfeZiel">Hilfe für</label><select id="hilfeZiel"><option value="">Erstes offenes Ziel</option>'+
+     goals.map(g=>'<option value="'+esc(g.schluessel)+'">'+esc(optionText(g.bezeichnung))+'</option>').join('')+'</select>'
+   :'';
+  html+='<div class="tools">'+hilfeZiele+'<button id="hintBtn" type="button" aria-controls="help">Hilfe</button></div><div id="help" aria-live="polite"></div>';
+  html+='<details><summary>Ergebnisse prüfen</summary><form id="check">'+goals.map(g=>'<label class="l">'+g.bezeichnung+' ('+esc(answerUnit(g))+')<input required type="text" inputmode="decimal" name="'+g.schluessel+'"><span></span></label>').join('')+'<button>Prüfen</button><p id="antwortHinweis" role="status" hidden></p></form></details>';
  }
  if(variants.length>1){
   const diff=l.groessen.find(g=>variants.some(v=>v.groessen.find(o=>o.schluessel===g.schluessel)?.anzeige!==g.anzeige));
@@ -961,10 +1178,12 @@ function showResult(){
  visible('#overview',!practice);
  visible('#solution',false);
  visible('#showDrawing',kannZeichnen(l));
+ $('#svg').disabled=!kannZeichnen(l);
  if($('#showDrawing').hidden)$('#skW').open=false;
  visible('#editDrawing',!$('#showDrawing').hidden);
  visible('#showTable',true);
- renderSteps();
+ if(!practice&&$('#eigenesZiel').value)chooseGoal($('#eigenesZiel').value,false);
+ else renderSteps();
  $('#table details')?.removeAttribute('open');
  renderTable();
  updatePanels();
@@ -987,7 +1206,9 @@ function stepList(l){
  const sizes=new Map([...l.groessen,...l.zwischenwerte].map(g=>[g.schluessel,g]));
  return sequence(l.schritte).map(step=>{
   const g=sizes.get(step.el.schluessel);
-  return {...step,brief:step.el.kurz,g,label:g?.bezeichnung||step.title};
+  const satz=l.saetze?.[step.el.schluessel];
+  const name=g?.bezeichnung||step.title;
+  return {...step,brief:step.el.kurz,g,label:satz?name+' · '+esc(satz):name};
  });
 }
 function math(elements){
@@ -1001,7 +1222,14 @@ function renderSteps(keep=false){
  const box=$('#steps');
  const opened=keep?[...box.children].map(d=>d.open):[];
  if(!keep)active=0;
- steps=stepList(display());
+ const l=display();
+ steps=stepList(l);
+ const direkt=l.groessen.find(g=>g.gegeben&&g.ziel);
+ visible('#nav',steps.length>0);
+ visible('#detail',steps.length>0);
+ visible('#direktErgebnis',!!direkt&&!steps.length);
+ $('#direktErgebnis').textContent=direkt&&!steps.length
+  ?[...l.hinweise,Base.plain(direkt.symbol)+' = '+direkt.anzeige].join(' '):'';
  window.MathJax?.typesetClear?.([box]);
  box.innerHTML=steps.map((s,i)=>{
   const content=st.ansicht==='kurz'&&s.brief?[s.brief]:[...s.intro,s.el];
@@ -1035,13 +1263,15 @@ function renderTable(){
  const mode=$('#columns').selectedIndex;
  const expanded=!!table.querySelector('details[open]');
  const groups=[[],[],[],[]];
- const list=[...l.groessen,...l.zwischenwerte];
+ const list=nachZielSortiert([...l.groessen,...l.zwischenwerte],g=>g.schluessel);
  for(const g of list)groups[g.gegeben?1:g.ziel?0:g.benoetigt?2:3].push(g);
  const headings=[practice?'Gesucht':'Berechnete Größen','Gegeben','Benötigte Zwischenwerte'];
  const rows=gs=>gs.map(g=>{
   const key=g.schluessel,short=l.kurzLoesungsweg[key];
-  const name=g.gegeben?g.bezeichnung:'<button data-goal="'+key+'">'+g.bezeichnung+' ›</button>';
-  const content=mode===1?formula(l.formeln[key]):short;
+  const name=istZiel(key)?'<button data-goal="'+key+'">'+g.bezeichnung+' ›</button>':g.bezeichnung;
+  const regel=l.saetze?.[key];
+  const rechnung=mode===1?formula(l.formeln[key]):short;
+  const content=regel&&!g.gegeben?'<div class="hint">'+esc(regel)+'</div>'+(rechnung||''):rechnung;
   return '<tr><td>'+name+'</td><td class="'+(g.gegeben?'kg':'')+'">'+esc(g.anzeige)+'</td>'+
    (mode?'<td>'+(g.gegeben?'–':content||'–')+'</td>':'')+'</tr>';
  }).join('');
@@ -1063,7 +1293,7 @@ function goalSolution(key){
  return solver.berechne(grundflaeche,base,{...options,loesungFuer:[groundKey(key)],
   symbole:{h:'h<sub>G</sub>',flaecheninhalt:'A<sub>G</sub>'}}).loesungen[st.lsg];
 }
-function chooseGoal(key){
+function chooseGoal(key,scroll=true){
  const l=solution();
  $('#out').textContent='';
  const previous=selected;
@@ -1079,12 +1309,15 @@ function chooseGoal(key){
    move(i);
   }
  }
+ if(!practice){
+  $('#eigenesZiel').value=key||'';
+ }
  if(!key||selected)renderSteps();
  $('#complete').hidden=!key;
  $('#returnPath').hidden=!key;
  visible('#solution',true);
  updatePanels();
- $('#solution').scrollIntoView({block:'nearest'});
+ if(scroll)$('#solution').scrollIntoView({block:'nearest'});
 }
 function updatePanels(){
  const both=!$('#picture').hidden&&!$('#solution').hidden;
@@ -1092,7 +1325,7 @@ function updatePanels(){
  $('#panels').classList.toggle('row',row);
  visible('#layoutOptions',both);
  visible('#split',row);
- visible('#stepOptions',!$('#solution').hidden);
+ visible('#stepOptions',steps.length>0&&!$('#solution').hidden);
  $('#showSolution').textContent=$('#solution').hidden?'Lösung ansehen':'Lösung ausblenden';
  $('#showTable').textContent=practice?'Übersicht':'Ergebnisse';
  for(const [id,target] of [['#showDrawing','#picture'],['#showSolution','#solution'],['#showTable','#overview']])pressed(id,!$(target).hidden);
@@ -1113,7 +1346,8 @@ function drawOptions(){
  if(solution().nurMasse)o.legende.aktiv=false;
  const follow=$('#follow').checked&&!$('#solution').hidden;
  const step=follow?steps[active]?.el:null;
- const key=preview||step?.schluessel;
+ const direkt=follow&&!steps.length?display().groessen.find(g=>g.ziel&&g.gegeben):null;
+ const key=preview||step?.schluessel||direkt?.schluessel;
  if(step&&!preview){
   const area=step.teilflaeche||(steps[active].g?.art==='flaeche'&&step.schluessel);
   if(area)o.aktiveFlaeche=area;
@@ -1132,6 +1366,18 @@ function skizze(){
  const error=e=>{if(generation===marke){MTGRendererBase.leere('#skizze');message.textContent=e.message;message.hidden=false}};
  try{
   const [data,options]=zeichnungsdaten();
+  const hinweis=$('#bildHinweis');
+  if(solution().schematisch){
+   hinweis.textContent='Beispielskizze mit der gegebenen Grundseite und Höhe.';
+  }else if(solution().darstellbar===false&&options.standardgeometrie){
+   const fehlt=solution().darstellbarFehlt.map(k=>Base.plain(LB[k]||k)).join(', ');
+   hinweis.textContent='Standardzeichnung. Für eine maßstäbliche Zeichnung fehlen '+fehlt+'.';
+  }else if(options.standardgeometrie){
+   hinweis.textContent='Standardzeichnung. Die Beschriftungen zeigen die Werte der Aufgabe.';
+  }else if(options.zeichnungsversatz.aktiv){
+   hinweis.textContent='Die Zeichnung ist absichtlich verzerrt. Verwende die angegebenen Werte.';
+  }else hinweis.textContent='';
+  hinweis.hidden=!hinweis.textContent;
   D().R.zeichne('#skizze',data,options).then(()=>{if(generation===marke)message.hidden=true},error);
  }catch(e){error(e)}
 }
@@ -1188,21 +1434,28 @@ function changeSource(isPractice){
  }
  practice=isPractice;
  invalidate();
- if(practice&&history.length){goHistory(-1);return}
- if(!practice&&ownState){
+ if(practice&&goHistory(-1))return;
+ if(!practice&&ownState&&figurVerfuegbar(ownState.dom,ownState.typ)){
   if(ownState.dom!==st.dom||ownState.typ!==st.typ){sk=sk0();undo=[]}
   Object.assign(st,ownState);
  }
  build();
  configure();
- if(practice)generate();
- else if(Object.keys(st.werte).length)rechne(true);
+ if(!practice&&Object.keys(st.werte).length)rechne(true);
 }
 function mode(on){
  preview=null;
  document.body.classList.toggle('expert',on);
  pressed('#expert',on);
  pressed('#student',!on);
+ if(!figurVerfuegbar(st.dom,st.typ)){
+  const typ=Object.keys(D().typen()).find(k=>figurVerfuegbar(st.dom,k));
+  changeFigure(typ?st.dom:'dreieck',typ||'dreieck');
+  return;
+ }
+ figurAuswahl();
+ historyControls();
+ if(practice)$('#random').disabled=alternativeVorlagen().length===0;
  if(current)skizze();
 }
 function focus(on){
@@ -1231,15 +1484,24 @@ function resize(delta){
  scale();
 }
 function showHint(button){
- const first=stepList(solution())[0];
- if(!first)return;
  const box=$('#help');
- const stage=Number(box.dataset.stage||0);
- const symbolic=solution().formeln[first.el.schluessel];
+ const offene=[...document.querySelectorAll('#check input')].find(input=>input.nextElementSibling.className!=='correct');
+ const ziel=$('#hilfeZiel')?.value||offene?.name||current.goals[0];
+ const stage=box.dataset.ziel===ziel?Number(box.dataset.stage||0):0;
+ let l=solution();
+ if(current.goals.length>1){
+  try{l=compute(current.input,current.options,[ziel]).loesungen[st.lsg]}
+  catch(e){box.textContent=e.message;return}
+ }
+ const first=stepList(l)[0];
+ if(!first){box.textContent='Für diese Größe gibt es keinen weiteren Rechenschritt.';return}
+ box.dataset.ziel=ziel;
+ const symbolic=l.formeln[first.el.schluessel];
  const brief=first.brief||first.el;
  const partial=brief.zeilen.slice(0,-1);
  const hint=first.intro[0]?.text||('Berechne zuerst '+ first.label+'.');
- const aids=[{html:hint,label:'Hilfe'}];
+ const zielname=l.groessen.find(g=>g.schluessel===ziel)?.bezeichnung;
+ const aids=[{html:(current.goals.length>1&&zielname?'<strong>'+zielname+'</strong><br>':'')+hint,label:'Hilfe'}];
  if(symbolic)aids.push({html:formula(symbolic),label:'Formel zeigen'});
  if(partial.length>1)aids.push({html:formula({...brief,zeilen:partial}),label:'Werte einsetzen'});
  aids.push({html:math([brief]),label:'Ergebnis des Schritts zeigen'});
@@ -1261,12 +1523,17 @@ $('#workspace').addEventListener('click',e=>{
  if(variant!==undefined){st.lsg=Number(variant);showResult()}
  if(button.id==='hintBtn')showHint(button);
 });
+function antwortPasst(wert,unit,ref){
+ if(!ref||answerUnit(ref)!==unit)return false;
+ const ziel=ref.art==='masse'?Base.zahlAus(ref.anzeige.split(/\s+/)[0],ref.schluessel):ref.wert;
+ return Math.abs(wert-ziel)<=.5*10**(-ref.stellen)+1e-10;
+}
 $('#task').addEventListener('submit',e=>{
  e.preventDefault();
- for(const input of e.target.querySelectorAll('input')){
-  const g=solution().groessen.find(x=>x.schluessel===input.name);
-  const mark=input.nextElementSibling;
+ const loesungen=current.result.loesungen;
+ const antworten=[...e.target.querySelectorAll('input')].map(input=>{
   try{
+   const g=solution().groessen.find(x=>x.schluessel===input.name);
    const unit=answerUnit(g);
    let raw=input.value.trim();
    if(g.art==='masse'){
@@ -1274,20 +1541,40 @@ $('#task').addEventListener('submit',e=>{
     if(suffix&&suffix!==unit)throw Error('Erwartete Einheit '+unit);
     if(suffix)raw=raw.slice(0,-suffix.length);
    }
-   const value=Base.zahlAus(raw,input.name,unit);
-   const valid=current.result.loesungen.some(l=>{
-    const ref=l.groessen.find(x=>x.schluessel===g.schluessel);
-    if(answerUnit(ref)!==unit)return false;
-    const target=ref.art==='masse'?Base.zahlAus(ref.anzeige.split(/\s+/)[0],input.name):ref.wert;
-    return Math.abs(value-target)<=.5*10**(-ref.stellen)+1e-10;
-   });
-   mark.className=valid?'correct':'wrong';
-   mark.textContent=valid?'✓ Richtig':value<=0?'Eine positive Größe wird erwartet.':'Prüfe Formel, Einheit und Rundung.';
-  }catch(err){mark.textContent=err.message;mark.className='wrong'}
+   const wert=Base.zahlAus(raw,input.name,unit);
+   const passt=loesungen.map(l=>antwortPasst(wert,unit,l.groessen.find(g=>g.schluessel===input.name)));
+   return {input,passt,fehler:wert<=0?'Eine positive Größe wird erwartet.':'Prüfe Formel, Einheit und Rundung.'};
+  }catch(err){return {input,passt:[],fehler:err.message}}
+ });
+ const gemischt=antworten.every(a=>a.passt.includes(true))&&
+  !loesungen.some((_,i)=>antworten.every(a=>a.passt[i]));
+ const hinweis=$('#antwortHinweis');
+ hinweis.hidden=!gemischt;
+ hinweis.textContent=gemischt?'Die Werte gehören zu verschiedenen Lösungen. Gib alle Werte für dieselbe Figur ein.':'';
+ for(const {input,passt,fehler} of antworten){
+  const mark=input.nextElementSibling;
+  const richtig=passt.includes(true);
+  mark.className=gemischt?'':richtig?'correct':'wrong';
+  mark.textContent=gemischt?'Einzeln passend':richtig?'✓ Richtig':fehler;
  }
 });
+function hilfeZuruecksetzen(){
+ const box=$('#help');
+ window.MathJax?.typesetClear?.([box]);
+ box.replaceChildren();
+ box.dataset.stage='0';
+ $('#hintBtn').textContent='Hilfe';
+}
+$('#task').addEventListener('change',e=>{
+ if(e.target.id==='hilfeZiel')hilfeZuruecksetzen();
+});
 $('#task').addEventListener('input',e=>{
- if(e.target.matches('#check input'))e.target.nextElementSibling.textContent='';
+ if(!e.target.matches('#check input'))return;
+ const mark=e.target.nextElementSibling;
+ mark.textContent='';
+ mark.className='';
+ $('#antwortHinweis').hidden=true;
+ if(!$('#hilfeZiel')?.value)hilfeZuruecksetzen();
 });
 $('#steps').addEventListener('click',e=>{
  const title=e.target.closest('summary');
@@ -1405,20 +1692,41 @@ $('#gf').onchange=e=>{
  build();configure();
 };
 $('#art').onchange=()=>{invalidate();configure()};
-$('#goal').onchange=()=>{syncTargetChecks();refreshTargets(true)};
-$('#niveau').onchange=()=>refreshTargets();
-$('#multiple').onchange=()=>{syncTargetChecks();refreshTargets(true)};
-$('#choices').onchange=()=>refreshTargets(true);
+$('#dreieckThema').onchange=()=>{
+ invalidate();
+ $('#multiple').checked=false;
+ configure();
+};
+$('#goal').onchange=()=>{syncTargetChecks();zieleGeaendert()};
+$('#niveau').onchange=()=>{invalidate();if(refreshTargets())generate()};
+$('#multiple').onchange=()=>{
+ if(!checkboxZiele()){
+  const [erste]=[...document.querySelectorAll('#choices input:checked')];
+  $('#goal').value=erste?.value||'';
+ }else syncTargetChecks();
+ zieleGeaendert();
+};
+$('#choices').onchange=e=>{
+ if(e.target.value===alleZiele&&e.target.checked)
+  for(const field of document.querySelectorAll('#choices input'))field.checked=field===e.target;
+ zieleGeaendert();
+};
 $('#neu').onclick=$('#again').onclick=()=>generate();
 $('#series').onclick=()=>{if($('#count').reportValidity())generate(Number($('#count').value)||5)};
 $('#random').onclick=()=>{
- const variants=geometrieAufgaben[st.dom].filter(v=>v.name!==template().name);
+ const variants=alternativeVorlagen();
  if(!variants.length)return;
  const alternative=variants[Math.floor(Math.random()*variants.length)];
- changeFigure(st.dom,alternative.typ);
+ changeFigure(st.dom,figurtyp(alternative));
+ $('#dreieckThema').value='';
  $('#art').value=alternative.name;
  configure();
- generate();
+ $('#goal').value=$('#goal').dataset.vorschlag;
+ syncTargetChecks();
+ refreshTargets();
+ $('#niveau').value=[...$('#niveau').options].find(o=>o.value&&!o.disabled)?.value||'';
+ if(refreshTargets())generate();
+
 };
 $('#back').onclick=()=>goHistory(-1);
 $('#next').onclick=()=>goHistory(1);
@@ -1439,8 +1747,8 @@ $('#fields').oninput=e=>{
 };
 $('#fields').onkeydown=e=>{if(e.key==='Enter')rechne()};
 $('#solve').onclick=()=>rechne();
-$('#eigenesZiel').onchange=()=>rechne();
-$('#clear').onclick=()=>{invalidate();st.stoff='';st.werte={};build();save()};
+$('#eigenesZiel').onchange=e=>chooseGoal(e.target.value);
+$('#clear').onclick=()=>{$('#eigenesZiel').value='';invalidate();st.stoff='';st.werte={};build();save()};
 $('#drawingModeSwitch').onclick=e=>{
  if(e.target.dataset.drawingMode){st.drawingMode=e.target.dataset.drawingMode;panel();save();skizze()}
 };
@@ -1515,7 +1823,6 @@ split();scale();mode(false);
 build();
 standardLaden();
 configure();
-generate();
 })();
 </script>
 </body>

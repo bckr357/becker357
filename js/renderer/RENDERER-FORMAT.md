@@ -76,7 +76,7 @@ Alle Optionen sind optional. **Unbekannte oder ungültige Optionen werfen einen 
 | `stellen` | `null` | Nachkommastellen, ganze Zahl 0–10 (überflüssige Nullen entfallen, Dezimalkomma); `null` = `rundung.stellen` des Solver-Ergebnisses, sonst 2 |
 | `einheit` | `null` | `{ laenge, flaeche, volumen }`; kurzer Text ohne Sonderzeichen. Vielecke zeigen nur Längen; `flaeche` und `volumen` haben dort noch keine Wirkung (vorgesehen für Körper) |
 | `formelsatz` | `'tex'` | `'tex'` (TeX per MathJax, Klartext als Rückfall) oder `'html'` |
-| `zeige` | alles `true` | `seiten`, `winkel` (Bögen und Winkelbeschriftung), `ecken` (Buchstaben), `werte` (Zahlenwerte überhaupt), `berechneteWerte`, `bezeichnungen` (auch nicht gegebene Maße beschriften) |
+| `zeige` | alles `true` | `seiten`, `winkel` (Bögen und Winkelbeschriftung), `rechteWinkelbeschriftung` (`false` blendet bei Vielecken die Beschriftung rechter Winkel aus), `ecken` (Buchstaben), `werte` (Zahlenwerte überhaupt), `berechneteWerte`, `bezeichnungen` (auch nicht gegebene Maße beschriften) |
 | `beschriftungen` | alle `true` | Einzelne Beschriftungen je Maß- oder Eckschlüssel, z. B. `a`, `b`, `c`, `alpha`, `beta`, `gamma`, `ha`, `hb`, `hc`, `A`, `B`, `C` |
 | `einzelwerte` | alle `true` | Je Maß (Schlüssel wie `beschriftungen`, ohne Ecken): `false` zeigt nur den Namen ohne Zahlenwert. Zusammen mit `beschriftungen.<maß>: false` (ganz aus) ergibt das drei Zustände je Beschriftung: mit Wert, nur Name, aus. Die globalen Schalter `zeige.werte`, `zeige.berechneteWerte` und `zeige.bezeichnungen` bleiben die Obergrenze: Eine Einzeloption kann nur ausblenden, nie etwas zeigen, was global ausgeschaltet ist. |
 | `einzelnamen` | alle `true` | Je Maß: `false` zeigt nur den Wert ohne Namen (`3 cm` statt `a = 3 cm`). Zusammen mit `einzelwerte` und `beschriftungen` ergeben sich vier Zustände je Beschriftung: Name und Wert (alle `true`), nur Name (`einzelwerte: false`), nur Wert (`einzelnamen: false`), aus (`beschriftungen: false`). Gilt auch für gegebene Maße. Ein nicht berechneter/ausgeblendeter Wert ergibt bei `einzelnamen: false` keine Beschriftung. |
@@ -97,7 +97,7 @@ Alle Optionen sind optional. **Unbekannte oder ungültige Optionen werfen einen 
 | `gleicheLaengen` | `false` | Seiten mit gleicher Länge erhalten denselben Großbuchstaben-Namen (Quadrat: alle `A`, Rechteck: `A, B, A, B`). Seiten werden aufeinanderfolgend als `A, B, C, …` gruppiert. |
 | `hervorhebung` | `'rolle'` | `'rolle'`: gegeben/berechnet farbig, eigene Hervorhebungen zusätzlich; `'eigen'`: nur eigene Hervorhebungen; `'keine'`: alles neutral, `hervorhebungen` wird ignoriert |
 | `hervorhebungen` | `{}` | je Maß (und `figur` für die Fläche) eine CSS-Farbe oder `{ farbe, linie, flaeche, marke, betont }`; `marke`: `'ring'`, `'unterstrich'`, `'plakette'` |
-| `farben` | aus CSS | `gegeben`, `berechnet`, `text`, `linie`, `flaeche`, `hilfslinie` (CSS-Farben) |
+| `farben` | aus CSS | `gegeben`, `berechnet`, `text`, `linie`, `flaeche`, `hilfslinie`, `rechtwinkelpunkt` (CSS-Farbe für die Markierung in Vielecken) |
 | `stil` | `{ schriftgroesse: 15, schriftgewicht: 400, linienbreite: 1.3, winkelradius: 30, seitenabstand: 6 }` | Schriftgröße in px, Schriftgewicht 100–900 und Linien in px |
 | `loesung` | `0` | Index bei mehreren Lösungen |
 

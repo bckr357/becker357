@@ -9,6 +9,17 @@ globalThis.geometrieAufgaben = (() => {
   const faktor = () => zahl(3, 10) / 10;
   const drachen = () => ({a: zahl(3, 5), b: zahl(6, 9), beta: zahl(7, 11)*10});
   const allgemein = () => ({a: zahl(5, 7), b: zahl(4, 6), beta: 90, c: zahl(6, 8), d: zahl(7, 9)});
+  function dreieckMitHoehe() {
+    // Zwei rechtwinklige Teildreiecke mit gemeinsamer Höhe und exakten Seitenlängen.
+    const [a, b, c, hc] = [[13, 15, 14, 12], [13, 20, 21, 12], [25, 30, 25, 24]][zahl(0, 2)];
+    const f = zahl(2, 8) / 2;
+    return zahl(0, 1) ? {a:a*f, b:b*f, c:c*f, hc:hc*f} : {a:b*f, b:a*f, c:c*f, hc:hc*f};
+  }
+  function rechtwinkligMitDreiSeiten() {
+    const [a, b, c] = [[3, 4, 5], [5, 12, 13], [8, 15, 17]][zahl(0, 2)];
+    const f = zahl(2, 8) / 2;
+    return {a:a*f, b:b*f, c:c*f, gamma:90};
+  }
 
   // Unabhängige Grundangaben. Andere Varianten werden wie bei den übrigen
   // Figuren durch generiereExpertenWerte aus der exakten Lösung gewonnen.
@@ -39,14 +50,22 @@ globalThis.geometrieAufgaben = (() => {
     geraden: Object.entries(globalThis.MTGLineSolver?.typen || {}).map(([typ,meta]) =>
       vorlage(meta.bezeichnung,typ,()=>geradenWerte(typ),meta.zeichenmasse.filter(k=>!Object.hasOwn(meta.beispiel,k)))),
     dreieck: [
-      vorlage('Rechtwinkliges Dreieck', 'dreieck',
+      {...vorlage('Rechtwinkliges Dreieck', 'dreieck',
         () => ({a: zahl(3, 8), b: zahl(3, 8), gamma: 90}), ['c', ...flach]),
-      vorlage('Drei Seiten (SSS)', 'dreieck',
+        rechtwinklig: true, flaechenWerte: rechtwinkligMitDreiSeiten},
+      {...vorlage('Drei Seiten (SSS)', 'dreieck',
         () => ({a: zahl(4, 7), b: zahl(4, 7), c: zahl(5, 7)}), ['alpha', 'beta', 'gamma']),
+        flaechenWerte: dreieckMitHoehe},
       vorlage('Zwei Seiten und ein Winkel (SWS)', 'dreieck',
         () => ({a: zahl(4, 8), b: zahl(4, 8), gamma: winkel()}), ['c', ...flach]),
       vorlage('Eine Seite und zwei Winkel (WSW)', 'dreieck',
-        () => ({c: zahl(4, 8), alpha: winkel(), beta: winkel()}), ['gamma', 'a', 'b'])
+        () => {
+          const alpha = winkel();
+          let beta = winkel();
+          if (alpha + beta === 90) beta += 5;
+          return {c: zahl(4, 8), alpha, beta};
+        }, ['gamma', 'a', 'b']),
+      {...vorlage('Dreieck mit Höhe', 'dreieck', dreieckMitHoehe), mitHoehe: true}
     ],
     viereck: [
       vorlage('Rechteck', 'rechteck', () => ({a: zahl(6, 10), b: zahl(2, 5)})),

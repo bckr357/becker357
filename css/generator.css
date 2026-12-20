@@ -1116,6 +1116,24 @@ ol.task-letter-list {
     max-width: none !important;
 }
 
+.presentation-view .content--schraegbild {
+    min-width: 0;
+}
+
+.presentation-view .content--schraegbild .schraegbild-loesung {
+    justify-content: center;
+}
+
+.presentation-view .content--schraegbild .schraegbild-loesung > div {
+    max-width: min(20rem, 40vh);
+}
+
+.presentation-view .content--schraegbild .figur-loesung {
+    width: 100%;
+    max-width: min(20rem, 40vh) !important;
+    margin-inline: auto !important;
+}
+
 .presentation-view .kongruenz-loesung {
     width: 702px !important;
     max-width: 100% !important;

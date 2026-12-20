@@ -93,7 +93,7 @@
 
     const WINKEL_SCHLUESSEL = ['alpha', 'beta', 'gamma', 'delta'];
     const MARKEN = ['ring', 'unterstrich', 'plakette'];
-    const FARB_SCHLUESSEL = ['gegeben', 'berechnet', 'text', 'linie', 'flaeche', 'hilfslinie'];
+    const FARB_SCHLUESSEL = ['gegeben', 'berechnet', 'text', 'linie', 'flaeche', 'hilfslinie', 'rechtwinkelpunkt'];
     const ZEIGE_SCHLUESSEL = ['seiten', 'winkel', 'ecken', 'werte', 'berechneteWerte', 'bezeichnungen'];
     const OPTIONS_SCHLUESSEL = [
         'ansicht', 'stellen', 'einheit', 'formelsatz', 'zeige', 'beschriftungen', 'einzelwerte', 'einzelnamen', 'legende', 'zeichnungsversatz', 'hilfslinien', 'spiegeln', 'linienbeschriftung', 'labelanker', 'labelversatz', 'aktiveFlaeche',
@@ -277,7 +277,7 @@
             stellen: null, // null = Stellenzahl des Solver-Ergebnisses (rundung.stellen), sonst 2
             einheit: null,
             formelsatz: 'tex',
-            zeige: { seiten: true, winkel: true, ecken: true, werte: true, berechneteWerte: true, bezeichnungen: true },
+            zeige: { seiten: true, winkel: true, rechteWinkelbeschriftung: true, ecken: true, werte: true, berechneteWerte: true, bezeichnungen: true },
             beschriftungen,
             einzelwerte,
             linienbeschriftung: {},
@@ -849,7 +849,7 @@
     }
 
     // Rechtwinkelzeichen am Punkt F zwischen den Richtungen zu V und W (Bogen mit Punkt)
-    function rechtwinkel(F, V, W, r, dr, SW, linienfarbe) {
+    function rechtwinkel(F, V, W, r, dr, SW, linienfarbe, punktfarbe = linienfarbe) {
         const tu = Math.atan2(V[1] - F[1], V[0] - F[0]);
         const tf = Math.atan2(W[1] - F[1], W[0] - F[0]);
         let dl = tf - tu;
@@ -861,7 +861,7 @@
             d += `${j ? 'L' : 'M'}${koord(F[0] + r * Math.cos(a))},${koord(F[1] + r * Math.sin(a))}`;
         }
         const farbe = linienfarbe ? `;stroke:${linienfarbe}` : '';
-        const fuell = linienfarbe ? ` style="fill:${linienfarbe}"` : '';
+        const fuell = punktfarbe ? ` style="fill:${punktfarbe}"` : '';
         return `<path class="mtg-r-bogen" d="${d}" style="stroke-width:${zahl2(SW * 0.6)}${farbe}"/>` +
             `<circle class="mtg-r-punkt" cx="${koord(F[0] + dr * Math.cos(tu + dl / 2))}" cy="${koord(F[1] + dr * Math.sin(tu + dl / 2))}" r="2.2"${fuell}/>`;
     }
@@ -979,7 +979,7 @@
         '.mtg-r-inline-tex:has(mjx-container) > .mtg-r-label-tex,.mtg-r-inline-tex:has(mjx-container) .mtg-r-tex{visibility:visible}',
         '.mtg-r-tex-inner{display:inline-flex;align-items:center;justify-content:center;padding:1px 5px;border-radius:6px}',
         '.mtg-r-labels :is(.mtg-r-label-bg,.mtg-r-plakette-svg){fill-opacity:var(--mtg-label-alpha,.8)}',
-        '.mtg-r-labels .mtg-r-tex-inner{padding:1px 1px 2px 1px;border-radius:3px;background:rgba(255,255,255,var(--mtg-label-alpha,.8))}',
+        '.mtg-r-labels .mtg-r-tex-inner{padding:1px;border-radius:3px;background:rgba(255,255,255,var(--mtg-label-alpha,.8))}',
         '.mtg-r-labels .mtg-r-neutral{color:var(--mtg-r-label-text,#1d2433)}',
         '.mtg-r-labels .mtg-r-gegeben{color:var(--mtg-r-label-gegeben,#1a7f37)}',
         '.mtg-r-labels .mtg-r-berechnet{color:var(--mtg-r-label-berechnet,var(--mtg-r-label-text,#1d2433))}',
@@ -1172,8 +1172,9 @@
             if (o.zeige.winkel && k.sichtbar(wk)) {
                 const linie = ws.linie ? `;stroke:${ws.linie}` : '';
                 if (rechter) {
+                    const punktfarbe = o.farben.rechtwinkelpunkt ?? ws.linie;
                     out += `<circle class="mtg-r-punkt" cx="${koord(V[0] + 0.55 * r * Math.cos(mw))}" cy="${koord(V[1] - 0.55 * r * Math.sin(mw))}" r="2"` +
-                        `${ws.linie ? ` style="fill:${ws.linie}"` : ''}/>`;
+                        `${punktfarbe ? ` style="fill:${punktfarbe}"` : ''}/>`;
                 }
                 let bogen = '';
                 for (let j = 0; j <= 24; j++) {
@@ -1192,7 +1193,8 @@
 
             // Winkelbeschriftung: Position auf dem Bogen, Abstand zum Scheitel automatisch oder vorgegeben
             const wb = o.winkelbeschriftung[wk];
-            if (o.zeige.winkel && (!rechter || wb.position !== 0.5 || wb.abstand !== null) && k.sichtbar(wk)) {
+            const zeigeWinkelbeschriftung = !rechter || (o.zeige.rechteWinkelbeschriftung && (wb.position !== 0.5 || wb.abstand !== null));
+            if (o.zeige.winkel && zeigeWinkelbeschriftung && k.sichtbar(wk)) {
                 const mp = a1 + wb.position * it;
                 const ux = Math.cos(mp);
                 const uy = -Math.sin(mp);
@@ -1326,7 +1328,7 @@
                 if (!f) continue;
                 out += linie(V, f.F);
                 if (f.t < 0 || f.t > 1) out += linie(f.t < 0 ? Pp : Q, f.F);
-                out += rechtwinkel(f.F, V, f.dP > f.dQ ? Pp : Q, 16, 9, SW, hs.linie);
+                out += rechtwinkel(f.F, V, f.dP > f.dQ ? Pp : Q, 16, 9, SW, hs.linie, o.farben.rechtwinkelpunkt);
                 linienLabel(V, f.F, h, vorzeichen);
             } else if (h.art === 'diagonale') {
                 const A = S[h.von];
@@ -1349,7 +1351,7 @@
             const nenner = d1[0] * d2[1] - d1[1] * d2[0];
             if (Math.abs(nenner) > 1e-6) {
                 const t = ((B[0] - A[0]) * d2[1] - (B[1] - A[1]) * d2[0]) / nenner;
-                out += rechtwinkel([A[0] + t * d1[0], A[1] + t * d1[1]], B, C, 14, 8, SW, null);
+                out += rechtwinkel([A[0] + t * d1[0], A[1] + t * d1[1]], B, C, 14, 8, SW, null, o.farben.rechtwinkelpunkt);
             }
         }
         return out;

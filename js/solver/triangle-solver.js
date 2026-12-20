@@ -214,7 +214,7 @@
   const artVon = k => (AK.includes(k) ? 'winkel' : 'laenge');
   const stumpf = { text: '180° − ', f: w => 180 - w };
 
-  function kandidaten(known, sol, rw, S) {
+  function kandidaten(known, sol, rw, S, direkteWinkel) {
     const out = [];
     const hat = k => known.has(k);
     const rechterIdx = AK.findIndex(k => Math.abs(sol[k] - 90) < 1e-5);
@@ -291,9 +291,10 @@
         }
         if (rechtwinklig && i !== rechterIdx) {
           const hyp = SK[rechterIdx], opp = SK[i], adj = SK[3 - rechterIdx - i];
-          if (hat(opp) && hat(hyp)) winkelAus(k, 1, 'sin', `Berechnung des Winkels ${S(k)} mit dem Sinus im rechtwinkligen Dreieck.`, `{${opp}} : {${hyp}}`, v => v[opp] / v[hyp]);
-          else if (hat(adj) && hat(hyp)) winkelAus(k, 1, 'cos', `Berechnung des Winkels ${S(k)} mit dem Kosinus im rechtwinkligen Dreieck.`, `{${adj}} : {${hyp}}`, v => v[adj] / v[hyp]);
-          else if (hat(opp) && hat(adj)) winkelAus(k, 1, 'tan', `Berechnung des Winkels ${S(k)} mit dem Tangens im rechtwinkligen Dreieck.`, `{${opp}} : {${adj}}`, v => v[opp] / v[adj]);
+          const prio = direkteWinkel.includes(k) ? -1 : 1;
+          if (hat(opp) && hat(hyp)) winkelAus(k, prio, 'sin', `Berechnung des Winkels ${S(k)} mit dem Sinus im rechtwinkligen Dreieck.`, `{${opp}} : {${hyp}}`, v => v[opp] / v[hyp]);
+          else if (hat(adj) && hat(hyp)) winkelAus(k, prio, 'cos', `Berechnung des Winkels ${S(k)} mit dem Kosinus im rechtwinkligen Dreieck.`, `{${adj}} : {${hyp}}`, v => v[adj] / v[hyp]);
+          else if (hat(opp) && hat(adj)) winkelAus(k, prio, 'tan', `Berechnung des Winkels ${S(k)} mit dem Tangens im rechtwinkligen Dreieck.`, `{${opp}} : {${adj}}`, v => v[opp] / v[adj]);
         }
         if (hat(SK[i])) {
           for (let j = 0; j < 3; j++) {
@@ -352,6 +353,13 @@
     return out;
   }
 
+  function flaecheMitHoehe(g, h, S) {
+    return {
+      keys: [g, h], formel: `½ · {${g}} · {${h}}`, fn: v => 0.5 * v[g] * v[h],
+      text: `Der Flächeninhalt A wird mit der Grundseite ${S(g)} und der zugehörigen Höhe ${S(h)} berechnet.`
+    };
+  }
+
   function baueRechenweg(sol, norm, opt) {
     const rw = neuerRechenweg(opt);
     const eigene = opt.symbole || {};
@@ -359,9 +367,10 @@
     const S = k => eigene[k] ?? (HK.includes(k) && eigene[HS[k]] ? `h<sub>${Base.plain(eigene[HS[k]])}</sub>` : SYM[k]);
     for (const [k, w] of Object.entries(norm)) rw.gegeben(k, w, { art: artVon(k), sym: S(k) });
     const known = new Set(Object.keys(norm));
+    const direkteWinkel = SK.filter(k => known.has(k)).length >= 2 ? opt.loesungFuer || [] : [];
     for (let runde = 0; runde < 16; runde++) {
       if (FELDER.every(k => known.has(k))) break;
-      const kand = kandidaten(known, sol, rw, S);
+      const kand = kandidaten(known, sol, rw, S, direkteWinkel);
       if (!kand.length) break;
       kand.sort((x, y) => x.prio - y.prio);
       kand[0].run();
@@ -377,10 +386,7 @@
 
     // Flächenformel mit dem kürzesten Rechenweg (wenige abzuleitende Größen)
     const optionen = [
-      ...[['a', 'ha'], ['b', 'hb'], ['c', 'hc']].map(([g, h]) => ({
-        keys: [g, h], formel: `½ · {${g}} · {${h}}`, fn: v => 0.5 * v[g] * v[h],
-        text: `Der Flächeninhalt A wird mit der Grundseite ${S(g)} und der zugehörigen Höhe ${S(h)} berechnet.`
-      })),
+      ...HK.map(h => flaecheMitHoehe(HS[h], h, S)),
       ...[['a', 'b', 'gamma'], ['b', 'c', 'alpha'], ['a', 'c', 'beta']].map(([x, y, w]) => ({
         keys: [x, y, w], formel: `½ · {${x}} · {${y}} · sin({${w}})`, fn: v => 0.5 * v[x] * v[y] * sn(v[w]),
         text: `Der Flächeninhalt ${S('flaecheninhalt')} folgt aus den Seiten ${S(x)} und ${S(y)} und dem eingeschlossenen Winkel ${S(w)}.`
@@ -389,7 +395,7 @@
     const rechter = AK.findIndex(k => Math.abs(sol[k] - 90) < 1e-6);
     if (rechter >= 0) {
       const [k1, k2] = [0, 1, 2].filter(j => j !== rechter).map(j => SK[j]);
-      optionen.push({ keys: [k1, k2], formel: `½ · {${k1}} · {${k2}}`, fn: v => 0.5 * v[k1] * v[k2],
+      optionen.unshift({ keys: [k1, k2], formel: `½ · {${k1}} · {${k2}}`, fn: v => 0.5 * v[k1] * v[k2],
         text: `Der Flächeninhalt ${S('flaecheninhalt')} wird mit den beiden Katheten ${S(k1)} und ${S(k2)} berechnet (rechter Winkel).` });
     }
     optionen.sort((p, q) => rw.kosten(p.keys) - rw.kosten(q.keys));
@@ -403,13 +409,30 @@
 
   /* ---------------- Einstieg ---------------- */
   function berechneDreieck(masse, optionen = {}) {
-    return Base.mitExaktenZeichnungsdaten(opt => berechneDreieckIntern(masse, opt), optionen);
+    const ergebnis = berechneDreieckIntern(masse, optionen);
+    if (ergebnis.schematisch) return ergebnis;
+    return Base.mitExaktenZeichnungsdaten(opt => opt === optionen ? ergebnis : berechneDreieckIntern(masse, opt), optionen);
   }
 
   function berechneDreieckIntern(masse, optionen) {
     const opt = normalizeOptions(optionen, { erlaubt: ['symbole', 'kurzFuer', 'zwischenergebnis', 'berechneteEingaben'] });
     opt.eingabeFormate = Base.eingabeFormate(masse);
     const norm = normalisiereMasse(masse, { bezeichnung: BEZEICHNUNG, felder: FELDER, labels: LABELS, einheit: opt.einheit });
+    const h = Object.keys(norm).length === 2 && HK.find(k => norm[k] != null && norm[HS[k]] != null);
+    if (h) {
+      const g = HS[h];
+      const S = k => opt.symbole?.[k] ?? SYM[k];
+      const rw = neuerRechenweg(opt);
+      for (const k of [g, h]) rw.gegeben(k, norm[k], { art: 'laenge', sym: S(k) });
+      const {formel, fn, text} = flaecheMitHoehe(g, h, S);
+      rw.def('flaecheninhalt', { abschnitt: `Flächeninhalt ${S('flaecheninhalt')}`, art: 'flaeche',
+        sym: S('flaecheninhalt'), formel, fn, text: text.replace('Flächeninhalt A ', `Flächeninhalt ${S('flaecheninhalt')} `) });
+      // Die gedachte Spitze liegt über der Mitte der Grundseite. Die übrigen Seiten sind nur Zeichenmaße.
+      const schenkel = Math.hypot(norm[g] / 2, norm[h]);
+      const zeichnungsmasse = Object.fromEntries(SK.map(k => [k, k === g ? norm[g] : schenkel]));
+      return buildSolutionSet([rw.ergebnis({ figur: FIGUR, typ: FIGUR, bezeichnung: BEZEICHNUNG,
+        labels: LABELS, ziele: ['flaecheninhalt'], extra: { schematisch: true, zeichnungsmasse: {...zeichnungsmasse, [h]: norm[h]} } })]);
+    }
     const loesungen = loese(norm, opt).map(sol => baueRechenweg(sol, norm, opt).ergebnis({
       figur: FIGUR, typ: FIGUR, bezeichnung: BEZEICHNUNG, labels: LABELS, ziele: ['umfang', 'flaecheninhalt'], kurzZiele: opt.kurzFuer
     }));

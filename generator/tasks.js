@@ -3420,21 +3420,21 @@ function createTask(type, grade = 5, options = {}) {
 				einheit: { laenge: 'cm' }
 			}, {
 				stellen: 1,
-				zeige: { werte: false },
+				zeige: { werte: false, rechteWinkelbeschriftung: false },
 				hilfslinien: { ha: false, hb: false, hc: false },
 				ansicht: { breite: 480, hoehe: 320, rand: 30 },
 				eckendrehung,
 				seitenbeschriftung: 'waagerecht',
 				hervorhebung: 'keine',
-				farben: { text: '#000000', linie: '#000000', flaeche: 'none', hilfslinie: '#000000' },
+				farben: { text: '#000000', linie: '#000000', flaeche: 'none', hilfslinie: '#000000', rechtwinkelpunkt: '#000000' },
 				winkelbeschriftung: {
 					alpha: { position: 0.5, abstand: 25 },
 					beta: { position: 0.5, abstand: 25 },
 					gamma: { position: 0.5, abstand: 25 }
 				},
 				hervorhebungen: { figur: { flaeche: 'none' } },
-				stil: { schriftgroesse: 18, schriftgewicht: 500, winkelradius: 45 }
-			}, '300px');
+				stil: { labelDeckkraft: 0.5, schriftgroesse: 18, schriftgewicht: 500, winkelradius: 45 }
+			}, '300px', { mathJax: true });
 			const planfigur = geoUtils.zeichneFigurAlsSvg('MTGTriangleRenderer', {
 				figur: 'dreieck', typ: 'dreieck',
 				masse: { a: 2, b: 2, c: 2 },
@@ -3445,13 +3445,13 @@ function createTask(type, grade = 5, options = {}) {
 				einheit: { laenge: 'cm' }
 			}, {
 				stellen: 1,
-				zeige: { seiten: true, winkel: true, ecken: true, werte: false, berechneteWerte: false, bezeichnungen: true },
+				zeige: { seiten: true, winkel: true, ecken: true, werte: false, berechneteWerte: false, bezeichnungen: true, rechteWinkelbeschriftung: false },
 				hilfslinien: { ha: false, hb: false, hc: false },
 				ansicht: { breite: 240, hoehe: 180, rand: 42 },
 				eckendrehung,
 				seitenbeschriftung: 'waagerecht',
 				hervorhebung: 'rolle',
-				farben: { gegeben: '#b42318', berechnet: '#000000', text: '#000000', linie: '#000000', flaeche: 'none', hilfslinie: '#000000' },
+				farben: { gegeben: '#b42318', berechnet: '#000000', text: '#000000', linie: '#000000', flaeche: 'none', hilfslinie: '#000000', rechtwinkelpunkt: '#000000' },
 				winkelbeschriftung: {
 					alpha: { position: 0.5, abstand: 20 },
 					beta: { position: 0.5, abstand: 20 },
@@ -3460,8 +3460,8 @@ function createTask(type, grade = 5, options = {}) {
 				hervorhebungen: {
 					figur: { flaeche: 'none' },
 				},
-				stil: { schriftgroesse: 18, schriftgewicht: 500, winkelradius: 33 }
-			}, '160px');
+				stil: { labelDeckkraft: 0.5, schriftgroesse: 18, schriftgewicht: 500, winkelradius: 33 }
+			}, '160px', { mathJax: true });
 			const kongruenzloesung = `<div class="kongruenz-loesung" style="display:flex;align-items:center;gap:8px;width:468px;max-width:100%;margin:0.4em 0;">` +
 				`<div style="flex:0 0 160px;width:160px;">${planfigur}</div>` +
 				`<div style="flex:1 1 auto;min-width:0;">${skizze}</div></div>`;
@@ -3541,42 +3541,42 @@ function createTask(type, grade = 5, options = {}) {
 			const spiegeln = { h: quad.typ === 'gleichschenkliges-trapez', ha: false, hb: false, e: false, f: false };
 			const skizze = geoUtils.zeichneFigurAlsSvg('MTGQuadrilateralRenderer', ergebnis, {
 				stellen: 1,
-				zeige: { werte: false },
+				zeige: { werte: false, rechteWinkelbeschriftung: false },
 				gleicheLaengen: true,
 				hilfslinien,
 				spiegeln,
 				ansicht: { breite: 480, hoehe: 320, rand: 30 },
 				seitenbeschriftung: 'waagerecht',
 				hervorhebung: 'keine',
-				farben: { text: '#000000', linie: '#000000', flaeche: 'none', hilfslinie: '#000000' },
+				farben: { text: '#000000', linie: '#000000', flaeche: 'none', hilfslinie: '#000000', rechtwinkelpunkt: '#000000' },
 				winkelbeschriftung: {
-					alpha: { position: 0.5, abstand: 0 },
-					beta:  { position: 0.5, abstand: 0 },
-					gamma: { position: 0.5, abstand: 0 },
-					delta: { position: 0.5, abstand: 0 },
+					alpha: { position: 0.5, abstand: 25 },
+					beta:  { position: 0.5, abstand: 25 },
+					gamma: { position: 0.5, abstand: 25 },
+					delta: { position: 0.5, abstand: 25 },
 				},
 				hervorhebungen: { figur: { flaeche: 'none' } },
-				stil: { schriftgroesse: 18, schriftgewicht: 500, winkelradius: 45 }
-			}, '300px');
+				stil: { labelDeckkraft: 0.5, schriftgroesse: 18, schriftgewicht: 500, winkelradius: 45 }
+			}, '300px', { mathJax: true });
 			const planfigur = geoUtils.zeichneFigurAlsSvg('MTGQuadrilateralRenderer', ergebnis, {
 				stellen: 1,
-				zeige: { seiten: true, winkel: true, ecken: true, werte: false, berechneteWerte: false, bezeichnungen: true },
+				zeige: { seiten: true, winkel: true, ecken: true, werte: false, berechneteWerte: false, bezeichnungen: true, rechteWinkelbeschriftung: false },
 				gleicheLaengen: true,
 				hilfslinien,
 				spiegeln,
 				ansicht: { breite: 240, hoehe: 180, rand: 42 },
 				seitenbeschriftung: 'waagerecht',
 				hervorhebung: 'rolle',
-				farben: { gegeben: '#b42318', berechnet: '#000000', text: '#000000', linie: '#000000', flaeche: 'none', hilfslinie: '#000000' },
+				farben: { gegeben: '#b42318', berechnet: '#000000', text: '#000000', linie: '#000000', flaeche: 'none', hilfslinie: '#000000', rechtwinkelpunkt: '#000000' },
 				winkelbeschriftung: {
-					alpha: { position: 0.5, abstand: 0 },
-					beta: { position: 0.5, abstand: 0 },
-					gamma: { position: 0.5, abstand: 0 },
-					delta: { position: 0.5, abstand: 0 }
+					alpha: { position: 0.5, abstand: 20 },
+					beta: { position: 0.5, abstand: 20 },
+					gamma: { position: 0.5, abstand: 20 },
+					delta: { position: 0.5, abstand: 20 }
 				},
 				hervorhebungen: { figur: { flaeche: 'none' } },
-				stil: { schriftgroesse: 18, schriftgewicht: 500, winkelradius: 33 }
-			}, '160px');
+				stil: { labelDeckkraft: 0.5, schriftgroesse: 18, schriftgewicht: 500, winkelradius: 33 }
+			}, '160px', { mathJax: true });
 			const viereckloesung = `<div class="kongruenz-loesung" style="display:flex;align-items:center;gap:8px;width:468px;max-width:100%;margin:0.4em 0;">` +
 				`<div style="flex:0 0 160px;width:160px;">${planfigur}</div>` +
 				`<div style="flex:1 1 auto;min-width:0;">${skizze}</div></div>`;
@@ -3599,52 +3599,39 @@ function createTask(type, grade = 5, options = {}) {
 			if (type === 0) {
 				// --- QUADER ---
 				const a = randInt(2, 5), b = randInt(2, 4), c = randInt(2, 6);
+				const masse = { a, b, c };
+				const [breite, tiefe, hoehe] = Object.keys(masse).sort((links, rechts) => masse[rechts] - masse[links]);
+				const lage = `${breite}${hoehe}-${tiefe}`;
 				textDisplay = `Zeichne das Schrägbild eines Quaders mit<br> a = ${a} cm, b = ${b} cm, c = ${c} cm.`;
-				textPrint = `Zeichne das Schrägbild eines Quaders mit a = ${a} cm, b = ${b} cm, c = ${c} cm. ${space(a + 1)}`;
-				figure = geoUtils.zeichneSchraegbild('quader', { a, b, c });
-				drawingHint = `Vorderfläche als Rechteck ${a} cm × ${c} cm zeichnen. Die Tiefe b = ${b} cm wird halbiert (${half(b)} cm) und unter 45° nach hinten gezeichnet.`;
+				textPrint = `Zeichne das Schrägbild eines Quaders mit a = ${a} cm, b = ${b} cm, c = ${c} cm. ${space(masse[hoehe] + masse[tiefe] / 2 + 1)}`;
+				figure = geoUtils.zeichneSchraegbild('quader', masse, [lage]);
 
 			} else if (type === 1) {
 				// --- PYRAMIDE (rechteckige Grundfläche) ---
 				const a = randInt(2, 5), b = randInt(2, 6), h = randInt(3, 6);
 				textDisplay = `Zeichne das Schrägbild einer Pyramide mit<br> a = ${a} cm, b = ${b} cm, h = ${h} cm.`;
-				textPrint = `Zeichne das Schrägbild einer Pyramide mit a = ${a} cm, b = ${b} cm, h = ${h} cm. ${space(b / 2 + h + 1)}`;
-				figure = geoUtils.zeichneSchraegbild('pyramide', { a, b, h });
-				drawingHint = `Grundfläche als Parallelogramm: Vorderkante a = ${a} cm, Tiefe b = ${b} cm halbiert (${half(b)} cm) unter 45°. Die Spitze liegt ${h} cm senkrecht über dem Schnittpunkt der Diagonalen.`;
-
+				textPrint = `Zeichne das Schrägbild einer Pyramide mit a = ${a} cm, b = ${b} cm, h = ${h} cm. ${space(Math.max(a, b) / 2 + h + 1)}`;
+				figure = geoUtils.zeichneSchraegbild('pyramide', { a, b, h }, ['a-vorn', 'b-vorn']);
 			} else if (type === 2) {
 				// --- ZYLINDER ---
 				const r = randInt(1, 2), h = randInt(3, 5);
 				textDisplay = `Zeichne das Schrägbild eines Zylinders mit<br> r = ${r} cm, h = ${h} cm.`;
-				textPrint = `Zeichne das Schrägbild eines Zylinders mit r = ${r} cm, h = ${h} cm. ${space(r + 1)}`;
-				figure = geoUtils.zeichneSchraegbild('zylinder', { r, h });
-				drawingHint = `Grundkreis als Ellipse: Breite 2r = ${2 * r} cm, Höhe halbiert (${printNumber(r)} cm). Deckkreis ${h} cm darüber, Seitenlinien senkrecht.`;
-
+				textPrint = `Zeichne das Schrägbild eines Zylinders mit r = ${r} cm, h = ${h} cm. ${space(h + r + 1)}`;
+				figure = geoUtils.zeichneSchraegbild('zylinder', { r, h }, ['stehend', 'liegend']);
 			} else if (type === 3) {
 				// --- KREISKEGEL ---
 				const r = randInt(1, 3), h = randInt(2, 4);
 				textDisplay = `Zeichne das Schrägbild eines Kegels mit<br> r = ${r} cm, h = ${h} cm.`;
 				textPrint = `Zeichne das Schrägbild eines Kegels mit r = ${r} cm, h = ${h} cm. ${space(r + h)}`;
 				figure = geoUtils.zeichneSchraegbild('kegel', { r, h });
-				drawingHint = `Grundkreis als Ellipse: Breite 2r = ${2 * r} cm, Höhe halbiert (${printNumber(r)} cm). Die Spitze liegt ${h} cm senkrecht über dem Mittelpunkt; die Mantellinien berühren die Ellipse.`;
-
 			} else {
 				// --- WÜRFEL ---
 				const a = randInt(2, 5);
 				textDisplay = `Zeichne das Schrägbild eines Würfels mit<br> a = ${a} cm.`;
-				textPrint = `Zeichne das Schrägbild eines Würfels mit a = ${a} cm. ${space(a + 1)}`;
-				figure = geoUtils.zeichneSchraegbild('wuerfel', { a });
-				drawingHint = `Vorderfläche als Quadrat ${a} cm × ${a} cm. Die Tiefenkanten werden halbiert (${half(a)} cm) und unter 45° nach hinten gezeichnet.`;
-			}
+				textPrint = `Zeichne das Schrägbild eines Würfels mit a = ${a} cm. ${space(a + a / 2 + 1)}`;
+				figure = geoUtils.zeichneSchraegbild('wuerfel', { a });			}
 
-			if (figure) {
-				s = `${figure}<div class="figur-hinweis" style="font-size:0.85em;">Kavalierperspektive (45°, Tiefe halbiert); verdeckte Kanten gestrichelt.<br>${drawingHint}</div>`;
-			} else {
-				// Fallback ohne Renderer: wie bisher (Quader mit festem Bild, sonst Platz zum Zeichnen)
-				s = type === 0
-					? `<img src="../img/schraegbild_quader.png" alt="Quader" style="max-width:40%; height:auto;">`
-					: `${space(5)}`;
-			}
+			s = `${figure}`;
 			break;
 		}
 	case 'anteile': {
@@ -3791,6 +3778,87 @@ function createTask(type, grade = 5, options = {}) {
 		if (isQuizMode) {
 			answer = numericAnswer(reverseQuestion ? menge2 : wert2);
 		}
+		break;
+	}
+	case 'bruchterme_berechnen': {
+		// Positive Dezimalzahlen als Text mit Punkt.
+		const dezimalbrueche = ['0.1', '0.2', '0.25', '0.3', '0.4', '0.5', '0.75', '0.8', '1.2', '1.25', '1.5', '1.75', '2.5'];
+		const gemeineBrueche = [[1, 2], [1, 4], [3, 4], [1, 5], [2, 5], [3, 5], [4, 5], [3, 2], [5, 4], [4, 5], [1, 10], [3, 10]]; // [Zähler, Nenner]
+
+		const { reduceFraction } = mathUtils;
+		const { formatFraction } = formatUtils;
+		const asFraction = ({ num, den }) =>
+			den === 1 ? String(num) : `${num < 0 ? '-' : ''}${formatFraction(Math.abs(num), den)}`;
+		const decimals = dezimalbrueche.map(value => {
+			const [whole, digits] = value.split('.');
+			const den = 10 ** digits.length;
+			return { ...reduceFraction(Number(whole + digits), den), text: printNumber(value) };
+		});
+		const fractions = gemeineBrueche.map(([num, den]) => ({
+			...reduceFraction(num, den),
+			text: formatFraction(num, den)
+		}));
+		const pool = [...decimals, ...fractions];
+		const operators = {
+			'+': (a, b) => reduceFraction(a.num * b.den + b.num * a.den, a.den * b.den),
+			'-': (a, b) => reduceFraction(a.num * b.den - b.num * a.den, a.den * b.den),
+			'\\cdot': (a, b) => reduceFraction(a.num * b.num, a.den * b.den),
+			':': (a, b) => reduceFraction(a.num * b.den, a.den * b.num)
+		};
+		const point = () => pick(['\\cdot', ':']);
+		const line = () => pick(['+', '-']);
+		const variants = [
+			([a, b, c], strich, punkt) => {
+				const right = operators[punkt](b, c);
+				return {
+					render: fmt => `${fmt(a)} ${strich} ${fmt(b)} ${punkt} ${fmt(c)}`,
+					step: `${asFraction(a)} ${strich} ${wrapNegative(asFraction(right))}`,
+					intermediates: [right],
+					result: operators[strich](a, right)
+				};
+			},
+			([a, b, c], strich, punkt) => {
+				const inner = operators[strich](b, c);
+				if (punkt === ':' && inner.num === 0) return null;
+				return {
+					render: fmt => `${fmt(a)} ${punkt} (${fmt(b)} ${strich} ${fmt(c)})`,
+					step: `${asFraction(a)} ${punkt} ${wrapNegative(asFraction(inner))}`,
+					intermediates: [inner],
+					result: operators[punkt](a, inner)
+				};
+			},
+			([a, b, c, d], strich, punkt, secondPoint) => {
+				const left = operators[punkt](a, b);
+				const right = operators[secondPoint](c, d);
+				return {
+					render: fmt => `${fmt(a)} ${punkt} ${fmt(b)} ${strich} ${fmt(c)} ${secondPoint} ${fmt(d)}`,
+					step: `${asFraction(left)} ${strich} ${wrapNegative(asFraction(right))}`,
+					intermediates: [left, right],
+					result: operators[strich](left, right)
+				};
+			}
+		];
+
+		let term;
+		for (let attempt = 0; attempt < 100; attempt++) {
+			const variant = randInt(0, variants.length - 1);
+			const operands = [pick(decimals), pick(fractions), pick(pool)];
+			if (variant === 2) operands.push(pick(pool));
+			const candidate = variants[variant](fisherYatesShuffle(operands), line(), point(), point());
+			if (!candidate) continue;
+			const values = [...candidate.intermediates, candidate.result];
+			if (values.every(({ num, den }) => den <= 10 && Math.abs(num / den) <= 12 && (grade >= 7 || num > 0))) {
+				term = candidate;
+				break;
+			}
+		}
+		// Auch bei sehr kleinen, geänderten Zahlenvorräten bleibt ein Term möglich.
+		term ??= variants[0]([pick(fractions), pick(decimals), pick(pool)], '+', '\\cdot');
+
+		const expression = term.render(value => value.text);
+		textDisplay = `\\( ${expression} = \\)`;
+		s = `\\[ ${expression} = ${term.render(asFraction)} = ${term.step} = ${asFraction(term.result)} \\]`;
+		if (isQuizMode) answer = fractionAnswer(term.result.num, term.result.den);
 		break;
 	}
 	case 'vorrang': {

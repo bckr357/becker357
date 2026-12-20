@@ -480,6 +480,17 @@ export async function getStudentPracticeStats() {
   return snap.val() || {};
 }
 
+export async function clearStudentPracticeStats(studentId, taskType) {
+  const { claims } = getCurrentSession();
+  if (!claimsMatch(claims, SCHOOL_ID) || claims.role !== "teacher") {
+    throw new Error("Lehrerrechte erforderlich.");
+  }
+  if ([studentId, taskType].some(key => typeof key !== "string" || !key || key.includes("/"))) {
+    throw new Error("Schüler oder Aufgabentyp ungültig.");
+  }
+  await remove(ref(db, `institutions/${SCHOOL_ID}/students/${studentId}/practiceStats/${taskType}`));
+}
+
 export function onStudentDashboard(cb) {
   const session = getCurrentSession();
   if (!session.claims?.studentId) return () => {};
@@ -851,6 +862,7 @@ if (typeof window !== "undefined") {
     recordResult,
     getStudentDashboard,
     getStudentPracticeStats,
+    clearStudentPracticeStats,
     onStudentDashboard,
     onStudentPracticeStats,
     onPresence,

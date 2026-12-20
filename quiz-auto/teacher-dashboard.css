@@ -216,6 +216,13 @@ th.sortable { cursor: pointer; user-select: none; }
 th.sortable:hover, tbody tr:hover { background: var(--hover); }
 th:focus-visible { outline-offset: -2px; }
 .sort-indicator { display: inline-block; min-width: 1em; margin-left: .25rem; }
+.practice-participation-field input { max-width: 9rem; }
+.practice-summary { margin: 0 0 14px; }
+.practice-task-button { padding-inline: 0; border: 0; background: transparent; color: var(--accent-text); text-align: left; text-decoration: underline; }
+.practice-table :is(th, td):not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
 .task-actions { gap: 5px; }
 .task-actions button { min-height: 32px; padding: 4px 8px; }
 
@@ -336,6 +343,9 @@ th:focus-visible { outline-offset: -2px; }
   background: #070e1db5;
 }
 .progress-dialog { width: min(760px, 100%); max-height: 86vh; overflow: auto; box-shadow: var(--floating-shadow); }
+.practice-dialog { width: min(760px, calc(100% - 24px)); color: var(--text); }
+.practice-dialog::backdrop { background: #070e1db5; }
+.practice-detail-percent { min-width: 7rem; }
 .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 8px; margin-bottom: 14px; }
 .metric { padding: 8px 10px; border-radius: 7px; background: var(--accent-soft); color: var(--accent-text); font-weight: 650; }
 .progress-bar { height: 6px; margin: 4px 0; border-radius: 8px; overflow: hidden; background: var(--line); }
