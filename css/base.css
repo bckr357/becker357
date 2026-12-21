@@ -1,4 +1,6 @@
-﻿:root {
+﻿@import url("typography.css");
+
+:root {
     --primary: #008000;
     --primary-dark: #4ade80;
     --slate-800: #1e293b;
@@ -10,16 +12,8 @@
 
 body {
     margin: 0;
-    font-family: 'Reddit Sans', system-ui, -apple-system, sans-serif;
     background-color: white;
     overflow-x: hidden;
-}
-
-button,
-select,
-input,
-textarea {
-    font-family: 'Reddit Sans', system-ui, -apple-system, sans-serif;
 }
 
 mjx-container[jax="CHTML"],
@@ -27,10 +21,6 @@ mjx-container[jax="CHTML"][display="true"] {
     margin: 0 !important;
     padding: 0 !important;
     box-sizing: border-box;
-}
-
-mjx-mtext {
-    font-family: "Reddit Sans", system-ui, -apple-system, sans-serif !important;
 }
 
 .math-q {

@@ -5,11 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <base href="/quiz-auto/">
     <link rel="icon" type="image/x-icon" href="../img/favicon.ico">
-    <title>Mathe-Quiz – becker357.de</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Reddit+Sans:ital,wght@0,300..900;1,300..900&display=swap">
-
+    <title>becker357 - Mathe-Quiz</title>
     <link rel="stylesheet" href="../css/base.css">
     <link rel="stylesheet" href="../css/shell.css">
     <link rel="stylesheet" href="./quiz-auto.css?v=20261208-progress-theme">
@@ -39,9 +35,9 @@
         </svg>
     </button>
     -->
-    <a href="../index.html" class="site-header-brand">becker357 - Startseite</a>
-    <span class="site-header-sep" aria-hidden="true">/</span>
-    <span class="site-header-page">Quiz</span>
+    <a href="../index.html" class="site-header-brand" aria-label="becker357 - Startseite">becker357</a>
+    <span class="site-header-sep" aria-hidden="true">-</span>
+    <span class="site-header-page">Mathe-Quiz</span>
 </header>
 
 <div id="app" v-cloak>
@@ -110,11 +106,11 @@
                     <div class="student-progress-task-bar">
                         <div class="student-progress-bar"><div class="student-progress-fill" :class="{ 'student-progress-fill--complete': task.percent >= 100 }" :style="{ width: task.percent + '%' }"></div></div>
                         <span class="student-progress-values-desktop">
-                            {{ task.goalProgress }} / {{ task.target }} {{ task.targetMode === 'streak' ? 'richtig in Folge' : 'richtig' }} |
+                            {{ task.goalProgress }} / {{ task.target }} {{ task.targetMode === 'streak' ? 'richtig in Folge' : 'richtig' }} -
                             <strong :class="{ 'student-progress-status--complete': task.percent >= 100 }">{{ task.percent }} %</strong>
                         </span>
                         <span class="student-progress-values-mobile">
-                            {{ task.goalProgress }} von {{ task.target }}<template v-if="task.targetMode === 'streak'"> in Folge</template> |
+                            {{ task.goalProgress }} von {{ task.target }}<template v-if="task.targetMode === 'streak'"> in Folge</template> -
                             <strong :class="{ 'student-progress-status--complete': task.percent >= 100 }">{{ task.percent }} %</strong>
                         </span>
                     </div>
@@ -127,7 +123,7 @@
                     <div class="student-progress-stats-grid">
                         <div v-for="stat in studentPracticeStats" :key="stat.taskType" class="student-progress-stat">
                             <strong>{{ typeLabels[stat.taskType] || stat.taskType }}</strong>
-                            <span>{{ stat.attempted }} Aufgaben · {{ stat.correct }} richtig</span>
+                            <span>{{ stat.attempted }} Aufgaben - {{ stat.correct }} richtig</span>
                             <span>{{ stat.successPercent }} % Trefferquote</span>
                         </div>
                     </div>
@@ -241,9 +237,9 @@
                                 <td>{{ task.taskNumber }}</td>
                                 <td>{{ task.typeLabel }}</td>
                                 <td v-html="task.promptHtml || task.prompt"></td>
-                                <td>{{ task.userInput || '—' }}</td>
+                                <td>{{ task.userInput || '–' }}</td>
                                 <td :class="task.correct ? 'result-status result-status--correct' : 'result-status result-status--incorrect'">{{ task.correct ? 'R' : 'F' }}</td>
-                                <td v-html="task.solutionHtml || task.solution || '—'"></td>
+                                <td v-html="task.solutionHtml || task.solution || '–'"></td>
                             </tr>
                         </tbody>
                     </table>

@@ -1,6 +1,6 @@
 ﻿# Baumdiagramme und Wahrscheinlichkeiten
 
-[Baumdiagramm-UI](Baumdiagramm-UI.html) verwendet zwei eigenständige Module.
+[Baumdiagramm-UI](../visualisierung/tools/Baumdiagramm-UI.html) verwendet zwei eigenständige Module.
 Im Browser zuerst [probability-solver.js](solver/probability-solver.js), dann
 [tree-renderer.js](renderer/tree-renderer.js) laden. Unter Node beide Dateien
 in derselben Reihenfolge per Seiteneffekt importieren. Die Geometrie-Basisdateien

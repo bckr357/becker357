@@ -82,7 +82,7 @@
         if (o.stufen) for (let i = 1; i <= daten.zuege; i++) texte.push(label(46 + i * dx, 14, i + '. Zug'));
         const w = rechts + 35, h = 78 + (index - 1) * dy;
         return '<svg xmlns="http://www.w3.org/2000/svg" class="mtg-tree" width="' + w + '" height="' + h +
-            '" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Baumdiagramm" font-family="system-ui,sans-serif" font-size="13" fill="currentColor">' +
+            '" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Baumdiagramm" font-size="13" fill="currentColor">' +
             [...linien, ...texte, ...knoten].join('') + '</svg>';
     }
 

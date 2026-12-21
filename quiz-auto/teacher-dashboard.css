@@ -55,7 +55,7 @@
 body {
   background: var(--page);
   color: var(--text);
-  font: .9375rem/1.5 system-ui, -apple-system, sans-serif;
+  font: .9375rem/1.5 var(--font-ui);
   overflow-x: visible;
 }
 

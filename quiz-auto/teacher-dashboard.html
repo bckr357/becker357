@@ -185,7 +185,7 @@
       <p v-if="practiceError" class="error" role="alert">{{ practiceError }}</p>
       <p v-if="!practiceDetailType && practiceResetMessage" :class="practiceResetMessageClass" role="status">{{ practiceResetMessage }}</p>
       <p v-if="practiceTotals.attempted" class="practice-summary">
-        <strong>Gesamter Übungszeitraum</strong> · {{ practiceTotals.correct }} von {{ practiceTotals.attempted }} richtig
+        <strong>Gesamter Übungszeitraum</strong> - {{ practiceTotals.correct }} von {{ practiceTotals.attempted }} richtig
         ({{ formatPracticePercent(practiceTotals.correct, practiceTotals.attempted) }})
       </p>
       <div v-if="practiceRows.length" class="table-wrap">
@@ -1058,9 +1058,10 @@
         }
         printWindow.document.write(`<!doctype html>
           <html lang="de"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
+          <link rel="stylesheet" href="../css/typography.css">
           <style>
             @page { size: A4 portrait; margin: 10mm; }
-            body { font-size: 15px; font-family: Arial, sans-serif; color:#111827; margin:0; }
+            body { font-size: 15px; color:#111827; margin:0; }
             h1 { font-size:18px; margin:0 0 12px; }
             p { margin:0 0 10px; }
             .student-grid {
@@ -1085,7 +1086,7 @@
             }
             .student-name { font-size:18px; font-weight:400; margin-bottom:2mm; }
             .student-class { font-size:14px; margin-bottom:2mm; }
-            .student-code { font-family:Consolas, monospace; font-size:16px; font-weight:700; }
+            .student-code { font-variant-numeric:tabular-nums; font-size:16px; font-weight:700; }
             .student-web { font-size:12px; color:#475569; margin-top:auto; padding-top:1mm; }
             @media print { button { display:none; } }
           </style></head><body>

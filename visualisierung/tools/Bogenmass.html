@@ -1,0 +1,51 @@
+﻿<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bogenmaß</title>
+<link rel="stylesheet" href="bogenmass.css">
+<script defer src="bogenmass.js"></script>
+</head>
+<body>
+<main>
+    <h1>Bogenmaß</h1>
+    <div class="workspace">
+        <section class="diagram" aria-label="Einheitskreis und abgewickelter Bogen">
+            <canvas id="circle" aria-hidden="true"></canvas>
+            <p id="instructions">Ziehe den blauen Punkt oder stelle den Winkel am Regler ein.</p>
+            <figure>
+                <figcaption>Bogenlänge b als Strecke</figcaption>
+                <div class="track" aria-hidden="true">
+                    <div id="arc-length"></div>
+                    <div class="ticks"><span>0</span><span>π/2</span><span>π</span><span>3π/2</span><span>2π</span></div>
+                </div>
+                <div class="radius-reference"><span aria-hidden="true"></span>Radius r = 1 im selben Maßstab</div>
+            </figure>
+        </section>
+
+        <section class="controls" aria-label="Winkel einstellen und ablesen">
+            <dl class="readouts">
+                <div><dt>Gradmaß</dt><dd><output id="degrees" for="angle">90°</output></dd></div>
+                <div><dt>Bogenmaß</dt><dd><output id="radians" for="angle">π/2 rad ≈ 1,571 rad</output></dd></div>
+            </dl>
+            <label for="angle">Winkel einstellen</label>
+            <input id="angle" type="range" min="0" max="360" step="0.1" value="90" aria-describedby="instructions">
+            <div class="range-ends" aria-hidden="true"><span>0°</span><span>360°</span></div>
+            <div class="presets" role="group" aria-label="Beispielwinkel">
+                <button type="button" data-angle="30">30°</button>
+                <button type="button" data-angle="45">45°</button>
+                <button type="button" data-angle="60">60°</button>
+                <button type="button" data-angle="rad">1 rad</button>
+                <button type="button" data-angle="90">90°</button>
+                <button type="button" data-angle="180">180°</button>
+                <button type="button" data-angle="270">270°</button>
+                <button type="button" data-angle="360">360°</button>
+                <button type="button" data-angle="0">0°</button>
+            </div>
+            <p class="explanation">Das Bogenmaß ist <strong>b / r</strong>. Am Einheitskreis gilt <strong>r = 1</strong>. Deshalb ist die Maßzahl des Winkels im Bogenmaß gleich der Bogenlänge b. Bei <strong>1 rad</strong> ist der Bogen genau so lang wie der Radius.</p>
+        </section>
+    </div>
+</main>
+</body>
+</html>

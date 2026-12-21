@@ -22,21 +22,21 @@
         },
         {
             key: 'visualisierung',
-            label: 'Animationen',
+            label: 'Visualisierung',
             icon: '📊',
             url: 'visualisierung/',
-            desc: 'Grafische Darstellungen'
+            desc: 'Interaktive Mathe-Werkzeuge'
         },
         {
             key: 'quiz',
-            label: 'Mathe-Quiz',
+            label: 'Quiz für die ganze Klasse',
             icon: '⚔️',
             url: 'quiz/',
-            desc: 'Quiz für die ganze Klasse'
+            desc: 'Gemeinsam im Unterricht spielen'
         },
         {
             key: 'quiz-auto',
-            label: 'Individuelles Quiz',
+            label: 'Mathe-Quiz',
             icon: '🎯',
             url: 'quiz-auto/',
             desc: 'Kostenloses freies Üben'

@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" type="image/x-icon" href="../../img/favicon.ico">
 <title>Rechteckfeld</title>
+<link rel="stylesheet" href="../../css/typography.css">
 <style>
 :root{--bg:#fbfaf7;--dot:#e0ddd5;--ink:#2b2a27;--panel:#ffffffee;--line:#e2dfd6;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1e1d1b;--dot:#3a3834;--ink:#ecebe6;--panel:#2a2927ee;--line:#3d3b36}}
 :root[data-theme="dark"]{--bg:#1e1d1b;--dot:#3a3834;--ink:#ecebe6;--panel:#2a2927ee;--line:#3d3b36}
 html,body{height:100%;margin:0;touch-action:none}
-body{background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;position:relative}
+body{background:var(--bg);color:var(--ink);overflow:hidden;position:relative}
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
 #ui{position:absolute;left:12px;top:12px;z-index:1000;display:flex;flex-direction:column;gap:8px;max-width:calc(100% - 24px)}
 #tb{touch-action:pan-x;display:flex;gap:8px;flex-wrap:nowrap;overflow-x:auto;align-items:stretch}
@@ -79,7 +80,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor
 <dt>Zoom</dt><dd>Strg + Mausrad: jeder Mausradklick ändert den Zoom um 25 % (25, 50, 75, 100, … bis 500 %), so kommst du immer wieder auf 100 %. Die Schalter − / + und die Tasten + / − gehen ebenfalls in 25-%-Schritten, der Schalter „100 %“ oder die Taste 0 setzt direkt auf 100 %. Trackpad-Pinch zoomt stufenlos.</dd>
 <dt>Schrift</dt><dd>A− / A+ oben verkleinern oder vergrößern die Schrift der Aufgaben und Beschriftungen (50 bis 300 %).</dd>
 <dt>Touch</dt><dd>Ein Finger wie die Maus. Mit zwei Fingern verschieben und zoomen.</dd>
-<dt>Gliederung</dt><dd>„Trenner | Rahmen“ oben wählt, wie Felder in Blöcke gegliedert werden. Trenner: eine einfache Linie nach je 10 (oder 5) Spalten bzw. Zeilen, sobald das Feld in dieser Richtung größer ist; erst wenn beide Richtungen größer sind, entstehen senkrechte und waagerechte Linien. Rahmen: dezente Umrahmung voller Blöcke samt Resten. „10er | 5er“ stellt die Blockgröße ein.</dd></dl>
+<dt>Gliederung</dt><dd>„Trenner - Rahmen“ oben wählt, wie Felder in Blöcke gegliedert werden. Trenner: eine einfache Linie nach je 10 (oder 5) Spalten bzw. Zeilen, sobald das Feld in dieser Richtung größer ist; erst wenn beide Richtungen größer sind, entstehen senkrechte und waagerechte Linien. Rahmen: dezente Umrahmung voller Blöcke samt Resten. „10er - 5er“ stellt die Blockgröße ein.</dd></dl>
 <p class="note">Die Anzeige ist für Aufgaben bis höchstens 20 × 20 optimiert. Größere Felder werden zwar dargestellt, sind visuell aber nicht mehr richtig aufbereitet.</p></div>
 </div>
 <script>
@@ -87,6 +88,7 @@ let S=30;const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),pointers
 let frameMode=false,ft=1,gridOn=false,multiMode=false,mq=null,multi=false,gest=null,shape='dot',blk=10,W,H,ox=40,oy=170,fields=[],sel=null,drag=null,pan=null,space=false,hue=15,uid=0;
 const dpr=window.devicePixelRatio||1;
 const isDark=()=>matchMedia('(prefers-color-scheme:dark)').matches&&document.documentElement.dataset.theme!=='light';
+const canvasFont = getComputedStyle(document.documentElement).getPropertyValue('--font-ui').trim();
 function size(){W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;draw()}
 addEventListener('resize',size);
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -124,7 +126,7 @@ function cells(x,y,c,r,h,d,sp0){
 function dim(x0,y0,x1,y1,txt,col){
   const h=y0===y1;ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);
   if(h){ctx.moveTo(x0,y0-4);ctx.lineTo(x0,y0+4);ctx.moveTo(x1,y1-4);ctx.lineTo(x1,y1+4)}else{ctx.moveTo(x0-4,y0);ctx.lineTo(x0+4,y0);ctx.moveTo(x1-4,y1);ctx.lineTo(x1+4,y1)}
-  ctx.stroke();const fs=Math.round(Math.max(10,Math.min(22,13*S/30))*ft);ctx.font=`600 ${fs}px system-ui`;const w=ctx.measureText(txt).width+8;
+  ctx.stroke();const fs=Math.round(Math.max(10,Math.min(22,13*S/30))*ft);ctx.font=`600 ${fs}px ${canvasFont}`;const w=ctx.measureText(txt).width+8;
   ctx.save();ctx.translate((x0+x1)/2,(y0+y1)/2);if(!h)ctx.rotate(-Math.PI/2);
   ctx.fillStyle=css('--bg');ctx.fillRect(-w/2,-fs/2-2,w,fs+4);ctx.fillStyle=col;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(txt,0,0);ctx.restore();
 }
@@ -161,7 +163,7 @@ function draw(){
     ctx.fillStyle=`hsla(${ph},70%,${d?60:70}%,.3)`;ctx.strokeStyle=dc(ph,0,d);ctx.lineWidth=2;
     ctx.beginPath();ctx.roundRect(x-p,y-p,w+S,h+S,10);ctx.fill();ctx.stroke();
     cells(x,y,b.i1-b.i0+1,b.j1-b.j0+1,ph,d);
-    ctx.fillStyle=ink;ctx.font='600 13px system-ui';ctx.fillText(`${b.j1-b.j0+1} × ${b.i1-b.i0+1}`,x-p,y-p-6);
+    ctx.fillStyle=ink;ctx.font='600 13px '+canvasFont;ctx.fillText(`${b.j1-b.j0+1} × ${b.i1-b.i0+1}`,x-p,y-p-6);
   }
 }
 function upd(f){
@@ -271,6 +273,7 @@ bGrid.onclick=()=>{gridOn=!gridOn;bGrid.classList.toggle('on',gridOn);draw()};
 bMulti.onclick=()=>{multiMode=!multiMode;bMulti.classList.toggle('on',multiMode)};
 gd.onclick=dupSel;gx.onclick=delSel;
 size();
+document.fonts.load('600 13px '+canvasFont).then(draw,()=>{});
 </script>
 </body>
 </html>

@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" type="image/x-icon" href="../../img/favicon.ico">
 <title>Winkel an Geraden</title>
+<link rel="stylesheet" href="../../css/typography.css">
 <style>
 :root{--bg:#f4f5f2;--surf:#fff;--txt:#1d2433;--mut:#667085;--line:#d9dde5;--acc:#1f5fbf;--giv:#1a7f37;--err:#b42318;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171d;--surf:#1c2029;--txt:#e8eaf0;--mut:#9aa3b2;--line:#323846;--acc:#7fb0ff;--giv:#5fd38a;--err:#ff8a80}}
 :root[data-theme="dark"]{--bg:#14171d;--surf:#1c2029;--txt:#e8eaf0;--mut:#9aa3b2;--line:#323846;--acc:#7fb0ff;--giv:#5fd38a;--err:#ff8a80}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.45 var(--font-ui)}
 main{max-width:1180px;margin:0 auto;padding:16px}
 header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
 h1{font-size:1.3rem;margin:0}
@@ -56,8 +57,8 @@ th{color:var(--mut);font-weight:600;font-size:.82rem}
 mjx-container{margin:0!important}
 @media print{.panel,.tabs,.btns,.top,.hint{display:none!important}.layout{display:block}.card{border:none;padding:0}body{background:#fff}}
 </style>
-<script>window.MathJax={svg:{fontCache:"none"},options:{enableMenu:false}};</script>
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.js"></script>
+<script>window.MathJax={loader:{load:["[tex]/html"]},svg:{fontCache:"none"},output:{font:"mathjax-stix2"},options:{enableMenu:false}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@4.1.3/tex-svg.js"></script>
 </head>
 <body>
 <main>
@@ -216,7 +217,7 @@ function render(){
     Am gestreckten Winkel gilt \(\varepsilon+\alpha_3+\varphi=180^\circ\).
     Also gilt \(\alpha_1+\alpha_2+\alpha_3=180^\circ\).`:'';
   tbl.innerHTML=`<div style="overflow-x:auto"><table><tr><th>Größe</th><th>Wert</th><th>Satz</th><th>Rechnung</th></tr>${rows}</table></div>${proof}<details><summary>Ausführlicher Lösungsweg</summary>${S.sc.html}</details>`;
-  if(window.MathJax?.typesetPromise)MathJax.startup.promise=MathJax.startup.promise.then(()=>MathJax.typesetPromise([tbl])).catch(e=>$('#err').textContent=e.message);
+  if(window.MathJax?.typesetPromise)MathJax.startup.promise.then(()=>MathJax.typesetPromise([tbl])).catch(e=>$('#err').textContent=e.message);
 }
 $('#rnd').onclick=()=>{
   const vorlage=geometrieAufgaben.geraden.find(v=>v.typ===typ());

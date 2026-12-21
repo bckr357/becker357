@@ -9,7 +9,7 @@ window.MathJax = {
         scale: 1
     },
     output: {
-        font: 'mathjax-termes'
+        font: 'mathjax-stix2'
     }
 };
 

@@ -955,7 +955,7 @@
         '.mtg-r-svg{--mtg-r-text:var(--txt,var(--mtg-text));--mtg-r-linie:var(--txt,var(--mtg-linie));--mtg-r-hilfslinie:var(--txt,var(--mtg-hilfslinie));' +
             '--mtg-r-flaeche:var(--fill,var(--mtg-flaeche));--mtg-r-berechnet:var(--mtg-r-text);--mtg-r-gegeben:var(--mtg-gegeben);' +
             '--mtg-r-grund:var(--surf,var(--mtg-grund));display:block;width:100%;height:auto;color:var(--mtg-r-text);' +
-            'font-family:"STIX Two Math","STIX Two Text",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}',
+            'font-family:var(--font-ui,"Reddit Sans",system-ui,sans-serif)}',
         '.mtg-r-svg mjx-container{margin:0!important;display:inline-block!important}',
         '.mtg-r-flaeche{fill:var(--mtg-r-flaeche);stroke:var(--mtg-r-linie);stroke-linejoin:round}',
         '.mtg-r-bogen{fill:none;stroke:var(--mtg-r-linie)}',

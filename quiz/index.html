@@ -5,9 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="icon" type="image/x-icon" href="../img/favicon.ico">
     <title>Elite-Turbo-Ninja-Laser-Mathe-Battle</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Reddit+Sans:ital,wght@0,300..900;1,300..900&display=swap">
     <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
     <script src="../js/utils.js"></script>
     <script src="./quiz-battle.js"></script>
@@ -29,9 +26,9 @@
             </svg>
         </button>
         -->
-        <a href="../index.html" class="site-header-brand">becker357 - Startseite</a>
-        <span class="site-header-sep" aria-hidden="true">/</span>
-        <span class="site-header-page">Quiz</span>
+        <a href="../index.html" class="site-header-brand" aria-label="becker357 - Startseite">becker357</a>
+        <span class="site-header-sep" aria-hidden="true">-</span>
+        <span class="site-header-page">Quiz für die ganze Klasse</span>
     </header>
 
     <div v-if="!quizActive" class="setup-screen">
@@ -55,7 +52,7 @@
             <div class="quiz-task-counter">
                 <span v-if="currentTask">Aufgabe: #{{ currentTask.id }}</span>
                 <span v-else-if="nextTaskPreview !== null">Startaufgabe: #{{ importedTasks[nextTaskPreview].id }}</span>
-                <span v-else>Bereitmachen...</span>
+                <span v-else>Bereitmachen …</span>
             </div>
         </div>
 

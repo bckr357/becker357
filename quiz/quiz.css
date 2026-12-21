@@ -9,7 +9,6 @@
 
 body {
     margin: 0;
-    font-family: 'Reddit Sans', system-ui, -apple-system, sans-serif;
     background: #fff;
     overflow-x: hidden;
 }
@@ -27,7 +26,7 @@ body {
 /* --- QUIZ VIEW --- */
 .quiz-setup-title { margin-top: 0; }
 .quiz-title { margin: 0; color: var(--slate-800); }
-.quiz-task-counter { font-size: 18px; font-weight: bold; color: var(--slate-800); font-family: monospace; }
+.quiz-task-counter { font-size: 18px; font-weight: bold; color: var(--slate-800); font-variant-numeric: tabular-nums; }
 .btn-ui--menu { min-width: 100px; padding: 10px; }
 
 /* --- COMPACT BATTLE CARDS --- */

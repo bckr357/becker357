@@ -81,19 +81,21 @@ window.MTGPresentationModeModule = {
 							scale: 1
 						},
 						output: {
-							font: 'mathjax-termes'
+							font: 'mathjax-stix2'
 						}
 					};
 				<\/script>
 				<script src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js" defer><\/script>
 				<style>
 					body {
-						font-family: 'Reddit Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+						font-family: 'Reddit Sans', system-ui, -apple-system, sans-serif;
 						padding: 30px;
 						margin: 0;
 						color: #1e293b;
 						line-height: 1.3;
 					}
+
+					button { font-family: inherit; }
 
 					.header {
 						display: flex;
@@ -215,7 +217,7 @@ window.MTGPresentationModeModule = {
 
 					@media print {
 						.no-print { display: none !important; }
-						body { padding: 0; margin: 0; font-family: 'Reddit Sans', sans-serif; font-weight: 350; }
+						body { padding: 0; margin: 0; font-weight: 350; }
 						mjx-container, mjx-mtext { font-weight: 350; }
 						.grid { gap: 30px; }
 						@page { margin: 1.5cm 1cm; }

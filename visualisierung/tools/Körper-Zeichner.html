@@ -3,12 +3,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" type="image/x-icon" href="../../img/favicon.ico">
 <title>Körper darstellen</title>
+<link rel="stylesheet" href="../../css/typography.css">
 <style>
 :root{--bg:#fff;--card:#f4f6f8;--ink:#1c2126;--mut:#667085;--acc:#2563eb;--line:#d0d5dd;--fill:rgba(37,99,235,.07);--red:#dc2626;--cg:#15803d;--ch:#2563eb;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#14171c;--card:#1d2229;--ink:#e8ecf1;--mut:#9aa4b2;--acc:#6ea0ff;--line:#343b45;--fill:rgba(110,160,255,.1);--red:#ff7b7b;--cg:#4ade80;--ch:#6ea0ff}}
 :root[data-theme=dark]{--bg:#14171c;--card:#1d2229;--ink:#e8ecf1;--mut:#9aa4b2;--acc:#6ea0ff;--line:#343b45;--fill:rgba(110,160,255,.1);--red:#ff7b7b;--cg:#4ade80;--ch:#6ea0ff}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--font-ui)}
 .w{max-width:900px;margin:0 auto;padding:16px}
 h1{font-size:22px;margin:0 0 10px}
 button,select{font:inherit;padding:7px 12px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;cursor:pointer}
@@ -34,7 +35,7 @@ svg{touch-action:pan-y;user-select:none;width:100%;height:auto;background:var(--
 .ax{stroke:var(--ink);stroke-width:calc(2.5px*var(--lw,1))}
 .lg,.lh,.ls,.rm{fill:none;stroke-width:calc(2.4px*var(--lw,1));stroke-linecap:round;stroke-linejoin:round}
 .lg{stroke:var(--cg)}.lh{stroke:var(--ch)}.ls{stroke:var(--red)}.rm{stroke:var(--mut);stroke-width:calc(1.6px*var(--lw,1))}.hd{stroke-dasharray:7 5}
-.t{fill:var(--ink);font-family:system-ui,sans-serif;font-size:var(--fs,13px);paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
+.t{fill:var(--ink);font-family:var(--font-ui,"Reddit Sans",system-ui,sans-serif);font-size:var(--fs,13px);paint-order:stroke;stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
 .t.m{fill:var(--mut);font-size:calc(var(--fs,13px)*.85)}.t.b{font-weight:600;font-size:16px}
 .t.d{fill:var(--acc);font-weight:600}.t.r,.t.ds{fill:var(--red);font-weight:600}.t.dg{fill:var(--cg);font-weight:600}.t.dh{fill:var(--ch);font-weight:600}
 .lb{fill:var(--bg);fill-opacity:.7;stroke:none}

@@ -841,6 +841,9 @@ const app = createApp({
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="author" content="${encryptedAuthor}">
   <title>Ergebnisübersicht</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Reddit+Sans:ital,wght@0,300..900;1,300..900&display=swap">
   <script>
     window.MathJax = {
       tex: {
@@ -848,12 +851,12 @@ const app = createApp({
         displayMath: [['\\\\[', '\\\\]']]
       },
       chtml: { mtextInheritFont: true, matchFontHeight: false, scale: 1 },
-      svg: { fontCache: 'global' }
+      output: { font: 'mathjax-stix2' }
     };
   </script>
   <script defer src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
   <style>
-    body { font-family: Arial, sans-serif; background: #f8fafc; color: #0f172a; margin: 0; padding: 32px; }
+    body { font-family: 'Reddit Sans', system-ui, -apple-system, sans-serif; background: #f8fafc; color: #0f172a; margin: 0; padding: 32px; }
     .wrap { max-width: 1100px; margin: 0 auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 18px; box-shadow: 0 12px 32px rgba(15,23,42,0.05); padding: 28px; }
     h1 { margin-top: 0; color: #0f172a; }
     .meta {
@@ -939,8 +942,8 @@ ${safePlainJson}
         var metaEl = document.getElementById('result-meta');
         if (metaEl) {
           var studentName = payload.studentName || payload.quizName || 'Schüler';
-          var grade = payload.grade !== undefined ? payload.grade : '—';
-          var date = payload.date || '—';
+          var grade = payload.grade !== undefined ? payload.grade : '–';
+          var date = payload.date || '–';
           var correct = payload.correct != null ? payload.correct : 0;
           var totalChecked = payload.totalChecked != null ? payload.totalChecked : 0;
           var successRate = payload.successRate != null ? payload.successRate : (totalChecked > 0 ? Math.round((correct / totalChecked) * 100) : 0);
@@ -962,11 +965,11 @@ ${safePlainJson}
             var num = task.taskNumber != null ? task.taskNumber : '';
             var type = escapeHtml(task.typeLabel || task.type || '');
             var prompt = task.promptHtml || escapeHtml(task.prompt || '');
-            var answer = task.userInput ? escapeHtml(task.userInput) : '—';
+            var answer = task.userInput ? escapeHtml(task.userInput) : '–';
             var isCorrect = !!task.correct;
             var resClass = isCorrect ? 'result-cell--correct' : 'result-cell--incorrect';
             var resText = isCorrect ? 'R' : 'F';
-            var solution = task.solutionHtml || escapeHtml(task.solution || '—');
+            var solution = task.solutionHtml || escapeHtml(task.solution || '–');
 
             return '<tr>' +
               '<td>' + num + '</td>' +

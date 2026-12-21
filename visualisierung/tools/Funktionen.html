@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Funktionen visualisieren</title>
+<link rel="stylesheet" href="../../css/typography.css">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f4f6f8;--card:#fff;--tx:#1b1f24;--mu:#5b6573;--bd:#d5dae1;--grid:#e1e5ea;--ax:#1b1f24;--l1:#0891b2;--l2:#db2777;--ac:#2563eb;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171b;--card:#1d2127;--tx:#e8ebef;--mu:#9aa5b3;--bd:#343b45;--grid:#2c333b;--ax:#e8ebef;--l1:#22d3ee;--l2:#f472b6;--ac:#60a5fa;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14171b;--card:#1d2127;--tx:#e8ebef;--mu:#9aa5b3;--bd:#343b45;--grid:#2c333b;--ax:#e8ebef;--l1:#22d3ee;--l2:#f472b6;--ac:#60a5fa;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+.sb{padding:4px 8px;border:1px solid var(--bd);border-radius:6px;background:var(--card);color:var(--tx);cursor:pointer;font:inherit;font-size:13px}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 var(--font-ui);padding:12px}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:1300px;margin:0 auto 10px}
+h1{font-size:18px;margin:0 8px 0 0}
+.top button{padding:7px 12px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font:inherit;cursor:pointer}
+.top button.on{background:var(--ac);border-color:var(--ac);color:#fff}
+#rb{margin-left:auto}
+.fr{display:inline-block;vertical-align:middle;text-align:center;margin:0 2px}.fr i{display:block;font-style:normal;padding:0 2px;line-height:1.15}.fr i:first-child{border-bottom:1px solid currentColor}
+table.tb{border-collapse:collapse;font-size:13px}table.tb th,table.tb td{border:1px solid var(--bd);padding:3px 8px;text-align:center;min-width:34px;height:27px}table.tb th{color:var(--mu);font-weight:600}
+.tbl{margin-top:12px;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px 14px 12px}.tset{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:13px;color:var(--mu);margin:6px 0 8px}
+.st mjx-container{margin:0!important}
+.tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px;font-size:14px}.tools button{padding:5px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--tx);cursor:pointer;font:inherit;font-size:13px}.tools button.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.tools input[type=text]{padding:4px 7px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--tx);font:inherit;min-width:190px}.tools select{margin:0;width:auto}
+.task{background:var(--card);border:1px solid var(--bd);border-left:6px solid var(--ac);border-radius:10px;padding:8px 12px}
+.app{display:grid;grid-template-columns:330px 1fr;gap:12px;max-width:1300px;margin:0 auto}
+.nomenu .app{grid-template-columns:1fr}.nomenu #ctl,.nomenu .calc{display:none}
+@media(max-width:820px){.app{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--bd);border-left:6px solid var(--c,var(--bd));border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:600}
+.term{color:var(--c);font-size:13px}
+.row{display:flex;align-items:center;gap:8px;margin-top:8px}
+.row label{width:92px;font-size:13px;color:var(--mu);flex:none}
+.row input[type=range]{flex:1;min-width:0;accent-color:var(--c)}
+.num{width:62px;padding:2px 4px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--tx);font:inherit;font-size:13px}
+select{width:100%;margin-top:8px;padding:4px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--tx);font:inherit;font-size:13px}
+.two{display:flex;gap:10px;margin-top:8px}.two div{flex:1;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mu)}
+.chk{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px;cursor:pointer}
+.opts{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:2px 12px 10px}
+.wrap{height:clamp(360px,70vh,760px);background:var(--card);border:1px solid var(--bd);border-radius:10px;position:relative;overflow:hidden}
+canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.zb{position:absolute;left:10px;top:10px;display:flex;gap:6px}
+.zb button{width:34px;height:34px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-size:18px;cursor:pointer}
+.calc{position:relative;font-size:15px;margin-top:12px;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:8px 14px 14px}
+.calc h4{margin:14px 0 4px}
+.sub{font-weight:600;margin-top:8px;color:var(--mu);font-size:13px}
+.st{display:flex;gap:18px;padding:2px 0;flex-wrap:wrap}
+.st .op{color:var(--mu)}
+.hint{font-size:13px;color:var(--mu);margin-top:8px;font-style:italic}
+.res{font-weight:700}
+</style></head><body>
+<div class="top"><h1 id="ttl"></h1><button data-mode="l">Lineare Funktionen</button><button data-mode="q">Quadratische Funktionen</button><button data-mode="p">Potenzfunktionen</button><button data-mode="e">Exponentialfunktionen</button><button data-mode="s">Sinusfunktion</button><button data-mode="z">Zuordnungen</button><button id="rb" title="Zufällige Parameter für alle aktiven Funktionen">🎲 Zufallsfunktion</button><label class="chk" style="margin:0 0 0 6px"><input type="checkbox" data-act="dec" checked> Dezimalbrüche (2 Stellen)</label><button id="mb">Menü ausblenden</button></div>
+<div class="app">
+ <div id="ctl"><div id="ctl-l"></div><div id="ctl-q"></div><div id="ctl-p"></div><div id="ctl-e"></div><div id="ctl-s"></div><div id="ctl-z"></div>
+  <div class="opts"><label class="chk" id="trw"><input type="checkbox" data-act="tri"> Steigungsdreieck anzeigen</label><label class="chk" id="parw"><input type="checkbox" data-act="par"> <span id="parl">Parameter einzeichnen</span></label><div id="sopts"><label class="chk">Winkelmaß:&nbsp;<select id="unit" style="margin:0;width:auto"><option value="rad">Bogenmaß (rad)</option><option value="deg">Gradmaß (°)</option></select></label><label class="chk"><input type="checkbox" data-act="anim"> Einheitskreis-Animation (erste aktive Funktion)</label><div class="row"><button id="ap" class="sb">⏸ Pause</button><button id="ar" class="sb">↺ Neu</button><label style="width:auto">Tempo</label><input type="range" id="asp" min="0.2" max="3" step="0.1" value="1" style="flex:1"></div></div><div class="hint">Ziehen = Ausschnitt verschieben - Mausrad oder +/− = Zoom</div></div></div>
+ <div>
+  <div class="tools task" id="task" hidden><b>Aufgabe:</b><span>Bestimme die Funktionsvorschrift von <b id="tname">f</b>.</span><label class="chk" style="margin:0"><span id="tfx">f(x) =</span><input type="text" id="tin" placeholder="z. B. 2x - 3" autocomplete="off"></label><button id="tchk">Prüfen</button><button id="tsol">Lösung zeigen</button><button id="tend">✕ Beenden</button><span id="tmsg"></span></div>
+  <div class="tools" id="tools"><b>Ablesen:</b><button data-tool="pan" class="on">Verschieben / Zoom</button><button data-tool="pt">Punkt auf dem Graphen</button><button data-tool="set">Punkte setzen</button><span id="ptw" hidden>auf <select id="ptsel"></select></span><label class="chk" style="margin:0">Fangen: <select id="snap"><option value="0">frei</option><option value="1">ganze</option><option value="0.5">halbe</option><option value="0.25" selected>Viertel</option></select></label><button id="pclr" hidden>Punkte löschen</button></div>
+  <div class="tools" id="trow" hidden><label class="chk" style="margin:0"><input type="checkbox" id="trc"> <b>Transformation:</b> Normalparabel → f</label><span id="trctl" hidden><input type="range" id="trs" min="0" max="3" step="0.01" value="0" style="width:220px"> <button id="trp">▶ Abspielen</button></span></div>
+  <div class="tbl" id="trbox" hidden style="margin:0 0 8px"></div>
+  <div class="wrap"><canvas id="cv"></canvas><div class="zb"><button id="zi" title="Vergrößern">+</button><button id="zo" title="Verkleinern">−</button><button id="zr" title="Zurücksetzen">⌂</button></div></div>
+  <div class="tbl" id="ptbox" hidden><b>Punktprobe</b><div id="ptlist"></div></div>
+  <div class="tbl"><label class="chk" style="margin-top:4px"><input type="checkbox" data-act="tbl"> <b>Wertetabelle</b></label><div id="tset" class="tset" hidden><span>von <input type="number" class="num" step="any" id="tlo"></span><span>bis <input type="number" class="num" step="any" id="thi"></span><span>Schrittweite <input type="number" class="num" step="any" min="0" id="tst"></span><label class="chk" style="margin:0"><input type="checkbox" data-act="tfill"> Werte ausfüllen</label></div><div id="tbody" style="overflow-x:auto"></div></div>
+  <div class="calc"><label class="chk" style="margin-top:4px"><input type="checkbox" data-act="zero"> <b id="zl"></b></label><div id="cb"></div><div id="cbuf" style="position:absolute;left:14px;right:14px;top:0;visibility:hidden;pointer-events:none"></div></div>
+ </div>
+</div>
+<script>
+window.MathJax={tex:{inlineMath:[['\\(','\\)']]},svg:{fontCache:'none'},output:{font:'mathjax-stix2'},startup:{typeset:false},options:{enableMenu:false,enableEnrichment:false,enableSpeech:false,enableBraille:false,enableExplorer:false,enableAssistiveMml:false}};
+let mjOk=false;{const m=document.createElement('script');m.src='https://cdn.jsdelivr.net/npm/@mathjax/mathjax-stix2-font@4.1.3/tex-mml-svg-mathjax-stix2.js';m.async=true;m.onload=()=>MathJax.startup.promise.then(()=>{mjOk=true;refresh()});document.head.appendChild(m)}
+const COL=['#2563eb','#dc2626','#16a34a','#9333ea','#d97706'],NM=['f','g','h','i','j'];
+const S={l:[{on:1,a:1,b:0},{on:0,a:-.5,b:2},{on:0,a:2,b:-3},{on:0,a:.5,b:-1},{on:0,a:-1,b:1}],
+ q:[{on:1,form:'n',a:0,b:-2,c:0},{on:0,form:'n',a:2,b:-3,c:0},{on:0,form:'v',a:-1,b:1,c:0}],
+ p:[{on:1,a:1,n:2},{on:0,a:-1,n:3},{on:0,a:1,n:-1}],
+ e:[{on:1,a:1,b:2},{on:0,a:2,b:.5},{on:0,a:-1,b:2}],
+ s:[{on:1,a:1,b:1},{on:0,a:2,b:.5},{on:0,a:.5,b:2}],
+ z:[{on:1,type:'d',a:2},{on:0,type:'i',a:12},{on:0,type:'d',a:.5}]};
+let md='l',tri=false,zero=false;
+const $=s=>document.querySelector(s),r4=x=>Math.round(x*1e4)/1e4;
+let dec=true,tOn=false,tFill=false,par=false;
+const rat=x=>{if(!isFinite(x))return null;const sg=x<0?-1:1,a=Math.abs(x);for(let q=1;q<=100;q++){const p=Math.round(a*q);if(Math.abs(a-p/q)<1e-9)return[sg*p,q]}return null};
+const fd=x=>{let v=r4(x);if(Object.is(v,-0))v=0;return String(v).replace('.',',').replace('-','−')};
+const d2=x=>{let v=Math.round(x*100)/100;if(Object.is(v,-0))v=0;return String(v).replace('.',',').replace('-','−')};
+const fmt=x=>{if(!dec){const r=rat(x);if(r&&r[1]>1)return(r[0]<0?'−':'')+Math.abs(r[0])+'/'+r[1]}return dec?d2(x):fd(x)};
+const tex=s=>String(s).replace(/(−?)(\d+)\/(\d+)/g,'$1\\frac{$2}{$3}').replace(/(\d),(\d)/g,'$1{,}$2').replace(/−/g,'-').replace(/·/g,'\\cdot ').replace(/⁻²/g,'^{-2}').replace(/⁻¹/g,'^{-1}').replace(/²/g,'^2').replace(/³/g,'^3').replace(/⁰/g,'^0').replace(/ˣ/g,'^x').replace(/sin\(/g,'\\sin(').replace(/π/g,'\\pi ');
+const thtml=s=>String(s).replace(/(\d+)\/(\d+|x)/g,'<span class="fr"><i>$1</i><i>$2</i></span>');
+const hv=v=>{if(!isFinite(v))return '–';if(!dec){const r=rat(v);if(r)return r[1]===1?d2(r[0]):(r[0]<0?'−':'')+`<span class="fr"><i>${Math.abs(r[0])}</i><i>${r[1]}</i></span>`}return d2(v)};
+const pr=x=>x<0?'('+fmt(x)+')':fmt(x),ex=x=>Math.abs(r4(x)-x)<1e-9;
+const mp=m=>m===1?'x':m===-1?'−x':fmt(m)+'x',ad=v=>v<0?' − '+fmt(-v):' + '+fmt(v);
+const term=(m,n)=>{let s=m===0?'':mp(m);if(n!==0||m===0)s=s===''?fmt(n):s+(n<0?' − ':' + ')+fmt(Math.abs(n));return s};
+const sqp=d=>d===0?'x²':`(x ${d<0?'−':'+'} ${fmt(Math.abs(d))})²`;
+const termN=(p,q)=>{let s='x²';if(p!==0)s+=(p<0?' − ':' + ')+(Math.abs(p)===1?'':fmt(Math.abs(p)))+'x';if(q!==0)s+=(q<0?' − ':' + ')+fmt(Math.abs(q));return s};
+const termV=(d,e)=>sqp(d)+(e!==0?(e<0?' − ':' + ')+fmt(Math.abs(e)):'');
+let unit='rad';const anim={on:false,run:false,t:0,sp:1};
+const termZ=(k,t)=>t==='i'?(String(fmt(k)).includes('/')?`(${fmt(k)})/x`:`${fmt(k)}/x`):(k===1?'':fmt(k)+'·')+'x';
+const termS=(a,b)=>a===0?'0':(a===1?'':a===-1?'−':fmt(a)+'·')+'sin('+(b===1?'':b===-1?'−':fmt(b)+'·')+'x)';
+const xlab=v=>{if(md!=='s')return fd(v);if(unit==='deg')return fd(v)+'°';const n=Math.round(v/(Math.PI/4));if(n%4===0){const k=n/4;return k===1?'π':k===-1?'−π':fmt(k)+'π'}if(n%2===0){const m=n/2;return (m===1?'':m===-1?'−':fmt(m))+'π/2'}return (n===1?'':n===-1?'−':fmt(n))+'π/4'};
+const SUP={'-2':'⁻²','-1':'⁻¹',1:'',2:'²',3:'³'},PS={l:['a','b'],q:['a','b','c'],p:['a'],e:['a','b'],s:['a','b'],z:['a']};
+const co=f=>f.form==='n'?[1,f.a,f.b]:f.form==='v'?[1,2*f.a,f.a*f.a+f.b]:f.form==='w'?[f.a,2*f.a*f.b,f.a*f.b*f.b+f.c]:[f.a,f.b,f.c];
+const termW=(a,d,e)=>{const base=a===0?'':(a===1?'':a===-1?'−':fmt(a))+sqp(d);return base===''?fmt(e):base+(e!==0?(e<0?' − ':' + ')+fmt(Math.abs(e)):'')};
+const cf=(a,s)=>a===1?s:a===-1?'−'+s:fmt(a)+s;
+const termG=(a,b,c)=>{let s=a===0?'':cf(a,'x²');if(b!==0)s+=s===''?cf(b,'x'):(b<0?' − ':' + ')+(Math.abs(b)===1?'x':fmt(Math.abs(b))+'x');if(c!==0||s==='')s+=s===''?fmt(c):(c<0?' − ':' + ')+fmt(Math.abs(c));return s};
+const termP=(a,n)=>a===0?'0':(a===1?'':a===-1?'−':fmt(a)+'·')+'x'+SUP[n];
+const termE=(c,b)=>c===0?'0':(c===1?'':c===-1?'−':fmt(c)+'·')+fmt(b)+'ˣ';
+const fnOf=(m,f)=>{if(m==='l')return x=>f.a*x+f.b;if(m==='p')return x=>f.a*Math.pow(x,f.n);if(m==='e')return x=>f.b>0?f.a*Math.pow(f.b,x):NaN;if(m==='z')return f.type==='i'?x=>x>0?f.a/x:NaN:x=>x>=0?f.a*x:NaN;if(m==='s')return unit==='deg'?x=>f.a*Math.sin(f.b*x*Math.PI/180):x=>f.a*Math.sin(f.b*x);const[A,P,Q]=co(f);return x=>A*x*x+P*x+Q};
+const termOf=(m,f)=>m==='l'?term(f.a,f.b):m==='p'?termP(f.a,f.n):m==='e'?termE(f.a,f.b):m==='s'?termS(f.a,f.b):m==='z'?termZ(f.a,f.type):f.form==='n'?termN(f.a,f.b):f.form==='v'?termV(f.a,f.b):f.form==='w'?termW(f.a,f.b,f.c):termG(f.a,f.b,f.c);
+
+
+
+// Karten
+const at=(m,i,p)=>`data-m="${m}" data-i="${i}" data-p="${p}" id="${m}${i}${p}`;
+const rg=(m,p)=>m==='e'&&p==='b'?[0.1,5]:m==='s'?[-5,5]:m==='z'?[0.1,12]:[-10,10];
+const rowS=(m,i,p)=>`<div class="row" id="${m}${i}${p}W"><label id="${m}${i}${p}L"></label><input type="range" min="${rg(m,p)[0]}" max="${rg(m,p)[1]}" step="0.1" ${at(m,i,p)}s"><input type="number" class="num" step="0.1" ${at(m,i,p)}n"></div>`;
+const colN=(m,i,p)=>`<div id="${m}${i}${p}W"><span id="${m}${i}${p}L"></span><input type="number" class="num" step="0.1" ${at(m,i,p)}n"></div>`;
+const SEL={q:`<select data-act="form" data-m="q" data-i="@"><option value="n">Normalform: x² + px + q</option><option value="v">Scheitelpunktform: (x + d)² + e</option><option value="g">Allgemeine Form: ax² + bx + c</option><option value="w">Scheitelpunktform mit Streckfaktor: a(x + d)² + e</option></select>`,p:`<select data-act="pn" data-m="p" data-i="@">`+[-2,-1,1,2,3].map(k=>`<option value="${k}">Exponent n = ${fmt(k)}</option>`).join('')+`</select>`,z:`<select data-act="ztype" data-m="z" data-i="@"><option value="d">direkt proportional: y = k·x</option><option value="i">indirekt proportional: y = k/x</option></select>`};
+['l','q','p','e','s','z'].forEach(m=>$('#ctl-'+m).innerHTML=S[m].map((f,i)=>`<div class="card" style="--c:${COL[i]}"><div class="hd">${i?`<label class="chk" style="margin:0"><input type="checkbox" data-act="on" data-m="${m}" data-i="${i}"> ${NM[i]} hinzufügen</label>`:`<span>Funktion ${NM[i]}</span>`}<span class="term" id="${m}${i}t"></span></div><div id="${m}${i}b"${i?' hidden':''}>${(SEL[m]||'').replace('@',i)}${i?`<div class="two">${PS[m].map(p=>colN(m,i,p)).join('')}</div>`:PS[m].map(p=>rowS(m,i,p)).join('')}<label class="chk"><input type="checkbox" data-act="show" data-m="${m}" data-i="${i}"> Funktionsterm am Graphen anzeigen</label></div></div>`).join(''));
+function sync(m,i){const f=S[m][i];PS[m].forEach(p=>{$(`#${m}${i}${p}n`).value=r4(f[p]);const s=$(`#${m}${i}${p}s`);if(s)s.value=f[p]});if(m==='q')$(`#q${i}b select`).value=f.form;if(m==='p')$(`#p${i}b select`).value=f.n;if(m==='z')$(`#z${i}b select`).value=f.type}
+['l','q','p','e','s','z'].forEach(m=>S[m].forEach((f,i)=>sync(m,i)));
+document.addEventListener('input',e=>{const t=e.target,d=t.dataset;if(!d.p)return;const f=S[d.m][+d.i];
+ if(t.type==='range'){f[d.p]=Math.round(+t.value*10)/10;$(`#${d.m}${d.i}${d.p}n`).value=f[d.p]}
+ else{const v=t.valueAsNumber;if(isFinite(v)){f[d.p]=v;const s=$(`#${d.m}${d.i}${d.p}s`);if(s)s.value=v}}refresh()});
+document.addEventListener('change',e=>{const t=e.target,d=t.dataset;if(!d.act)return;const f=S[d.m]&&S[d.m][+d.i];
+ if(d.act==='on')f.on=t.checked?1:0;if(d.act==='show')f.show=t.checked;if(d.act==='tri')tri=t.checked;if(d.act==='zero')zero=t.checked;
+ if(d.act==='pn')f.n=+t.value;if(d.act==='ztype')f.type=t.value;
+ if(d.act==='anim'){anim.on=t.checked;anim.run=t.checked;anim.t=0;$('#ap').textContent='⏸ Pause'}
+ if(d.act==='dec')dec=t.checked;if(d.act==='par')par=t.checked;if(d.act==='tbl')tOn=t.checked;if(d.act==='tfill')tFill=t.checked;
+ if(d.act==='form'&&t.value!==f.form){const[A,P,Q]=co(f),k=A||1;if(t.value==='g'){f.a=r4(A);f.b=r4(P);f.c=r4(Q)}else if(t.value==='w'){f.a=r4(A||1);f.b=r4(P/(2*k));f.c=r4(Q-P*P/(4*k))}else if(t.value==='n'){f.a=r4(P/k);f.b=r4(Q/k)}else{f.a=r4(P/(2*k));f.b=r4(Q/k-P*P/(4*k*k))}f.form=t.value;sync('q',+d.i)}
+ refresh()});
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{const was=md;md=b.dataset.mode;if(md==='z'){sc=32;ox=58;oy=H-46}else if(was==='z'){sc=40;ox=W/2;oy=H/2}task.on=false;task.fn=null;task.msg='';reveal=false;tr.on=false;tr.run=false;$('#trc').checked=false;pts.length=0;refresh()});
+const tb={l:{lo:-3,hi:3,st:1},q:{lo:-3,hi:3,st:1},p:{lo:-3,hi:3,st:1},e:{lo:-3,hi:3,st:1},s:{lo:0,hi:6.5,st:.5},z:{lo:1,hi:8,st:1}};
+const pick=a=>a[Math.floor(Math.random()*a.length)],ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const hs=[];for(let k=-8;k<=8;k++)hs.push(k/2);const isI=x=>Math.abs(x-Math.round(x))<1e-9;
+const RND={z:f=>{f.a=f.type==='d'?pick([1,2,3,4,5,6,.5,1.5,2.5]):pick([6,8,10,12,16,18,20,24])},l:f=>{for(let t=0;t<300;t++){const m=pick([-4,-3,-2,-1,1,2,3,4]),x0=pick(hs),n=-m*x0;if(isI(n)&&Math.abs(n)<=8){f.a=m;f.b=n+0;return}}f.a=1;f.b=-2},
+ q:f=>{for(let t=0;t<400;t++){
+   if(f.form==='n'){const r1=ri(-5,5),r2=ri(-5,5);f.a=-(r1+r2)+0;f.b=r1*r2+0;if(Math.abs(f.a)<=10&&Math.abs(f.b)<=10)return}
+   else if(f.form==='v'){const k=ri(0,3);f.a=ri(-4,4);f.b=-k*k+0;return}
+   else if(f.form==='g'){const A=pick([-4,-3,-2,-1,1,2,3,4]),r1=pick(hs),r2=pick(hs),B=-A*(r1+r2)+0,C=A*r1*r2+0;if(isI(B)&&isI(C)&&Math.abs(B)<=10&&Math.abs(C)<=10){f.a=A;f.b=B;f.c=C;return}}
+   else{const A=pick([-4,-3,-2,-1,1,2,3,4]),k=pick([0,.5,1,1.5,2,2.5,3]),e=-A*k*k+0;if(isI(e)&&Math.abs(e)<=10){f.a=A;f.b=ri(-4,4);f.c=e;return}}}},
+ p:f=>{f.a=pick([-2,-1,-.5,.5,1,2]);f.n=pick([-2,-1,1,2,3])},
+ e:f=>{f.a=pick([-2,-1,-.5,.5,1,2]);f.b=pick([.5,1.5,2,3,4])},
+ s:f=>{f.a=pick([-3,-2,-1,.5,1,2,3]);f.b=pick([-2,-1,.5,1,2,3])}};
+$('#rb').onclick=()=>{S[md].forEach((f,i)=>{if(f.on){RND[md](f);sync(md,i)}});task.on=true;task.fn=null;task.msg='';reveal=false;$('#tin').value='';refresh()};
+['lo','hi','st'].forEach(k=>$('#t'+k).oninput=e=>{const v=e.target.valueAsNumber;if(isFinite(v)&&!(k==='st'&&v<=0)){tb[md][k]=v;refresh()}});
+let raf=0,last=0;
+function loop(){if(raf)return;last=performance.now();const tick=now=>{raf=0;if(!anim.on||!anim.run||md!=='s')return;const dt=Math.min(.1,(now-last)/1000);last=now;anim.t+=dt*anim.sp;draw();raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick)}
+$('#unit').onchange=e=>{unit=e.target.value;tb.s=unit==='deg'?{lo:0,hi:360,st:30}:{lo:0,hi:6.5,st:.5};refresh()};$('#ap').onclick=()=>{anim.run=!anim.run;$('#ap').textContent=anim.run?'⏸ Pause':'▶ Weiter';refresh()};$('#ar').onclick=()=>{anim.t=0;draw()};$('#asp').oninput=e=>{anim.sp=+e.target.value};
+$('#mb').onclick=()=>{document.body.classList.toggle('nomenu');refresh();$('#mb').textContent=document.body.classList.contains('nomenu')?'Menü einblenden':'Menü ausblenden'};
+// Rechenwege (TeX)
+const gcd=(a,b)=>b?gcd(b,a%b):Math.abs(a);
+const tf=x=>tex(fmt(x)),tp=x=>x<0?'('+tf(x)+')':tf(x),bp=x=>(x<0||tf(x).includes('frac'))?`\\left(${tf(x)}\\right)`:tf(x),ts=(m,f)=>m==='z'&&f.type==='i'?`\\frac{${tf(f.a)}}{x}`:tex(termOf(m,f));
+const dd=v=>d2(v).replace(',','{,}').replace('−','-');
+const eqs=x=>(dec?Math.abs(x-Math.round(x*100)/100)<1e-9:!!rat(x))?'=':'\\approx ';
+const Mx=(e,o,n)=>`<div class="st"><span>\\(${e}\\)</span>${o||n?`<span class="op">${o?`\\(\\mid ${o}\\)`:''}${n?' '+n:''}</span>`:''}</div>`;
+const res=(lab,e)=>`<div class="st"><span><b>${lab}</b> \\(${e}\\)</span></div>`,sub=t=>`<div class="sub">${t}</div>`,hh=(N,t,c)=>`<h4 style="color:${c}">\\(${N}(x)=${t}\\)</h4>`;
+const cxT=v=>`${v<0?'-':'+'}${Math.abs(v)===1?'':tf(Math.abs(v))}x`,adT=v=>v<0?`-${tf(-v)}`:`+${tf(v)}`;
+function sr(D){const v=Math.sqrt(D),rr=rat(v);if(rr&&Math.abs(rr[0]/rr[1]-v)<1e-9)return{v,t:tf(v),sym:false,rational:true};
+ const r=!dec&&rat(D);if(!r)return{v,t:tf(v),sym:false,rational:false};
+ let out=1,inn=r[0]*r[1];for(let f=2;f*f<=inn;f++)while(inn%(f*f)===0){inn/=f*f;out*=f}
+ const g=gcd(out,r[1]),cn=out/g,cd=r[1]/g,rt=`${cn===1?'':cn}\\sqrt{${inn}}`;
+ return{v,t:cd===1?rt:`\\frac{${rt}}{${cd}}`,sym:true,rational:false}}
+const pm=(b,s,sg)=>{const v=b+sg*s.v;return s.sym?[`${b!==0?tf(b):''}${sg>0?(b!==0?'+':''):'-'}${s.t}`,v]:[tf(v),v]};
+function zl(f,N,c){const{a:m,b:n}=f;let o=hh(N,ts('l',f),c)+Mx(`${N}(x)=0`);
+ if(m===0)return o+Mx(`0=${tf(n)}`,'',n===0?'wahre Aussage für jedes x → unendlich viele Nullstellen':'falsche Aussage → keine Nullstelle (Graph parallel zur x-Achse)');
+ const dv=m!==1?`:\\,${tp(m)}`:'',sb=n>0?`-${tf(n)}`:`+${tf(-n)}`,x=-n/m;
+ o+=Mx(`0=${ts('l',f)}`,n!==0?sb:dv);if(n!==0)o+=Mx(`${tf(-n)}=${tex(mp(m))}`,dv);
+ return o+Mx(`x${eqs(x)}${tf(x)}`)+res('Nullstelle:',`N\\left(${tf(x)}\\mid 0\\right)`)}
+function cl(A,B,Na,Nb){let o=`<h4>Schnittpunkt von ${Na} und ${Nb}</h4>`+Mx(`${Na}(x)=${Nb}(x)`);const m1=A.a,n1=A.b,m2=B.a,n2=B.b,t1=ts('l',A),t2=ts('l',B);
+ if(m1===m2)return o+Mx(`${t1}=${t2}`,'',n1===n2?'Die Graphen sind identisch → unendlich viele gemeinsame Punkte':'Gleicher Anstieg, verschiedene y-Achsenabschnitte → parallel, kein Schnittpunkt');
+ const d=m1-m2,x=(n2-n1)/d,y=m1*x+n1,dv=d!==1?`:\\,${tp(d)}`:'';
+ o+=Mx(`${t1}=${t2}`,m2!==0?(m2>0?`-${tex(mp(m2))}`:`+${tex(mp(-m2))}`):'');
+ o+=Mx(`${tex(term(d,n1))}=${tf(n2)}`,n1!==0?(n1>0?`-${tf(n1)}`:`+${tf(-n1)}`):dv);
+ if(n1!==0)o+=Mx(`${tex(mp(d))}=${tf(n2-n1)}`,dv);
+ return o+Mx(`x${eqs(x)}${tf(x)}`)+Mx(`${Na}(${tf(x)})=${tp(m1)}\\cdot${tp(x)}+${tp(n1)}${eqs(y)}${tf(y)}`)+res('Schnittpunkt:',`S\\left(${tf(x)}\\mid ${tf(y)}\\right)`)}
+function fin(o,b,rad){if(rad<-1e-12)return o+Mx('\\text{Radikand}<0','','→ keine Nullstelle (Parabel schneidet die x-Achse nicht)');
+ if(Math.abs(rad)<1e-12)return o+Mx(`x${eqs(b)}${tf(b)}`)+res('Nullstelle (doppelt):',`N\\left(${tf(b)}\\mid 0\\right)`);
+ const s=sr(rad),[t1,v1]=pm(b,s,1),[t2,v2]=pm(b,s,-1);
+ o+=Mx(`\\sqrt{${tf(rad)}}${s.sym||s.rational?'=':eqs(s.v)}${s.t}`);
+ const ln=(k,t,v)=>Mx(`x_${k}${s.sym?'=':eqs(v)}${t}${s.sym?`\\approx ${dd(v)}`:''}`);
+ return o+ln(1,t1,v1)+ln(2,t2,v2)+res('Nullstellen:',`N_1\\left(${t1}\\mid 0\\right),\\;N_2\\left(${t2}\\mid 0\\right)`)}
+function zq(f,N,c){const{a,b}=f;let o=hh(N,ts('q',f),c);
+ if(f.form==='w'){const A=f.a,d=f.b,e=f.c;
+  if(A===0)return o+`<div class="hint">a = 0: keine quadratische Funktion.</div>`;
+  const r=-e/A;o+=sub('Nullstellen')+Mx(`${N}(x)=0`)+Mx(`0=${ts('q',f)}`,e!==0?(e>0?`-${tf(e)}`:`+${tf(-e)}`):'');
+  if(e!==0)o+=Mx(`${tf(-e)}=${tex(termW(A,d,0))}`,A!==1?`:\\,${tp(A)}`:'');
+  if(A!==1||e===0)o+=Mx(`${tf(r)}=${tex(sqp(d))}`,'','Wurzel ziehen (beide Vorzeichen)');
+  if(r>=0)o+=Mx(`x${d===0?'':(d<0?'-':'+')+tf(Math.abs(d))}=\\pm\\sqrt{${tf(r)}}`,d!==0?(d>0?`-${tf(d)}`:`+${tf(-d)}`):'')+Mx(`x_{1,2}=${tf(-d)}\\pm\\sqrt{${tf(r)}}`);
+  o=fin(o,-d,r);
+  return o+sub('Scheitelpunkt')+Mx(`${N}(x)=${ts('q',f)}`)+Mx(`x_S=-d=${tf(-d)},\\ y_S=e=${tf(e)}`)+res('Scheitelpunkt:',`S\\left(${tf(-d)}\\mid ${tf(e)}\\right)`)}
+ if(f.form==='g'){const A=a,B=b,C=f.c;
+  if(A===0)return o+`<div class="hint">a = 0: keine quadratische, sondern eine lineare Funktion.</div>`+zl({a:B,b:C},N,c).replace(/^<h4.*?<\/h4>/,'');
+  const D=B*B-4*A*C,den=2*A,xs=-B/den,ys=A*xs*xs+B*xs+C;
+  o+=sub('Nullstellen')+Mx(`${N}(x)=0`)+Mx(`0=${ts('q',f)}`,'','abc-Formel')+Mx('x_{1,2}=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}')+Mx(`D=b^2-4ac=${bp(B)}^2-4\\cdot${tp(A)}\\cdot${tp(C)}${eqs(D)}${tf(D)}`);
+  if(D<-1e-12)o+=Mx('D<0','','→ keine Nullstelle (Parabel schneidet die x-Achse nicht)');
+  else if(Math.abs(D)<1e-12)o+=Mx('D=0','','→ eine (doppelte) Nullstelle')+Mx(`x=-\\frac{b}{2a}${eqs(xs)}${tf(xs)}`)+res('Nullstelle:',`N\\left(${tf(xs)}\\mid 0\\right)`);
+  else{const s=sr(D);o+=Mx(`x_{1,2}=\\frac{${tf(-B)}\\pm\\sqrt{${tf(D)}}}{${tf(den)}}`);
+   if(s.sym||s.rational)o+=Mx(`\\sqrt{${tf(D)}}=${s.t}`);
+   const ln=(k,sg)=>{const v=(-B+sg*s.v)/den,num=`${tf(-B)}${sg>0?'+':'-'}${s.t}`;return[Mx(`x_${k}=\\frac{${num}}{${tf(den)}}${s.sym?`\\approx ${dd(v)}`:`${eqs(v)}${tf(v)}`}`),s.sym?`\\frac{${num}}{${tf(den)}}`:tf(v)]};
+   const[l1,t1]=ln(1,1),[l2,t2]=ln(2,-1);o+=l1+l2+res('Nullstellen:',`N_1\\left(${t1}\\mid 0\\right),\\;N_2\\left(${t2}\\mid 0\\right)`)}
+  return o+sub('Scheitelpunkt')+Mx(`x_S=-\\frac{b}{2a}=-\\frac{${tp(B)}}{2\\cdot${tp(A)}}${eqs(xs)}${tf(xs)}`)+Mx(`y_S=${N}(${tf(xs)})=${tp(A)}\\cdot${bp(xs)}^2+${tp(B)}\\cdot${tp(xs)}+${tp(C)}${eqs(ys)}${tf(ys)}`)+res('Scheitelpunkt:',`S\\left(${tf(xs)}\\mid ${tf(ys)}\\right)`)}
+ o+=sub('Nullstellen')+Mx(`${N}(x)=0`);
+ if(f.form==='n'){const h=a/2,D=h*h-b;
+  o+=Mx(`0=${ts('q',f)}`,'','pq-Formel')+Mx('x_{1,2}=-\\frac{p}{2}\\pm\\sqrt{\\left(\\frac{p}{2}\\right)^2-q}')+Mx(`x_{1,2}=-\\frac{${tp(a)}}{2}\\pm\\sqrt{\\left(\\frac{${tp(a)}}{2}\\right)^2-${tp(b)}}`)+Mx(`x_{1,2}=${tf(-h)}\\pm\\sqrt{${tf(D)}}`);
+  o=fin(o,-h,D);const e=b-h*h;
+  return o+sub('Scheitelpunkt (quadratische Ergänzung)')+Mx(`${N}(x)=${ts('q',f)}`)+Mx(`=x^2${a!==0?cxT(a):''}+${bp(h)}^2-${bp(h)}^2${b!==0?adT(b):''}`,'','(p/2)² addieren und subtrahieren')+Mx(`=${tex(sqp(h))}-${tf(h*h)}${b!==0?adT(b):''}`,'','binomische Formel')+Mx(`=${tex(termV(h,e))}`,'','zusammenfassen')+res('Scheitelpunkt:',`S\\left(${tf(-h)}\\mid ${tf(e)}\\right)`)}
+ const dsg=a===0?'':(a<0?'-':'+')+tf(Math.abs(a));
+ o+=Mx(`0=${tex(termV(a,b))}`,b!==0?(b>0?`-${tf(b)}`:`+${tf(-b)}`):'');
+ if(b!==0)o+=Mx(`${tf(-b)}=${tex(sqp(a))}`,'','Wurzel ziehen (beide Vorzeichen)');
+ if(-b>=0)o+=Mx(`x${dsg}=\\pm\\sqrt{${tf(-b)}}`,a!==0?(a>0?`-${tf(a)}`:`+${tf(-a)}`):'')+Mx(`x_{1,2}=${tf(-a)}\\pm\\sqrt{${tf(-b)}}`);
+ o=fin(o,-a,-b);
+ return o+sub('Scheitelpunkt')+Mx(`${N}(x)=${tex(termV(a,b))}`)+Mx(`(x-x_S)^2+y_S\\ \\Rightarrow\\ x_S=-d=${tf(-a)},\\ y_S=e=${tf(b)}`)+res('Scheitelpunkt:',`S\\left(${tf(-a)}\\mid ${tf(b)}\\right)`)}
+function zp(f,N,c){const{a,n}=f;let o=hh(N,ts('p',f),c);
+ if(a===0)return o+Mx('a=0','','→ Nullfunktion, jedes x ist Nullstelle');
+ const ev=n%2===0,k=Math.abs(n),rt=n===2?'\\sqrt{\\ }':n===3?'\\sqrt[3]{\\ }':'';
+ o+=sub('Nullstelle')+Mx(`${N}(x)=0`);
+ if(n>0){o+=Mx(`0=${ts('p',f)}`,a!==1?`:\\,${tp(a)}`:rt);if(a!==1&&n>1)o+=Mx(`0=x^{${n}}`,rt);o+=Mx('x=0')+res('Nullstelle:','N\\left(0\\mid 0\\right)')}
+ else o+=Mx(`0=\\frac{${tf(a)}}{x^{${k}}}`,`\\cdot x^{${k}}`)+Mx(`0=${tf(a)}`,'','falsche Aussage (a ≠ 0) → keine Nullstelle (x-Achse ist Asymptote)');
+ o+=sub('Definitionsbereich')+Mx(n>0?'D=\\mathbb{R}':'D=\\mathbb{R}\\setminus\\{0\\}','',n>0?'':'→ Polstelle bei x = 0 (y-Achse ist Asymptote)');
+ return o+sub('Symmetrie')+Mx(`${N}(-x)=${tf(a)}\\cdot(-x)^{${n}}=${ev?`${tf(a)}\\cdot x^{${n}}=${N}(x)`:`${tf(-a)}\\cdot x^{${n}}=-${N}(x)`}`)+res('Symmetrie:',ev?'\\text{achsensymmetrisch zur }y\\text{-Achse}':'\\text{punktsymmetrisch zum Ursprung}')}
+function ze(f,N,c){const{a:cc,b}=f;let o=hh(N,ts('e',f),c);
+ if(!(b>0))return o+`<div class="hint">Die Basis a muss größer als 0 sein.</div>`;
+ const bb=bp(b);o+=sub('Nullstelle')+Mx(`${N}(x)=0`);
+ if(cc===0)o+=Mx('c=0','','→ Nullfunktion, jedes x ist Nullstelle');
+ else o+=Mx(`0=${ts('e',f)}`,cc!==1?`:\\,${tp(cc)}`:'')+Mx(`0=${bb}^x`)+Mx(`${bb}^x>0\\text{ für jedes }x`,'','→ Widerspruch, keine Nullstelle (x-Achse ist Asymptote)');
+ o+=sub('Schnittpunkt mit der y-Achse')+Mx(`${N}(0)=${tp(cc)}\\cdot${bb}^0=${tp(cc)}\\cdot 1=${tf(cc)}`)+res('y-Achsenabschnitt:',`S_y\\left(0\\mid ${tf(cc)}\\right)`);
+ const up=(b>1)===(cc>0);
+ return o+sub('Verlauf')+(b===1||cc===0?Mx('a=1\\text{ bzw. }c=0','','→ konstante Funktion'):Mx(`${N}(x+1)=${N}(x)\\cdot${tp(b)}`,'','Faktor pro Schritt in x-Richtung')+Mx(b>1?'a>1':'0<a<1','',up?'→ streng monoton wachsend':'→ streng monoton fallend'))}
+const radPi=c=>{if(dec)return dd(c*Math.PI);const r=rat(c);if(!r)return dd(c*Math.PI);if(r[0]===0)return '0';const sg=r[0]<0?'-':'',p=Math.abs(r[0]),num=p===1?'\\pi':`${p}\\pi`;return r[1]===1?sg+num:`${sg}\\frac{${num}}{${r[1]}}`};
+function zz(f,N,c){const k=f.a;let o=hh(N,ts('z',f),c);
+ if(!(k>0))return o+`<div class="hint">k muss größer als 0 sein.</div>`;
+ if(f.type==='d')return o+sub('Direkte Proportionalität (Quotientengleichheit)')+Mx('y=k\\cdot x\\ \\Rightarrow\\ \\frac{y}{x}=k')+Mx(`k=\\frac{y}{x}=${tf(k)}`)
+  +sub('Je … desto …')+Mx('\\text{Je größer }x\\text{, desto größer }y.','','Der Graph ist eine Ursprungsgerade.')+Mx('x\\to 2x\\ \\Rightarrow\\ y\\to 2\\cdot y')
+  +sub('Wenn … dann …')+[1,2,3,4].map(x=>Mx(`x=${x}\\ \\Rightarrow\\ y=${tf(k)}\\cdot ${x}=${tf(k*x)}`)).join('')+Mx(`\\frac{${tf(k*2)}}{2}=\\frac{${tf(k*3)}}{3}=\\frac{${tf(k*4)}}{4}=${tf(k)}`,'','gleicher Quotient bei jedem Wertepaar');
+ return o+sub('Indirekte Proportionalität (Produktgleichheit)')+Mx('y=\\frac{k}{x}\\ \\Rightarrow\\ x\\cdot y=k')+Mx(`k=x\\cdot y=${tf(k)}`)
+  +sub('Je … desto …')+Mx('\\text{Je größer }x\\text{, desto kleiner }y.','','Der Graph ist eine Hyperbel.')+Mx('x\\to 2x\\ \\Rightarrow\\ y\\to \\frac{y}{2}')
+  +sub('Wenn … dann …')+[1,2,3,4].map(x=>Mx(`x=${x}\\ \\Rightarrow\\ y=\\frac{${tf(k)}}{${x}}=${tf(k/x)}`)).join('')+Mx(`1\\cdot ${tf(k)}=2\\cdot ${tf(k/2)}=3\\cdot ${tf(k/3)}=4\\cdot ${tf(k/4)}=${tf(k)}`,'','gleiches Produkt bei jedem Wertepaar')}
+function zs(f,N,c){const{a,b}=f,dg=unit==='deg',Pn=dg?'180^\\circ':'\\pi',P2=dg?'360^\\circ':'2\\pi',h90=dg?'90^\\circ':'\\frac{\\pi}{2}';let o=hh(N,ts('s',f),c);
+ if(a===0||b===0)return o+Mx(a===0?'a=0':'b=0','','→ Nullfunktion, jedes x ist Nullstelle');
+ const ab=Math.abs(a),bx=b===1?'x':b===-1?'-x':`${tf(b)}x`,ang=v=>dg?`${tf(v*180)}^\\circ`:radPi(v),T=(dg?360:2*Math.PI)/Math.abs(b);
+ o+=sub('Amplitude und Periode')+Mx(`|a|=${tf(ab)}`,'','Amplitude')+Mx(`W=\\left[${tf(-ab)};\\,${tf(ab)}\\right]`,'','Wertebereich')+Mx(`T=\\frac{${P2}}{|b|}=\\frac{${P2}}{${tf(Math.abs(b))}}${dg?`${eqs(T)}${tf(T)}^\\circ`:`\\approx ${dd(T)}`}`);
+ o+=sub('Nullstellen')+Mx(`${N}(x)=0`)+Mx(`0=${ts('s',f)}`,a!==1?`:\\,${tp(a)}`:'')+Mx(`0=\\sin(${bx})`,'',`sin(z) = 0 genau für z = k·${dg?'180°':'π'} (k ganzzahlig)`)+Mx(`${bx}=k\\cdot${Pn}`,b!==1?`:\\,${tp(b)}`:'')+Mx(`x=\\frac{k\\cdot${Pn}}{${tf(b)}}`);
+ o+=res('Nullstellen z. B. bei:',`x\\in\\{${[-2,-1,0,1,2].map(k=>ang(k/b)).join(',\\ ')},\\ \\dots\\}`);
+ return o+sub('Extremstellen')+Mx(`\\sin(${bx})=\\pm 1\\ \\text{für}\\ ${bx}=${h90}+k\\cdot${Pn}`)+Mx(`x=${ang(.5/b)}\\ \\Rightarrow\\ ${N}(x)=${tf(a)}\\cdot\\sin\\left(${h90}\\right)=${tf(a)}`,'',a>0?'→ Hochpunkt':'→ Tiefpunkt')}
+function calc(){const L=S[md],act=L.map((f,i)=>i).filter(i=>L[i].on);if(!zero){++tt;$('#cb').innerHTML='';return}if(document.body.classList.contains('nomenu'))return;let o='';
+ if(md==='l'){act.forEach(i=>o+=zl(L[i],NM[i],COL[i]));o+=act.length===2?cl(L[act[0]],L[act[1]],NM[act[0]],NM[act[1]]):`<div class="hint">Hinweis: Der Schnittpunkt wird nur berechnet, wenn genau 2 Funktionen aktiv sind.</div>`}
+ else act.forEach(i=>o+=({q:zq,p:zp,e:ze,s:zs,z:zz})[md](L[i],NM[i],COL[i]));
+ setMath($('#cb'),o)}
+// Zeichnen
+const canvasFont = getComputedStyle(document.documentElement).getPropertyValue('--font-ui').trim();
+const cv=$('#cv'),ctx=cv.getContext('2d');let W=0,H=0,ox=0,oy=0,sc=40,ini=false,cs;
+const g=n=>cs.getPropertyValue(n).trim();
+function size(){const r=cv.parentElement.getBoundingClientRect(),d=window.devicePixelRatio||1;if(!r.width)return;
+ if(!ini){W=r.width;H=r.height;ox=W/2;oy=H/2;ini=true}else{ox+=(r.width-W)/2;oy+=(r.height-H)/2;W=r.width;H=r.height}
+ cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0)}
+function tx(t,x,y,c,al,f){ctx.font=f||'13px '+canvasFont;ctx.textAlign=al||'center';ctx.lineJoin='round';ctx.lineWidth=4;ctx.strokeStyle=g('--card');ctx.strokeText(t,x,y);ctx.fillStyle=c;ctx.fillText(t,x,y)}
+let tt=0;
+const wp=x=>/^[A-Za-z0-9.,{}\-]*$/.test(x)?x:'('+x+')';
+const t2p=t=>{let s=String(t);for(let i=0;i<6;i++)s=s.replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g,(m,a,b)=>wp(a)+'/'+wp(b)).replace(/\\sqrt\[3\]\{([^{}]*)\}/g,'∛($1)').replace(/\\sqrt\{([^{}]*)\}/g,'√($1)').replace(/\\text\{([^{}]*)\}/g,'$1').replace(/\\mathbb\{R\}/g,'ℝ').replace(/\^\{([^{}]*)\}/g,'^($1)').replace(/_\{([^{}]*)\}/g,'_($1)');
+ const M={'\\cdot':'·','\\pm':'±','\\approx':'≈','\\mid':'|','\\Rightarrow':'⇒','\\to':'→','\\setminus':'∖','\\pi':'π','\\circ':'°','\\dots':'…','\\left':'','\\right':'','\\in':'∈','\\sin':'sin','\\ ':' ','\\,':' ','\\;':' '};
+ for(const k in M)s=s.split(k).join(M[k]);return s.replace(/\{,\}/g,',').replace(/\^2/g,'²').replace(/\^3/g,'³').replace(/\^\(([^()]*)\)/g,'^$1').replace(/_\(([^()]*)\)/g,'_$1').replace(/[{}]/g,'')};
+const plainMath=h=>h.replace(/\\\((.*?)\\\)/gs,(m,t)=>t2p(t));
+let mjBusy=false,mjPend=null;
+function mjNext(){if(mjBusy||!mjPend)return;const q=mjPend;mjPend=null;mjBusy=true;const b=$('#cbuf');b.innerHTML=q.html;
+ Promise.race([MathJax.typesetPromise([b]),new Promise((_,rj)=>setTimeout(rj,6000))]).then(()=>{if(q.id===tt&&b.querySelector('mjx-container'))q.el.replaceChildren(...b.childNodes)}).catch(()=>{}).finally(()=>{mjBusy=false;mjNext()})}
+function setMath(el,html){const id=++tt;el.innerHTML=plainMath(html);if(!mjOk)return;mjPend={el,html,id};mjNext()}
+const mjc=new Map();
+function mimg(t,col,fs){const k=col+fs+'|'+t;let e=mjc.get(k);if(e)return e.ok?e:null;e={ok:false};mjc.set(k,e);if(!mjOk)return null;
+ MathJax.tex2svgPromise(t).then(node=>{const svg=node.querySelector('svg'),vb=svg.getAttribute('viewBox').split(/[\s,]+/).map(Number);
+  e.w=vb[2]/1000*fs;e.h=vb[3]/1000*fs;e.b=-vb[1]/1000*fs;
+  svg.setAttribute('width',e.w);svg.setAttribute('height',e.h);svg.setAttribute('xmlns','http://www.w3.org/2000/svg');svg.setAttribute('style','color:'+col);
+  e.img=new Image();e.img.onload=()=>{e.ok=true;draw()};e.img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg))}).catch(()=>{});
+ return null}
+function mlab(t,plain,x,y,col,al){const e=mimg(t,col,15);if(e){ctx.drawImage(e.img,al==='right'?x-e.w:al==='center'?x-e.w/2:x,y-e.b);return}tx(plain,x,y,col,al,'700 14px '+canvasFont)}
+function hv2(){}
+function tableUpd(){$('#tset').hidden=!tOn;const el=$('#tbody');if(!tOn){el.innerHTML='';return}
+ const T=tb[md];for(const k of['lo','hi','st']){const e=$('#t'+k);if(document.activeElement!==e)e.value=T[k]}
+ const L=S[md],act=L.map((f,i)=>i).filter(i=>L[i].on),n=Math.min(60,Math.floor((T.hi-T.lo)/T.st+1e-9)+1),xs=[];for(let k=0;k<n;k++)xs.push(Math.round((T.lo+k*T.st)*1e6)/1e6);
+ el.innerHTML=`<table class="tb"><tr><th>x</th>${xs.map(x=>`<td>${hv(x)}</td>`).join('')}</tr>`+act.map(i=>{const fn=fnOf(md,L[i]);return `<tr><th style="color:${COL[i]}">${NM[i]}(x)</th>${xs.map(x=>`<td>${tFill?hv(fn(x)):''}</td>`).join('')}</tr>`}).join('')+'</table>'+(n>=60?'<div class="hint">Maximal 60 Spalten.</div>':'')}
+function cross(x,y,c){ctx.lineCap='round';for(const[w,sc_]of[[5.5,g('--card')],[2.6,c]]){ctx.lineWidth=w;ctx.strokeStyle=sc_;ctx.beginPath();ctx.moveTo(x-6,y-6);ctx.lineTo(x+6,y+6);ctx.moveTo(x-6,y+6);ctx.lineTo(x+6,y-6);ctx.stroke()}ctx.lineCap='butt'}
+function head(x,y,dx,dy,c){ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-dx*11-dy*5,y-dy*11-dx*5);ctx.lineTo(x-dx*11+dy*5,y-dy*11+dx*5);ctx.fill()}
+function draw(){if(!ini)return;cs=getComputedStyle(document.documentElement);
+ ctx.fillStyle=g('--card');ctx.fillRect(0,0,W,H);
+ const deg=unit==='deg',sx=md==='s'&&deg?sc*Math.PI/180:sc,X=x=>ox+x*sx,Y=y=>oy-y*sc,x0=-ox/sx,x1=(W-ox)/sx,y0=(oy-H)/sc,y1=oy/sc;
+ let step=1e4;for(let e=-3;e<=4;e++)for(const k of[1,2,5]){const c=k*Math.pow(10,e);if(c*sc>=42&&c<step)step=c}
+ let stx=step;if(md==='s'){stx=1e9;for(const c of(deg?[15,30,45,90,180,360,720,1440,2880]:[Math.PI/4,Math.PI/2,Math.PI,2*Math.PI,4*Math.PI,8*Math.PI,16*Math.PI])){if(c*sx>=42){stx=c;break}}}
+ const ax=Math.min(Math.max(ox,36),W-24),ay=Math.min(Math.max(oy,24),H-26),tc=g('--ax'),mu=g('--mu'),up=ay>H-34;
+ ctx.lineWidth=1;ctx.strokeStyle=g('--grid');ctx.beginPath();
+ for(let i=Math.ceil(x0/stx);i<=Math.floor(x1/stx);i++){const v=X(i*stx);ctx.moveTo(v,0);ctx.lineTo(v,H)}
+ for(let i=Math.ceil(y0/step);i<=Math.floor(y1/step);i++){const v=Y(i*step);ctx.moveTo(0,v);ctx.lineTo(W,v)}
+ ctx.stroke();
+ if(md==='z'){ctx.fillStyle=g('--card');ctx.fillRect(0,0,ax,H);ctx.fillRect(0,ay,W,H-ay)}
+ ctx.strokeStyle=ctx.fillStyle=tc;ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(md==='z'?ax:0,ay);ctx.lineTo(W-8,ay);ctx.moveTo(ax,md==='z'?ay:H);ctx.lineTo(ax,8);ctx.stroke();
+ ctx.beginPath();ctx.moveTo(W-2,ay);ctx.lineTo(W-15,ay-5.5);ctx.lineTo(W-15,ay+5.5);ctx.fill();
+ ctx.beginPath();ctx.moveTo(ax,2);ctx.lineTo(ax-5.5,15);ctx.lineTo(ax+5.5,15);ctx.fill();
+ ctx.lineWidth=1.5;ctx.beginPath();
+ for(let i=Math.ceil(x0/stx);i<=Math.floor(x1/stx);i++){if(!i||(md==='z'&&i<0))continue;const v=X(i*stx);if(v>W-28)continue;ctx.moveTo(v,ay-4);ctx.lineTo(v,ay+4)}
+ for(let i=Math.ceil(y0/step);i<=Math.floor(y1/step);i++){if(!i||(md==='z'&&i<0))continue;const v=Y(i*step);if(v<22)continue;ctx.moveTo(ax-4,v);ctx.lineTo(ax+4,v)}
+ ctx.stroke();
+ for(let i=Math.ceil(x0/stx);i<=Math.floor(x1/stx);i++){if(!i||(md==='z'&&i<0))continue;const v=X(i*stx);if(v>W-28)continue;tx(xlab(i*stx),v,up?ay-9:ay+18,mu)}
+ for(let i=Math.ceil(y0/step);i<=Math.floor(y1/step);i++){if(!i||(md==='z'&&i<0))continue;const v=Y(i*step);if(v<22)continue;tx(fd(i*step),ax-8,v+4,mu,'right')}
+ tx('0',ax-8,up?ay-9:ay+18,mu,'right');
+ const it='italic 700 16px '+canvasFont;tx('x',W-10,ay<30?ay+24:ay-12,tc,'center',it);tx('y',ax+14,20,tc,'center',it);
+ const L=S[md],act=L.map((f,i)=>i).filter(i=>L[i].on),fns=L.map(f=>fnOf(md,f));
+ act.forEach(i=>{ctx.strokeStyle=COL[i];ctx.lineWidth=2.8;ctx.globalAlpha=(md==='s'&&anim.on||md==='q'&&tr.on)&&i===act[0]?.25:1;ctx.beginPath();const fn=fns[i];let pen=false,pv=1;
+  for(let px=0;px<=W;px+=2){const y=Y(fn((px-ox)/sx)),bad=!isFinite(y)||Math.abs(y)>1e5,sxp=px-ox;if(bad||(md==='p'&&L[i].n<0&&sxp*pv<0))pen=false;pv=sxp;if(bad)continue;pen?ctx.lineTo(px,y):ctx.moveTo(px,y);pen=true}ctx.stroke();ctx.globalAlpha=1});
+ if(md==='q'&&tr.on&&act.length){const[A,P,Q]=co(L[act[0]]);if(A!==0){const a=A,d=P/(2*A),e=Q-P*P/(4*A),t=tr.t,at=t<1?1+(a-1)*t:a,dt=t<=1?0:t<2?d*(t-1):d,et=t<=2?0:t<3?e*(t-2):e;
+  ctx.setLineDash([7,5]);ctx.lineWidth=2;ctx.strokeStyle=mu;ctx.beginPath();for(let px=0;px<=W;px+=2){const x=(px-ox)/sx,y=Y(x*x);px?ctx.lineTo(px,y):ctx.moveTo(px,y)}ctx.stroke();ctx.setLineDash([]);
+  ctx.lineWidth=3.2;ctx.strokeStyle=COL[act[0]];ctx.beginPath();for(let px=0;px<=W;px+=2){const x=(px-ox)/sx,y=Y(at*(x+dt)*(x+dt)+et);px?ctx.lineTo(px,y):ctx.moveTo(px,y)}ctx.stroke();
+  ctx.lineWidth=1.5;ctx.strokeStyle=mu;ctx.setLineDash([3,4]);ctx.beginPath();ctx.moveTo(X(0),Y(0));ctx.lineTo(X(-d),Y(0));ctx.lineTo(X(-d),Y(e));ctx.stroke();ctx.setLineDash([]);
+  cross(X(-dt),Y(et),tc);tx('S',X(-dt)+12,Y(et)+16,tc,'center','700 14px '+canvasFont)}}
+ if(task.on&&task.fn&&act.length){ctx.setLineDash([9,6]);ctx.lineWidth=2.6;ctx.strokeStyle=tc;ctx.beginPath();let pen=false;for(let px=0;px<=W;px+=2){const y=Y(task.fn((px-ox)/sx));if(!isFinite(y)||Math.abs(y)>1e5||(md==='z'&&px<X(0))){pen=false;continue}pen?ctx.lineTo(px,y):ctx.moveTo(px,y);pen=true}ctx.stroke();ctx.setLineDash([])}
+ if(tool==='pt'){const pf=ptFn();if(pf){const x=ptx,y=pf.fn(x);if(isFinite(y)){ctx.setLineDash([4,4]);ctx.lineWidth=1.3;ctx.strokeStyle=COL[pf.i];ctx.beginPath();ctx.moveTo(X(x),Y(0));ctx.lineTo(X(x),Y(y));ctx.lineTo(X(0),Y(y));ctx.stroke();ctx.setLineDash([]);
+   ctx.fillStyle=COL[pf.i];ctx.strokeStyle=g('--card');ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(X(x),Y(y),7,0,7);ctx.fill();ctx.stroke();
+   tx(`P(${ux(x)} | ${d2(y)})`,Math.min(X(x)+12,W-110),Y(y)-12,COL[pf.i],'left','700 14px '+canvasFont)}}}
+ pts.forEach((q,k)=>{cross(X(q.x),Y(q.y),tc);tx(pl(k)+`(${ux(q.x)} | ${d2(q.y)})`,X(q.x)+10,Y(q.y)-10,tc,'left','700 13px '+canvasFont)});
+ if(tri&&md==='l')act.forEach(i=>{const{a:m,b:n}=L[i],a=i,b=a+1,ya=m*a+n,yb=m*b+n;ctx.lineWidth=3.5;
+  ctx.strokeStyle=g('--l1');ctx.beginPath();ctx.moveTo(X(a),Y(ya));ctx.lineTo(X(b)-6,Y(ya));ctx.stroke();head(X(b),Y(ya),1,0,g('--l1'));
+  ctx.strokeStyle=g('--l2');ctx.beginPath();ctx.moveTo(X(b),Y(ya));ctx.lineTo(X(b),Y(yb)+(m>0?6:m<0?-6:0));ctx.stroke();if(m!==0)head(X(b),Y(yb),0,m>0?-1:1,g('--l2'));
+  tx('1',X(a+.5),Y(ya)+(m>=0?18:-8),g('--l1'),'center','700 14px '+canvasFont);
+  mlab(tex(fmt(m)),fmt(m),X(b)+10,(Y(ya)+Y(yb))/2+5,g('--l2'),'left')});
+ if(par)act.forEach(i=>{const f=L[i],c1=g('--l1'),c2=g('--l2'),c3=tc,F=COL[i];
+  const AR=(x1,y1,x2,y2,c)=>{const a1=X(x1),b1=Y(y1),a2=X(x2),b2=Y(y2),d=Math.hypot(a2-a1,b2-b1);if(!(d>3))return;const dx=(a2-a1)/d,dy=(b2-b1)/d;ctx.lineWidth=3.5;ctx.strokeStyle=c;ctx.beginPath();ctx.moveTo(a1,b1);ctx.lineTo(a2-dx*7,b2-dy*7);ctx.stroke();head(a2,b2,dx,dy,c)};
+  const HL=(t,pl,xa,xb,y,c,dy)=>mlab(t,pl,(X(xa)+X(xb))/2,Y(y)+dy,c,'center'),VL=(t,pl,x,y1,y2,c,lf_)=>mlab(t,pl,X(x)+(lf_?-10:10),(Y(y1)+Y(y2))/2+5,c,lf_?'right':'left');
+  if(md==='l'){const n=f.b;AR(0,0,0,n,c2);VL(tex('n='+fmt(n)),'n = '+fmt(n),0,0,n,c2)}
+  else if(md==='p'){const a=f.a;AR(0,0,1,0,c1);HL('1','1',0,1,0,c1,a>=0?20:-8);AR(1,0,1,a,c2);VL(tex('a=f(1)='+fmt(a)),'a = f(1) = '+fmt(a),1,0,a,c2)}
+  else if(md==='e'){const c=f.a,b=f.b;if(b>0&&c!==0){AR(0,0,0,c,c2);VL(tex('c='+fmt(c)),'c = '+fmt(c),0,0,c,c2);
+   for(let k=0;k<10;k++){const ya=c*Math.pow(b,k),yb=ya*b;if(Math.abs(Y(ya))>3000&&Math.abs(Y(yb))>3000)continue;
+    AR(k,ya,k+1,ya,c1);AR(k+1,ya,k+1,yb,c3);
+    if(Math.abs(X(1)-X(0))>26)HL('+1','+1',k,k+1,ya,c1,yb>ya?-8:20);
+    if(Math.abs(Y(ya)-Y(yb))>16)VL(`\\cdot ${tf(b)}`,'·'+fmt(b),k+1,ya,yb,c3)}}}
+  else if(md==='s'){const a=f.a,b=f.b;if(a&&b){const dg=unit==='deg',ab=Math.abs(a),Tt=(dg?360:2*Math.PI)/Math.abs(b),xm=(dg?90:Math.PI/2)/b,ya=-ab*1.35;
+   ctx.setLineDash([6,5]);ctx.lineWidth=1.3;ctx.strokeStyle=c2;ctx.beginPath();for(const yy of[ab,-ab]){ctx.moveTo(0,Y(yy));ctx.lineTo(W,Y(yy))}ctx.stroke();ctx.setLineDash([]);
+   ctx.lineWidth=6;ctx.strokeStyle=c1;ctx.globalAlpha=.5;ctx.beginPath();const p0=Math.max(X(0),-50),p1=Math.min(X(Tt),W+50);for(let px=p0;px<=p1;px+=2){const y=Y(fns[i]((px-ox)/sx));px===p0?ctx.moveTo(px,y):ctx.lineTo(px,y)}ctx.stroke();ctx.globalAlpha=1;
+   AR(xm,0,xm,a,c2);VL(tex('a='+fmt(a)),'a = '+fmt(a),xm,0,a,c2);
+   {const P2=dg?360:2*Math.PI,same=Math.abs(X(P2)-X(Tt))<=3;ctx.setLineDash([6,5]);ctx.lineWidth=1.8;ctx.strokeStyle=c1;ctx.beginPath();ctx.moveTo(X(Tt),0);ctx.lineTo(X(Tt),H);ctx.stroke();
+    if(!same){ctx.strokeStyle=c2;ctx.beginPath();ctx.moveTo(X(P2),0);ctx.lineTo(X(P2),H);ctx.stroke()}ctx.setLineDash([]);
+    tx(same?(dg?'T = 360°':'T = 2π'):'T',X(Tt),16,c1,'center','700 13px '+canvasFont);if(!same)tx(dg?'360°':'2π',X(P2),16,c2,'center','700 13px '+canvasFont)}
+   AR(0,ya,Tt,ya,c1);const mx=(X(0)+X(Tt))/2;mlab(dg?`T=\\frac{360^\\circ}{|b|}=${tf(Tt)}^\\circ`:`T=\\frac{2\\pi}{|b|}\\approx ${dd(Tt)}`,dg?'T = 360°/|b| = '+fd(Tt)+'°':'T = 2π/|b| ≈ '+fd(Tt),mx,Y(ya)+24,c1,'center');
+   tx(`b = ${fd(b)}: ${fd(Math.abs(b))} Schwingung(en) auf ${dg?'360°':'2π'}`,mx,Y(ya)+44,c1,'center','700 13px '+canvasFont)}}
+  else if(md==='z'){const k=f.a;if(f.type==='d'){for(let j=0;j<4;j++){AR(j,j*k,j+1,j*k,c1);AR(j+1,j*k,j+1,(j+1)*k,c2)}HL('1','1',0,1,0,c1,-8);VL(`+${tf(k)}`,'+'+fmt(k),1,0,k,c2);mlab(`\\frac{y}{x}=${tf(k)}`,'y/x = '+fmt(k),X(4)+8,Y(4*k)+5,F,'left')}
+   else{[1,2,3,4].forEach((xi,j)=>{const yi=k/xi;ctx.globalAlpha=.08;ctx.fillStyle=F;ctx.fillRect(X(0),Y(yi),X(xi)-X(0),Y(0)-Y(yi));ctx.globalAlpha=1;ctx.setLineDash([6,4]);ctx.lineWidth=2;ctx.strokeStyle=j%2?c2:c1;ctx.strokeRect(X(0),Y(yi),X(xi)-X(0),Y(0)-Y(yi));ctx.setLineDash([]);ctx.fillStyle=F;ctx.beginPath();ctx.arc(X(xi),Y(yi),5,0,7);ctx.fill();mlab(`${xi}\\cdot ${tf(yi)}=${tf(k)}`,xi+'·'+fmt(yi)+' = '+fmt(k),X(xi)+8,Y(yi)-6,F,'left')})}}
+  else if(md==='q'){const[A_,P_,Q_]=co(f);if(A_!==0){const xs=-P_/(2*A_),ys=fns[i](xs),fm=f.form,vw=fm==='v'||fm==='w';
+   ctx.setLineDash([6,5]);ctx.lineWidth=1.3;ctx.strokeStyle=mu;ctx.beginPath();ctx.moveTo(X(xs),0);ctx.lineTo(X(xs),H);ctx.stroke();ctx.setLineDash([]);
+   AR(0,0,xs,0,c1);HL(`${vw?'-d':fm==='n'?'-\\frac{p}{2}':'-\\frac{b}{2a}'}=${tf(xs)}`,`${vw?'−d':fm==='n'?'−p/2':'−b/(2a)'} = ${fmt(xs)}`,0,xs,0,c1,-8);
+   if(vw){AR(xs,0,xs,ys,c2);VL(`e=${tf(ys)}`,`e = ${fmt(ys)}`,xs,0,ys,c2)}
+   ctx.fillStyle=tc;ctx.beginPath();ctx.arc(X(xs),Y(ys),5,0,7);ctx.fill();
+   if(fm==='w'||fm==='g'){AR(xs,ys,xs+1,ys,c1);HL('1','1',xs,xs+1,ys,c1,A_>0?20:-8);AR(xs+1,ys,xs+1,ys+A_,c3);VL(tex('a='+fmt(A_)),'a = '+fmt(A_),xs+1,ys,ys+A_,c3)}
+   if(fm==='n'||fm==='g'){AR(0,0,0,Q_,F);VL(tex((fm==='n'?'q=':'c=')+fmt(Q_)),(fm==='n'?'q = ':'c = ')+fmt(Q_),0,0,Q_,F,true)}}}
+ });
+ if(zero){const sf='700 14px '+canvasFont;
+  act.forEach(i=>{const f=L[i],fn=fns[i];
+   if(md==='l'){if(f.a!==0)cross(X(-f.b/f.a),Y(0),COL[i])}
+   else if(md==='p'){if(f.n>0&&f.a!==0)cross(X(0),Y(0),COL[i])}
+   else if(md==='e'){if(f.b>0)cross(X(0),Y(f.a),tc)}
+   else if(md==='s'){if(f.a!==0&&f.b!==0){const stp=(deg?180:Math.PI)/f.b,ka=Math.ceil(Math.min(x0/stp,x1/stp)),kb=Math.floor(Math.max(x0/stp,x1/stp));if(kb-ka<300)for(let k=ka;k<=kb;k++)cross(X(k*stp),Y(0),COL[i])}}
+   else{const[A,P,Q]=co(f);if(A===0){if(P!==0)cross(X(-Q/P),Y(0),COL[i])}else{const D=P*P-4*A*Q;if(D>=0){cross(X((-P+Math.sqrt(D))/(2*A)),Y(0),COL[i]);if(D>1e-12)cross(X((-P-Math.sqrt(D))/(2*A)),Y(0),COL[i])}const xs=-P/(2*A),ys=fn(xs);cross(X(xs),Y(ys),tc);tx('S',X(xs)+12,Y(ys)+16,COL[i],'center',sf)}}});
+  if(md==='l'&&act.length===2){const A=L[act[0]],B=L[act[1]];if(A.a!==B.a){const x=(B.b-A.b)/(A.a-B.a),y=A.a*x+A.b;cross(X(x),Y(y),tc);tx('S',X(x)+12,Y(y)-10,tc,'center',sf)}}}
+ if(md==='s'&&anim.on){ctx.fillStyle=g('--card');ctx.fillRect(0,0,ax-1,H);
+  ctx.strokeStyle=ctx.fillStyle=tc;ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(ax,H);ctx.lineTo(ax,8);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(ax,2);ctx.lineTo(ax-5.5,15);ctx.lineTo(ax+5.5,15);ctx.fill();
+  ctx.lineWidth=1.5;ctx.beginPath();for(let i=Math.ceil(y0/step);i<=Math.floor(y1/step);i++){if(!i||(md==='z'&&i<0))continue;const v=Y(i*step);if(v<22)continue;ctx.moveTo(ax-4,v);ctx.lineTo(ax+4,v)}ctx.stroke();
+  for(let i=Math.ceil(y0/step);i<=Math.floor(y1/step);i++){if(!i||(md==='z'&&i<0))continue;const v=Y(i*step);if(v<22)continue;tx(fd(i*step),ax-8,v+4,mu,'right')}
+  tx('0',ax-8,up?ay-9:ay+18,mu,'right');tx('y',ax+14,20,tc,'center','italic 700 16px '+canvasFont)}
+ if(md==='s'&&anim.on&&act.length){const i0=act[0],f=L[i0],a=f.a,b=f.b;
+  if(a!==0&&b!==0){const th=anim.t,xw=deg?th/b*180/Math.PI:th/b;if(xw>x1||xw<x0)anim.t=0;
+   const R=Math.abs(a)*sc,Cx=Math.max(X(0)-R-60,R+12),Cy=Y(0),sn=a*Math.sin(th),Px=Cx+R*Math.cos(th),Py=Cy-sn*sc,Gx=X(xw),sg=Gx>=X(0)?1:-1,phi=a>0?th:-th;
+   ctx.lineWidth=4.5;ctx.strokeStyle=COL[i0];ctx.beginPath();ctx.moveTo(X(0),Y(0));for(let px=X(0);sg>0?px<=Gx:px>=Gx;px+=2*sg)ctx.lineTo(px,Y(fns[i0]((px-ox)/sx)));ctx.lineTo(Gx,Py);ctx.stroke();
+   ctx.lineWidth=1;ctx.strokeStyle=g('--grid');ctx.beginPath();ctx.moveTo(Cx-R-8,Cy);ctx.lineTo(Cx+R+8,Cy);ctx.moveTo(Cx,Cy-R-8);ctx.lineTo(Cx,Cy+R+8);ctx.stroke();
+   ctx.lineWidth=1.8;ctx.strokeStyle=mu;ctx.beginPath();ctx.arc(Cx,Cy,R,0,7);ctx.stroke();
+   ctx.lineWidth=2.5;ctx.strokeStyle=g('--l1');ctx.beginPath();ctx.moveTo(Cx,Cy);ctx.lineTo(Px,Py);ctx.stroke();
+   ctx.lineWidth=3.5;ctx.strokeStyle=g('--l2');ctx.beginPath();ctx.moveTo(Px,Cy);ctx.lineTo(Px,Py);ctx.stroke();
+   ctx.lineWidth=1.5;ctx.strokeStyle=COL[i0];ctx.setLineDash([5,4]);ctx.beginPath();ctx.moveTo(Px,Py);ctx.lineTo(Gx,Py);ctx.stroke();ctx.setLineDash([]);
+   ctx.lineWidth=1.8;ctx.strokeStyle=tc;ctx.beginPath();ctx.arc(Cx,Cy,20,0,-phi,phi>0);ctx.stroke();
+   ctx.fillStyle=COL[i0];for(const[qx,qy]of[[Px,Py],[Gx,Py]]){ctx.beginPath();ctx.arc(qx,qy,5,0,7);ctx.fill()}
+   tx(`x = ${deg?fd(xw)+'°':fd(xw)}`,Cx,Cy+R+22,tc,'center','700 14px '+canvasFont);tx(`${NM[i0]}(x) = ${fd(sn)}`,Cx,Cy+R+40,COL[i0],'center','700 14px '+canvasFont)}}
+ // Bezeichnungen wandern mit dem Graphen am Rand
+ const lf='700 15px '+canvasFont,items=[];
+ act.forEach(i=>{const f=L[i],fn=fns[i],plain=(f.show||reveal)?`${NM[i]}(x) = ${termOf(md,f)}`:NM[i],e=(f.show||reveal)?mimg(`${NM[i]}(x)=${ts(md,f)}`,COL[i],15):null;ctx.font=lf;const w=e?e.w:ctx.measureText(plain).width;let px=null,yc=0;
+  for(let q=W-22;q>=8;q-=2){const y=Y(fn((q-ox)/sx));if(isFinite(y)&&y>24&&y<H-16){px=q;yc=y;break}}
+  if(px===null)return;const yl=Y(fn((px-w-ox)/sx)),below=isFinite(yl)&&yl<yc-3;
+  items.push({i,t:plain,e,w,x:Math.min(px+6,W-24-w),y:Math.min(Math.max(below?yc+17:yc-8,16),H-6),d:below?1:-1})});
+ const bx=[];items.forEach(o=>{for(let k=0;k<6;k++){if(!bx.some(b=>o.x<b[2]&&o.x+o.w>b[0]&&o.y-14<b[3]&&o.y+4>b[1]))break;o.y+=o.d*18}
+  o.y=Math.min(Math.max(o.y,16),H-6);bx.push([o.x,o.y-14,o.x+o.w,o.y+4]);if(o.e){ctx.globalAlpha=.85;ctx.fillStyle=g('--card');ctx.fillRect(o.x-2,o.y-o.e.b,o.w+4,o.e.h);ctx.globalAlpha=1;ctx.drawImage(o.e.img,o.x,o.y-o.e.b)}else tx(o.t,o.x,o.y,COL[o.i],'left',lf)})}
+function refresh(){
+ ['l','q','p','e','s','z'].forEach(m=>{$('#ctl-'+m).hidden=m!==md;S[m].forEach((f,i)=>{$(`#${m}${i}t`).innerHTML=f.on?`${NM[i]}(x) = ${thtml(termOf(m,f))}`:'';if(i)$(`#${m}${i}b`).hidden=!f.on;
+  const lb=m==='l'?['m','n']:m==='p'?['a']:m==='e'?['c','a']:m==='s'?['a','b']:m==='z'?['k']:f.form==='n'?['p','q']:f.form==='v'?['d','e']:f.form==='w'?['a','d','e']:['a','b','c'],lg=m==='l'?['m (Anstieg)','n (y-Achsenabschnitt)']:m==='p'?['a (Faktor)']:m==='e'?['c (Faktor)','a (Basis)']:m==='s'?['a (Amplitude)','b (Frequenz)']:m==='z'?['k (Faktor)']:lb;
+  PS[m].forEach((p,k)=>{$(`#${m}${i}${p}L`).textContent=i?(lb[k]||'')+' =':(lg[k]||'');$(`#${m}${i}${p}W`).hidden=m==='q'&&p==='c'&&f.form!=='g'&&f.form!=='w'})})});
+ $('#trw').hidden=md!=='l';$('#parl').textContent={l:'y-Achsenabschnitt n einzeichnen',q:'Bedeutung der Parameter einzeichnen (Scheitelpunkt, a, …)',p:'Parameter a einzeichnen (Wert bei x = 1)',e:'Parameter c und a einzeichnen',s:'Amplitude, Frequenz und Periode einzeichnen',z:'Gleiche Quotienten bzw. gleiche Produkte einzeichnen'}[md];$('#sopts').hidden=md!=='s';$('#zl').textContent={l:'Nullstellen und Schnittpunkt berechnen (mit Lösungsweg)',q:'Nullstellen und Scheitelpunkt berechnen (mit Lösungsweg)',p:'Nullstelle, Definitionsbereich und Symmetrie berechnen (mit Lösungsweg)',e:'Nullstelle, y-Achsenabschnitt und Verlauf berechnen (mit Lösungsweg)',s:'Nullstellen, Periode und Extremstellen berechnen (mit Lösungsweg)',z:'Quotienten- bzw. Produktgleichheit berechnen (mit Lösungsweg)'}[md];
+ $('#ttl').textContent={l:'f(x) = m·x + n',q:'quadratische Funktionen',p:'f(x) = a·xⁿ',e:'f(x) = c·aˣ',s:'f(x) = a·sin(b·x)',z:'Zuordnungen: y = k·x (direkt) - y = k/x (indirekt)'}[md];
+ document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===md));
+ tableUpd();updPts();trUpd();taskUpd();ptUi();calc();draw();if(anim.on&&anim.run&&md==='s')loop()}
+function zoom(k,cx,cy){const s=Math.min(500,Math.max(5,sc*k)),r=s/sc;ox=cx-(cx-ox)*r;oy=cy-(cy-oy)*r;sc=s;draw()}
+cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientRect();zoom(Math.pow(1.0015,-e.deltaY),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+const task={on:false,fn:null,msg:'',ok:false};let reveal=false;const tr={on:false,t:0,run:false};
+let tool='pan',ptx=1,ptI=0;const pts=[];
+const pl=k=>'P'+String(k+1).replace(/\d/g,d=>'₀₁₂₃₄₅₆₇₈₉'[d]),ux=x=>d2(x)+(md==='s'&&unit==='deg'?'°':'');
+const SX=()=>md==='s'&&unit==='deg'?sc*Math.PI/180:sc,stx_=()=>+$('#snap').value*(md==='s'&&unit==='deg'?60:1),sty_=()=>+$('#snap').value;
+const snapV=(v,st)=>st>0?Math.round(v/st)*st+0:Math.round(v*100)/100;
+const ptFn=()=>{const L=S[md],i=L[ptI]&&L[ptI].on?ptI:L.findIndex(f=>f.on);return i<0?null:{i,fn:fnOf(md,L[i])}};
+const ptScr=()=>{const q=ptFn();if(!q)return null;const y=q.fn(ptx);return isFinite(y)?[ox+ptx*SX(),oy-y*sc]:null};
+function movePt(px){ptx=snapV((px-ox)/SX(),stx_());draw()}
+function setPoint(px,py){const k=pts.findIndex(q=>Math.hypot(ox+q.x*SX()-px,oy-q.y*sc-py)<12);if(k>=0)pts.splice(k,1);else pts.push({x:snapV((px-ox)/SX(),stx_()),y:snapV((oy-py)/sc,sty_())});updPts();draw()}
+function updPts(){const b=$('#ptbox');b.hidden=!pts.length;$('#pclr').hidden=!pts.length;if(!pts.length)return;const L=S[md],act=L.map((f,i)=>i).filter(i=>L[i].on);
+ $('#ptlist').innerHTML=pts.map((q,k)=>`<div class="st"><span><b>${pl(k)}(${ux(q.x)} | ${d2(q.y)})</b></span>`+act.map(i=>{const v=fnOf(md,L[i])(q.x),ok=isFinite(v)&&Math.abs(v-q.y)<1e-6*(1+Math.abs(q.y));return `<span style="color:${COL[i]}">${NM[i]}(${ux(q.x)}) = ${isFinite(v)?d2(v):'nicht definiert'} ${ok?'= '+d2(q.y)+' ✓ liegt auf '+NM[i]:'≠ '+d2(q.y)+' ✗'}</span>`}).join('')+'</div>').join('')}
+function ptUi(){document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===tool));$('#ptw').hidden=tool!=='pt';$('#trow').hidden=md!=='q';cv.style.cursor=tool==='pan'?'grab':'crosshair';
+ if(tool==='pt'){const L=S[md],act=L.map((f,i)=>i).filter(i=>L[i].on),sl=$('#ptsel');if(!L[ptI]||!L[ptI].on)ptI=act[0];sl.innerHTML=act.map(i=>`<option value="${i}">${NM[i]}(x)</option>`).join('');sl.value=ptI}}
+document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tool=b.dataset.tool;refresh()});
+$('#ptsel').onchange=e=>{ptI=+e.target.value;draw()};$('#pclr').onclick=()=>{pts.length=0;updPts();draw()};
+function parseF(src){let s=String(src).toLowerCase().replace(/,/g,'.').replace(/[−–]/g,'-').replace(/[·×]/g,'*').replace(/²/g,'^2').replace(/³/g,'^3').replace(/π/g,'pi').replace(/\s+/g,'').replace(/^(y|[a-z]\(x\))=/,'');
+ let i=0;const eat=c=>s[i]===c?(i++,true):false,FN={sin:Math.sin,cos:Math.cos,tan:Math.tan,sqrt:Math.sqrt,abs:Math.abs};
+ function atom(){if(eat('(')){const v=expr();if(!eat(')'))throw 0;return v}
+  const m=/^(\d+\.?\d*|\.\d+)/.exec(s.slice(i));if(m){i+=m[0].length;const v=parseFloat(m[0]);return()=>v}
+  const w=/^(sin|cos|tan|sqrt|abs)\(/.exec(s.slice(i));if(w){i+=w[1].length+1;const a=expr();if(!eat(')'))throw 0;const f=FN[w[1]],nm=w[1];return x=>nm==='sqrt'||nm==='abs'?f(a(x)):f(unit==='deg'?a(x)*Math.PI/180:a(x))}
+  if(s.startsWith('pi',i)){i+=2;return()=>Math.PI}
+  if(s[i]==='x'){i++;return x=>x}
+  throw 0}
+ function pow(){const b=atom();if(eat('^')){const e=unary();return x=>Math.pow(b(x),e(x))}return b}
+ function unary(){if(eat('-')){const v=unary();return x=>-v(x)}if(eat('+'))return unary();return pow()}
+ function term(){let v=unary();for(;;){if(eat('*')){const r=unary(),l=v;v=x=>l(x)*r(x)}else if(eat('/')){const r=unary(),l=v;v=x=>l(x)/r(x)}else if(i<s.length&&/[0-9.x(sctap]/.test(s[i])){const r=pow(),l=v;v=x=>l(x)*r(x)}else break}return v}
+ function expr(){let v=term();for(;;){if(eat('+')){const r=term(),l=v;v=x=>l(x)+r(x)}else if(eat('-')){const r=term(),l=v;v=x=>l(x)-r(x)}else break}return v}
+ try{const f=expr();if(i<s.length)return null;return typeof f(1.234)==='number'?f:null}catch(e){return null}}
+function chk(){const L=S[md],i=L.findIndex(f=>f.on);if(!$('#tin').value.trim()){task.msg='Bitte eine Funktionsvorschrift eingeben.';task.ok=false;taskUpd();return}
+ if(!task.fn){task.msg='Eingabe nicht lesbar. Beispiele: 2x-3, x^2+4x+3, 2*sin(3x) oder 0,5*x^3';task.ok=false;taskUpd();return}
+ const k=md==='s'&&unit==='deg'?36:1,g1=task.fn,h1=fnOf(md,L[i]);let n=0,bad=0;
+ for(let q=0;q<41;q++){const x=(md==='z'?.2+q*.3:-5+q*.25+.013)*k,a=g1(x),b=h1(x);if(!isFinite(a)&&!isFinite(b))continue;n++;if(!isFinite(a)||!isFinite(b)||Math.abs(a-b)>1e-6*(1+Math.abs(b)))bad++}
+ task.ok=n>=5&&bad===0;task.msg=task.ok?'✓ Stimmt! Dein Graph (gestrichelt) liegt genau auf dem Zufallsgraphen.':'✗ Noch nicht ganz. Vergleiche Nullstellen, y-Achsenabschnitt und Form des Graphen.';taskUpd()}
+function taskUpd(){$('#task').hidden=!task.on;if(!task.on)return;const L=S[md],i=Math.max(0,L.findIndex(f=>f.on));$('#tname').textContent=NM[i];$('#tfx').textContent=NM[i]+'(x) =';$('#tsol').textContent=reveal?'Lösung verbergen':'Lösung zeigen';
+ $('#tmsg').innerHTML=(task.msg?`<span style="color:${task.ok?'#16a34a':'#dc2626'};font-weight:600">${task.msg}</span>`:'')+(reveal?` <span class="term" style="--c:${COL[i]}">${NM[i]}(x) = ${thtml(termOf(md,L[i]))}</span>`:'')}
+$('#tin').oninput=e=>{task.fn=parseF(e.target.value);task.msg='';draw();taskUpd()};$('#tin').onkeydown=e=>{if(e.key==='Enter')chk()};
+$('#tchk').onclick=chk;$('#tsol').onclick=()=>{reveal=!reveal;refresh()};$('#tend').onclick=()=>{task.on=false;task.fn=null;reveal=false;refresh()};
+function trUpd(){const on=md==='q'&&tr.on;$('#trbox').hidden=!on;$('#trctl').hidden=!on;if(!on)return;$('#trp').textContent=tr.run?'⏸ Stopp':'▶ Abspielen';
+ const L=S.q,i=L.findIndex(f=>f.on),[A,P,Q]=co(L[i]);if(A===0){$('#trbox').textContent='Für die Transformation wird eine quadratische Funktion (a ≠ 0) gebraucht.';return}
+ const a=A,d=P/(2*A),e=Q-P*P/(4*A),t=tr.t,at=t<1?1+(a-1)*t:a,dt=t<=1?0:t<2?d*(t-1):d,et=t<=2?0:t<3?e*(t-2):e,F=t%1===0?fmt:d2;
+ const st=t<=0?'Ausgangspunkt: Normalparabel y = x²':t<=1?`① Streckung/Spiegelung mit a = ${fmt(a)}: ${a<0?'Spiegelung an der x-Achse':''}${a<0&&Math.abs(a)!==1?' und ':''}${Math.abs(a)>1?'Streckung':Math.abs(a)<1?'Stauchung':''}${a===1?'keine Änderung':''}`:t<=2?`② Verschiebung in x-Richtung um ${fmt(Math.abs(d))} nach ${-d>=0?'rechts':'links'} (d = ${fmt(d)})`:`③ Verschiebung in y-Richtung um ${fmt(Math.abs(e))} nach ${e>=0?'oben':'unten'} (e = ${fmt(e)})`;
+ $('#trbox').innerHTML=`<b>${st}</b><div style="margin-top:4px">y = ${F(at)}·(x ${dt<0?'−':'+'} ${F(Math.abs(dt))})² ${et<0?'−':'+'} ${F(Math.abs(et))}</div><div class="hint">Parameter: Streckfaktor a = ${fmt(a)} - d = ${fmt(d)} - e = ${fmt(e)} ⇒ Scheitelpunkt S(${fmt(-d)} | ${fmt(e)})</div>`}
+$('#trc').onchange=e=>{tr.on=e.target.checked;tr.t=0;tr.run=false;$('#trs').value=0;refresh()};
+$('#trs').oninput=e=>{tr.t=+e.target.value;tr.run=false;trUpd();draw()};
+let raf2=0,last2=0;function lp2(){if(raf2||!tr.run)return;last2=performance.now();const tick=now=>{raf2=0;if(!tr.run||!tr.on||md!=='q')return;const dt=Math.min(.1,(now-last2)/1000);last2=now;tr.t=Math.min(3,tr.t+dt*.5);$('#trs').value=tr.t;if(tr.t>=3)tr.run=false;trUpd();draw();if(tr.run)raf2=requestAnimationFrame(tick)};raf2=requestAnimationFrame(tick)}
+$('#trp').onclick=()=>{if(tr.t>=3)tr.t=0;tr.run=!tr.run;trUpd();lp2()};
+let dr=null,mv=0,dragPt=false;const cpos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+cv.addEventListener('pointerdown',e=>{dr=[e.clientX,e.clientY];mv=0;dragPt=false;cv.setPointerCapture(e.pointerId);if(tool==='pt'){const[px,py]=cpos(e),q=ptScr();if(q&&Math.hypot(q[0]-px,q[1]-py)<18)dragPt=true}});
+cv.addEventListener('pointermove',e=>{if(!dr)return;mv+=Math.abs(e.clientX-dr[0])+Math.abs(e.clientY-dr[1]);if(dragPt){movePt(cpos(e)[0]);dr=[e.clientX,e.clientY];return}ox+=e.clientX-dr[0];oy+=e.clientY-dr[1];dr=[e.clientX,e.clientY];draw()});
+cv.addEventListener('pointerup',e=>{if(dr&&mv<5){const[px,py]=cpos(e);if(tool==='pt')movePt(px);else if(tool==='set')setPoint(px,py)}dr=null;dragPt=false});
+$('#zi').onclick=()=>zoom(1.25,W/2,H/2);$('#zo').onclick=()=>zoom(.8,W/2,H/2);$('#zr').onclick=()=>{if(md==='z'){sc=32;ox=58;oy=H-46}else{sc=40;ox=W/2;oy=H/2}draw()};
+new ResizeObserver(()=>{size();draw()}).observe(cv.parentElement);
+size();refresh();
+Promise.all([document.fonts.load('400 13px '+canvasFont),document.fonts.load('700 14px '+canvasFont),document.fonts.load('italic 700 16px '+canvasFont)]).then(draw,()=>{});
+</script></body></html>
