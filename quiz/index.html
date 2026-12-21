@@ -1,22 +1,25 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="de">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="icon" type="image/x-icon" href="../img/favicon.ico">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/x-icon" href="../img/favicon.ico" />
     <title>Elite-Turbo-Ninja-Laser-Mathe-Battle</title>
     <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
     <script src="../js/utils.js"></script>
     <script src="./quiz-battle.js"></script>
-    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
-    <link rel="stylesheet" href="../css/base.css">
-    <link rel="stylesheet" href="../css/shell.css">
-    <link rel="stylesheet" href="./quiz.css">
-</head>
-<body>
-
-<div id="app">
-    <header v-if="!quizActive" class="site-header">
+    <script
+      id="MathJax-script"
+      async
+      src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"
+    ></script>
+    <link rel="stylesheet" href="../css/base.css" />
+    <link rel="stylesheet" href="../css/shell.css" />
+    <link rel="stylesheet" href="./quiz.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header v-if="!quizActive" class="site-header">
         <!--
         <button class="site-hamburger" aria-label="Hauptmenü öffnen" title="Module" type="button">
             <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
@@ -26,71 +29,128 @@
             </svg>
         </button>
         -->
-        <a href="../index.html" class="site-header-brand" aria-label="becker357 - Startseite">becker357</a>
+        <a
+          href="../index.html"
+          class="site-header-brand"
+          aria-label="becker357 - Startseite"
+          >becker357</a
+        >
         <span class="site-header-sep" aria-hidden="true">-</span>
         <span class="site-header-page">Quiz für die ganze Klasse</span>
-    </header>
+      </header>
 
-    <div v-if="!quizActive" class="setup-screen">
-        <h1 class="quiz-setup-title">Ultra-Elite-Turbo-Ninja-Laser-Mathe-Battle<br>(ohne Hilfsmittel)</h1>
+      <div v-if="!quizActive" class="setup-screen">
+        <h1 class="quiz-setup-title"
+          >Ultra-Elite-Turbo-Ninja-Laser-Mathe-Battle<br />(ohne
+          Hilfsmittel)</h1
+        >
         <div class="file-input">
-            <input type="file" @change="handleFileUpload" accept=".json">
-            <p v-if="importedTasks.length > 0">✅ {{ importedTasks.length }} Aufgaben geladen!</p>
+          <input type="file" @change="handleFileUpload" accept=".json" />
+          <p v-if="importedTasks.length > 0"
+            >✅ {{ importedTasks.length }} Aufgaben geladen!</p
+          >
         </div>
         <div class="input-row">
-            <div><small><b>Gruppe C</b></small><input type="number" v-model.number="sizes.C"></div>
-            <div><small><b>Gruppe B</b></small><input type="number" v-model.number="sizes.B"></div>
-            <div><small><b>Gruppe A</b></small><input type="number" v-model.number="sizes.A"></div>
+          <div
+            ><small><b>Gruppe C</b></small
+            ><input type="number" v-model.number="sizes.C"
+          /></div>
+          <div
+            ><small><b>Gruppe B</b></small
+            ><input type="number" v-model.number="sizes.B"
+          /></div>
+          <div
+            ><small><b>Gruppe A</b></small
+            ><input type="number" v-model.number="sizes.A"
+          /></div>
         </div>
-        <button class="btn--start" @click="startQuiz" :disabled="importedTasks.length === 0">Quiz starten</button>
-    </div>
+        <button
+          class="btn--start"
+          @click="startQuiz"
+          :disabled="importedTasks.length === 0"
+          >Quiz starten</button
+        >
+      </div>
 
-    <div v-else class="quiz-view">
-		<div class="top-nav">
-            <button @click="quizActive = false" class="btn-ui btn-ui--menu">← Menü</button>
-            <h2 class="quiz-title">Ultra-Elite-Turbo-Ninja-Laser-Mathe-Battle</h2>
-            <div class="quiz-task-counter">
-                <span v-if="currentTask">Aufgabe: #{{ currentTask.id }}</span>
-                <span v-else-if="nextTaskPreview !== null">Startaufgabe: #{{ importedTasks[nextTaskPreview].id }}</span>
-                <span v-else>Bereitmachen …</span>
+      <div v-else class="quiz-view">
+        <div class="top-nav">
+          <button @click="quizActive = false" class="btn-ui btn-ui--menu"
+            >← Menü</button
+          >
+          <h2 class="quiz-title">Ultra-Elite-Turbo-Ninja-Laser-Mathe-Battle</h2>
+          <div class="quiz-task-counter">
+            <span v-if="currentTask">Aufgabe: #{{ currentTask.id }}</span>
+            <span v-else-if="nextTaskPreview !== null"
+              >Startaufgabe: #{{ importedTasks[nextTaskPreview].id }}</span
+            >
+            <span v-else>Bereitmachen …</span>
+          </div>
+        </div>
+
+        <div class="battle-zone">
+          <div
+            v-for="g in ['A', 'B', 'C']"
+            :id="'card-' + g"
+            :class="['group-card', 'card-' + g.toLowerCase()]"
+          >
+            <div class="id-row">
+              <span>Gruppe {{ g }}</span>
+              <span class="id-badge">{{ currentCandidates[g] }}</span>
             </div>
+
+            <div class="score-area">
+              <button class="btn--score btn--minus" @click="changeScore(g, -1)"
+                >–</button
+              >
+              <div class="score-display">{{ scores[g] }} Pkt.</div>
+              <button class="btn--score btn--plus" @click="changeScore(g, 1)"
+                >+</button
+              >
+            </div>
+          </div>
         </div>
 
-	<div class="battle-zone">
-		<div v-for="g in ['A', 'B', 'C']" :id="'card-' + g" :class="['group-card', 'card-' + g.toLowerCase()]">
-			
-			<div class="id-row">
-				<span>Gruppe {{ g }}</span>
-				<span class="id-badge">{{ currentCandidates[g] }}</span>
-			</div>
-
-			<div class="score-area">
-				<button class="btn--score btn--minus" @click="changeScore(g, -1)">–</button>
-				<div class="score-display">{{ scores[g] }} Pkt.</div>
-				<button class="btn--score btn--plus" @click="changeScore(g, 1)">+</button>
-			</div>
-			
-		</div>
-	</div>
-
-		<div class="task-area">
-            <div v-if="!currentTask" class="prep-text">Macht euch bereit! 🚀 </div>
-            <template v-else>
-                <div v-if="!showSolution" class="math-text" v-html="currentTask?.aufgabe"></div>
-                <div v-else class="math-text sol-text" v-html="currentTask?.loesung"></div>
-            </template>
+        <div class="task-area">
+          <div v-if="!currentTask" class="prep-text"
+            >Macht euch bereit! 🚀
+          </div>
+          <template v-else>
+            <div
+              v-if="!showSolution"
+              class="math-text"
+              v-html="currentTask?.aufgabe"
+            ></div>
+            <div
+              v-else
+              class="math-text sol-text"
+              v-html="currentTask?.loesung"
+            ></div>
+          </template>
         </div>
 
         <div class="control-bar">
-            <button @click="startShuffleAnimation" class="btn-ui btn-shuffle" :disabled="isShuffling">
-                Ziehung [Space]
-            </button>
-            <button @click="prevTask" class="btn-ui btn-sol" :disabled="history.length <= 1 || historyPointer <= 0">← Zurück</button>
-            <button @click="toggleSolution" class="btn-ui btn-sol" :disabled="!currentTask">Lösung [L]</button>
-            <button @click="nextTask" class="btn-ui btn-next">Weiter [→]</button>
+          <button
+            @click="startShuffleAnimation"
+            class="btn-ui btn-shuffle"
+            :disabled="isShuffling"
+          >
+            Ziehung [Space]
+          </button>
+          <button
+            @click="prevTask"
+            class="btn-ui btn-sol"
+            :disabled="history.length <= 1 || historyPointer <= 0"
+            >← Zurück</button
+          >
+          <button
+            @click="toggleSolution"
+            class="btn-ui btn-sol"
+            :disabled="!currentTask"
+            >Lösung [L]</button
+          >
+          <button @click="nextTask" class="btn-ui btn-next">Weiter [→]</button>
         </div>
+      </div>
     </div>
-</div>
-
-</body>
+  </body>
 </html>

@@ -1,1062 +1,1780 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="de">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" type="image/x-icon" href="../img/favicon.ico">
-  <title>Lehrer-Dashboard</title>
-  <script>
-    const systemTheme = matchMedia('(prefers-color-scheme: dark)');
-    let savedDashboardTheme;
-    try { savedDashboardTheme = localStorage.getItem('quiz-auto-theme'); } catch {}
-    document.documentElement.dataset.theme = savedDashboardTheme === 'light' || savedDashboardTheme === 'dark'
-      ? savedDashboardTheme
-      : (systemTheme.matches ? 'dark' : 'light');
-  </script>
-  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
-  <script src="../generator/task-types.js"></script>
-  <link rel="stylesheet" href="../css/base.css">
-  <link rel="stylesheet" href="./teacher-dashboard.css?v=practice-participation">
-</head>
-<body>
-<div id="app" class="wrap" v-cloak>
-  <header class="dashboard-header">
-    <h1>Lehrer-Dashboard</h1>
-    <div class="header-actions">
-      <button class="theme-toggle" type="button" @click="toggleDarkMode" :aria-label="themeToggleLabel" :title="themeToggleLabel">
-        <span aria-hidden="true">{{ isDarkMode ? '☀️' : '🌙' }}</span>
-      </button>
-      <button v-if="loggedIn" type="button" @click="logout">Abmelden</button>
-    </div>
-  </header>
-
-  <section v-if="!loggedIn" class="panel login-panel">
-    <h2>Anmeldung</h2>
-    <form class="login-form" @submit.prevent="login">
-      <label class="field">Lehrer-E-Mail
-        <input v-model="email" type="email" autocomplete="username">
-      </label>
-      <label class="field">Passwort
-        <input v-model="password" type="password" autocomplete="current-password">
-      </label>
-      <button class="primary" type="submit">Anmelden</button>
-    </form>
-    <p v-if="error" class="error">{{ error }}</p>
-  </section>
-
-  <section v-else>
-    <nav class="tabs" aria-label="Dashboard-Bereiche">
-      <button type="button" :aria-pressed="activeTab==='overview'" @click="activeTab='overview'">Übersicht</button>
-      <button type="button" :aria-pressed="activeTab==='practice'" @click="openPracticeStats">Übungsstatistik</button>
-      <button type="button" :aria-pressed="activeTab==='leaderboard'" @click="openLeaderboard">Leaderboard</button>
-      <button type="button" :aria-pressed="activeTab==='tasks'" @click="activeTab='tasks'">Aufgaben</button>
-      <button type="button" :aria-pressed="activeTab==='students'" @click="activeTab='students'">Schüler bearbeiten</button>
-    </nav>
-
-    <div v-if="activeTab==='students'" class="panel">
-      <h2>Schülerdaten bearbeiten</h2>
-      <div class="student-management-grid">
-        <label class="field">Klasse filtern
-          <select v-model="studentPageClassId" @change="changeStudentClassFilter">
-            <option value="">Alle Klassen</option>
-            <option v-for="classItem in classes" :key="classItem.classId" :value="classItem.classId">
-              {{ classItem.name || classItem.classId }}
-            </option>
-          </select>
-        </label>
-        <label class="field">Schüler
-          <select v-model="managedStudentId" @change="loadManagedStudent">
-            <option value="">Schüler auswählen</option>
-            <option v-for="student in studentPageStudents" :key="student.studentId" :value="student.studentId">
-              {{ student.profile?.displayName || student.studentId }} ({{ student.studentId }})
-            </option>
-          </select>
-        </label>
-        <label class="field">Name
-          <input type="text" v-model="managedStudent.displayName">
-        </label>
-        <label class="field">Klasse
-          <select v-model="managedStudent.classId">
-            <option v-for="classItem in classes" :key="classItem.classId" :value="classItem.classId">
-              {{ classItem.name || classItem.classId }}
-            </option>
-          </select>
-        </label>
-        <label class="field">Stufe
-          <input type="number" min="1" v-model.number="managedStudent.grade">
-        </label>
-        <label class="checkbox-label">
-          <input type="checkbox" v-model="managedStudent.active">
-          Aktiv
-        </label>
-      </div>
-      <div class="form-actions">
-        <button class="primary" type="button" @click="saveManagedStudent">Schüler speichern</button>
-        <span v-if="studentMessage" :class="studentMessageError ? 'error' : 'success'">{{ studentMessage }}</span>
-      </div>
-      <p class="empty">Hinweis: Neue Schüler, Löschungen und Code zurücksetzen erfolgen ausschließlich in der lokalen Admin-Webseite.</p>
-    </div>
-    <div v-if="activeTab==='overview'" class="panel">
-      <h2>Schülerübersicht</h2>
-      <div class="toolbar">
-        <label class="field">Klasse
-          <select v-model="selectedClassId" @change="changeOverviewClass">
-            <option value="">Alle freigegebenen Klassen</option>
-            <option v-for="classItem in classes" :key="classItem.classId" :value="classItem.classId">
-              {{ classItem.name || classItem.classId }} ({{ classItem.classId }})
-            </option>
-          </select>
-        </label>
-        <label class="field">Anwesenheit
-          <select v-model="presenceFilter">
-            <option value="all">Alle Schüler</option>
-            <option value="online">Nur online</option>
-            <option value="offline">Nur offline</option>
-          </select>
-        </label>
-        <label class="checkbox-label">
-          <input type="checkbox" v-model="showPersonalCodes">
-          Codes anzeigen
-        </label>
-        <div class="toolbar-actions">
-          <button type="button" @click="exportRows">CSV exportieren</button>
-          <button type="button" @click="printView">Drucken</button>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/x-icon" href="../img/favicon.ico" />
+    <title>Lehrer-Dashboard</title>
+    <script>
+      const systemTheme = matchMedia("(prefers-color-scheme: dark)");
+      let savedDashboardTheme;
+      try {
+        savedDashboardTheme = localStorage.getItem("quiz-auto-theme");
+      } catch {}
+      document.documentElement.dataset.theme =
+        savedDashboardTheme === "light" || savedDashboardTheme === "dark"
+          ? savedDashboardTheme
+          : systemTheme.matches
+            ? "dark"
+            : "light";
+    </script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <script src="../generator/task-types.js"></script>
+    <link rel="stylesheet" href="../css/base.css" />
+    <link
+      rel="stylesheet"
+      href="./teacher-dashboard.css?v=practice-participation"
+    />
+  </head>
+  <body>
+    <div id="app" class="wrap" v-cloak>
+      <header class="dashboard-header">
+        <h1>Lehrer-Dashboard</h1>
+        <div class="header-actions">
+          <button
+            class="theme-toggle"
+            type="button"
+            @click="toggleDarkMode"
+            :aria-label="themeToggleLabel"
+            :title="themeToggleLabel"
+          >
+            <span aria-hidden="true">{{ isDarkMode ? '☀️' : '🌙' }}</span>
+          </button>
+          <button v-if="loggedIn" type="button" @click="logout"
+            >Abmelden</button
+          >
         </div>
-      </div>
-      <div class="table-wrap"><table>
-        <thead><tr>
-          <th class="sortable" role="button" tabindex="0" @click="sortRows('name')" @keyup.enter="sortRows('name')">Schüler<span class="sort-indicator">{{ sortIndicator('name') }}</span></th>
-          <th v-if="showPersonalCodes" class="sortable" role="button" tabindex="0" @click="sortRows('personalCode')" @keyup.enter="sortRows('personalCode')">Persönlicher Code<span class="sort-indicator">{{ sortIndicator('personalCode') }}</span></th>
-          <th class="sortable" role="button" tabindex="0" @click="sortRows('online')" @keyup.enter="sortRows('online')">Status<span class="sort-indicator">{{ sortIndicator('online') }}</span></th>
-          <th class="sortable" role="button" tabindex="0" @click="sortRows('currentTaskTypeLabel')" @keyup.enter="sortRows('currentTaskTypeLabel')">Aktuelle Aufgabe<span class="sort-indicator">{{ sortIndicator('currentTaskTypeLabel') }}</span></th>
-          <th class="sortable" role="button" tabindex="0" @click="sortRows('lastSeen')" @keyup.enter="sortRows('lastSeen')">Letzte Aktivität<span class="sort-indicator">{{ sortIndicator('lastSeen') }}</span></th>
-          <th class="sortable" role="button" tabindex="0" @click="sortRows('classId')" @keyup.enter="sortRows('classId')">Klasse<span class="sort-indicator">{{ sortIndicator('classId') }}</span></th>
-        </tr></thead>
-        <tbody>
-          <tr v-if="rows.length === 0">
-            <td :colspan="showPersonalCodes ? 6 : 5" class="empty">Keine Schüler gefunden.</td>
-          </tr>
-          <tr v-for="row in visibleRows" :key="row.key">
-            <td>{{ row.name }}</td>
-            <td v-if="showPersonalCodes"><code>{{ row.personalCode || '-' }}</code></td>
-            <td :class="row.online ? 'online' : 'offline'">
-              {{ row.online ? 'Online' : 'Offline' }}
-            </td>
-            <td>{{ row.currentTaskTypeLabel || row.currentTaskType || '-' }}</td>
-            <td>{{ row.lastSeen ? formatDate(row.lastSeen) : '-' }}</td>
-            <td>{{ row.classId }}</td>
-          </tr>
-        </tbody>
-      </table></div>
-    </div>
-    <div v-if="activeTab==='practice'" class="panel">
-      <h2>Übungsstatistik</h2>
-      <div class="toolbar">
-        <label class="field">Klasse
-          <select v-model="practiceClassId" @change="practiceStudentId=''" :disabled="!classes.length">
-            <option v-if="!classes.length" value="">Keine freigegebene Klasse</option>
-            <option v-for="classItem in classes" :key="classItem.classId" :value="classItem.classId">
-              {{ classItem.name || classItem.classId }}
-            </option>
-          </select>
-        </label>
-        <label class="field">Auswertung für
-          <select v-model="practiceStudentId" :disabled="!practiceStudents.length">
-            <option value="">Ganze Klasse</option>
-            <option v-for="student in practiceStudents" :key="student.studentId" :value="student.studentId">
-              {{ student.profile?.displayName || student.studentId }}
-            </option>
-          </select>
-        </label>
-        <label class="field">Sortierung
-          <select v-model="practiceSort">
-            <option value="lowest">Niedrigste Trefferquote zuerst</option>
-            <option value="highest">Höchste Trefferquote zuerst</option>
-            <option value="attempted">Meiste Versuche zuerst</option>
-          </select>
-        </label>
-        <label v-if="!practiceStudentId" class="field practice-participation-field">Mindestens so viele Kinder mit Versuchen
-          <input v-model.number="practiceMinStudents" type="number" min="1" step="1" placeholder="1">
-        </label>
-        <button type="button" @click="refreshPracticeStats" :disabled="practiceLoading || !practiceClassId">
-          {{ practiceLoading ? 'Lädt …' : 'Aktualisieren' }}
-        </button>
-      </div>
-      <p v-if="practiceError" class="error" role="alert">{{ practiceError }}</p>
-      <p v-if="!practiceDetailType && practiceResetMessage" :class="practiceResetMessageClass" role="status">{{ practiceResetMessage }}</p>
-      <p v-if="practiceTotals.attempted" class="practice-summary">
-        <strong>Gesamter Übungszeitraum</strong> - {{ practiceTotals.correct }} von {{ practiceTotals.attempted }} richtig
-        ({{ formatPracticePercent(practiceTotals.correct, practiceTotals.attempted) }})
-      </p>
-      <div v-if="practiceRows.length" class="table-wrap">
-        <table class="practice-table">
-          <thead><tr>
-            <th scope="col">Aufgabentyp</th>
-            <th scope="col">Versuche</th>
-            <th scope="col">Richtig</th>
-            <th scope="col">Falsch</th>
-            <th scope="col">Trefferquote</th>
-            <th v-if="!practiceStudentId" scope="col">Kinder mit Versuchen</th>
-            <th v-if="!practiceStudentId" scope="col">Davon mit Fehlern</th>
-            <th v-else scope="col">Aktion</th>
-          </tr></thead>
-          <tbody>
-            <tr v-for="row in practiceRows" :key="row.taskType">
-              <td>
-                <button v-if="!practiceStudentId" type="button" class="practice-task-button" @click="openPracticeDetails(row.taskType)">
-                  {{ row.label }}
-                </button>
-                <template v-else>{{ row.label }}</template>
-              </td>
-              <td>{{ row.attempted }}</td>
-              <td>{{ row.correct }}</td>
-              <td>{{ row.attempted - row.correct }}</td>
-              <td>{{ formatPracticePercent(row.correct, row.attempted) }}</td>
-              <td v-if="!practiceStudentId">{{ row.students }}</td>
-              <td v-if="!practiceStudentId">{{ row.studentsWithErrors }}</td>
-              <td v-else>
-                <button type="button" class="danger" :disabled="practiceResetPending" @click="resetPracticeStats(practiceStudentId, row.taskType)">
-                  Statistik löschen
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p v-else-if="practiceClassId && !practiceLoading && !practiceError" class="empty">
-        {{ practiceTotals.attempted ? 'Kein Aufgabentyp wurde von so vielen Kindern geübt.' : 'Noch keine gespeicherten Übungsversuche.' }}
-      </p>
-    </div>
-    <div v-if="activeTab==='leaderboard'" class="panel">
-      <header class="panel-header">
-        <h2>Leaderboard</h2>
-        <button type="button" :class="showAllLeaderboard ? 'secondary' : 'primary'" @click="showAllLeaderboard=!showAllLeaderboard">
-          {{ showAllLeaderboard ? 'Top anzeigen' : 'Alle anzeigen' }}
-        </button>
       </header>
-      <div class="leaderboard-layout">
-        <div class="leaderboard-controls">
-          <label class="field">Klasse
-            <select v-model="selectedClassId" @change="changeLeaderboardClass">
-              <option v-for="classItem in classes" :key="classItem.classId" :value="classItem.classId">
-                {{ classItem.name || classItem.classId }} ({{ classItem.classId }})
-              </option>
-            </select>
+
+      <section v-if="!loggedIn" class="panel login-panel">
+        <h2>Anmeldung</h2>
+        <form class="login-form" @submit.prevent="login">
+          <label class="field"
+            >Lehrer-E-Mail
+            <input v-model="email" type="email" autocomplete="username" />
           </label>
-          <label class="field">Tag
-            <input type="date" v-model="leaderboardDate" @change="loadLeaderboard">
+          <label class="field"
+            >Passwort
+            <input
+              v-model="password"
+              type="password"
+              autocomplete="current-password"
+            />
           </label>
-          <label class="field">Anzahl Plätze
-            <input type="number" min="1" step="1" v-model.number="leaderboardLimit" @change="normalizeLeaderboardLimit">
-          </label>
+          <button class="primary" type="submit">Anmelden</button>
+        </form>
+        <p v-if="error" class="error">{{ error }}</p>
+      </section>
+
+      <section v-else>
+        <nav class="tabs" aria-label="Dashboard-Bereiche">
+          <button
+            type="button"
+            :aria-pressed="activeTab==='overview'"
+            @click="activeTab='overview'"
+            >Übersicht</button
+          >
+          <button
+            type="button"
+            :aria-pressed="activeTab==='practice'"
+            @click="openPracticeStats"
+            >Übungsstatistik</button
+          >
+          <button
+            type="button"
+            :aria-pressed="activeTab==='leaderboard'"
+            @click="openLeaderboard"
+            >Leaderboard</button
+          >
+          <button
+            type="button"
+            :aria-pressed="activeTab==='tasks'"
+            @click="activeTab='tasks'"
+            >Aufgaben</button
+          >
+          <button
+            type="button"
+            :aria-pressed="activeTab==='students'"
+            @click="activeTab='students'"
+            >Schüler bearbeiten</button
+          >
+        </nav>
+
+        <div v-if="activeTab==='students'" class="panel">
+          <h2>Schülerdaten bearbeiten</h2>
+          <div class="student-management-grid">
+            <label class="field"
+              >Klasse filtern
+              <select
+                v-model="studentPageClassId"
+                @change="changeStudentClassFilter"
+              >
+                <option value="">Alle Klassen</option>
+                <option
+                  v-for="classItem in classes"
+                  :key="classItem.classId"
+                  :value="classItem.classId"
+                >
+                  {{ classItem.name || classItem.classId }}
+                </option>
+              </select>
+            </label>
+            <label class="field"
+              >Schüler
+              <select v-model="managedStudentId" @change="loadManagedStudent">
+                <option value="">Schüler auswählen</option>
+                <option
+                  v-for="student in studentPageStudents"
+                  :key="student.studentId"
+                  :value="student.studentId"
+                >
+                  {{ student.profile?.displayName || student.studentId }} ({{
+                  student.studentId }})
+                </option>
+              </select>
+            </label>
+            <label class="field"
+              >Name
+              <input type="text" v-model="managedStudent.displayName" />
+            </label>
+            <label class="field"
+              >Klasse
+              <select v-model="managedStudent.classId">
+                <option
+                  v-for="classItem in classes"
+                  :key="classItem.classId"
+                  :value="classItem.classId"
+                >
+                  {{ classItem.name || classItem.classId }}
+                </option>
+              </select>
+            </label>
+            <label class="field"
+              >Stufe
+              <input
+                type="number"
+                min="1"
+                v-model.number="managedStudent.grade"
+              />
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" v-model="managedStudent.active" />
+              Aktiv
+            </label>
+          </div>
+          <div class="form-actions">
+            <button class="primary" type="button" @click="saveManagedStudent"
+              >Schüler speichern</button
+            >
+            <span
+              v-if="studentMessage"
+              :class="studentMessageError ? 'error' : 'success'"
+              >{{ studentMessage }}</span
+            >
+          </div>
+          <p class="empty"
+            >Hinweis: Neue Schüler, Löschungen und Code zurücksetzen erfolgen
+            ausschließlich in der lokalen Admin-Webseite.</p
+          >
         </div>
-        <p v-if="leaderboardError" class="error">{{ leaderboardError }}</p>
-        <div v-if="leaderboard.length === 0" class="empty">An diesem Tag gibt es noch keine gewerteten Ergebnisse.</div>
-        <transition-group v-else name="leaderboard" tag="div" class="leaderboard-list" :aria-label="showAllLeaderboard ? 'Alle Teilnehmer des Leaderboards' : 'Ausgewählte Anzahl des Leaderboards'">
-          <details v-for="(entry,index) in visibleLeaderboard" :key="entry.studentId" class="leaderboard-entry" :class="{ 'leaderboard-rising': risingIds.includes(entry.studentId) }">
-            <summary>
-              <span class="leaderboard-rank">{{ index + 1 }}.</span>
-              <span class="leaderboard-name">{{ entry.name }}</span>
-              <span class="leaderboard-score">{{ entry.score }} Pkt.</span>
-              <span class="leaderboard-metrics">
-                <span>{{ entry.correct }} / {{ entry.attempted }} richtig</span>
-                <span>{{ entry.accuracyPercent }} %</span>
-                <span>🔥{{ entry.longestStreak }}</span>
-              </span>
-              <span class="leaderboard-chevron" aria-hidden="true">▾</span>
-            </summary>
-            <div class="leaderboard-breakdown">
-              <template v-if="entry.assignments?.length">
-                <p class="leaderboard-breakdown-heading">Zielerreichung + Trefferquote + Serie</p>
-                <ul>
-                  <li v-for="assignment in entry.assignments" :key="assignment.assignmentId">
-                    <span class="leaderboard-task-name">{{ taskTypeLabel(assignment.taskType) }}</span>
-                    <span class="leaderboard-metrics">
-                      <span>{{ assignment.correct }} / {{ assignment.attempted }} richtig</span>
-                      <span>{{ assignment.accuracyPercent }} % </span>
-                      <span>🔥{{ assignment.longestStreak }}</span>
-                    </span>
-                    <span class="leaderboard-points">
-                      {{ assignment.completionPoints }} + {{ assignment.accuracyPoints }} + {{ assignment.streakPoints }}
-                      = <strong>{{ assignment.points }} Pkt.</strong>
-                    </span>
-                  </li>
-                </ul>
-              </template>
-              <p v-else>Keine Punkte nach Auftrag aufgeschlüsselt.</p>
-            </div>
-          </details>
-        </transition-group>
-      </div>
-    </div>
-    <div v-if="activeTab==='tasks'" class="panel">
-      <h2>Aufgaben verwalten</h2>
-      <div class="task-grid">
-        <label class="field">Klasse
-          <select v-model="selectedClassId" @change="changeOverviewClass">
-            <option v-for="classItem in classes" :key="classItem.classId" :value="classItem.classId">
-              {{ classItem.name || classItem.classId }} ({{ classItem.classId }})
-            </option>
-          </select>
-        </label>
-        <label class="field">Aufgabentyp
-          <select v-model="classTask.taskType" @change="loadSelectedClassTask">
-            <option v-for="type in availableTaskTypes" :key="type.key" :value="type.key">{{ type.label }}</option>
-          </select>
-        </label>
-        <label class="field">Zielart
-          <select v-model="classTask.targetMode">
-            <option value="correct">Richtige insgesamt</option>
-            <option value="streak">Richtige in Folge</option>
-          </select>
-        </label>
-        <label class="field">Anzahl
-          <input type="number" min="1" v-model.number="classTask.target">
-        </label>
-        <label class="field">Abgabedatum
-          <input type="datetime-local" v-model="classTask.dueLocal">
-        </label>
-      </div>
-      <p v-if="classTask.savedTargetMode && classTask.targetMode !== classTask.savedTargetMode">Mit der neuen Zielart beginnt der Fortschritt wieder bei null.</p>
-      <div class="task-options">
-        <details class="student-picker">
-          <summary>{{ taskRecipientLabel }}</summary>
-          <div class="student-picker-panel">
-            <div class="student-picker-actions">
-              <button type="button" class="secondary" @click="selectAllTaskRecipients">Alle auswählen</button>
-              <button type="button" @click="selectNoTaskRecipients">Keine auswählen</button>
-            </div>
-            <div class="student-picker-list">
-              <label v-for="student in classStudents" :key="student.studentId" class="checkbox-label">
-                <input type="checkbox" :value="student.studentId" v-model="taskRecipients">
-                {{ student.profile?.displayName || student.studentId }}
-              </label>
+        <div v-if="activeTab==='overview'" class="panel">
+          <h2>Schülerübersicht</h2>
+          <div class="toolbar">
+            <label class="field"
+              >Klasse
+              <select v-model="selectedClassId" @change="changeOverviewClass">
+                <option value="">Alle freigegebenen Klassen</option>
+                <option
+                  v-for="classItem in classes"
+                  :key="classItem.classId"
+                  :value="classItem.classId"
+                >
+                  {{ classItem.name || classItem.classId }} ({{
+                  classItem.classId }})
+                </option>
+              </select>
+            </label>
+            <label class="field"
+              >Anwesenheit
+              <select v-model="presenceFilter">
+                <option value="all">Alle Schüler</option>
+                <option value="online">Nur online</option>
+                <option value="offline">Nur offline</option>
+              </select>
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" v-model="showPersonalCodes" />
+              Codes anzeigen
+            </label>
+            <div class="toolbar-actions">
+              <button type="button" @click="exportRows">CSV exportieren</button>
+              <button type="button" @click="printView">Drucken</button>
             </div>
           </div>
-        </details>
-        <label class="checkbox-label">
-          <input type="checkbox" v-model="classTask.enabled">
-          Aufgabe aktiv
-        </label>
-      </div>
-      <div class="form-actions">
-        <button class="primary" type="button" @click="saveClassTask">Für ausgewählte Schüler speichern</button>
-        <span v-if="settingsMessage" :class="settingsMessageError ? 'error' : 'success'">{{ settingsMessage }}</span>
-      </div>
-
-      <h3 class="section-heading">Erteilte Aufträge dieser Klasse</h3>
-      <div class="table-wrap"><table>
-        <thead><tr><th>Aufgabentyp</th><th>Status</th><th>Ziel</th><th>Abgabedatum</th><th>Klassenfortschritt</th><th>Aktionen</th></tr></thead>
-        <tbody>
-          <tr v-if="assignedClassTasks.length === 0">
-            <td colspan="6" class="empty">Für diese Klasse wurden noch keine Aufträge erteilt.</td>
-          </tr>
-          <tr v-for="task in assignedClassTasks" :key="task.taskType">
-            <td>{{ task.label }}</td>
-            <td :class="task.enabled ? 'online' : 'offline'">{{ task.enabled ? 'Aktiv' : 'Inaktiv' }}</td>
-            <td>{{ task.target }} {{ task.targetMode === 'streak' ? 'in Folge' : 'insgesamt' }}</td>
-            <td>{{ task.dueAt ? formatDate(task.dueAt) : 'Kein Termin' }}</td>
-            <td>
-              <strong>{{ task.goalProgress }} / {{ task.totalTarget }}{{ task.targetMode === 'correct' ? ' richtig' : '' }}</strong>
-              <div class="progress-bar"><div class="progress-fill" :style="{width: task.percent + '%'}"></div></div>
-              <strong>{{ task.percent }} %</strong>
-            </td>
-            <td>
-              <div class="task-actions">
-                <button type="button" class="secondary" @click="openProgress(task.taskType)">Fortschritt</button>
-                <button type="button" @click="editClassTask(task.taskType)">Bearbeiten</button>
-                <button class="danger" type="button" @click="deleteClassTask(task.taskType)">Löschen</button>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      </table></div>
-
-    </div>
-  </section>
-  <dialog ref="practiceDialog" class="progress-dialog practice-dialog" aria-labelledby="practice-dialog-title" @close="practiceDetailType=''">
-    <header class="panel-header">
-      <h2 id="practice-dialog-title">Übungsstatistik: {{ taskTypeLabel(practiceDetailType) }}</h2>
-      <button type="button" class="secondary" autofocus @click="practiceDialog.close()">Schließen</button>
-    </header>
-    <p v-if="practiceResetMessage" :class="practiceResetMessageClass" role="status">{{ practiceResetMessage }}</p>
-    <div class="table-wrap"><table class="practice-table">
-      <thead><tr>
-        <th scope="col">Schüler</th><th scope="col">Versuche</th><th scope="col">Richtig</th>
-        <th scope="col">Falsch</th><th scope="col">Trefferquote</th><th scope="col">Aktion</th>
-      </tr></thead>
-      <tbody>
-        <tr v-for="student in practiceDetailRows" :key="student.studentId">
-          <td>{{ student.name }}</td><td>{{ student.attempted }}</td><td>{{ student.correct }}</td>
-          <td>{{ student.attempted - student.correct }}</td>
-          <td v-if="student.attempted" class="practice-detail-percent">
-            <div class="progress-bar" aria-hidden="true"><div class="progress-fill" :class="{complete: student.accuracy === 1}" :style="{width: student.accuracy * 100 + '%'}"></div></div>
-            <strong>{{ formatPracticePercent(student.correct, student.attempted) }}</strong>
-          </td>
-          <td v-else class="empty">Keine Versuche</td>
-          <td>
-            <button type="button" class="danger" :disabled="!student.attempted || practiceResetPending"
-              :aria-label="'Statistik löschen für ' + student.name" @click="resetPracticeStats(student.studentId, practiceDetailType)">
-              Statistik löschen
+          <div class="table-wrap"
+            ><table>
+              <thead
+                ><tr>
+                  <th
+                    class="sortable"
+                    role="button"
+                    tabindex="0"
+                    @click="sortRows('name')"
+                    @keyup.enter="sortRows('name')"
+                    >Schüler<span class="sort-indicator"
+                      >{{ sortIndicator('name') }}</span
+                    ></th
+                  >
+                  <th
+                    v-if="showPersonalCodes"
+                    class="sortable"
+                    role="button"
+                    tabindex="0"
+                    @click="sortRows('personalCode')"
+                    @keyup.enter="sortRows('personalCode')"
+                    >Persönlicher Code<span class="sort-indicator"
+                      >{{ sortIndicator('personalCode') }}</span
+                    ></th
+                  >
+                  <th
+                    class="sortable"
+                    role="button"
+                    tabindex="0"
+                    @click="sortRows('online')"
+                    @keyup.enter="sortRows('online')"
+                    >Status<span class="sort-indicator"
+                      >{{ sortIndicator('online') }}</span
+                    ></th
+                  >
+                  <th
+                    class="sortable"
+                    role="button"
+                    tabindex="0"
+                    @click="sortRows('currentTaskTypeLabel')"
+                    @keyup.enter="sortRows('currentTaskTypeLabel')"
+                    >Aktuelle Aufgabe<span class="sort-indicator"
+                      >{{ sortIndicator('currentTaskTypeLabel') }}</span
+                    ></th
+                  >
+                  <th
+                    class="sortable"
+                    role="button"
+                    tabindex="0"
+                    @click="sortRows('lastSeen')"
+                    @keyup.enter="sortRows('lastSeen')"
+                    >Letzte Aktivität<span class="sort-indicator"
+                      >{{ sortIndicator('lastSeen') }}</span
+                    ></th
+                  >
+                  <th
+                    class="sortable"
+                    role="button"
+                    tabindex="0"
+                    @click="sortRows('classId')"
+                    @keyup.enter="sortRows('classId')"
+                    >Klasse<span class="sort-indicator"
+                      >{{ sortIndicator('classId') }}</span
+                    ></th
+                  >
+                </tr></thead
+              >
+              <tbody>
+                <tr v-if="rows.length === 0">
+                  <td :colspan="showPersonalCodes ? 6 : 5" class="empty"
+                    >Keine Schüler gefunden.</td
+                  >
+                </tr>
+                <tr v-for="row in visibleRows" :key="row.key">
+                  <td>{{ row.name }}</td>
+                  <td v-if="showPersonalCodes"
+                    ><code>{{ row.personalCode || '-' }}</code></td
+                  >
+                  <td :class="row.online ? 'online' : 'offline'">
+                    {{ row.online ? 'Online' : 'Offline' }}
+                  </td>
+                  <td
+                    >{{ row.currentTaskTypeLabel || row.currentTaskType || '-'
+                    }}</td
+                  >
+                  <td>{{ row.lastSeen ? formatDate(row.lastSeen) : '-' }}</td>
+                  <td>{{ row.classId }}</td>
+                </tr>
+              </tbody>
+            </table></div
+          >
+        </div>
+        <div v-if="activeTab==='practice'" class="panel">
+          <h2>Übungsstatistik</h2>
+          <div class="toolbar">
+            <label class="field"
+              >Klasse
+              <select
+                v-model="practiceClassId"
+                @change="practiceStudentId=''"
+                :disabled="!classes.length"
+              >
+                <option v-if="!classes.length" value=""
+                  >Keine freigegebene Klasse</option
+                >
+                <option
+                  v-for="classItem in classes"
+                  :key="classItem.classId"
+                  :value="classItem.classId"
+                >
+                  {{ classItem.name || classItem.classId }}
+                </option>
+              </select>
+            </label>
+            <label class="field"
+              >Auswertung für
+              <select
+                v-model="practiceStudentId"
+                :disabled="!practiceStudents.length"
+              >
+                <option value="">Ganze Klasse</option>
+                <option
+                  v-for="student in practiceStudents"
+                  :key="student.studentId"
+                  :value="student.studentId"
+                >
+                  {{ student.profile?.displayName || student.studentId }}
+                </option>
+              </select>
+            </label>
+            <label class="field"
+              >Sortierung
+              <select v-model="practiceSort">
+                <option value="lowest">Niedrigste Trefferquote zuerst</option>
+                <option value="highest">Höchste Trefferquote zuerst</option>
+                <option value="attempted">Meiste Versuche zuerst</option>
+              </select>
+            </label>
+            <label
+              v-if="!practiceStudentId"
+              class="field practice-participation-field"
+              >Mindestens so viele Kinder mit Versuchen
+              <input
+                v-model.number="practiceMinStudents"
+                type="number"
+                min="1"
+                step="1"
+                placeholder="1"
+              />
+            </label>
+            <button
+              type="button"
+              @click="refreshPracticeStats"
+              :disabled="practiceLoading || !practiceClassId"
+            >
+              {{ practiceLoading ? 'Lädt …' : 'Aktualisieren' }}
             </button>
-          </td>
-        </tr>
-      </tbody>
-    </table></div>
-  </dialog>
-  <div v-if="progressTask" class="progress-backdrop" @click.self="closeProgress">
-    <div class="progress-dialog" role="dialog" aria-modal="true" :aria-label="'Fortschritt: ' + progressTask.label">
-      <header class="panel-header">
-        <h2>Fortschritt: {{ progressTask.label }}</h2>
-        <button type="button" class="secondary" @click="closeProgress">Schließen</button>
-      </header>
-      <div class="card-grid">
-        <div class="metric">Klasse: {{ progressTask.goalProgress }} / {{ progressTask.totalTarget }}{{ progressTask.targetMode === 'correct' ? ' richtig' : '' }}</div>
-        <div class="metric">Gesamtfortschritt: {{ progressTask.percent }} %</div>
-        <div class="metric">{{ progressTask.students.length }} beteiligte Schüler</div>
+          </div>
+          <p v-if="practiceError" class="error" role="alert"
+            >{{ practiceError }}</p
+          >
+          <p
+            v-if="!practiceDetailType && practiceResetMessage"
+            :class="practiceResetMessageClass"
+            role="status"
+            >{{ practiceResetMessage }}</p
+          >
+          <p v-if="practiceTotals.attempted" class="practice-summary">
+            <strong>Gesamter Übungszeitraum</strong> - {{ practiceTotals.correct
+            }} von {{ practiceTotals.attempted }} richtig ({{
+            formatPracticePercent(practiceTotals.correct,
+            practiceTotals.attempted) }})
+          </p>
+          <div v-if="practiceRows.length" class="table-wrap">
+            <table class="practice-table">
+              <thead
+                ><tr>
+                  <th scope="col">Aufgabentyp</th>
+                  <th scope="col">Versuche</th>
+                  <th scope="col">Richtig</th>
+                  <th scope="col">Falsch</th>
+                  <th scope="col">Trefferquote</th>
+                  <th v-if="!practiceStudentId" scope="col"
+                    >Kinder mit Versuchen</th
+                  >
+                  <th v-if="!practiceStudentId" scope="col"
+                    >Davon mit Fehlern</th
+                  >
+                  <th v-else scope="col">Aktion</th>
+                </tr></thead
+              >
+              <tbody>
+                <tr v-for="row in practiceRows" :key="row.taskType">
+                  <td>
+                    <button
+                      v-if="!practiceStudentId"
+                      type="button"
+                      class="practice-task-button"
+                      @click="openPracticeDetails(row.taskType)"
+                    >
+                      {{ row.label }}
+                    </button>
+                    <template v-else>{{ row.label }}</template>
+                  </td>
+                  <td>{{ row.attempted }}</td>
+                  <td>{{ row.correct }}</td>
+                  <td>{{ row.attempted - row.correct }}</td>
+                  <td
+                    >{{ formatPracticePercent(row.correct, row.attempted) }}</td
+                  >
+                  <td v-if="!practiceStudentId">{{ row.students }}</td>
+                  <td v-if="!practiceStudentId"
+                    >{{ row.studentsWithErrors }}</td
+                  >
+                  <td v-else>
+                    <button
+                      type="button"
+                      class="danger"
+                      :disabled="practiceResetPending"
+                      @click="resetPracticeStats(practiceStudentId, row.taskType)"
+                    >
+                      Statistik löschen
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p
+            v-else-if="practiceClassId && !practiceLoading && !practiceError"
+            class="empty"
+          >
+            {{ practiceTotals.attempted
+              ? 'Kein Aufgabentyp wurde von so vielen Kindern geübt.'
+              : 'Noch keine gespeicherten Übungsversuche.' }}
+          </p>
+        </div>
+        <div v-if="activeTab==='leaderboard'" class="panel">
+          <header class="panel-header">
+            <h2>Leaderboard</h2>
+            <button
+              type="button"
+              :class="showAllLeaderboard ? 'secondary' : 'primary'"
+              @click="showAllLeaderboard=!showAllLeaderboard"
+            >
+              {{ showAllLeaderboard ? 'Top anzeigen' : 'Alle anzeigen' }}
+            </button>
+          </header>
+          <div class="leaderboard-layout">
+            <div class="leaderboard-controls">
+              <label class="field"
+                >Klasse
+                <select
+                  v-model="selectedClassId"
+                  @change="changeLeaderboardClass"
+                >
+                  <option
+                    v-for="classItem in classes"
+                    :key="classItem.classId"
+                    :value="classItem.classId"
+                  >
+                    {{ classItem.name || classItem.classId }} ({{
+                    classItem.classId }})
+                  </option>
+                </select>
+              </label>
+              <label class="field"
+                >Tag
+                <input
+                  type="date"
+                  v-model="leaderboardDate"
+                  @change="loadLeaderboard"
+                />
+              </label>
+              <label class="field"
+                >Anzahl Plätze
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  v-model.number="leaderboardLimit"
+                  @change="normalizeLeaderboardLimit"
+                />
+              </label>
+            </div>
+            <p v-if="leaderboardError" class="error">{{ leaderboardError }}</p>
+            <div v-if="leaderboard.length === 0" class="empty"
+              >An diesem Tag gibt es noch keine gewerteten Ergebnisse.</div
+            >
+            <transition-group
+              v-else
+              name="leaderboard"
+              tag="div"
+              class="leaderboard-list"
+              :aria-label="showAllLeaderboard ? 'Alle Teilnehmer des Leaderboards' : 'Ausgewählte Anzahl des Leaderboards'"
+            >
+              <details
+                v-for="(entry,index) in visibleLeaderboard"
+                :key="entry.studentId"
+                class="leaderboard-entry"
+                :class="{ 'leaderboard-rising': risingIds.includes(entry.studentId) }"
+              >
+                <summary>
+                  <span class="leaderboard-rank">{{ index + 1 }}.</span>
+                  <span class="leaderboard-name">{{ entry.name }}</span>
+                  <span class="leaderboard-score">{{ entry.score }} Pkt.</span>
+                  <span class="leaderboard-metrics">
+                    <span
+                      >{{ entry.correct }} / {{ entry.attempted }} richtig</span
+                    >
+                    <span>{{ entry.accuracyPercent }} %</span>
+                    <span>🔥{{ entry.longestStreak }}</span>
+                  </span>
+                  <span class="leaderboard-chevron" aria-hidden="true">▾</span>
+                </summary>
+                <div class="leaderboard-breakdown">
+                  <template v-if="entry.assignments?.length">
+                    <p class="leaderboard-breakdown-heading"
+                      >Zielerreichung + Trefferquote + Serie</p
+                    >
+                    <ul>
+                      <li
+                        v-for="assignment in entry.assignments"
+                        :key="assignment.assignmentId"
+                      >
+                        <span class="leaderboard-task-name"
+                          >{{ taskTypeLabel(assignment.taskType) }}</span
+                        >
+                        <span class="leaderboard-metrics">
+                          <span
+                            >{{ assignment.correct }} / {{ assignment.attempted
+                            }} richtig</span
+                          >
+                          <span>{{ assignment.accuracyPercent }} % </span>
+                          <span>🔥{{ assignment.longestStreak }}</span>
+                        </span>
+                        <span class="leaderboard-points">
+                          {{ assignment.completionPoints }} + {{
+                          assignment.accuracyPoints }} + {{
+                          assignment.streakPoints }} =
+                          <strong>{{ assignment.points }} Pkt.</strong>
+                        </span>
+                      </li>
+                    </ul>
+                  </template>
+                  <p v-else>Keine Punkte nach Auftrag aufgeschlüsselt.</p>
+                </div>
+              </details>
+            </transition-group>
+          </div>
+        </div>
+        <div v-if="activeTab==='tasks'" class="panel">
+          <h2>Aufgaben verwalten</h2>
+          <div class="task-grid">
+            <label class="field"
+              >Klasse
+              <select v-model="selectedClassId" @change="changeOverviewClass">
+                <option
+                  v-for="classItem in classes"
+                  :key="classItem.classId"
+                  :value="classItem.classId"
+                >
+                  {{ classItem.name || classItem.classId }} ({{
+                  classItem.classId }})
+                </option>
+              </select>
+            </label>
+            <label class="field"
+              >Aufgabentyp
+              <select
+                v-model="classTask.taskType"
+                @change="loadSelectedClassTask"
+              >
+                <option
+                  v-for="type in availableTaskTypes"
+                  :key="type.key"
+                  :value="type.key"
+                  >{{ type.label }}</option
+                >
+              </select>
+            </label>
+            <label class="field"
+              >Zielart
+              <select v-model="classTask.targetMode">
+                <option value="correct">Richtige insgesamt</option>
+                <option value="streak">Richtige in Folge</option>
+              </select>
+            </label>
+            <label class="field"
+              >Anzahl
+              <input type="number" min="1" v-model.number="classTask.target" />
+            </label>
+            <label class="field"
+              >Abgabedatum
+              <input type="datetime-local" v-model="classTask.dueLocal" />
+            </label>
+          </div>
+          <p
+            v-if="classTask.savedTargetMode && classTask.targetMode !== classTask.savedTargetMode"
+            >Mit der neuen Zielart beginnt der Fortschritt wieder bei null.</p
+          >
+          <div class="task-options">
+            <details class="student-picker">
+              <summary>{{ taskRecipientLabel }}</summary>
+              <div class="student-picker-panel">
+                <div class="student-picker-actions">
+                  <button
+                    type="button"
+                    class="secondary"
+                    @click="selectAllTaskRecipients"
+                    >Alle auswählen</button
+                  >
+                  <button type="button" @click="selectNoTaskRecipients"
+                    >Keine auswählen</button
+                  >
+                </div>
+                <div class="student-picker-list">
+                  <label
+                    v-for="student in classStudents"
+                    :key="student.studentId"
+                    class="checkbox-label"
+                  >
+                    <input
+                      type="checkbox"
+                      :value="student.studentId"
+                      v-model="taskRecipients"
+                    />
+                    {{ student.profile?.displayName || student.studentId }}
+                  </label>
+                </div>
+              </div>
+            </details>
+            <label class="checkbox-label">
+              <input type="checkbox" v-model="classTask.enabled" />
+              Aufgabe aktiv
+            </label>
+          </div>
+          <div class="form-actions">
+            <button class="primary" type="button" @click="saveClassTask"
+              >Für ausgewählte Schüler speichern</button
+            >
+            <span
+              v-if="settingsMessage"
+              :class="settingsMessageError ? 'error' : 'success'"
+              >{{ settingsMessage }}</span
+            >
+          </div>
+
+          <h3 class="section-heading">Erteilte Aufträge dieser Klasse</h3>
+          <div class="table-wrap"
+            ><table>
+              <thead
+                ><tr
+                  ><th>Aufgabentyp</th><th>Status</th><th>Ziel</th
+                  ><th>Abgabedatum</th><th>Klassenfortschritt</th
+                  ><th>Aktionen</th></tr
+                ></thead
+              >
+              <tbody>
+                <tr v-if="assignedClassTasks.length === 0">
+                  <td colspan="6" class="empty"
+                    >Für diese Klasse wurden noch keine Aufträge erteilt.</td
+                  >
+                </tr>
+                <tr v-for="task in assignedClassTasks" :key="task.taskType">
+                  <td>{{ task.label }}</td>
+                  <td :class="task.enabled ? 'online' : 'offline'"
+                    >{{ task.enabled ? 'Aktiv' : 'Inaktiv' }}</td
+                  >
+                  <td
+                    >{{ task.target }}
+                    {{ task.targetMode === 'streak' ? 'in Folge' : 'insgesamt' }}</td
+                  >
+                  <td
+                    >{{ task.dueAt ? formatDate(task.dueAt) : 'Kein Termin'
+                    }}</td
+                  >
+                  <td>
+                    <strong
+                      >{{ task.goalProgress }} / {{ task.totalTarget }}{{
+                      task.targetMode === 'correct' ? ' richtig' : '' }}</strong
+                    >
+                    <div class="progress-bar"
+                      ><div
+                        class="progress-fill"
+                        :style="{width: task.percent + '%'}"
+                      ></div
+                    ></div>
+                    <strong>{{ task.percent }} %</strong>
+                  </td>
+                  <td>
+                    <div class="task-actions">
+                      <button
+                        type="button"
+                        class="secondary"
+                        @click="openProgress(task.taskType)"
+                        >Fortschritt</button
+                      >
+                      <button
+                        type="button"
+                        @click="editClassTask(task.taskType)"
+                        >Bearbeiten</button
+                      >
+                      <button
+                        class="danger"
+                        type="button"
+                        @click="deleteClassTask(task.taskType)"
+                        >Löschen</button
+                      >
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table></div
+          >
+        </div>
+      </section>
+      <dialog
+        ref="practiceDialog"
+        class="progress-dialog practice-dialog"
+        aria-labelledby="practice-dialog-title"
+        @close="practiceDetailType=''"
+      >
+        <header class="panel-header">
+          <h2 id="practice-dialog-title"
+            >Übungsstatistik: {{ taskTypeLabel(practiceDetailType) }}</h2
+          >
+          <button
+            type="button"
+            class="secondary"
+            autofocus
+            @click="practiceDialog.close()"
+            >Schließen</button
+          >
+        </header>
+        <p
+          v-if="practiceResetMessage"
+          :class="practiceResetMessageClass"
+          role="status"
+          >{{ practiceResetMessage }}</p
+        >
+        <div class="table-wrap"
+          ><table class="practice-table">
+            <thead
+              ><tr>
+                <th scope="col">Schüler</th><th scope="col">Versuche</th
+                ><th scope="col">Richtig</th> <th scope="col">Falsch</th
+                ><th scope="col">Trefferquote</th><th scope="col">Aktion</th>
+              </tr></thead
+            >
+            <tbody>
+              <tr
+                v-for="student in practiceDetailRows"
+                :key="student.studentId"
+              >
+                <td>{{ student.name }}</td><td>{{ student.attempted }}</td
+                ><td>{{ student.correct }}</td>
+                <td>{{ student.attempted - student.correct }}</td>
+                <td v-if="student.attempted" class="practice-detail-percent">
+                  <div class="progress-bar" aria-hidden="true"
+                    ><div
+                      class="progress-fill"
+                      :class="{complete: student.accuracy === 1}"
+                      :style="{width: student.accuracy * 100 + '%'}"
+                    ></div
+                  ></div>
+                  <strong
+                    >{{ formatPracticePercent(student.correct,
+                    student.attempted) }}</strong
+                  >
+                </td>
+                <td v-else class="empty">Keine Versuche</td>
+                <td>
+                  <button
+                    type="button"
+                    class="danger"
+                    :disabled="!student.attempted || practiceResetPending"
+                    :aria-label="'Statistik löschen für ' + student.name"
+                    @click="resetPracticeStats(student.studentId, practiceDetailType)"
+                  >
+                    Statistik löschen
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table></div
+        >
+      </dialog>
+      <div
+        v-if="progressTask"
+        class="progress-backdrop"
+        @click.self="closeProgress"
+      >
+        <div
+          class="progress-dialog"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="'Fortschritt: ' + progressTask.label"
+        >
+          <header class="panel-header">
+            <h2>Fortschritt: {{ progressTask.label }}</h2>
+            <button type="button" class="secondary" @click="closeProgress"
+              >Schließen</button
+            >
+          </header>
+          <div class="card-grid">
+            <div class="metric"
+              >Klasse: {{ progressTask.goalProgress }} / {{
+              progressTask.totalTarget }}{{ progressTask.targetMode ===
+              'correct' ? ' richtig' : '' }}</div
+            >
+            <div class="metric"
+              >Gesamtfortschritt: {{ progressTask.percent }} %</div
+            >
+            <div class="metric"
+              >{{ progressTask.students.length }} beteiligte Schüler</div
+            >
+          </div>
+          <div v-if="progressTask.students.length === 0" class="empty"
+            >Keine Schüler mit diesem Auftrag gefunden.</div
+          >
+          <div v-else class="table-wrap"
+            ><table>
+              <thead
+                ><tr
+                  ><th>Schüler</th
+                  ><th
+                    >{{ progressTask.targetMode === 'streak'
+                      ? 'Richtige in Folge'
+                      : 'Richtige Aufgaben' }}</th
+                  ><th>Ziel</th><th>Fortschritt</th></tr
+                ></thead
+              >
+              <tbody>
+                <tr
+                  v-for="student in progressTask.students"
+                  :key="student.studentId"
+                >
+                  <td>{{ student.name }}</td>
+                  <td>{{ student.goalProgress }}</td>
+                  <td>{{ student.target }}</td>
+                  <td>
+                    <div class="progress-bar"
+                      ><div
+                        class="progress-fill"
+                        :class="{complete: student.percent >= 100}"
+                        :style="{width: student.percent + '%'}"
+                      ></div
+                    ></div>
+                    <strong>{{ student.percent }} %</strong>
+                  </td>
+                </tr>
+              </tbody>
+            </table></div
+          >
+        </div>
       </div>
-      <div v-if="progressTask.students.length === 0" class="empty">Keine Schüler mit diesem Auftrag gefunden.</div>
-      <div v-else class="table-wrap"><table>
-        <thead><tr><th>Schüler</th><th>{{ progressTask.targetMode === 'streak' ? 'Richtige in Folge' : 'Richtige Aufgaben' }}</th><th>Ziel</th><th>Fortschritt</th></tr></thead>
-        <tbody>
-          <tr v-for="student in progressTask.students" :key="student.studentId">
-            <td>{{ student.name }}</td>
-            <td>{{ student.goalProgress }}</td>
-            <td>{{ student.target }}</td>
-            <td>
-              <div class="progress-bar"><div class="progress-fill" :class="{complete: student.percent >= 100}" :style="{width: student.percent + '%'}"></div></div>
-              <strong>{{ student.percent }} %</strong>
-            </td>
-          </tr>
-        </tbody>
-      </table></div>
     </div>
-  </div>
-</div>
-<script type="module" src="./presence.js?v=practice-details"></script>
-<script type="module">
-  const { createApp, ref, computed, watch, onMounted, onBeforeUnmount } = Vue;
-  createApp({
-    setup() {
-      const isDarkMode = ref(document.documentElement.dataset.theme === 'dark');
-      const themeToggleLabel = computed(() => isDarkMode.value ? 'Hellen Modus aktivieren' : 'Dunklen Modus aktivieren');
+    <script type="module" src="./presence.js?v=practice-details"></script>
+    <script type="module">
+      const { createApp, ref, computed, watch, onMounted, onBeforeUnmount } =
+        Vue;
+      createApp({
+        setup() {
+          const isDarkMode = ref(
+            document.documentElement.dataset.theme === "dark",
+          );
+          const themeToggleLabel = computed(() =>
+            isDarkMode.value
+              ? "Hellen Modus aktivieren"
+              : "Dunklen Modus aktivieren",
+          );
 
-      function toggleDarkMode() {
-        isDarkMode.value = !isDarkMode.value;
-        const theme = isDarkMode.value ? 'dark' : 'light';
-        document.documentElement.dataset.theme = theme;
-        try { localStorage.setItem('quiz-auto-theme', theme); } catch {}
-      }
+          function toggleDarkMode() {
+            isDarkMode.value = !isDarkMode.value;
+            const theme = isDarkMode.value ? "dark" : "light";
+            document.documentElement.dataset.theme = theme;
+            try {
+              localStorage.setItem("quiz-auto-theme", theme);
+            } catch {}
+          }
 
-      const email=ref(''); const password=ref(''); const error=ref('');
-      const loggedIn=ref(false); const rows=ref([]);
-      const classes=ref([]); const selectedClassId=ref('');
-      const presenceByClass=ref({});
-      let presenceUnsubscribe=null;
-      const allStudents=ref([]);
-      let studentDataVersion=0;
-      const classStudents=computed(() => allStudents.value.filter(student => student.classId === selectedClassId.value));
-      const studentPageClassId=ref('');
-      const settingsMessage=ref('');
-      const settingsMessageError=ref(false);
-      const classTaskSettings=ref({});
-      const availableTaskTypes=ref([]);
-      const classTask=ref({taskType:'brueche_kuerzen',enabled:true,target:10,targetMode:'correct',savedTargetMode:null,dueLocal:''});
-      const taskRecipients=ref([]);
-      const taskRecipientLabel=computed(() => {
-        const count=taskRecipients.value.length;
-        if (!count) return 'Keine Schüler ausgewählt';
-        if (count===classStudents.value.length) return `Alle ${count} Schüler ausgewählt`;
-        return `${count} Schüler ausgewählt`;
-      });
-      const managedStudentId=ref('');
-      const managedStudent=ref({displayName:'',classId:'',grade:6,active:true});
-      const studentMessage=ref('');
-      const studentMessageError=ref(false);
-      const presenceFilter=ref('all');
-      const showPersonalCodes=ref(false);
-      const sortKey=ref('name');
-      const sortDirection=ref('asc');
-      const activeTab=ref('overview');
-      const progressTaskType=ref(null);
-      const practiceClassId=ref('');
-      const practiceStudentId=ref('');
-      const practiceSort=ref('lowest');
-      const practiceMinStudents=ref(3);
-      const practiceLoading=ref(false);
-      const practiceError=ref('');
-      const practiceDialog=ref(null);
-      const practiceDetailType=ref('');
-      const practiceResetPending=ref(false);
-      const practiceResetMessage=ref('');
-      const practiceResetMessageClass=ref('');
-      const practiceStudents=computed(() => allStudents.value
-        .filter(student => student.classId === practiceClassId.value)
-        .sort((left,right) => (left.profile?.displayName || left.studentId)
-          .localeCompare(right.profile?.displayName || right.studentId,'de')));
-      watch(practiceStudents, students => {
-        if (practiceStudentId.value && !students.some(student => student.studentId === practiceStudentId.value)) {
-          practiceStudentId.value='';
-        }
-      });
-      const practiceStats=computed(() => {
-        const byTask=new Map();
-        const totals={attempted:0,correct:0};
-        for (const student of practiceStudents.value) {
-          if (practiceStudentId.value && student.studentId !== practiceStudentId.value) continue;
-          for (const [taskType,stat] of Object.entries(student.practiceStats || {})) {
-            const attempted=stat?.attempted || 0;
-            if (attempted <= 0) continue;
-            const correct=stat.correct || 0;
-            if (!byTask.has(taskType)) {
-              byTask.set(taskType, {taskType,label:taskTypeLabel(taskType),attempted:0,correct:0,students:0,studentsWithErrors:0});
+          const email = ref("");
+          const password = ref("");
+          const error = ref("");
+          const loggedIn = ref(false);
+          const rows = ref([]);
+          const classes = ref([]);
+          const selectedClassId = ref("");
+          const presenceByClass = ref({});
+          let presenceUnsubscribe = null;
+          const allStudents = ref([]);
+          let studentDataVersion = 0;
+          const classStudents = computed(() =>
+            allStudents.value.filter(
+              (student) => student.classId === selectedClassId.value,
+            ),
+          );
+          const studentPageClassId = ref("");
+          const settingsMessage = ref("");
+          const settingsMessageError = ref(false);
+          const classTaskSettings = ref({});
+          const availableTaskTypes = ref([]);
+          const classTask = ref({
+            taskType: "brueche_kuerzen",
+            enabled: true,
+            target: 10,
+            targetMode: "correct",
+            savedTargetMode: null,
+            dueLocal: "",
+          });
+          const taskRecipients = ref([]);
+          const taskRecipientLabel = computed(() => {
+            const count = taskRecipients.value.length;
+            if (!count) return "Keine Schüler ausgewählt";
+            if (count === classStudents.value.length)
+              return `Alle ${count} Schüler ausgewählt`;
+            return `${count} Schüler ausgewählt`;
+          });
+          const managedStudentId = ref("");
+          const managedStudent = ref({
+            displayName: "",
+            classId: "",
+            grade: 6,
+            active: true,
+          });
+          const studentMessage = ref("");
+          const studentMessageError = ref(false);
+          const presenceFilter = ref("all");
+          const showPersonalCodes = ref(false);
+          const sortKey = ref("name");
+          const sortDirection = ref("asc");
+          const activeTab = ref("overview");
+          const progressTaskType = ref(null);
+          const practiceClassId = ref("");
+          const practiceStudentId = ref("");
+          const practiceSort = ref("lowest");
+          const practiceMinStudents = ref(3);
+          const practiceLoading = ref(false);
+          const practiceError = ref("");
+          const practiceDialog = ref(null);
+          const practiceDetailType = ref("");
+          const practiceResetPending = ref(false);
+          const practiceResetMessage = ref("");
+          const practiceResetMessageClass = ref("");
+          const practiceStudents = computed(() =>
+            allStudents.value
+              .filter((student) => student.classId === practiceClassId.value)
+              .sort((left, right) =>
+                (left.profile?.displayName || left.studentId).localeCompare(
+                  right.profile?.displayName || right.studentId,
+                  "de",
+                ),
+              ),
+          );
+          watch(practiceStudents, (students) => {
+            if (
+              practiceStudentId.value &&
+              !students.some(
+                (student) => student.studentId === practiceStudentId.value,
+              )
+            ) {
+              practiceStudentId.value = "";
             }
-            const row=byTask.get(taskType);
-            row.attempted+=attempted;
-            row.correct+=correct;
-            row.students++;
-            if (correct < attempted) row.studentsWithErrors++;
-            totals.attempted+=attempted;
-            totals.correct+=correct;
-          }
-        }
-        return {byTask,totals};
-      });
-      const practiceTotals=computed(() => practiceStats.value.totals);
-      const practiceRows=computed(() => {
-        const minStudents=practiceStudentId.value ? 1 : Math.max(1, Number(practiceMinStudents.value) || 1);
-        return [...practiceStats.value.byTask.values()]
-          .filter(row => row.students >= minStudents)
-          .sort((left,right) => {
-            const accuracyOrder=left.correct / left.attempted - right.correct / right.attempted;
-            const attemptOrder=right.attempted - left.attempted;
-            const order=practiceSort.value === 'attempted' ? attemptOrder || accuracyOrder
-              : practiceSort.value === 'highest' ? -accuracyOrder : accuracyOrder;
-            return order || attemptOrder || left.label.localeCompare(right.label,'de');
           });
-      });
-      const practicePercentFormatter=new Intl.NumberFormat('de-DE',{style:'percent',maximumFractionDigits:1});
-      const formatPracticePercent=(correct,attempted) => practicePercentFormatter.format(correct / attempted);
-      const practiceDetailRows=computed(() => practiceStudents.value.map(student => {
-        const stats=student.practiceStats?.[practiceDetailType.value];
-        const attempted=stats?.attempted || 0;
-        const correct=stats?.correct || 0;
-        return {
-          studentId:student.studentId,
-          name:student.profile?.displayName || student.studentId,
-          attempted,
-          correct,
-          accuracy:attempted ? correct / attempted : Infinity
-        };
-      }).sort((left,right) => left.accuracy - right.accuracy || right.attempted - left.attempted));
-
-      function openPracticeDetails(taskType) {
-        practiceResetMessage.value='';
-        practiceDetailType.value=taskType;
-        practiceDialog.value.showModal();
-      }
-
-      async function resetPracticeStats(studentId,taskType) {
-        if (practiceResetPending.value) return;
-        const student=practiceStudents.value.find(item => item.studentId === studentId);
-        if (!student?.practiceStats?.[taskType]?.attempted) return;
-        const name=student.profile?.displayName || studentId;
-        const label=taskTypeLabel(taskType);
-        if (!window.confirm(`Übungsstatistik für ${name} bei „${label}“ dauerhaft löschen?`)) return;
-        const dataVersion=studentDataVersion;
-        practiceResetPending.value=true;
-        practiceResetMessage.value='';
-        try {
-          await window.MTGPresence.clearStudentPracticeStats(studentId,taskType);
-          if (dataVersion !== studentDataVersion) return;
-          studentDataVersion++;
-          const currentStudent=allStudents.value.find(item => item.studentId === studentId);
-          if (currentStudent?.practiceStats) delete currentStudent.practiceStats[taskType];
-          practiceResetMessage.value=`Übungsstatistik für ${name} bei „${label}“ gelöscht.`;
-          practiceResetMessageClass.value='success';
-        } catch {
-          if (dataVersion !== studentDataVersion) return;
-          practiceResetMessage.value=`Übungsstatistik für ${name} bei „${label}“ konnte nicht gelöscht werden.`;
-          practiceResetMessageClass.value='error';
-        } finally {
-          practiceResetPending.value=false;
-        }
-      }
-
-      function openPracticeStats() {
-        if (!classes.value.some(item => item.classId === practiceClassId.value)) {
-          const currentClass=classes.value.find(item => item.classId === selectedClassId.value);
-          practiceClassId.value=currentClass?.classId || classes.value[0]?.classId || '';
-          practiceStudentId.value='';
-        }
-        activeTab.value='practice';
-      }
-
-      async function refreshPracticeStats() {
-        practiceLoading.value=true;
-        practiceError.value='';
-        try {
-          await load();
-        } catch {
-          practiceError.value='Die Übungsstatistik konnte nicht aktualisiert werden.';
-        } finally {
-          practiceLoading.value=false;
-        }
-      }
-
-      const leaderboard=ref([]);
-      const leaderboardError=ref('');
-      const showAllLeaderboard=ref(false);
-      const leaderboardLimit=ref(7);
-      const risingIds=ref([]);
-      let previousRanks={};
-      let leaderboardRefreshId=null;
-      const visibleLeaderboard=computed(() => showAllLeaderboard.value
-        ? leaderboard.value
-        : leaderboard.value.slice(0, Math.max(1, Number(leaderboardLimit.value) || 7)));
-      function taskTypeLabel(taskType) {
-        const definition = window.MTGTaskTypes?.definitions?.[taskType];
-        return definition?.quizLabel || definition?.label || taskType;
-      }
-      watch(leaderboard, (next, previous) => {
-        const nextRanks=Object.fromEntries(next.map((entry,index) => [entry.studentId,index+1]));
-        const previousRanksFromList=Object.fromEntries(previous.map((entry,index) => [entry.studentId,index+1]));
-        const ranksToCompare=Object.keys(previousRanks).length ? previousRanks : previousRanksFromList;
-        risingIds.value=next
-          .filter(entry => ranksToCompare[entry.studentId] && nextRanks[entry.studentId] < ranksToCompare[entry.studentId])
-          .map(entry => entry.studentId);
-        previousRanks=nextRanks;
-        window.clearTimeout(window.__leaderboardRiseTimer);
-        window.__leaderboardRiseTimer=window.setTimeout(() => {
-          risingIds.value=[];
-        }, 1100);
-      });
-      watch(activeTab, tab => {
-        if (tab==='leaderboard') startLeaderboardRefresh();
-        else stopLeaderboardRefresh();
-      });
-      const today=new Date();
-      const leaderboardDate=ref([
-        today.getFullYear(),
-        String(today.getMonth()+1).padStart(2,'0'),
-        String(today.getDate()).padStart(2,'0')
-      ].join('-'));
-
-      const studentPageStudents=computed(() => studentPageClassId.value
-        ? allStudents.value.filter(student => student.classId === studentPageClassId.value)
-        : allStudents.value);
-
-      const formatDate = value => new Date(value).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'});
-      function isGrundschuleClassId(classId) {
-        return String(classId || '').toUpperCase().includes('GS');
-      }
-      function refreshAvailableTaskTypes() {
-        if (!window.MTGTaskTypes) {
-          availableTaskTypes.value=[];
-          return;
-        }
-        const grundschuleClass=isGrundschuleClassId(selectedClassId.value);
-        availableTaskTypes.value=Object.entries(window.MTGTaskTypes.definitions)
-          .filter(([,definition]) => definition.modes?.includes('quiz'))
-          .filter(([,definition]) => grundschuleClass
-            ? definition.from === 'grundschule'
-            : definition.from !== 'grundschule')
-          .map(([key,definition]) => ({ key, label: definition.quizLabel || definition.label }));
-        if (!availableTaskTypes.value.some(type => type.key === classTask.value.taskType)) {
-          classTask.value.taskType=availableTaskTypes.value[0]?.key || '';
-        }
-      }
-      const assignedClassTasks=computed(() => Object.entries(classTaskSettings.value).map(([taskType,setting]) => {
-        const { assignmentTargetMode, assignmentGoalProgress, assignmentGoalPercent }=window.MTGPresence;
-        const targetMode=assignmentTargetMode(setting);
-        const target=setting.target ?? 0;
-        const assignmentId=setting.assignmentId ?? `legacy-${taskType}`;
-        const recipientIds=setting.assignedStudentIds;
-        const students=classStudents.value.filter(student => recipientIds == null
-          || (Array.isArray(recipientIds) ? recipientIds.includes(student.studentId) : !!recipientIds[student.studentId])
-        ).map(student => {
-          const enabled=setting.enabled ?? false;
-          const values=student.assignmentProgress?.[assignmentId]?.[taskType] || {};
-          const goalProgress=assignmentGoalProgress(setting,values);
-          return {
-            studentId:student.studentId,
-            name:student.profile?.displayName || student.studentId,
-            enabled,
-            target,
-            goalProgress,
-            percent:assignmentGoalPercent(goalProgress,target)
-          };
-        });
-        const participatingStudents=students.filter(student => student.enabled);
-        const goalProgress=participatingStudents.reduce((sum,student) =>
-          sum + (targetMode === 'streak' ? Math.min(student.goalProgress,target) : student.goalProgress),0);
-        const totalTarget=participatingStudents.length * target;
-        return {
-          taskType,
-          label:availableTaskTypes.value.find(type => type.key === taskType)?.label || taskType,
-          enabled:!!setting.enabled,
-          target,
-          targetMode,
-          dueAt:setting.dueAt || null,
-          goalProgress,
-          totalTarget,
-          percent:assignmentGoalPercent(goalProgress,totalTarget),
-          students:participatingStudents
-        };
-      }));
-      const progressTask=computed(() =>
-        assignedClassTasks.value.find(task => task.taskType===progressTaskType.value) || null
-      );
-
-      async function load() {
-        const dataVersion=studentDataVersion;
-        const students = await window.MTGPresence.getClassStudents();
-        if (dataVersion !== studentDataVersion) return;
-        allStudents.value=students;
-        const visibleStudents = selectedClassId.value
-          ? students.filter(student => student.classId === selectedClassId.value)
-          : students;
-        rows.value = visibleStudents.map(student => {
-          const presence = presenceByClass.value[student.classId]?.[student.studentId] || null;
-          return {
-            key: `${student.classId}:${student.studentId}`,
-            studentId: student.studentId,
-            name: student.profile?.displayName || student.studentId,
-            personalCode: student.profile?.personalCode || null,
-            online: !!presence?.online,
-            currentTaskType: presence?.currentTaskType || student.activity?.currentTaskType || null,
-            currentTaskTypeLabel: window.MTGTaskTypes?.definitions?.[presence?.currentTaskType || student.activity?.currentTaskType]?.quizLabel
-              || window.MTGTaskTypes?.definitions?.[presence?.currentTaskType || student.activity?.currentTaskType]?.label
-              || null,
-            lastSeen: presence?.lastSeen || student.activity?.lastActivity || null,
-            classId: student.classId
-          };
-        });
-      }
-
-      function startPresenceListener() {
-        if (presenceUnsubscribe) presenceUnsubscribe();
-        if (!selectedClassId.value) {
-          presenceByClass.value={};
-          const classIds=classes.value.map(item=>item.classId);
-          const listeners=classIds.map(classId =>
-            window.MTGPresence.subscribeClassPresence(classId, data => {
-              presenceByClass.value={...presenceByClass.value,[classId]:data};
-              load();
-            })
+          const practiceStats = computed(() => {
+            const byTask = new Map();
+            const totals = { attempted: 0, correct: 0 };
+            for (const student of practiceStudents.value) {
+              if (
+                practiceStudentId.value &&
+                student.studentId !== practiceStudentId.value
+              )
+                continue;
+              for (const [taskType, stat] of Object.entries(
+                student.practiceStats || {},
+              )) {
+                const attempted = stat?.attempted || 0;
+                if (attempted <= 0) continue;
+                const correct = stat.correct || 0;
+                if (!byTask.has(taskType)) {
+                  byTask.set(taskType, {
+                    taskType,
+                    label: taskTypeLabel(taskType),
+                    attempted: 0,
+                    correct: 0,
+                    students: 0,
+                    studentsWithErrors: 0,
+                  });
+                }
+                const row = byTask.get(taskType);
+                row.attempted += attempted;
+                row.correct += correct;
+                row.students++;
+                if (correct < attempted) row.studentsWithErrors++;
+                totals.attempted += attempted;
+                totals.correct += correct;
+              }
+            }
+            return { byTask, totals };
+          });
+          const practiceTotals = computed(() => practiceStats.value.totals);
+          const practiceRows = computed(() => {
+            const minStudents = practiceStudentId.value
+              ? 1
+              : Math.max(1, Number(practiceMinStudents.value) || 1);
+            return [...practiceStats.value.byTask.values()]
+              .filter((row) => row.students >= minStudents)
+              .sort((left, right) => {
+                const accuracyOrder =
+                  left.correct / left.attempted -
+                  right.correct / right.attempted;
+                const attemptOrder = right.attempted - left.attempted;
+                const order =
+                  practiceSort.value === "attempted"
+                    ? attemptOrder || accuracyOrder
+                    : practiceSort.value === "highest"
+                      ? -accuracyOrder
+                      : accuracyOrder;
+                return (
+                  order ||
+                  attemptOrder ||
+                  left.label.localeCompare(right.label, "de")
+                );
+              });
+          });
+          const practicePercentFormatter = new Intl.NumberFormat("de-DE", {
+            style: "percent",
+            maximumFractionDigits: 1,
+          });
+          const formatPracticePercent = (correct, attempted) =>
+            practicePercentFormatter.format(correct / attempted);
+          const practiceDetailRows = computed(() =>
+            practiceStudents.value
+              .map((student) => {
+                const stats = student.practiceStats?.[practiceDetailType.value];
+                const attempted = stats?.attempted || 0;
+                const correct = stats?.correct || 0;
+                return {
+                  studentId: student.studentId,
+                  name: student.profile?.displayName || student.studentId,
+                  attempted,
+                  correct,
+                  accuracy: attempted ? correct / attempted : Infinity,
+                };
+              })
+              .sort(
+                (left, right) =>
+                  left.accuracy - right.accuracy ||
+                  right.attempted - left.attempted,
+              ),
           );
-          presenceUnsubscribe=()=>listeners.forEach(listener=>listener());
-          return;
-        }
-        presenceUnsubscribe=window.MTGPresence.subscribeClassPresence(selectedClassId.value, data => {
-          presenceByClass.value={
-            ...presenceByClass.value,
-            [selectedClassId.value]:data
-          };
-          load();
-        });
-      }
 
-      async function changeOverviewClass() {
-        closeProgress();
-        await startPresenceListener();
-        await load();
-        await loadTaskSettings();
-      }
+          function openPracticeDetails(taskType) {
+            practiceResetMessage.value = "";
+            practiceDetailType.value = taskType;
+            practiceDialog.value.showModal();
+          }
 
-      async function loadLeaderboard() {
-        leaderboardError.value='';
-        if (!selectedClassId.value || !leaderboardDate.value) return;
-        try {
-          leaderboard.value=await window.MTGPresence.getClassLeaderboard(
-            selectedClassId.value,
-            leaderboardDate.value
-          );
-        } catch (err) {
-          leaderboardError.value=err.message || 'Leaderboard konnte nicht geladen werden.';
-        }
-      }
-
-      async function openLeaderboard() {
-        activeTab.value='leaderboard';
-        await loadLeaderboard();
-        startLeaderboardRefresh();
-      }
-
-      function startLeaderboardRefresh() {
-        if (leaderboardRefreshId) window.clearInterval(leaderboardRefreshId);
-        leaderboardRefreshId=window.setInterval(() => {
-          if (activeTab.value==='leaderboard') loadLeaderboard();
-        }, 5000);
-      }
-
-      function stopLeaderboardRefresh() {
-        if (leaderboardRefreshId) window.clearInterval(leaderboardRefreshId);
-        leaderboardRefreshId=null;
-      }
-
-      function normalizeLeaderboardLimit() {
-        const value=Math.floor(Number(leaderboardLimit.value));
-        leaderboardLimit.value=Number.isFinite(value) && value >= 1 ? value : 7;
-      }
-
-      async function changeLeaderboardClass() {
-        await startPresenceListener();
-        await load();
-        await loadTaskSettings();
-        await loadLeaderboard();
-      }
-
-      function toLocalInput(timestamp) {
-        if (!timestamp) return '';
-        const date = new Date(Number(timestamp));
-        const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
-        return local.toISOString().slice(0,16);
-      }
-
-      function fromLocalInput(value) {
-        if (!value) return null;
-        return new Date(value).getTime();
-      }
-
-      async function loadClassStudents() {
-        if (!selectedClassId.value) {
-          taskRecipients.value=[];
-          return;
-        }
-        taskRecipients.value = classStudents.value.map(student => student.studentId);
-        if (!managedStudentId.value && classStudents.value.length) {
-          managedStudentId.value=classStudents.value[0].studentId;
-        }
-        await loadManagedStudent();
-      }
-
-      async function loadManagedStudent() {
-        const student=studentPageStudents.value.find(item=>item.studentId===managedStudentId.value);
-        if (!student) {
-          managedStudent.value={displayName:'',classId:studentPageClassId.value || selectedClassId.value,grade:6,active:true};
-          return;
-        }
-        managedStudent.value={
-          displayName:student.profile?.displayName || '',
-          classId:student.profile?.classId || selectedClassId.value,
-          grade:student.profile?.grade || 6,
-          active:student.profile?.active !== false
-        };
-      }
-
-      async function changeStudentClassFilter() {
-        managedStudentId.value=studentPageStudents.value[0]?.studentId || '';
-        await loadManagedStudent();
-      }
-
-      async function saveManagedStudent() {
-        studentMessage.value='';
-        studentMessageError.value=false;
-        if (!managedStudentId.value) {
-          studentMessage.value='Bitte einen Schüler auswählen.';
-          studentMessageError.value=true;
-          return;
-        }
-        try {
-          await window.MTGPresence.updateStudentProfile(
-            managedStudentId.value,
-            managedStudent.value.classId,
-            managedStudent.value
-          );
-          studentMessage.value='Schülerprofil gespeichert.';
-          await load();
-          await loadClassStudents();
-        } catch (err) {
-          studentMessage.value=err.message || 'Schülerprofil konnte nicht gespeichert werden.';
-          studentMessageError.value=true;
-        }
-      }
-
-      async function loadTaskSettings() {
-        settingsMessage.value='';
-        if (!selectedClassId.value) return;
-        refreshAvailableTaskTypes();
-        const settings = await window.MTGPresence.getClassTaskSettings(selectedClassId.value);
-        classTaskSettings.value=settings;
-        await loadClassStudents();
-        await loadSelectedClassTask();
-      }
-
-      async function loadSelectedClassTask() {
-        const setting = classTaskSettings.value[classTask.value.taskType];
-        classTask.value.savedTargetMode=setting ? window.MTGPresence.assignmentTargetMode(setting) : null;
-        classTask.value.targetMode=classTask.value.savedTargetMode || 'correct';
-        if (setting) {
-          classTask.value.enabled=!!setting.enabled;
-          classTask.value.target=setting.target || 10;
-          classTask.value.dueLocal=toLocalInput(setting.dueAt);
-          if (Array.isArray(setting.assignedStudentIds)) {
-            taskRecipients.value=setting.assignedStudentIds.filter(studentId =>
-              classStudents.value.some(student=>student.studentId===studentId)
+          async function resetPracticeStats(studentId, taskType) {
+            if (practiceResetPending.value) return;
+            const student = practiceStudents.value.find(
+              (item) => item.studentId === studentId,
             );
-          } else if (setting.assignedStudentIds && typeof setting.assignedStudentIds === 'object') {
-            taskRecipients.value=classStudents.value
-              .filter(student=>setting.assignedStudentIds[student.studentId])
-              .map(student=>student.studentId);
+            if (!student?.practiceStats?.[taskType]?.attempted) return;
+            const name = student.profile?.displayName || studentId;
+            const label = taskTypeLabel(taskType);
+            if (
+              !window.confirm(
+                `Übungsstatistik für ${name} bei „${label}“ dauerhaft löschen?`,
+              )
+            )
+              return;
+            const dataVersion = studentDataVersion;
+            practiceResetPending.value = true;
+            practiceResetMessage.value = "";
+            try {
+              await window.MTGPresence.clearStudentPracticeStats(
+                studentId,
+                taskType,
+              );
+              if (dataVersion !== studentDataVersion) return;
+              studentDataVersion++;
+              const currentStudent = allStudents.value.find(
+                (item) => item.studentId === studentId,
+              );
+              if (currentStudent?.practiceStats)
+                delete currentStudent.practiceStats[taskType];
+              practiceResetMessage.value = `Übungsstatistik für ${name} bei „${label}“ gelöscht.`;
+              practiceResetMessageClass.value = "success";
+            } catch {
+              if (dataVersion !== studentDataVersion) return;
+              practiceResetMessage.value = `Übungsstatistik für ${name} bei „${label}“ konnte nicht gelöscht werden.`;
+              practiceResetMessageClass.value = "error";
+            } finally {
+              practiceResetPending.value = false;
+            }
           }
-        } else {
-          classTask.value.enabled=true;
-          classTask.value.target=10;
-          classTask.value.dueLocal='';
-          taskRecipients.value=classStudents.value.map(student=>student.studentId);
-        }
-      }
 
-      async function saveClassTask() {
-        settingsMessage.value='';
-        settingsMessageError.value=false;
-        if (!Number.isInteger(classTask.value.target) || classTask.value.target < 1) {
-          settingsMessage.value='Bitte eine ganze Anzahl ab 1 eingeben.';
-          settingsMessageError.value=true;
-          return;
-        }
-        if (!taskRecipients.value.length) {
-          settingsMessage.value='Bitte mindestens einen Schüler auswählen.';
-          settingsMessageError.value=true;
-          return;
-        }
-        try {
-          await window.MTGPresence.setClassTaskSetting(selectedClassId.value,classTask.value.taskType,{
-            enabled:classTask.value.enabled,
-            target:classTask.value.target,
-            targetMode:classTask.value.targetMode,
-            dueAt:fromLocalInput(classTask.value.dueLocal),
-            studentIds:taskRecipients.value
+          function openPracticeStats() {
+            if (
+              !classes.value.some(
+                (item) => item.classId === practiceClassId.value,
+              )
+            ) {
+              const currentClass = classes.value.find(
+                (item) => item.classId === selectedClassId.value,
+              );
+              practiceClassId.value =
+                currentClass?.classId || classes.value[0]?.classId || "";
+              practiceStudentId.value = "";
+            }
+            activeTab.value = "practice";
+          }
+
+          async function refreshPracticeStats() {
+            practiceLoading.value = true;
+            practiceError.value = "";
+            try {
+              await load();
+            } catch {
+              practiceError.value =
+                "Die Übungsstatistik konnte nicht aktualisiert werden.";
+            } finally {
+              practiceLoading.value = false;
+            }
+          }
+
+          const leaderboard = ref([]);
+          const leaderboardError = ref("");
+          const showAllLeaderboard = ref(false);
+          const leaderboardLimit = ref(7);
+          const risingIds = ref([]);
+          let previousRanks = {};
+          let leaderboardRefreshId = null;
+          const visibleLeaderboard = computed(() =>
+            showAllLeaderboard.value
+              ? leaderboard.value
+              : leaderboard.value.slice(
+                  0,
+                  Math.max(1, Number(leaderboardLimit.value) || 7),
+                ),
+          );
+          function taskTypeLabel(taskType) {
+            const definition = window.MTGTaskTypes?.definitions?.[taskType];
+            return definition?.quizLabel || definition?.label || taskType;
+          }
+          watch(leaderboard, (next, previous) => {
+            const nextRanks = Object.fromEntries(
+              next.map((entry, index) => [entry.studentId, index + 1]),
+            );
+            const previousRanksFromList = Object.fromEntries(
+              previous.map((entry, index) => [entry.studentId, index + 1]),
+            );
+            const ranksToCompare = Object.keys(previousRanks).length
+              ? previousRanks
+              : previousRanksFromList;
+            risingIds.value = next
+              .filter(
+                (entry) =>
+                  ranksToCompare[entry.studentId] &&
+                  nextRanks[entry.studentId] < ranksToCompare[entry.studentId],
+              )
+              .map((entry) => entry.studentId);
+            previousRanks = nextRanks;
+            window.clearTimeout(window.__leaderboardRiseTimer);
+            window.__leaderboardRiseTimer = window.setTimeout(() => {
+              risingIds.value = [];
+            }, 1100);
           });
-          await startPresenceListener();
-          await load();
-          await loadTaskSettings();
-          settingsMessage.value='Klassenaufgabe gespeichert.';
-        } catch (err) {
-          settingsMessage.value=err.message || 'Klassenaufgabe konnte nicht gespeichert werden.';
-          settingsMessageError.value=true;
-        }
-      }
+          watch(activeTab, (tab) => {
+            if (tab === "leaderboard") startLeaderboardRefresh();
+            else stopLeaderboardRefresh();
+          });
+          const today = new Date();
+          const leaderboardDate = ref(
+            [
+              today.getFullYear(),
+              String(today.getMonth() + 1).padStart(2, "0"),
+              String(today.getDate()).padStart(2, "0"),
+            ].join("-"),
+          );
 
-      async function editClassTask(taskType) {
-        classTask.value.taskType=taskType;
-        await loadSelectedClassTask();
-      }
+          const studentPageStudents = computed(() =>
+            studentPageClassId.value
+              ? allStudents.value.filter(
+                  (student) => student.classId === studentPageClassId.value,
+                )
+              : allStudents.value,
+          );
 
-      function openProgress(taskType) {
-        progressTaskType.value=taskType;
-      }
-
-      function closeProgress() {
-        progressTaskType.value=null;
-      }
-
-      async function deleteClassTask(taskType) {
-        if (!window.confirm('Diesen Auftrag für die Klasse wirklich löschen?')) return;
-        settingsMessage.value='';
-        settingsMessageError.value=false;
-        try {
-          await window.MTGPresence.clearClassTaskSetting(selectedClassId.value,taskType);
-          await loadTaskSettings();
-          await startPresenceListener();
-          await load();
-          settingsMessage.value='Klassenauftrag gelöscht.';
-        } catch (err) {
-          settingsMessage.value=err.message || 'Klassenauftrag konnte nicht gelöscht werden.';
-          settingsMessageError.value=true;
-        }
-      }
-
-      const visibleRows = computed(() => {
-        const filtered = rows.value.filter(row =>
-          presenceFilter.value === 'all'
-            ? true
-            : presenceFilter.value === 'online'
-              ? row.online
-              : !row.online
-        );
-        const direction = sortDirection.value === 'asc' ? 1 : -1;
-        return [...filtered].sort((a, b) => {
-          let left = a[sortKey.value];
-          let right = b[sortKey.value];
-          if (sortKey.value === 'lastSeen') {
-            left = left ? new Date(left).getTime() : 0;
-            right = right ? new Date(right).getTime() : 0;
-          } else if (typeof left === 'boolean' || typeof right === 'boolean') {
-            left = left ? 1 : 0;
-            right = right ? 1 : 0;
-          } else {
-            left = String(left || '').toLocaleLowerCase('de-DE');
-            right = String(right || '').toLocaleLowerCase('de-DE');
+          const formatDate = (value) =>
+            new Date(value).toLocaleString("de-DE", {
+              dateStyle: "short",
+              timeStyle: "short",
+            });
+          function isGrundschuleClassId(classId) {
+            return String(classId || "")
+              .toUpperCase()
+              .includes("GS");
           }
-          if (left < right) return -1 * direction;
-          if (left > right) return 1 * direction;
-          return 0;
-        });
-      });
+          function refreshAvailableTaskTypes() {
+            if (!window.MTGTaskTypes) {
+              availableTaskTypes.value = [];
+              return;
+            }
+            const grundschuleClass = isGrundschuleClassId(
+              selectedClassId.value,
+            );
+            availableTaskTypes.value = Object.entries(
+              window.MTGTaskTypes.definitions,
+            )
+              .filter(([, definition]) => definition.modes?.includes("quiz"))
+              .filter(([, definition]) =>
+                grundschuleClass
+                  ? definition.from === "grundschule"
+                  : definition.from !== "grundschule",
+              )
+              .map(([key, definition]) => ({
+                key,
+                label: definition.quizLabel || definition.label,
+              }));
+            if (
+              !availableTaskTypes.value.some(
+                (type) => type.key === classTask.value.taskType,
+              )
+            ) {
+              classTask.value.taskType = availableTaskTypes.value[0]?.key || "";
+            }
+          }
+          const assignedClassTasks = computed(() =>
+            Object.entries(classTaskSettings.value).map(
+              ([taskType, setting]) => {
+                const {
+                  assignmentTargetMode,
+                  assignmentGoalProgress,
+                  assignmentGoalPercent,
+                } = window.MTGPresence;
+                const targetMode = assignmentTargetMode(setting);
+                const target = setting.target ?? 0;
+                const assignmentId =
+                  setting.assignmentId ?? `legacy-${taskType}`;
+                const recipientIds = setting.assignedStudentIds;
+                const students = classStudents.value
+                  .filter(
+                    (student) =>
+                      recipientIds == null ||
+                      (Array.isArray(recipientIds)
+                        ? recipientIds.includes(student.studentId)
+                        : !!recipientIds[student.studentId]),
+                  )
+                  .map((student) => {
+                    const enabled = setting.enabled ?? false;
+                    const values =
+                      student.assignmentProgress?.[assignmentId]?.[taskType] ||
+                      {};
+                    const goalProgress = assignmentGoalProgress(
+                      setting,
+                      values,
+                    );
+                    return {
+                      studentId: student.studentId,
+                      name: student.profile?.displayName || student.studentId,
+                      enabled,
+                      target,
+                      goalProgress,
+                      percent: assignmentGoalPercent(goalProgress, target),
+                    };
+                  });
+                const participatingStudents = students.filter(
+                  (student) => student.enabled,
+                );
+                const goalProgress = participatingStudents.reduce(
+                  (sum, student) =>
+                    sum +
+                    (targetMode === "streak"
+                      ? Math.min(student.goalProgress, target)
+                      : student.goalProgress),
+                  0,
+                );
+                const totalTarget = participatingStudents.length * target;
+                return {
+                  taskType,
+                  label:
+                    availableTaskTypes.value.find(
+                      (type) => type.key === taskType,
+                    )?.label || taskType,
+                  enabled: !!setting.enabled,
+                  target,
+                  targetMode,
+                  dueAt: setting.dueAt || null,
+                  goalProgress,
+                  totalTarget,
+                  percent: assignmentGoalPercent(goalProgress, totalTarget),
+                  students: participatingStudents,
+                };
+              },
+            ),
+          );
+          const progressTask = computed(
+            () =>
+              assignedClassTasks.value.find(
+                (task) => task.taskType === progressTaskType.value,
+              ) || null,
+          );
 
-      function sortRows(key) {
-        if (sortKey.value === key) {
-          sortDirection.value = sortDirection.value === 'asc' ? 'desc' : 'asc';
-        } else {
-          sortKey.value = key;
-          sortDirection.value = 'asc';
-        }
-      }
+          async function load() {
+            const dataVersion = studentDataVersion;
+            const students = await window.MTGPresence.getClassStudents();
+            if (dataVersion !== studentDataVersion) return;
+            allStudents.value = students;
+            const visibleStudents = selectedClassId.value
+              ? students.filter(
+                  (student) => student.classId === selectedClassId.value,
+                )
+              : students;
+            rows.value = visibleStudents.map((student) => {
+              const presence =
+                presenceByClass.value[student.classId]?.[student.studentId] ||
+                null;
+              return {
+                key: `${student.classId}:${student.studentId}`,
+                studentId: student.studentId,
+                name: student.profile?.displayName || student.studentId,
+                personalCode: student.profile?.personalCode || null,
+                online: !!presence?.online,
+                currentTaskType:
+                  presence?.currentTaskType ||
+                  student.activity?.currentTaskType ||
+                  null,
+                currentTaskTypeLabel:
+                  window.MTGTaskTypes?.definitions?.[
+                    presence?.currentTaskType ||
+                      student.activity?.currentTaskType
+                  ]?.quizLabel ||
+                  window.MTGTaskTypes?.definitions?.[
+                    presence?.currentTaskType ||
+                      student.activity?.currentTaskType
+                  ]?.label ||
+                  null,
+                lastSeen:
+                  presence?.lastSeen || student.activity?.lastActivity || null,
+                classId: student.classId,
+              };
+            });
+          }
 
-      function sortIndicator(key) {
-        if (sortKey.value !== key) return '';
-        return sortDirection.value === 'asc' ? '▲' : '▼';
-      }
+          function startPresenceListener() {
+            if (presenceUnsubscribe) presenceUnsubscribe();
+            if (!selectedClassId.value) {
+              presenceByClass.value = {};
+              const classIds = classes.value.map((item) => item.classId);
+              const listeners = classIds.map((classId) =>
+                window.MTGPresence.subscribeClassPresence(classId, (data) => {
+                  presenceByClass.value = {
+                    ...presenceByClass.value,
+                    [classId]: data,
+                  };
+                  load();
+                }),
+              );
+              presenceUnsubscribe = () =>
+                listeners.forEach((listener) => listener());
+              return;
+            }
+            presenceUnsubscribe = window.MTGPresence.subscribeClassPresence(
+              selectedClassId.value,
+              (data) => {
+                presenceByClass.value = {
+                  ...presenceByClass.value,
+                  [selectedClassId.value]: data,
+                };
+                load();
+              },
+            );
+          }
 
-      function exportRows() {
-        const header = showPersonalCodes.value
-          ? ['Schüler','Persönlicher-Code','Status','Aktuelle-Aufgabe','Letzte-Aktivitaet','Klasse']
-          : ['Schüler','Status','Aktuelle-Aufgabe','Letzte-Aktivitaet','Klasse'];
-        const body = visibleRows.value.map(row => {
-          const values = [
-          row.name,
-          ...(showPersonalCodes.value ? [row.personalCode || ''] : []),
-          row.online ? 'online' : 'offline',
-          row.currentTaskTypeLabel || row.currentTaskType || '',
-          row.lastSeen ? formatDate(row.lastSeen) : '',
-          row.classId
-          ];
-          return values;
-        });
-        const csv = [header, ...body]
-          .map(row => row.map(value => '"' + String(value).replace(/"/g,'""') + '"').join(';'))
-          .join('\n');
-        const url = URL.createObjectURL(new Blob(['\ufeff' + csv], { type:'text/csv;charset=utf-8' }));
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = 'schueleruebersicht.csv';
-        link.click();
-        URL.revokeObjectURL(url);
-      }
+          async function changeOverviewClass() {
+            closeProgress();
+            await startPresenceListener();
+            await load();
+            await loadTaskSettings();
+          }
 
-      function printView() {
-        const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({
-          '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#039;'
-        }[char]));
-        const classItem=classes.value.find(item=>item.classId===selectedClassId.value);
-        const title=selectedClassId.value
-          ? `Schülerliste: ${classItem?.name || classItem?.classId || selectedClassId.value}`
-          : 'Schülerliste: Alle freigegebenen Klassen';
-        const rows=visibleRows.value.map(row=>`
+          async function loadLeaderboard() {
+            leaderboardError.value = "";
+            if (!selectedClassId.value || !leaderboardDate.value) return;
+            try {
+              leaderboard.value = await window.MTGPresence.getClassLeaderboard(
+                selectedClassId.value,
+                leaderboardDate.value,
+              );
+            } catch (err) {
+              leaderboardError.value =
+                err.message || "Leaderboard konnte nicht geladen werden.";
+            }
+          }
+
+          async function openLeaderboard() {
+            activeTab.value = "leaderboard";
+            await loadLeaderboard();
+            startLeaderboardRefresh();
+          }
+
+          function startLeaderboardRefresh() {
+            if (leaderboardRefreshId)
+              window.clearInterval(leaderboardRefreshId);
+            leaderboardRefreshId = window.setInterval(() => {
+              if (activeTab.value === "leaderboard") loadLeaderboard();
+            }, 5000);
+          }
+
+          function stopLeaderboardRefresh() {
+            if (leaderboardRefreshId)
+              window.clearInterval(leaderboardRefreshId);
+            leaderboardRefreshId = null;
+          }
+
+          function normalizeLeaderboardLimit() {
+            const value = Math.floor(Number(leaderboardLimit.value));
+            leaderboardLimit.value =
+              Number.isFinite(value) && value >= 1 ? value : 7;
+          }
+
+          async function changeLeaderboardClass() {
+            await startPresenceListener();
+            await load();
+            await loadTaskSettings();
+            await loadLeaderboard();
+          }
+
+          function toLocalInput(timestamp) {
+            if (!timestamp) return "";
+            const date = new Date(Number(timestamp));
+            const local = new Date(
+              date.getTime() - date.getTimezoneOffset() * 60000,
+            );
+            return local.toISOString().slice(0, 16);
+          }
+
+          function fromLocalInput(value) {
+            if (!value) return null;
+            return new Date(value).getTime();
+          }
+
+          async function loadClassStudents() {
+            if (!selectedClassId.value) {
+              taskRecipients.value = [];
+              return;
+            }
+            taskRecipients.value = classStudents.value.map(
+              (student) => student.studentId,
+            );
+            if (!managedStudentId.value && classStudents.value.length) {
+              managedStudentId.value = classStudents.value[0].studentId;
+            }
+            await loadManagedStudent();
+          }
+
+          async function loadManagedStudent() {
+            const student = studentPageStudents.value.find(
+              (item) => item.studentId === managedStudentId.value,
+            );
+            if (!student) {
+              managedStudent.value = {
+                displayName: "",
+                classId: studentPageClassId.value || selectedClassId.value,
+                grade: 6,
+                active: true,
+              };
+              return;
+            }
+            managedStudent.value = {
+              displayName: student.profile?.displayName || "",
+              classId: student.profile?.classId || selectedClassId.value,
+              grade: student.profile?.grade || 6,
+              active: student.profile?.active !== false,
+            };
+          }
+
+          async function changeStudentClassFilter() {
+            managedStudentId.value =
+              studentPageStudents.value[0]?.studentId || "";
+            await loadManagedStudent();
+          }
+
+          async function saveManagedStudent() {
+            studentMessage.value = "";
+            studentMessageError.value = false;
+            if (!managedStudentId.value) {
+              studentMessage.value = "Bitte einen Schüler auswählen.";
+              studentMessageError.value = true;
+              return;
+            }
+            try {
+              await window.MTGPresence.updateStudentProfile(
+                managedStudentId.value,
+                managedStudent.value.classId,
+                managedStudent.value,
+              );
+              studentMessage.value = "Schülerprofil gespeichert.";
+              await load();
+              await loadClassStudents();
+            } catch (err) {
+              studentMessage.value =
+                err.message || "Schülerprofil konnte nicht gespeichert werden.";
+              studentMessageError.value = true;
+            }
+          }
+
+          async function loadTaskSettings() {
+            settingsMessage.value = "";
+            if (!selectedClassId.value) return;
+            refreshAvailableTaskTypes();
+            const settings = await window.MTGPresence.getClassTaskSettings(
+              selectedClassId.value,
+            );
+            classTaskSettings.value = settings;
+            await loadClassStudents();
+            await loadSelectedClassTask();
+          }
+
+          async function loadSelectedClassTask() {
+            const setting = classTaskSettings.value[classTask.value.taskType];
+            classTask.value.savedTargetMode = setting
+              ? window.MTGPresence.assignmentTargetMode(setting)
+              : null;
+            classTask.value.targetMode =
+              classTask.value.savedTargetMode || "correct";
+            if (setting) {
+              classTask.value.enabled = !!setting.enabled;
+              classTask.value.target = setting.target || 10;
+              classTask.value.dueLocal = toLocalInput(setting.dueAt);
+              if (Array.isArray(setting.assignedStudentIds)) {
+                taskRecipients.value = setting.assignedStudentIds.filter(
+                  (studentId) =>
+                    classStudents.value.some(
+                      (student) => student.studentId === studentId,
+                    ),
+                );
+              } else if (
+                setting.assignedStudentIds &&
+                typeof setting.assignedStudentIds === "object"
+              ) {
+                taskRecipients.value = classStudents.value
+                  .filter(
+                    (student) => setting.assignedStudentIds[student.studentId],
+                  )
+                  .map((student) => student.studentId);
+              }
+            } else {
+              classTask.value.enabled = true;
+              classTask.value.target = 10;
+              classTask.value.dueLocal = "";
+              taskRecipients.value = classStudents.value.map(
+                (student) => student.studentId,
+              );
+            }
+          }
+
+          async function saveClassTask() {
+            settingsMessage.value = "";
+            settingsMessageError.value = false;
+            if (
+              !Number.isInteger(classTask.value.target) ||
+              classTask.value.target < 1
+            ) {
+              settingsMessage.value = "Bitte eine ganze Anzahl ab 1 eingeben.";
+              settingsMessageError.value = true;
+              return;
+            }
+            if (!taskRecipients.value.length) {
+              settingsMessage.value =
+                "Bitte mindestens einen Schüler auswählen.";
+              settingsMessageError.value = true;
+              return;
+            }
+            try {
+              await window.MTGPresence.setClassTaskSetting(
+                selectedClassId.value,
+                classTask.value.taskType,
+                {
+                  enabled: classTask.value.enabled,
+                  target: classTask.value.target,
+                  targetMode: classTask.value.targetMode,
+                  dueAt: fromLocalInput(classTask.value.dueLocal),
+                  studentIds: taskRecipients.value,
+                },
+              );
+              await startPresenceListener();
+              await load();
+              await loadTaskSettings();
+              settingsMessage.value = "Klassenaufgabe gespeichert.";
+            } catch (err) {
+              settingsMessage.value =
+                err.message ||
+                "Klassenaufgabe konnte nicht gespeichert werden.";
+              settingsMessageError.value = true;
+            }
+          }
+
+          async function editClassTask(taskType) {
+            classTask.value.taskType = taskType;
+            await loadSelectedClassTask();
+          }
+
+          function openProgress(taskType) {
+            progressTaskType.value = taskType;
+          }
+
+          function closeProgress() {
+            progressTaskType.value = null;
+          }
+
+          async function deleteClassTask(taskType) {
+            if (
+              !window.confirm("Diesen Auftrag für die Klasse wirklich löschen?")
+            )
+              return;
+            settingsMessage.value = "";
+            settingsMessageError.value = false;
+            try {
+              await window.MTGPresence.clearClassTaskSetting(
+                selectedClassId.value,
+                taskType,
+              );
+              await loadTaskSettings();
+              await startPresenceListener();
+              await load();
+              settingsMessage.value = "Klassenauftrag gelöscht.";
+            } catch (err) {
+              settingsMessage.value =
+                err.message || "Klassenauftrag konnte nicht gelöscht werden.";
+              settingsMessageError.value = true;
+            }
+          }
+
+          const visibleRows = computed(() => {
+            const filtered = rows.value.filter((row) =>
+              presenceFilter.value === "all"
+                ? true
+                : presenceFilter.value === "online"
+                  ? row.online
+                  : !row.online,
+            );
+            const direction = sortDirection.value === "asc" ? 1 : -1;
+            return [...filtered].sort((a, b) => {
+              let left = a[sortKey.value];
+              let right = b[sortKey.value];
+              if (sortKey.value === "lastSeen") {
+                left = left ? new Date(left).getTime() : 0;
+                right = right ? new Date(right).getTime() : 0;
+              } else if (
+                typeof left === "boolean" ||
+                typeof right === "boolean"
+              ) {
+                left = left ? 1 : 0;
+                right = right ? 1 : 0;
+              } else {
+                left = String(left || "").toLocaleLowerCase("de-DE");
+                right = String(right || "").toLocaleLowerCase("de-DE");
+              }
+              if (left < right) return -1 * direction;
+              if (left > right) return 1 * direction;
+              return 0;
+            });
+          });
+
+          function sortRows(key) {
+            if (sortKey.value === key) {
+              sortDirection.value =
+                sortDirection.value === "asc" ? "desc" : "asc";
+            } else {
+              sortKey.value = key;
+              sortDirection.value = "asc";
+            }
+          }
+
+          function sortIndicator(key) {
+            if (sortKey.value !== key) return "";
+            return sortDirection.value === "asc" ? "▲" : "▼";
+          }
+
+          function exportRows() {
+            const header = showPersonalCodes.value
+              ? [
+                  "Schüler",
+                  "Persönlicher-Code",
+                  "Status",
+                  "Aktuelle-Aufgabe",
+                  "Letzte-Aktivitaet",
+                  "Klasse",
+                ]
+              : [
+                  "Schüler",
+                  "Status",
+                  "Aktuelle-Aufgabe",
+                  "Letzte-Aktivitaet",
+                  "Klasse",
+                ];
+            const body = visibleRows.value.map((row) => {
+              const values = [
+                row.name,
+                ...(showPersonalCodes.value ? [row.personalCode || ""] : []),
+                row.online ? "online" : "offline",
+                row.currentTaskTypeLabel || row.currentTaskType || "",
+                row.lastSeen ? formatDate(row.lastSeen) : "",
+                row.classId,
+              ];
+              return values;
+            });
+            const csv = [header, ...body]
+              .map((row) =>
+                row
+                  .map((value) => '"' + String(value).replace(/"/g, '""') + '"')
+                  .join(";"),
+              )
+              .join("\n");
+            const url = URL.createObjectURL(
+              new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }),
+            );
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "schueleruebersicht.csv";
+            link.click();
+            URL.revokeObjectURL(url);
+          }
+
+          function printView() {
+            const escapeHtml = (value) =>
+              String(value ?? "").replace(
+                /[&<>"']/g,
+                (char) =>
+                  ({
+                    "&": "&amp;",
+                    "<": "&lt;",
+                    ">": "&gt;",
+                    '"': "&quot;",
+                    "'": "&#039;",
+                  })[char],
+              );
+            const classItem = classes.value.find(
+              (item) => item.classId === selectedClassId.value,
+            );
+            const title = selectedClassId.value
+              ? `Schülerliste: ${classItem?.name || classItem?.classId || selectedClassId.value}`
+              : "Schülerliste: Alle freigegebenen Klassen";
+            const rows = visibleRows.value
+              .map(
+                (row) => `
           <article class="student-card">
             <div class="student-name">${escapeHtml(row.name)}</div>
             <div class="student-class">${escapeHtml(row.classId)}</div>
-            <div class="student-code">${escapeHtml(row.personalCode || '-')}</div>
+            <div class="student-code">${escapeHtml(row.personalCode || "-")}</div>
             <div class="student-web">becker357.de</div>
-          </article>`).join('');
-        const printWindow=window.open('', '_blank');
-        if (!printWindow) {
-          error.value='Der Druckdialog wurde vom Browser blockiert.';
-          return;
-        }
-        printWindow.document.write(`<!doctype html>
+          </article>`,
+              )
+              .join("");
+            const printWindow = window.open("", "_blank");
+            if (!printWindow) {
+              error.value = "Der Druckdialog wurde vom Browser blockiert.";
+              return;
+            }
+            printWindow.document.write(`<!doctype html>
           <html lang="de"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
           <link rel="stylesheet" href="../css/typography.css">
           <style>
@@ -1091,89 +1809,162 @@
             @media print { button { display:none; } }
           </style></head><body>
           <h1>${escapeHtml(title)}</h1>
-          <div class="student-grid">${rows || '<div>Keine Schüler gefunden.</div>'}</div>
+          <div class="student-grid">${rows || "<div>Keine Schüler gefunden.</div>"}</div>
           <button onclick="window.print()">Drucken</button>
           </body></html>`);
-        printWindow.document.close();
-      }
-
-      async function login() {
-        error.value='';
-        try {
-          await window.MTGPresence.loginTeacher(email.value,password.value);
-          loggedIn.value=true;
-          password.value='';
-          classes.value=await window.MTGPresence.getTeacherClasses();
-          if (!selectedClassId.value && classes.value.length) {
-            selectedClassId.value=classes.value[0].classId;
+            printWindow.document.close();
           }
-          refreshAvailableTaskTypes();
-          await startPresenceListener();
-          await load();
-          await loadTaskSettings();
-        } catch (err) { error.value=err.message || 'Anmeldung fehlgeschlagen.'; }
-      }
-      async function logout() {
-        await window.MTGPresence.logout();
-        studentDataVersion++;
-        loggedIn.value=false;
-        rows.value=[];
-        allStudents.value=[];
-        practiceClassId.value='';
-        practiceStudentId.value='';
-        practiceError.value='';
-        practiceResetMessage.value='';
-        if (activeTab.value==='practice') activeTab.value='overview';
-        stopLeaderboardRefresh();
-        if (presenceUnsubscribe) presenceUnsubscribe();
-      }
-      function selectAllTaskRecipients() {
-        taskRecipients.value=classStudents.value.map(student=>student.studentId);
-      }
 
-      function selectNoTaskRecipients() {
-        taskRecipients.value=[];
-      }
-      onBeforeUnmount(() => {
-        stopLeaderboardRefresh();
-      });
-      onMounted(async () => {
-        const session=await window.MTGPresence.authReady;
-        if(session?.claims?.role==='teacher') {
-          loggedIn.value=true;
-          classes.value=await window.MTGPresence.getTeacherClasses();
-          if (!selectedClassId.value && classes.value.length) {
-            selectedClassId.value=classes.value[0].classId;
+          async function login() {
+            error.value = "";
+            try {
+              await window.MTGPresence.loginTeacher(
+                email.value,
+                password.value,
+              );
+              loggedIn.value = true;
+              password.value = "";
+              classes.value = await window.MTGPresence.getTeacherClasses();
+              if (!selectedClassId.value && classes.value.length) {
+                selectedClassId.value = classes.value[0].classId;
+              }
+              refreshAvailableTaskTypes();
+              await startPresenceListener();
+              await load();
+              await loadTaskSettings();
+            } catch (err) {
+              error.value = err.message || "Anmeldung fehlgeschlagen.";
+            }
           }
-          refreshAvailableTaskTypes();
-          await startPresenceListener();
-          await load();
-          await loadTaskSettings();
-        }
-      });
-      return {
-        isDarkMode,themeToggleLabel,toggleDarkMode,
-        email,password,error,loggedIn,rows,classes,selectedClassId,
-        classStudents,taskRecipients,taskRecipientLabel,settingsMessage,availableTaskTypes,classTask,
-        settingsMessageError,
-        progressTask,
-        assignedClassTasks,
-        managedStudentId,managedStudent,studentMessage,studentMessageError,
-        presenceFilter,showPersonalCodes,sortKey,sortDirection,activeTab,visibleRows,
-        allStudents,studentPageClassId,studentPageStudents,
-        practiceClassId,practiceStudentId,practiceSort,practiceMinStudents,practiceStudents,practiceRows,practiceTotals,
-        practiceLoading,practiceError,openPracticeStats,refreshPracticeStats,formatPracticePercent,
-        practiceDialog,practiceDetailType,practiceDetailRows,openPracticeDetails,resetPracticeStats,
-        practiceResetPending,practiceResetMessage,practiceResetMessageClass,
-        leaderboard,leaderboardDate,leaderboardError,showAllLeaderboard,leaderboardLimit,visibleLeaderboard,risingIds,taskTypeLabel,
-        formatDate,load,login,logout,loadTaskSettings,loadSelectedClassTask,
-        saveClassTask,editClassTask,openProgress,closeProgress,deleteClassTask,
-        selectAllTaskRecipients,selectNoTaskRecipients,changeOverviewClass,
-        loadManagedStudent,changeStudentClassFilter,saveManagedStudent,exportRows,printView,
-        sortRows,sortIndicator,loadLeaderboard,openLeaderboard,normalizeLeaderboardLimit,changeLeaderboardClass
-      };
-    }
-  }).mount('#app');
-</script>
-</body>
+          async function logout() {
+            await window.MTGPresence.logout();
+            studentDataVersion++;
+            loggedIn.value = false;
+            rows.value = [];
+            allStudents.value = [];
+            practiceClassId.value = "";
+            practiceStudentId.value = "";
+            practiceError.value = "";
+            practiceResetMessage.value = "";
+            if (activeTab.value === "practice") activeTab.value = "overview";
+            stopLeaderboardRefresh();
+            if (presenceUnsubscribe) presenceUnsubscribe();
+          }
+          function selectAllTaskRecipients() {
+            taskRecipients.value = classStudents.value.map(
+              (student) => student.studentId,
+            );
+          }
+
+          function selectNoTaskRecipients() {
+            taskRecipients.value = [];
+          }
+          onBeforeUnmount(() => {
+            stopLeaderboardRefresh();
+          });
+          onMounted(async () => {
+            const session = await window.MTGPresence.authReady;
+            if (session?.claims?.role === "teacher") {
+              loggedIn.value = true;
+              classes.value = await window.MTGPresence.getTeacherClasses();
+              if (!selectedClassId.value && classes.value.length) {
+                selectedClassId.value = classes.value[0].classId;
+              }
+              refreshAvailableTaskTypes();
+              await startPresenceListener();
+              await load();
+              await loadTaskSettings();
+            }
+          });
+          return {
+            isDarkMode,
+            themeToggleLabel,
+            toggleDarkMode,
+            email,
+            password,
+            error,
+            loggedIn,
+            rows,
+            classes,
+            selectedClassId,
+            classStudents,
+            taskRecipients,
+            taskRecipientLabel,
+            settingsMessage,
+            availableTaskTypes,
+            classTask,
+            settingsMessageError,
+            progressTask,
+            assignedClassTasks,
+            managedStudentId,
+            managedStudent,
+            studentMessage,
+            studentMessageError,
+            presenceFilter,
+            showPersonalCodes,
+            sortKey,
+            sortDirection,
+            activeTab,
+            visibleRows,
+            allStudents,
+            studentPageClassId,
+            studentPageStudents,
+            practiceClassId,
+            practiceStudentId,
+            practiceSort,
+            practiceMinStudents,
+            practiceStudents,
+            practiceRows,
+            practiceTotals,
+            practiceLoading,
+            practiceError,
+            openPracticeStats,
+            refreshPracticeStats,
+            formatPracticePercent,
+            practiceDialog,
+            practiceDetailType,
+            practiceDetailRows,
+            openPracticeDetails,
+            resetPracticeStats,
+            practiceResetPending,
+            practiceResetMessage,
+            practiceResetMessageClass,
+            leaderboard,
+            leaderboardDate,
+            leaderboardError,
+            showAllLeaderboard,
+            leaderboardLimit,
+            visibleLeaderboard,
+            risingIds,
+            taskTypeLabel,
+            formatDate,
+            load,
+            login,
+            logout,
+            loadTaskSettings,
+            loadSelectedClassTask,
+            saveClassTask,
+            editClassTask,
+            openProgress,
+            closeProgress,
+            deleteClassTask,
+            selectAllTaskRecipients,
+            selectNoTaskRecipients,
+            changeOverviewClass,
+            loadManagedStudent,
+            changeStudentClassFilter,
+            saveManagedStudent,
+            exportRows,
+            printView,
+            sortRows,
+            sortIndicator,
+            loadLeaderboard,
+            openLeaderboard,
+            normalizeLeaderboardLimit,
+            changeLeaderboardClass,
+          };
+        },
+      }).mount("#app");
+    </script>
+  </body>
 </html>

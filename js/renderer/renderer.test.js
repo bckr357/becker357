@@ -1,365 +1,645 @@
-'use strict';
+"use strict";
 
-import './renderer-base.js';
-import './triangle-renderer.js';
-import './quadrilateral-renderer.js';
-import './solid-renderer.js';
-import './circle-renderer.js';
-import '../solver/solver-base.js';
-import '../solver/triangle-solver.js';
-import '../solver/quadrilateral-solver.js';
-import '../solver/solid-solver.js';
-import '../solver/circle-solver.js';
+import "./renderer-base.js";
+import "./triangle-renderer.js";
+import "./quadrilateral-renderer.js";
+import "./solid-renderer.js";
+import "./circle-renderer.js";
+import "../solver/solver-base.js";
+import "../solver/triangle-solver.js";
+import "../solver/quadrilateral-solver.js";
+import "../solver/solid-solver.js";
+import "../solver/circle-solver.js";
 
 const {
-    MTGRendererBase: Base, MTGTriangleRenderer: Triangle, MTGQuadrilateralRenderer: Quadrilateral,
-    MTGKoerperRenderer: Solid, MTGSolidSolver: Solver, MTGCircleRenderer: Circle, MTGCircleSolver: CircleSolver
+  MTGRendererBase: Base,
+  MTGTriangleRenderer: Triangle,
+  MTGQuadrilateralRenderer: Quadrilateral,
+  MTGKoerperRenderer: Solid,
+  MTGSolidSolver: Solver,
+  MTGCircleRenderer: Circle,
+  MTGCircleSolver: CircleSolver,
 } = globalThis;
 
 function assert(condition, message) {
-    if (!condition) throw new Error(message);
+  if (!condition) throw new Error(message);
 }
 
 function noInvalidSvg(svg, name) {
-    assert(typeof svg === 'string' && svg.startsWith('<svg'), `${name}: kein SVG`);
-    assert(!/NaN|undefined|null/.test(svg), `${name}: ungültiges SVG`);
+  assert(
+    typeof svg === "string" && svg.startsWith("<svg"),
+    `${name}: kein SVG`,
+  );
+  assert(!/NaN|undefined|null/.test(svg), `${name}: ungültiges SVG`);
 }
 
-noInvalidSvg(Triangle.zeichneDreieckAlsSvg({
-    figur: 'dreieck',
+noInvalidSvg(
+  Triangle.zeichneDreieckAlsSvg({
+    figur: "dreieck",
     masse: { a: 5, b: 4, c: 3 },
     gegeben: { a: true, b: true, c: true },
-    einheit: { laenge: 'cm' }
-}), 'dreieck');
+    einheit: { laenge: "cm" },
+  }),
+  "dreieck",
+);
 
-const fettGrossSvg = Triangle.zeichneDreieckAlsSvg({
-    figur: 'dreieck',
+const fettGrossSvg = Triangle.zeichneDreieckAlsSvg(
+  {
+    figur: "dreieck",
     masse: { a: 5, b: 4, c: 3 },
     gegeben: { a: true, b: true, c: true },
-    einheit: { laenge: 'cm' }
-}, { formelsatz: 'html', stil: { schriftgroesse: 17, schriftgewicht: 700 } });
-noInvalidSvg(fettGrossSvg, 'dreieck-fett-gross');
-assert(fettGrossSvg.includes('font-size:17px;font-weight:700'), 'fette, größere Beschriftung fehlt');
+    einheit: { laenge: "cm" },
+  },
+  { formelsatz: "html", stil: { schriftgroesse: 17, schriftgewicht: 700 } },
+);
+noInvalidSvg(fettGrossSvg, "dreieck-fett-gross");
+assert(
+  fettGrossSvg.includes("font-size:17px;font-weight:700"),
+  "fette, größere Beschriftung fehlt",
+);
 
-const beschriftungOhneWerteSvg = Triangle.zeichneDreieckAlsSvg({
-    figur: 'dreieck',
+const beschriftungOhneWerteSvg = Triangle.zeichneDreieckAlsSvg(
+  {
+    figur: "dreieck",
     masse: { a: 5, b: 4, c: 3, alpha: 90, beta: 53.13, gamma: 36.87 },
     gegeben: { a: true, b: true, c: true },
-    einheit: { laenge: 'cm' }
-}, { formelsatz: 'html', zeige: { werte: false } });
-noInvalidSvg(beschriftungOhneWerteSvg, 'dreieck-beschriftung-ohne-werte');
-assert(!beschriftungOhneWerteSvg.includes(' = '), 'Beschriftung enthält unerwartete Zahlenwerte');
+    einheit: { laenge: "cm" },
+  },
+  { formelsatz: "html", zeige: { werte: false } },
+);
+noInvalidSvg(beschriftungOhneWerteSvg, "dreieck-beschriftung-ohne-werte");
+assert(
+  !beschriftungOhneWerteSvg.includes(" = "),
+  "Beschriftung enthält unerwartete Zahlenwerte",
+);
 
-const dreieckWaagerecht = Triangle.zeichneDreieckAlsSvg({
-    figur: 'dreieck',
+const dreieckWaagerecht = Triangle.zeichneDreieckAlsSvg(
+  {
+    figur: "dreieck",
     masse: { a: 5, b: 4, c: 3 },
     gegeben: { a: true, b: true, c: true },
-    einheit: { laenge: 'cm' }
-}, { seitenbeschriftung: 'waagerecht', formelsatz: 'html' });
-noInvalidSvg(dreieckWaagerecht, 'dreieck-waagerecht');
+    einheit: { laenge: "cm" },
+  },
+  { seitenbeschriftung: "waagerecht", formelsatz: "html" },
+);
+noInvalidSvg(dreieckWaagerecht, "dreieck-waagerecht");
 
 const linienTestDaten = {
-    figur: 'dreieck',
-    masse: { a: 5, b: 4, c: 6 },
-    gegeben: { a: true, b: true, c: true }
+  figur: "dreieck",
+  masse: { a: 5, b: 4, c: 6 },
+  gegeben: { a: true, b: true, c: true },
 };
-const zeichneLinienTest = (position, abstand) => Triangle.zeichneAlsSvg(linienTestDaten, {
-    seitenbeschriftung: 'waagerecht',
+const zeichneLinienTest = (position, abstand) =>
+  Triangle.zeichneAlsSvg(linienTestDaten, {
+    seitenbeschriftung: "waagerecht",
     zeige: { werte: false },
     hilfslinien: { hc: true },
-    labelanker: { c: 'links', hc: 'links' },
-    linienbeschriftung: { c: { position, abstand }, hc: { position: 0, abstand: 0 } }
-});
-const koordinaten = treffer => treffer.slice(1).map(Number);
+    labelanker: { c: "links", hc: "links" },
+    linienbeschriftung: {
+      c: { position, abstand },
+      hc: { position: 0, abstand: 0 },
+    },
+  });
+const koordinaten = (treffer) => treffer.slice(1).map(Number);
 const mitteSvg = zeichneLinienTest(0, 0);
-const [ax, ay, bx, by] = koordinaten(mitteSvg.match(/<polygon[^>]*points="([\d.]+),([\d.]+) ([\d.]+),([\d.]+)/));
-const cRechteck = svg => koordinaten(svg.match(/<rect class="mtg-r-label-bg" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"[^>]*\/><text[^>]*>c(?:<tspan|<\/text>)/));
+const [ax, ay, bx, by] = koordinaten(
+  mitteSvg.match(/<polygon[^>]*points="([\d.]+),([\d.]+) ([\d.]+),([\d.]+)/),
+);
+const cRechteck = (svg) =>
+  koordinaten(
+    svg.match(
+      /<rect class="mtg-r-label-bg" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"[^>]*\/><text[^>]*>c(?:<tspan|<\/text>)/,
+    ),
+  );
 const cLabel = (svg, faktor = 0) => {
-    const [x, y, breite, hoehe] = cRechteck(svg);
-    return [x + breite * faktor, y + hoehe / 2];
+  const [x, y, breite, hoehe] = cRechteck(svg);
+  return [x + breite * faktor, y + hoehe / 2];
 };
-const nahe = (a, b) => a.length === b.length && a.every((wert, i) => Math.abs(wert - b[i]) <= 0.11);
-assert(nahe(cLabel(zeichneLinienTest(-1, 0)), [ax, ay]), 'Position -1 muss am Anfang der Seite liegen');
-assert(nahe(cLabel(zeichneLinienTest(1, 0)), [bx, by]), 'Position +1 muss am Ende der Seite liegen');
-assert(nahe(cLabel(mitteSvg), [(ax + bx) / 2, ay]), 'Position und Abstand 0 müssen auf der Seitenmitte liegen');
-assert(nahe(cLabel(zeichneLinienTest(0.2, 10)), [ax + (bx - ax) * 0.6, ay + 10]), 'Seitenposition und Abstand müssen unabhängig wirken');
-const [hx, hy, fx, fy] = koordinaten(mitteSvg.match(/<line class="mtg-r-hilfslinie" x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"/));
-const [hlx, hly, hlh] = koordinaten(mitteSvg.match(/<rect class="mtg-r-label-bg" x="([\d.]+)" y="([\d.]+)" width="[\d.]+" height="([\d.]+)"[^>]*\/><text[^>]*>h<tspan[^>]*>c/));
+const nahe = (a, b) =>
+  a.length === b.length && a.every((wert, i) => Math.abs(wert - b[i]) <= 0.11);
+assert(
+  nahe(cLabel(zeichneLinienTest(-1, 0)), [ax, ay]),
+  "Position -1 muss am Anfang der Seite liegen",
+);
+assert(
+  nahe(cLabel(zeichneLinienTest(1, 0)), [bx, by]),
+  "Position +1 muss am Ende der Seite liegen",
+);
+assert(
+  nahe(cLabel(mitteSvg), [(ax + bx) / 2, ay]),
+  "Position und Abstand 0 müssen auf der Seitenmitte liegen",
+);
+assert(
+  nahe(cLabel(zeichneLinienTest(0.2, 10)), [ax + (bx - ax) * 0.6, ay + 10]),
+  "Seitenposition und Abstand müssen unabhängig wirken",
+);
+const [hx, hy, fx, fy] = koordinaten(
+  mitteSvg.match(
+    /<line class="mtg-r-hilfslinie" x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"/,
+  ),
+);
+const [hlx, hly, hlh] = koordinaten(
+  mitteSvg.match(
+    /<rect class="mtg-r-label-bg" x="([\d.]+)" y="([\d.]+)" width="[\d.]+" height="([\d.]+)"[^>]*\/><text[^>]*>h<tspan[^>]*>c/,
+  ),
+);
 const hcLabel = [hlx, hly + hlh / 2];
-assert(nahe(hcLabel, [(hx + fx) / 2, (hy + fy) / 2]), 'Hilfslinienlabel muss auf der Linienmitte liegen');
-const mitMass = (c, anker) => Triangle.zeichneAlsSvg({
-    ...linienTestDaten, masse: { ...linienTestDaten.masse, c }
-}, {
-    standardgeometrie: 'allgemein',
-    stellen: 5,
-    formelsatz: 'html',
-    seitenbeschriftung: 'waagerecht',
-    labelanker: { c: anker },
-    linienbeschriftung: { c: { position: 0, abstand: 0 } }
-});
-for (const [anker, faktor] of [['links', 0], ['mitte', 0.5], ['rechts', 1]]) {
-    const kurz = cLabel(mitMass(6, anker), faktor);
-    const lang = cLabel(mitMass(6.12345, anker), faktor);
-    assert(nahe(kurz, lang), `Der Anker ${anker} muss bei unterschiedlichen Textbreiten gleich bleiben`);
+assert(
+  nahe(hcLabel, [(hx + fx) / 2, (hy + fy) / 2]),
+  "Hilfslinienlabel muss auf der Linienmitte liegen",
+);
+const mitMass = (c, anker) =>
+  Triangle.zeichneAlsSvg(
+    {
+      ...linienTestDaten,
+      masse: { ...linienTestDaten.masse, c },
+    },
+    {
+      standardgeometrie: "allgemein",
+      stellen: 5,
+      formelsatz: "html",
+      seitenbeschriftung: "waagerecht",
+      labelanker: { c: anker },
+      linienbeschriftung: { c: { position: 0, abstand: 0 } },
+    },
+  );
+for (const [anker, faktor] of [
+  ["links", 0],
+  ["mitte", 0.5],
+  ["rechts", 1],
+]) {
+  const kurz = cLabel(mitMass(6, anker), faktor);
+  const lang = cLabel(mitMass(6.12345, anker), faktor);
+  assert(
+    nahe(kurz, lang),
+    `Der Anker ${anker} muss bei unterschiedlichen Textbreiten gleich bleiben`,
+  );
 }
-assert(mitteSvg.includes('fill="white" fill-opacity="0.8"'), 'Halbtransparenter SVG-Labelhintergrund fehlt');
+assert(
+  mitteSvg.includes('fill="white" fill-opacity="0.8"'),
+  "Halbtransparenter SVG-Labelhintergrund fehlt",
+);
 
-const winkelInnenSvg = Triangle.zeichneDreieckAlsSvg({
-    figur: 'dreieck',
+const winkelInnenSvg = Triangle.zeichneDreieckAlsSvg(
+  {
+    figur: "dreieck",
     masse: { a: 7, b: 5, c: 6 },
     gegeben: {},
-    einheit: { laenge: 'cm' }
-}, {
-    formelsatz: 'html',
+    einheit: { laenge: "cm" },
+  },
+  {
+    formelsatz: "html",
     zeige: { werte: false },
     winkelbeschriftung: { alpha: { position: 0.5, abstand: 0 } },
-    stil: { winkelradius: 20 }
-});
-noInvalidSvg(winkelInnenSvg, 'dreieck-winkelbeschriftung-innen');
-const winkelInnenPunkt = winkelInnenSvg.match(/<polygon[^>]*points="([\d.]+),([\d.]+)/);
-const winkelInnenLabel = winkelInnenSvg.match(/<text[^>]*x="([\d.]+)" y="([\d.]+)"[^>]*>α<\/text>/);
-assert(winkelInnenPunkt && winkelInnenLabel, 'Innenliegende Winkelbeschriftung fehlt');
-const winkelInnenAbstand = Math.hypot(
-    Number(winkelInnenLabel[1]) - Number(winkelInnenPunkt[1]),
-    Number(winkelInnenLabel[2]) - Number(winkelInnenPunkt[2])
+    stil: { winkelradius: 20 },
+  },
 );
-assert(winkelInnenAbstand > 0 && winkelInnenAbstand < 13, 'Abstand 0 setzt die Winkelbeschriftung nicht kollisionsfrei innerhalb des Bogens');
+noInvalidSvg(winkelInnenSvg, "dreieck-winkelbeschriftung-innen");
+const winkelInnenPunkt = winkelInnenSvg.match(
+  /<polygon[^>]*points="([\d.]+),([\d.]+)/,
+);
+const winkelInnenLabel = winkelInnenSvg.match(
+  /<text[^>]*x="([\d.]+)" y="([\d.]+)"[^>]*>α<\/text>/,
+);
+assert(
+  winkelInnenPunkt && winkelInnenLabel,
+  "Innenliegende Winkelbeschriftung fehlt",
+);
+const winkelInnenAbstand = Math.hypot(
+  Number(winkelInnenLabel[1]) - Number(winkelInnenPunkt[1]),
+  Number(winkelInnenLabel[2]) - Number(winkelInnenPunkt[2]),
+);
+assert(
+  winkelInnenAbstand > 0 && winkelInnenAbstand < 13,
+  "Abstand 0 setzt die Winkelbeschriftung nicht kollisionsfrei innerhalb des Bogens",
+);
 
 const dreieckDrehungen = [
-    [1, ['B', 'C', 'A']],
-    [2, ['C', 'A', 'B']]
+  [1, ["B", "C", "A"]],
+  [2, ["C", "A", "B"]],
 ];
 for (const [eckendrehung, ecken] of dreieckDrehungen) {
-    const svg = Triangle.zeichneDreieckAlsSvg({
-        figur: 'dreieck',
-        masse: { a: 5, b: 4, c: 3 },
-        gegeben: { a: true, b: true, c: true },
-        einheit: { laenge: 'cm' }
-    }, { eckendrehung, formelsatz: 'html', seitenbeschriftung: 'waagerecht' });
-    noInvalidSvg(svg, `dreieck-drehung-${eckendrehung}`);
-    ecken.forEach(ecke => assert(svg.includes(`>${ecke}</text>`), `dreieck-drehung-${eckendrehung}: Ecke ${ecke} fehlt`));
+  const svg = Triangle.zeichneDreieckAlsSvg(
+    {
+      figur: "dreieck",
+      masse: { a: 5, b: 4, c: 3 },
+      gegeben: { a: true, b: true, c: true },
+      einheit: { laenge: "cm" },
+    },
+    { eckendrehung, formelsatz: "html", seitenbeschriftung: "waagerecht" },
+  );
+  noInvalidSvg(svg, `dreieck-drehung-${eckendrehung}`);
+  ecken.forEach((ecke) =>
+    assert(
+      svg.includes(`>${ecke}</text>`),
+      `dreieck-drehung-${eckendrehung}: Ecke ${ecke} fehlt`,
+    ),
+  );
 }
 
-noInvalidSvg(Triangle.zeichneDreieckAlsSvg({
-    figur: 'dreieck',
-    masse: { a: 5, b: 4, c: 3, alpha: 53.13, beta: 36.87, gamma: 90 },
-    gegeben: { a: true, c: true, alpha: true },
-    einheit: { laenge: 'cm' }
-}, { zeichnungsversatz: { aktiv: true, seed: 1234 }, formelsatz: 'html' }), 'dreieck-versatz-nur-gegebene');
+noInvalidSvg(
+  Triangle.zeichneDreieckAlsSvg(
+    {
+      figur: "dreieck",
+      masse: { a: 5, b: 4, c: 3, alpha: 53.13, beta: 36.87, gamma: 90 },
+      gegeben: { a: true, c: true, alpha: true },
+      einheit: { laenge: "cm" },
+    },
+    { zeichnungsversatz: { aktiv: true, seed: 1234 }, formelsatz: "html" },
+  ),
+  "dreieck-versatz-nur-gegebene",
+);
 
 const originalGeometrie = {
-    figur: 'dreieck',
-    masse: { a: 5, b: 4, c: 3 },
-    gegeben: { a: true, b: true, c: true },
-    einheit: { laenge: 'cm' }
+  figur: "dreieck",
+  masse: { a: 5, b: 4, c: 3 },
+  gegeben: { a: true, b: true, c: true },
+  einheit: { laenge: "cm" },
 };
-const normalSvg = Triangle.zeichneAlsSvg(originalGeometrie, { formelsatz: 'html' });
+const normalSvg = Triangle.zeichneAlsSvg(originalGeometrie, {
+  formelsatz: "html",
+});
 const variiertSvg = Triangle.zeichneAlsSvg(originalGeometrie, {
-    formelsatz: 'html',
-    zeichnungsversatz: { aktiv: true, seed: 1234 }
+  formelsatz: "html",
+  zeichnungsversatz: { aktiv: true, seed: 1234 },
 });
 const polygon1 = normalSvg.match(/<polygon[^>]*points="([^"]+)"/)?.[1];
 const polygon2 = variiertSvg.match(/<polygon[^>]*points="([^"]+)"/)?.[1];
-assert(polygon1 && polygon2 && polygon1 !== polygon2, 'Variierte Geometrie ändert die SVG-Dreieckspunkte');
+assert(
+  polygon1 && polygon2 && polygon1 !== polygon2,
+  "Variierte Geometrie ändert die SVG-Dreieckspunkte",
+);
 
-noInvalidSvg(Quadrilateral.zeichneViereckAlsSvg({
-    figur: 'viereck',
-    typ: 'rechteck',
-    masse: { a: 4, b: 3, c: 4, d: 3, alpha: 90, beta: 90, gamma: 90, delta: 90 },
+noInvalidSvg(
+  Quadrilateral.zeichneViereckAlsSvg({
+    figur: "viereck",
+    typ: "rechteck",
+    masse: {
+      a: 4,
+      b: 3,
+      c: 4,
+      d: 3,
+      alpha: 90,
+      beta: 90,
+      gamma: 90,
+      delta: 90,
+    },
     gegeben: { a: true, b: true },
-    einheit: { laenge: 'cm' }
-}), 'viereck');
+    einheit: { laenge: "cm" },
+  }),
+  "viereck",
+);
 
-noInvalidSvg(Quadrilateral.zeichneViereckAlsSvg({
-    figur: 'viereck',
-    typ: 'rechteck',
-    masse: { a: 4, b: 3, c: 4, d: 3, alpha: 90, beta: 90, gamma: 90, delta: 90 },
-    gegeben: { a: true, b: true },
-    einheit: { laenge: 'cm' }
-}, { seitenbeschriftung: 'waagerecht', formelsatz: 'html' }), 'viereck-waagerecht');
+noInvalidSvg(
+  Quadrilateral.zeichneViereckAlsSvg(
+    {
+      figur: "viereck",
+      typ: "rechteck",
+      masse: {
+        a: 4,
+        b: 3,
+        c: 4,
+        d: 3,
+        alpha: 90,
+        beta: 90,
+        gamma: 90,
+        delta: 90,
+      },
+      gegeben: { a: true, b: true },
+      einheit: { laenge: "cm" },
+    },
+    { seitenbeschriftung: "waagerecht", formelsatz: "html" },
+  ),
+  "viereck-waagerecht",
+);
 
-const rechteckGleicheLaengen = Quadrilateral.zeichneViereckAlsSvg({
-    figur: 'viereck',
-    typ: 'rechteck',
-    masse: { a: 4, b: 3, c: 4, d: 3, alpha: 90, beta: 90, gamma: 90, delta: 90 },
+const rechteckGleicheLaengen = Quadrilateral.zeichneViereckAlsSvg(
+  {
+    figur: "viereck",
+    typ: "rechteck",
+    masse: {
+      a: 4,
+      b: 3,
+      c: 4,
+      d: 3,
+      alpha: 90,
+      beta: 90,
+      gamma: 90,
+      delta: 90,
+    },
     gegeben: { a: true, b: true, c: true, d: true },
-    einheit: { laenge: 'cm' }
-}, { formelsatz: 'html', gleicheLaengen: true, zeige: { werte: false } });
-noInvalidSvg(rechteckGleicheLaengen, 'rechteck-gleiche-laengen');
-assert(rechteckGleicheLaengen.includes('>a</text>'), 'Rechteck: erste gleiche Seitenlänge fehlt als a');
-assert(rechteckGleicheLaengen.includes('>b</text>'), 'Rechteck: zweite gleiche Seitenlänge fehlt als b');
+    einheit: { laenge: "cm" },
+  },
+  { formelsatz: "html", gleicheLaengen: true, zeige: { werte: false } },
+);
+noInvalidSvg(rechteckGleicheLaengen, "rechteck-gleiche-laengen");
+assert(
+  rechteckGleicheLaengen.includes(">a</text>"),
+  "Rechteck: erste gleiche Seitenlänge fehlt als a",
+);
+assert(
+  rechteckGleicheLaengen.includes(">b</text>"),
+  "Rechteck: zweite gleiche Seitenlänge fehlt als b",
+);
 
-const quadratGleicheLaengen = Quadrilateral.zeichneViereckAlsSvg({
-    figur: 'viereck',
-    typ: 'quadrat',
-    masse: { a: 4, b: 4, c: 4, d: 4, alpha: 90, beta: 90, gamma: 90, delta: 90 },
+const quadratGleicheLaengen = Quadrilateral.zeichneViereckAlsSvg(
+  {
+    figur: "viereck",
+    typ: "quadrat",
+    masse: {
+      a: 4,
+      b: 4,
+      c: 4,
+      d: 4,
+      alpha: 90,
+      beta: 90,
+      gamma: 90,
+      delta: 90,
+    },
     gegeben: { a: true, b: true, c: true, d: true },
-    einheit: { laenge: 'cm' }
-}, { formelsatz: 'html', gleicheLaengen: true, zeige: { werte: false } });
-noInvalidSvg(quadratGleicheLaengen, 'quadrat-gleiche-laengen');
-assert(quadratGleicheLaengen.includes('>a</text>'), 'Quadrat: Seitenlängen fehlen als gemeinsame Beschriftung a');
+    einheit: { laenge: "cm" },
+  },
+  { formelsatz: "html", gleicheLaengen: true, zeige: { werte: false } },
+);
+noInvalidSvg(quadratGleicheLaengen, "quadrat-gleiche-laengen");
+assert(
+  quadratGleicheLaengen.includes(">a</text>"),
+  "Quadrat: Seitenlängen fehlen als gemeinsame Beschriftung a",
+);
 
-noInvalidSvg(Solid.zeichneKoerperAlsSvg({
-    figur: 'koerper',
-    typ: 'wuerfel',
-    masse: { a: 2 },
-    gegeben: { a: true },
-    einheit: { laenge: 'cm' }
-}, { winkelbeschriftung: {} }), 'koerper');
+noInvalidSvg(
+  Solid.zeichneKoerperAlsSvg(
+    {
+      figur: "koerper",
+      typ: "wuerfel",
+      masse: { a: 2 },
+      gegeben: { a: true },
+      einheit: { laenge: "cm" },
+    },
+    { winkelbeschriftung: {} },
+  ),
+  "koerper",
+);
 
 const koerperVarianten = [
-    ['quader', { a: 4, b: 3, c: 2 }],
-    ['pyramide', { a: 4, b: 3, h: 5 }],
-    ['kegel', { r: 3, h: 5 }],
-    ['zylinder', { r: 3, h: 6 }],
-    ['hohlzylinder', { r: 2, R: 3, h: 6 }],
-    ['kegelstumpf', { r: 2, R: 4, h: 5 }],
-    ['pyramidenstumpf', { h: 5, a1: 4, b1: 3, a2: 2, b2: 1.5 }],
-    ['prisma', { h: 6, a: 4, b: 3, c: 5 }],
-    ['kugel', { r: 3 }]
+  ["quader", { a: 4, b: 3, c: 2 }],
+  ["pyramide", { a: 4, b: 3, h: 5 }],
+  ["kegel", { r: 3, h: 5 }],
+  ["zylinder", { r: 3, h: 6 }],
+  ["hohlzylinder", { r: 2, R: 3, h: 6 }],
+  ["kegelstumpf", { r: 2, R: 4, h: 5 }],
+  ["pyramidenstumpf", { h: 5, a1: 4, b1: 3, a2: 2, b2: 1.5 }],
+  ["prisma", { h: 6, a: 4, b: 3, c: 5 }],
+  ["kugel", { r: 3 }],
 ];
 
 for (const [typ, masse] of koerperVarianten) {
-    for (const darstellung of ['schraegbild', 'netz', 'zweitafelbild']) {
-        const ergebnis = Solver.berechne(typ, masse, typ === 'prisma' ? { grundflaeche: 'dreieck' } : {});
-        noInvalidSvg(Solid.zeichneAlsSvg(ergebnis, { darstellung }), `${typ}-${darstellung}`);
-    }
+  for (const darstellung of ["schraegbild", "netz", "zweitafelbild"]) {
+    const ergebnis = Solver.berechne(
+      typ,
+      masse,
+      typ === "prisma" ? { grundflaeche: "dreieck" } : {},
+    );
+    noInvalidSvg(
+      Solid.zeichneAlsSvg(ergebnis, { darstellung }),
+      `${typ}-${darstellung}`,
+    );
+  }
 }
 
 const standardGeometrieVarianten = [
-    ['wuerfel', { a: 2 }, { a: 7 }],
-    ['quader', { a: 4, b: 3, c: 2 }, { a: 7, b: 5, c: 8 }],
-    ['pyramide', { a: 4, b: 3, h: 5 }, { a: 8, b: 6, h: 9 }],
-    ['kegel', { r: 2, h: 4 }, { r: 5, h: 8 }],
-    ['zylinder', { r: 2, h: 4 }, { r: 5, h: 8 }],
-    ['hohlzylinder', { r: 1.5, R: 2.5, h: 4 }, { r: 3, R: 5, h: 8 }],
-    ['kegelstumpf', { r: 2, R: 3, h: 4 }, { r: 4, R: 6, h: 8 }],
-    ['pyramidenstumpf', { h: 4, a1: 5, b1: 4, a2: 3, b2: 2 }, { h: 8, a1: 9, b1: 7, a2: 5, b2: 3 }],
-    ['prisma', { h: 4, a: 5, b: 4, c: 6 }, { h: 8, a: 9, b: 7, c: 10 }],
-    ['kugel', { r: 2 }, { r: 5 }]
+  ["wuerfel", { a: 2 }, { a: 7 }],
+  ["quader", { a: 4, b: 3, c: 2 }, { a: 7, b: 5, c: 8 }],
+  ["pyramide", { a: 4, b: 3, h: 5 }, { a: 8, b: 6, h: 9 }],
+  ["kegel", { r: 2, h: 4 }, { r: 5, h: 8 }],
+  ["zylinder", { r: 2, h: 4 }, { r: 5, h: 8 }],
+  ["hohlzylinder", { r: 1.5, R: 2.5, h: 4 }, { r: 3, R: 5, h: 8 }],
+  ["kegelstumpf", { r: 2, R: 3, h: 4 }, { r: 4, R: 6, h: 8 }],
+  [
+    "pyramidenstumpf",
+    { h: 4, a1: 5, b1: 4, a2: 3, b2: 2 },
+    { h: 8, a1: 9, b1: 7, a2: 5, b2: 3 },
+  ],
+  ["prisma", { h: 4, a: 5, b: 4, c: 6 }, { h: 8, a: 9, b: 7, c: 10 }],
+  ["kugel", { r: 2 }, { r: 5 }],
 ];
 
 for (const [typ, masse1, masse2] of standardGeometrieVarianten) {
-    const zeichne = masse => Solid.zeichneKoerperAlsSvg({
-        figur: 'koerper',
+  const zeichne = (masse) =>
+    Solid.zeichneKoerperAlsSvg(
+      {
+        figur: "koerper",
         typ,
         masse,
-        gegeben: Object.fromEntries(Object.keys(masse).map(key => [key, true])),
-        einheit: { laenge: 'cm' }
-    }, {
-        darstellung: 'schraegbild',
+        gegeben: Object.fromEntries(
+          Object.keys(masse).map((key) => [key, true]),
+        ),
+        einheit: { laenge: "cm" },
+      },
+      {
+        darstellung: "schraegbild",
         standardgeometrie: true,
-        seitenbeschriftung: 'waagerecht',
-        hervorhebung: 'keine',
-        farben: { text: '#000000', linie: '#000000', hilfslinie: '#000000' },
-        formelsatz: 'html'
-    });
-    const svg1 = zeichne(masse1);
-    const svg2 = zeichne(masse2);
-    noInvalidSvg(svg1, `standardgeometrie-${typ}-1`);
-    noInvalidSvg(svg2, `standardgeometrie-${typ}-2`);
-    const geometrie = svg => svg
-        .replace(/<text\b[^>]*>[\s\S]*?<\/text>/g, '')
-        .replace(/<rect class="mtg-r-label-bg"[^>]*\/>/g, '')
-        .replace(/\s+/g, '');
-    assert(geometrie(svg1) === geometrie(svg2), `${typ}: Standardgeometrie unterscheidet sich trotz anderer Maße`);
-    assert(!/class="[^"]*\bmtg-r-(gegeben|berechnet)\b/.test(svg1), `${typ}: Beschriftung ist hervorgehoben`);
-    assert(!/<polyline[^>]*transform=/i.test(svg1), `${typ}: Beschriftung oder Geometrie wurde gedreht`);
+        seitenbeschriftung: "waagerecht",
+        hervorhebung: "keine",
+        farben: { text: "#000000", linie: "#000000", hilfslinie: "#000000" },
+        formelsatz: "html",
+      },
+    );
+  const svg1 = zeichne(masse1);
+  const svg2 = zeichne(masse2);
+  noInvalidSvg(svg1, `standardgeometrie-${typ}-1`);
+  noInvalidSvg(svg2, `standardgeometrie-${typ}-2`);
+  const geometrie = (svg) =>
+    svg
+      .replace(/<text\b[^>]*>[\s\S]*?<\/text>/g, "")
+      .replace(/<rect class="mtg-r-label-bg"[^>]*\/>/g, "")
+      .replace(/\s+/g, "");
+  assert(
+    geometrie(svg1) === geometrie(svg2),
+    `${typ}: Standardgeometrie unterscheidet sich trotz anderer Maße`,
+  );
+  assert(
+    !/class="[^"]*\bmtg-r-(gegeben|berechnet)\b/.test(svg1),
+    `${typ}: Beschriftung ist hervorgehoben`,
+  );
+  assert(
+    !/<polyline[^>]*transform=/i.test(svg1),
+    `${typ}: Beschriftung oder Geometrie wurde gedreht`,
+  );
 }
 
 const vorlagen = Solid.standardkoerper();
 const grundflaechen = Object.entries(Solver.grundflaechenTypen);
-assert(vorlagen.length === Object.keys(Solver.typen).length - 1 + grundflaechen.length,
-    'Alle Koerpertypen und Prisma-Grundflaechen haben eine Standardvorlage');
+assert(
+  vorlagen.length ===
+    Object.keys(Solver.typen).length - 1 + grundflaechen.length,
+  "Alle Koerpertypen und Prisma-Grundflaechen haben eine Standardvorlage",
+);
 const prismaSkizzen = new Set();
 for (const [grundflaechenart, meta] of grundflaechen) {
-    const vorlage = vorlagen.find(e => e.typ === 'prisma' && e.grundflaechenart === grundflaechenart);
-    assert(vorlage, `Standardprisma fehlt: ${grundflaechenart}`);
-    const masse = { ...meta.beispiel, h: 9 };
-    const [loesung] = Solver.berechne('prisma', masse, { grundflaeche: grundflaechenart }).loesungen;
-    const daten = { ...loesung, gegeben: {}, groessen: [] };
-    const optionen = { zeige: { seiten: false, bezeichnungen: false }, hervorhebung: 'keine' };
-    const standard = Solid.zeichneAlsSvg(daten, { ...optionen, standardgeometrie: true });
-    const referenz = Solid.zeichneAlsSvg({ ...daten, masse: vorlage.masse, zeichnungsmasse: vorlage.masse }, optionen);
-    noInvalidSvg(standard, `standardprisma-${grundflaechenart}`);
-    assert(standard === referenz, `Standardprisma verwendet die falsche Grundflaeche: ${grundflaechenart}`);
-    prismaSkizzen.add(standard);
+  const vorlage = vorlagen.find(
+    (e) => e.typ === "prisma" && e.grundflaechenart === grundflaechenart,
+  );
+  assert(vorlage, `Standardprisma fehlt: ${grundflaechenart}`);
+  const masse = { ...meta.beispiel, h: 9 };
+  const [loesung] = Solver.berechne("prisma", masse, {
+    grundflaeche: grundflaechenart,
+  }).loesungen;
+  const daten = { ...loesung, gegeben: {}, groessen: [] };
+  const optionen = {
+    zeige: { seiten: false, bezeichnungen: false },
+    hervorhebung: "keine",
+  };
+  const standard = Solid.zeichneAlsSvg(daten, {
+    ...optionen,
+    standardgeometrie: true,
+  });
+  const referenz = Solid.zeichneAlsSvg(
+    { ...daten, masse: vorlage.masse, zeichnungsmasse: vorlage.masse },
+    optionen,
+  );
+  noInvalidSvg(standard, `standardprisma-${grundflaechenart}`);
+  assert(
+    standard === referenz,
+    `Standardprisma verwendet die falsche Grundflaeche: ${grundflaechenart}`,
+  );
+  prismaSkizzen.add(standard);
 }
-assert(prismaSkizzen.size === grundflaechen.length, 'Standardprismen verwenden unterschiedliche Geometrien');
+assert(
+  prismaSkizzen.size === grundflaechen.length,
+  "Standardprismen verwenden unterschiedliche Geometrien",
+);
 
 const viereckTypen = [
-    'quadrat',
-    'rechteck',
-    'raute',
-    'parallelogramm',
-    'drachen',
-    'gleichschenkliges-trapez',
-    'allgemein'
+  "quadrat",
+  "rechteck",
+  "raute",
+  "parallelogramm",
+  "drachen",
+  "gleichschenkliges-trapez",
+  "allgemein",
 ];
 
 for (const typ of viereckTypen) {
-    noInvalidSvg(Quadrilateral.zeichneViereckAlsSvg({
-        figur: 'viereck',
-        typ,
-        masse: { a: 4, b: 3, c: 4, d: 3, alpha: 90, beta: 90, gamma: 90, delta: 90, h: 3, ha: 3, hb: 3, e: 5, f: 5 },
-        gegeben: { a: true },
-        einheit: { laenge: 'cm' }
-    }), `viereck-${typ}`);
+  noInvalidSvg(
+    Quadrilateral.zeichneViereckAlsSvg({
+      figur: "viereck",
+      typ,
+      masse: {
+        a: 4,
+        b: 3,
+        c: 4,
+        d: 3,
+        alpha: 90,
+        beta: 90,
+        gamma: 90,
+        delta: 90,
+        h: 3,
+        ha: 3,
+        hb: 3,
+        e: 5,
+        f: 5,
+      },
+      gegeben: { a: true },
+      einheit: { laenge: "cm" },
+    }),
+    `viereck-${typ}`,
+  );
 }
 
 let fehlendesMassAbgelehnt = false;
 try {
-    Solid.zeichneKoerperAlsSvg({
-        figur: 'koerper',
-        typ: 'wuerfel',
-        masse: {},
-        gegeben: {},
-        einheit: {}
-    });
+  Solid.zeichneKoerperAlsSvg({
+    figur: "koerper",
+    typ: "wuerfel",
+    masse: {},
+    gegeben: {},
+    einheit: {},
+  });
 } catch (error) {
-    fehlendesMassAbgelehnt = /Maß „a“/.test(error.message);
+  fehlendesMassAbgelehnt = /Maß „a“/.test(error.message);
 }
-assert(fehlendesMassAbgelehnt, 'Fehlendes Körpermaß wurde nicht abgelehnt');
+assert(fehlendesMassAbgelehnt, "Fehlendes Körpermaß wurde nicht abgelehnt");
 
-assert(typeof Base.registriereRenderer === 'function', 'registriereRenderer fehlt');
-console.log('Renderer-Regressionen: OK');
+assert(
+  typeof Base.registriereRenderer === "function",
+  "registriereRenderer fehlt",
+);
+console.log("Renderer-Regressionen: OK");
 
 for (const [typ, meta] of Object.entries(CircleSolver.typen)) {
-    const ergebnis = CircleSolver.berechne(typ, meta.beispiel);
-    const svg = Circle.zeichneAlsSvg(ergebnis, { formelsatz: 'html' });
-    noInvalidSvg(svg, typ);
-    assert(svg.includes('mtg-r-svg--kreisfigur') && svg.includes('<text '), `${typ}: Figur oder Beschriftung fehlt`);
+  const ergebnis = CircleSolver.berechne(typ, meta.beispiel);
+  const svg = Circle.zeichneAlsSvg(ergebnis, { formelsatz: "html" });
+  noInvalidSvg(svg, typ);
+  assert(
+    svg.includes("mtg-r-svg--kreisfigur") && svg.includes("<text "),
+    `${typ}: Figur oder Beschriftung fehlt`,
+  );
 }
 
-const testKreis = CircleSolver.berechne('kreis', { r: 4 });
-const labelOptionen = { labelversatz: { 'r#0': { x: 13, y: -7 } }, stil: { labelDeckkraft: 0 } };
-for (const svg of [Circle.zeichneAlsSvg(testKreis, labelOptionen), Circle.zeichneAlsTexSvg(testKreis, labelOptionen)]) {
-    assert(svg.includes('data-label="r#0" transform="translate(13.0 -7.0)"'), 'Versatz im SVG fehlt');
-    assert(svg.includes('--mtg-label-alpha:0'), 'Transparenz im SVG fehlt');
+const testKreis = CircleSolver.berechne("kreis", { r: 4 });
+const labelOptionen = {
+  labelversatz: { "r#0": { x: 13, y: -7 } },
+  stil: { labelDeckkraft: 0 },
+};
+for (const svg of [
+  Circle.zeichneAlsSvg(testKreis, labelOptionen),
+  Circle.zeichneAlsTexSvg(testKreis, labelOptionen),
+]) {
+  assert(
+    svg.includes('data-label="r#0" transform="translate(13.0 -7.0)"'),
+    "Versatz im SVG fehlt",
+  );
+  assert(svg.includes("--mtg-label-alpha:0"), "Transparenz im SVG fehlt");
 }
-for (const optionen of [{ stil: { labelDeckkraft: 1.1 } }, { labelversatz: { 'r#0': { x: NaN, y: 1 } } }]) {
-    let abgelehnt = false;
-    try { Circle.zeichneAlsSvg(testKreis, optionen); } catch { abgelehnt = true; }
-    assert(abgelehnt, 'Ungültige Beschriftungsoption wurde akzeptiert');
+for (const optionen of [
+  { stil: { labelDeckkraft: 1.1 } },
+  { labelversatz: { "r#0": { x: NaN, y: 1 } } },
+]) {
+  let abgelehnt = false;
+  try {
+    Circle.zeichneAlsSvg(testKreis, optionen);
+  } catch {
+    abgelehnt = true;
+  }
+  assert(abgelehnt, "Ungültige Beschriftungsoption wurde akzeptiert");
 }
-const testPrisma = Solver.berechne('prisma', { h: 4, a: 7, b: 5, beta: 100, c: 4, d: 6 },
-    { grundflaeche: 'allgemein', diagonale: 'AC', loesungFuer: ['volumen'] });
-for (const darstellung of ['netz', 'schraegbild', 'zweitafelbild']) {
-    const teile = ['ABC', 'ACD'].map(aktiveFlaeche => {
-        const svg = Solid.zeichneAlsSvg(testPrisma, { darstellung, aktiveFlaeche });
-        noInvalidSvg(svg, darstellung);
-        return svg.match(/class="mtg-r-fokus" d="([^"]+)"/)?.[1];
-    });
-    assert(teile.every(Boolean) && teile[0] !== teile[1], darstellung + ': Teilflächen des Prismas fehlen');
+const testPrisma = Solver.berechne(
+  "prisma",
+  { h: 4, a: 7, b: 5, beta: 100, c: 4, d: 6 },
+  { grundflaeche: "allgemein", diagonale: "AC", loesungFuer: ["volumen"] },
+);
+for (const darstellung of ["netz", "schraegbild", "zweitafelbild"]) {
+  const teile = ["ABC", "ACD"].map((aktiveFlaeche) => {
+    const svg = Solid.zeichneAlsSvg(testPrisma, { darstellung, aktiveFlaeche });
+    noInvalidSvg(svg, darstellung);
+    return svg.match(/class="mtg-r-fokus" d="([^"]+)"/)?.[1];
+  });
+  assert(
+    teile.every(Boolean) && teile[0] !== teile[1],
+    darstellung + ": Teilflächen des Prismas fehlen",
+  );
 }
 
-for (const [renderer, typ] of [[Circle, 'sektor'], [Solid, 'quader']]) {
-    assert(!renderer.versatzMoeglich(typ), typ + ': Versatz muss als nicht unterstützt gemeldet werden');
+for (const [renderer, typ] of [
+  [Circle, "sektor"],
+  [Solid, "quader"],
+]) {
+  assert(
+    !renderer.versatzMoeglich(typ),
+    typ + ": Versatz muss als nicht unterstützt gemeldet werden",
+  );
 }
-const nurMasse = Solver.berechne('quader', { V: 6, dichte: 2 });
-assert(nurMasse.darstellbar === false && nurMasse.darstellbarFehlt.includes('a'), 'Quader ohne Seitenmaße');
-for (const darstellung of ['netz', 'schraegbild', 'zweitafelbild']) {
-    const svg = Solid.zeichneAlsSvg(nurMasse, {standardgeometrie: true, darstellung});
-    noInvalidSvg(svg, 'Standardquader ohne Seitenmaße');
-    assert(!svg.includes(' = '), 'Vorlage darf keine Ersatzmaße beschriften');
+const nurMasse = Solver.berechne("quader", { V: 6, dichte: 2 });
+assert(
+  nurMasse.darstellbar === false && nurMasse.darstellbarFehlt.includes("a"),
+  "Quader ohne Seitenmaße",
+);
+for (const darstellung of ["netz", "schraegbild", "zweitafelbild"]) {
+  const svg = Solid.zeichneAlsSvg(nurMasse, {
+    standardgeometrie: true,
+    darstellung,
+  });
+  noInvalidSvg(svg, "Standardquader ohne Seitenmaße");
+  assert(!svg.includes(" = "), "Vorlage darf keine Ersatzmaße beschriften");
 }

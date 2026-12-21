@@ -10,7 +10,7 @@ export async function buildClassLeaderboard(read, classId, dateKey) {
 
   const [members, classSettings] = await Promise.all([
     read(`classes/${classId}/memberIds`),
-    read(`classTaskSettings/${classId}`)
+    read(`classTaskSettings/${classId}`),
   ]);
   const memberIds = Object.keys(members || {});
   const settings = classSettings || {};
@@ -19,14 +19,16 @@ export async function buildClassLeaderboard(read, classId, dateKey) {
     if (!setting.enabled) return false;
     const assignedAt = setting.assignedAt || 0;
     const effectiveUntil = setting.effectiveUntil || setting.dueAt || null;
-    return assignedAt <= dayEnd && (!effectiveUntil || effectiveUntil >= dayStart);
+    return (
+      assignedAt <= dayEnd && (!effectiveUntil || effectiveUntil >= dayStart)
+    );
   });
 
   const leaderboard = [];
   for (const studentId of memberIds) {
     const [profile, results] = await Promise.all([
       read(`students/${studentId}/profile`),
-      read(`students/${studentId}/results`)
+      read(`students/${studentId}/results`),
     ]);
     if (!profile?.active) continue;
     if (profile.classId && profile.classId !== classId) continue;
@@ -43,18 +45,23 @@ export async function buildClassLeaderboard(read, classId, dateKey) {
     const settingByAssignment = new Map(
       recipientSettings.map(([taskType, setting]) => [
         setting.assignmentId || `legacy-${taskType}`,
-        { taskType, setting }
-      ])
+        { taskType, setting },
+      ]),
     );
     const settingByLegacyTask = new Map(
       recipientSettings.map(([taskType, setting]) => [
         taskType,
-        { assignmentId: setting.assignmentId || `legacy-${taskType}`, taskType, setting }
-      ])
+        {
+          assignmentId: setting.assignmentId || `legacy-${taskType}`,
+          taskType,
+          setting,
+        },
+      ]),
     );
     const events = Object.values(results || {})
-      .filter(event => {
-        if (!event || event.timestamp < dayStart || event.timestamp > dayEnd) return false;
+      .filter((event) => {
+        if (!event || event.timestamp < dayStart || event.timestamp > dayEnd)
+          return false;
 
         if (event.countedForAssignment === false) return false;
 
@@ -63,8 +70,7 @@ export async function buildClassLeaderboard(read, classId, dateKey) {
         const legacySetting = event.assignmentId
           ? null
           : settingByLegacyTask.get(event.taskType);
-        return !!legacySetting
-          && event.countedForAssignment !== false;
+        return !!legacySetting && event.countedForAssignment !== false;
       })
       .sort((left, right) => (left.timestamp || 0) - (right.timestamp || 0));
 
@@ -75,7 +81,12 @@ export async function buildClassLeaderboard(read, classId, dateKey) {
     for (const event of events) {
       const key = event.assignmentId;
       if (!assignmentStats.has(key)) {
-        assignmentStats.set(key, { attempted: 0, correct: 0, streak: 0, longestStreak: 0 });
+        assignmentStats.set(key, {
+          attempted: 0,
+          correct: 0,
+          streak: 0,
+          longestStreak: 0,
+        });
       }
       const values = assignmentStats.get(key);
       values.attempted++;
@@ -97,9 +108,10 @@ export async function buildClassLeaderboard(read, classId, dateKey) {
       const assignment = settingByAssignment.get(assignmentId);
       if (!assignment) continue;
       const target = Math.max(1, Number(assignment.setting.target) || 1);
-      const targetProgress = assignmentTargetMode(assignment.setting) === "streak"
-        ? values.longestStreak
-        : values.correct;
+      const targetProgress =
+        assignmentTargetMode(assignment.setting) === "streak"
+          ? values.longestStreak
+          : values.correct;
       const completion = Math.min(1, targetProgress / target) * 50;
       const accuracy = values.correct / values.attempted;
       const accuracyBonus = values.attempted >= 5 ? accuracy * 40 : 0;
@@ -119,14 +131,14 @@ export async function buildClassLeaderboard(read, classId, dateKey) {
         completionPoints,
         accuracyPoints,
         streakPoints,
-        points
+        points,
       });
       score += points;
       totalAttempted += values.attempted;
       totalCorrect += values.correct;
     }
     const accuracyPercent = totalAttempted
-      ? Math.round(totalCorrect / totalAttempted * 100)
+      ? Math.round((totalCorrect / totalAttempted) * 100)
       : 0;
 
     leaderboard.push({
@@ -137,15 +149,15 @@ export async function buildClassLeaderboard(read, classId, dateKey) {
       correct: totalCorrect,
       attempted: totalAttempted,
       accuracyPercent,
-      longestStreak
+      longestStreak,
     });
   }
 
-  return leaderboard
-    .sort((left, right) =>
-      right.score - left.score
-      || right.accuracyPercent - left.accuracyPercent
-      || right.longestStreak - left.longestStreak
-      || left.name.localeCompare(right.name, "de")
-    );
+  return leaderboard.sort(
+    (left, right) =>
+      right.score - left.score ||
+      right.accuracyPercent - left.accuracyPercent ||
+      right.longestStreak - left.longestStreak ||
+      left.name.localeCompare(right.name, "de"),
+  );
 }

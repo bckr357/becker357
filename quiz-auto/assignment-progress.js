@@ -3,7 +3,8 @@ export function assignmentTargetMode(setting) {
 }
 
 export function assignmentGoalProgress(setting, values) {
-  if (assignmentTargetMode(setting) === "correct") return Number(values.correct) || 0;
+  if (assignmentTargetMode(setting) === "correct")
+    return Number(values.correct) || 0;
   const bestStreak = Number(values.bestStreak) || 0;
   return bestStreak >= setting.target ? bestStreak : Number(values.streak) || 0;
 }
@@ -11,7 +12,7 @@ export function assignmentGoalProgress(setting, values) {
 export function assignmentGoalPercent(progress, target) {
   if (!(target > 0)) return 0;
   if (progress >= target) return 100;
-  return Math.min(99, Math.round(progress / target * 100));
+  return Math.min(99, Math.round((progress / target) * 100));
 }
 
 export function updateAssignmentProgress(current, setting, correct, now) {
@@ -21,7 +22,7 @@ export function updateAssignmentProgress(current, setting, correct, now) {
     wrong: 0,
     streak: 0,
     bestStreak: 0,
-    ...current
+    ...current,
   };
   value.attempted++;
   value.lastSeen = now;
@@ -33,7 +34,9 @@ export function updateAssignmentProgress(current, setting, correct, now) {
     value.wrong++;
     value.streak = 0;
   }
-  const reachedGoal = setting.target > 0 && assignmentGoalProgress(setting, value) >= setting.target;
-  value.completedAt = reachedGoal ? (value.completedAt || now) : null;
+  const reachedGoal =
+    setting.target > 0 &&
+    assignmentGoalProgress(setting, value) >= setting.target;
+  value.completedAt = reachedGoal ? value.completedAt || now : null;
   return value;
 }

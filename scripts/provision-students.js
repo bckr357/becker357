@@ -9,13 +9,18 @@ if (!inputPath) {
 
 const serviceAccountPath = process.env.FIREBASE_SERVICE_ACCOUNT;
 if (!serviceAccountPath) {
-  console.error("FIREBASE_SERVICE_ACCOUNT muss auf die lokale JSON-Datei des Service Accounts zeigen.");
+  console.error(
+    "FIREBASE_SERVICE_ACCOUNT muss auf die lokale JSON-Datei des Service Accounts zeigen.",
+  );
   process.exit(1);
 }
 
 admin.initializeApp({
-  credential: admin.credential.cert(JSON.parse(fs.readFileSync(serviceAccountPath, "utf8"))),
-  databaseURL: "https://becker357-de-default-rtdb.europe-west1.firebasedatabase.app/"
+  credential: admin.credential.cert(
+    JSON.parse(fs.readFileSync(serviceAccountPath, "utf8")),
+  ),
+  databaseURL:
+    "https://becker357-de-default-rtdb.europe-west1.firebasedatabase.app/",
 });
 
 const db = admin.database();
@@ -32,7 +37,9 @@ function codeEmail(code) {
 
 for (const row of rows) {
   if (!row.studentId || !row.displayName || !row.classId) {
-    throw new Error("Jeder Datensatz braucht studentId, displayName und classId.");
+    throw new Error(
+      "Jeder Datensatz braucht studentId, displayName und classId.",
+    );
   }
   if (!row.code && !row.codeEnv) {
     throw new Error("Jeder Datensatz braucht code oder codeEnv.");
@@ -53,7 +60,7 @@ for (const row of rows) {
       email,
       emailVerified: false,
       password: code,
-      disabled: false
+      disabled: false,
     });
   } else {
     await auth.updateUser(user.uid, { password: code, disabled: false });
@@ -63,16 +70,22 @@ for (const row of rows) {
     role: "student",
     studentId: row.studentId,
     classId: row.classId,
-    schoolId: "default-schule"
+    schoolId: "default-schule",
   });
 
-  await db.ref(`institutions/default-schule/students/${row.studentId}/profile`).set({
-    displayName: row.displayName,
-    classId: row.classId,
-    grade: row.grade || 6,
-    active: true
-  });
-  await db.ref(`institutions/default-schule/classes/${row.classId}/memberIds/${row.studentId}`).set(true);
+  await db
+    .ref(`institutions/default-schule/students/${row.studentId}/profile`)
+    .set({
+      displayName: row.displayName,
+      classId: row.classId,
+      grade: row.grade || 6,
+      active: true,
+    });
+  await db
+    .ref(
+      `institutions/default-schule/classes/${row.classId}/memberIds/${row.studentId}`,
+    )
+    .set(true);
   console.log(`Bereit: ${row.displayName} (${row.studentId})`);
 }
 await admin.app().delete();

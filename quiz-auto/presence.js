@@ -1,14 +1,23 @@
 import { buildClassLeaderboard } from "./leaderboard.js?v=assignment-streak";
-import { assignmentTargetMode, assignmentGoalProgress, assignmentGoalPercent, updateAssignmentProgress } from "./assignment-progress.js";
+import {
+  assignmentTargetMode,
+  assignmentGoalProgress,
+  assignmentGoalPercent,
+  updateAssignmentProgress,
+} from "./assignment-progress.js";
 import { createPresenceMonitor } from "./presence-status.js?v=60s";
-import { initializeApp, getApp, getApps } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js";
+import {
+  initializeApp,
+  getApp,
+  getApps,
+} from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js";
 import {
   getAuth,
   signInWithEmailAndPassword,
   signOut,
   onAuthStateChanged,
   setPersistence,
-  browserLocalPersistence
+  browserLocalPersistence,
 } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js";
 import {
   getDatabase,
@@ -19,13 +28,14 @@ import {
   runTransaction,
   onValue,
   onDisconnect,
-  remove
+  remove,
 } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyARjp98sKfSge6H3iPSrxSORIIbAjU6ZB0",
   authDomain: "becker357-de.firebaseapp.com",
-  databaseURL: "https://becker357-de-default-rtdb.europe-west1.firebasedatabase.app/",
+  databaseURL:
+    "https://becker357-de-default-rtdb.europe-west1.firebasedatabase.app/",
   projectId: "becker357-de",
   messagingSenderId: "334496432611",
   storageBucket: "becker357-de.firebasestorage.app",
@@ -36,17 +46,18 @@ const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 const db = getDatabase(app);
 const auth = getAuth(app);
 const LOGIN_MODE_KEY = "mtg_login_mode";
-const persistenceReady = setPersistence(
-  auth,
-  browserLocalPersistence
-).catch((error) => {
-  console.error("Firebase-Persistenz konnte nicht aktiviert werden", error);
-});
+const persistenceReady = setPersistence(auth, browserLocalPersistence).catch(
+  (error) => {
+    console.error("Firebase-Persistenz konnte nicht aktiviert werden", error);
+  },
+);
 
 const SCHOOL_ID = "default-schule";
 
 function isGrundschuleClassId(classId) {
-  return String(classId || "").toUpperCase().includes("GS");
+  return String(classId || "")
+    .toUpperCase()
+    .includes("GS");
 }
 
 function validateClassTaskType(classId, taskType) {
@@ -54,9 +65,11 @@ function validateClassTaskType(classId, taskType) {
   if (!definition) return;
   const isGrundschuleTask = definition.from === "grundschule";
   if (isGrundschuleTask === isGrundschuleClassId(classId)) return;
-  throw new Error(isGrundschuleTask
-    ? "Grundschulaufgaben dürfen nur Klassen mit GS in der Klassen-ID erteilt werden."
-    : "Für eine GS-Klasse können nur Grundschulaufgaben erteilt werden.");
+  throw new Error(
+    isGrundschuleTask
+      ? "Grundschulaufgaben dürfen nur Klassen mit GS in der Klassen-ID erteilt werden."
+      : "Für eine GS-Klasse können nur Grundschulaufgaben erteilt werden.",
+  );
 }
 const CODE_DOMAIN = "default-schule.local";
 let currentProfile = null;
@@ -71,7 +84,9 @@ let latestPresenceTaskId = null;
 let latestPresenceTaskStartedAt = null;
 
 function normalizeCode(code) {
-  return String(code || "").trim().toLowerCase();
+  return String(code || "")
+    .trim()
+    .toLowerCase();
 }
 
 function codeEmail(code) {
@@ -83,7 +98,8 @@ function claimsMatch(claims, schoolId, classId = null) {
   if (classId) {
     if (claims.role === "teacher") {
       if (claims.allClasses === true) return true;
-      if (Array.isArray(claims.classIds)) return claims.classIds.includes(classId);
+      if (Array.isArray(claims.classIds))
+        return claims.classIds.includes(classId);
       return !!claims.classIds?.[classId];
     }
     return claims.role === "student" && claims.classId === classId;
@@ -92,33 +108,44 @@ function claimsMatch(claims, schoolId, classId = null) {
 }
 
 export const authReady = new Promise((resolve) => {
-  persistenceReady.then(() => onAuthStateChanged(auth, async (user) => {
-    if (!user) {
-      currentProfile = null;
-      currentClaims = null;
-      authListeners.forEach((callback) => callback(null));
-      resolve(null);
-      return;
-    }
-    try {
-      const token = await user.getIdTokenResult(true);
-      currentClaims = token.claims || {};
-      if (currentClaims.role === "student") {
-        const snap = await get(ref(db, `institutions/${SCHOOL_ID}/students/${currentClaims.studentId}/profile`));
-        currentProfile = snap.val();
-        if (currentProfile?.active) {
-          await joinPresence();
-        }
+  persistenceReady.then(() =>
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        currentProfile = null;
+        currentClaims = null;
+        authListeners.forEach((callback) => callback(null));
+        resolve(null);
+        return;
       }
-      const session = { user, claims: currentClaims, profile: currentProfile };
-      authListeners.forEach((callback) => callback(session));
-      resolve(session);
-    } catch (error) {
-      console.error("Anmeldungsprofil konnte nicht geladen werden", error);
-      authListeners.forEach((callback) => callback(null));
-      resolve(null);
-    }
-  }));
+      try {
+        const token = await user.getIdTokenResult(true);
+        currentClaims = token.claims || {};
+        if (currentClaims.role === "student") {
+          const snap = await get(
+            ref(
+              db,
+              `institutions/${SCHOOL_ID}/students/${currentClaims.studentId}/profile`,
+            ),
+          );
+          currentProfile = snap.val();
+          if (currentProfile?.active) {
+            await joinPresence();
+          }
+        }
+        const session = {
+          user,
+          claims: currentClaims,
+          profile: currentProfile,
+        };
+        authListeners.forEach((callback) => callback(session));
+        resolve(session);
+      } catch (error) {
+        console.error("Anmeldungsprofil konnte nicht geladen werden", error);
+        authListeners.forEach((callback) => callback(null));
+        resolve(null);
+      }
+    }),
+  );
 });
 
 export function onAuthChanged(callback) {
@@ -135,7 +162,11 @@ export async function loginWithCode(code) {
   await setPersistence(auth, browserLocalPersistence);
   let credential;
   try {
-    credential = await signInWithEmailAndPassword(auth, codeEmail(normalized), normalized);
+    credential = await signInWithEmailAndPassword(
+      auth,
+      codeEmail(normalized),
+      normalized,
+    );
   } catch (error) {
     if (
       error?.code === "auth/invalid-credential" ||
@@ -154,7 +185,9 @@ export async function loginWithCode(code) {
     await signOut(auth);
     throw new Error("Dieser Account ist kein Schüleraccount.");
   }
-  const snap = await get(ref(db, `institutions/${SCHOOL_ID}/students/${claims.studentId}/profile`));
+  const snap = await get(
+    ref(db, `institutions/${SCHOOL_ID}/students/${claims.studentId}/profile`),
+  );
   currentClaims = claims;
   currentProfile = snap.val();
   if (!currentProfile?.active) {
@@ -202,8 +235,17 @@ export async function logout() {
 
   if (session.claims?.studentId) {
     const { studentId, classId } = session.claims;
-    remove(ref(db, `institutions/${SCHOOL_ID}/presence/${classId}/${studentId}/${presenceDeviceId}`))
-      .catch((error) => console.warn("Anwesenheitsstatus konnte beim Abmelden nicht entfernt werden", error));
+    remove(
+      ref(
+        db,
+        `institutions/${SCHOOL_ID}/presence/${classId}/${studentId}/${presenceDeviceId}`,
+      ),
+    ).catch((error) =>
+      console.warn(
+        "Anwesenheitsstatus konnte beim Abmelden nicht entfernt werden",
+        error,
+      ),
+    );
   }
 
   if (signOutError) throw signOutError;
@@ -217,13 +259,18 @@ export async function joinPresence(taskType = null, taskId = null) {
   const session = getCurrentSession();
   if (!session.claims?.studentId) return null;
   const { studentId, classId } = session.claims;
-  const presenceRef = ref(db, `institutions/${SCHOOL_ID}/presence/${classId}/${studentId}/${presenceDeviceId}`);
+  const presenceRef = ref(
+    db,
+    `institutions/${SCHOOL_ID}/presence/${classId}/${studentId}/${presenceDeviceId}`,
+  );
   let effectiveTaskType = taskType;
   let effectiveTaskId = taskId;
   let taskStartedAt = latestPresenceTaskStartedAt;
 
   if (!effectiveTaskType) {
-    const activitySnap = await get(ref(db, `institutions/${SCHOOL_ID}/students/${studentId}/activity`));
+    const activitySnap = await get(
+      ref(db, `institutions/${SCHOOL_ID}/students/${studentId}/activity`),
+    );
     const activity = activitySnap.val();
     if (activity?.currentTaskType) {
       effectiveTaskType = activity.currentTaskType;
@@ -242,26 +289,36 @@ export async function joinPresence(taskType = null, taskId = null) {
     lastSeen: Date.now(),
     currentTaskType: effectiveTaskType,
     currentTaskId: effectiveTaskId,
-    taskStartedAt
+    taskStartedAt,
   });
   onDisconnect(presenceRef).remove();
   startPresenceHeartbeat(effectiveTaskType, effectiveTaskId, taskStartedAt);
   return presenceDeviceId;
 }
 
-function startPresenceHeartbeat(taskType = null, taskId = null, taskStartedAt = null) {
+function startPresenceHeartbeat(
+  taskType = null,
+  taskId = null,
+  taskStartedAt = null,
+) {
   if (presenceHeartbeatId) window.clearInterval(presenceHeartbeatId);
   presenceHeartbeatId = window.setInterval(async () => {
     const session = getCurrentSession();
     if (!session.claims?.studentId) return;
     const { studentId, classId } = session.claims;
-    await set(ref(db, `institutions/${SCHOOL_ID}/presence/${classId}/${studentId}/${presenceDeviceId}`), {
-      name: session.profile?.displayName || "Schüler",
-      lastSeen: Date.now(),
-      currentTaskType: latestPresenceTaskType ?? taskType,
-      currentTaskId: latestPresenceTaskId ?? taskId,
-      taskStartedAt: latestPresenceTaskStartedAt ?? taskStartedAt
-    });
+    await set(
+      ref(
+        db,
+        `institutions/${SCHOOL_ID}/presence/${classId}/${studentId}/${presenceDeviceId}`,
+      ),
+      {
+        name: session.profile?.displayName || "Schüler",
+        lastSeen: Date.now(),
+        currentTaskType: latestPresenceTaskType ?? taskType,
+        currentTaskId: latestPresenceTaskId ?? taskId,
+        taskStartedAt: latestPresenceTaskStartedAt ?? taskStartedAt,
+      },
+    );
   }, 30000);
 }
 
@@ -273,7 +330,12 @@ export async function leavePresence() {
     window.clearInterval(presenceHeartbeatId);
     presenceHeartbeatId = null;
   }
-  await remove(ref(db, `institutions/${SCHOOL_ID}/presence/${classId}/${studentId}/${presenceDeviceId}`));
+  await remove(
+    ref(
+      db,
+      `institutions/${SCHOOL_ID}/presence/${classId}/${studentId}/${presenceDeviceId}`,
+    ),
+  );
 }
 
 if (typeof window !== "undefined") {
@@ -291,28 +353,52 @@ export async function recordActivity(taskType, taskId) {
   latestPresenceTaskId = taskId || null;
   latestPresenceTaskStartedAt = now;
   await joinPresence(taskType, taskId);
-  await set(ref(db, `institutions/${SCHOOL_ID}/students/${session.claims.studentId}/activity`), {
-    lastActivity: now,
-    currentTaskType: taskType || null,
-    currentTaskId: taskId || null
-  });
+  await set(
+    ref(
+      db,
+      `institutions/${SCHOOL_ID}/students/${session.claims.studentId}/activity`,
+    ),
+    {
+      lastActivity: now,
+      currentTaskType: taskType || null,
+      currentTaskId: taskId || null,
+    },
+  );
 }
 
-export async function recordResult(taskType, correct, taskId, eventId = null, mode = "free", workedGrade = null) {
+export async function recordResult(
+  taskType,
+  correct,
+  taskId,
+  eventId = null,
+  mode = "free",
+  workedGrade = null,
+) {
   const session = getCurrentSession();
-  if (!session.claims?.studentId) throw new Error("Nicht als Schüler angemeldet.");
+  if (!session.claims?.studentId)
+    throw new Error("Nicht als Schüler angemeldet.");
   const { studentId, classId } = session.claims;
   const now = Date.now();
   const id = eventId || `r_${now}_${crypto.randomUUID()}`;
   let completedAssignment = null;
-  const settingsRef = ref(db, `institutions/${SCHOOL_ID}/studentTaskSettings/${studentId}/${taskType}`);
-  const classSettingsRef = ref(db, `institutions/${SCHOOL_ID}/classTaskSettings/${classId}/${taskType}`);
-  const [studentSnap, classSnap] = await Promise.all([get(settingsRef), get(classSettingsRef)]);
+  const settingsRef = ref(
+    db,
+    `institutions/${SCHOOL_ID}/studentTaskSettings/${studentId}/${taskType}`,
+  );
+  const classSettingsRef = ref(
+    db,
+    `institutions/${SCHOOL_ID}/classTaskSettings/${classId}/${taskType}`,
+  );
+  const [studentSnap, classSnap] = await Promise.all([
+    get(settingsRef),
+    get(classSettingsRef),
+  ]);
   const studentSettings = studentSnap.val() || {};
   const classSettings = classSnap.val() || {};
   const assignedStudentIds = classSettings.assignedStudentIds;
-  const recipientCheck = assignedStudentIds == null
-    || (Array.isArray(assignedStudentIds)
+  const recipientCheck =
+    assignedStudentIds == null ||
+    (Array.isArray(assignedStudentIds)
       ? assignedStudentIds.includes(studentId)
       : !!assignedStudentIds[studentId]);
   const effective = {
@@ -323,22 +409,29 @@ export async function recordResult(taskType, correct, taskId, eventId = null, mo
     assignedAt: classSettings.assignedAt ?? null,
     effectiveUntil: classSettings.effectiveUntil ?? classSettings.dueAt ?? null,
     assignmentId: classSettings.assignmentId ?? `legacy-${taskType}`,
-    minimumGrade: classSettings.minimumGrade ?? null
+    minimumGrade: classSettings.minimumGrade ?? null,
   };
 
   const minimumGrade = effective.minimumGrade;
   const numericWorkedGrade = workedGrade === "GS" ? 0 : Number(workedGrade);
   const numericMinimumGrade = minimumGrade === "GS" ? 0 : Number(minimumGrade);
-  const gradeMatchesAssignment = !Number.isFinite(numericMinimumGrade)
-    || (!Number.isFinite(numericWorkedGrade) ? true : numericWorkedGrade >= numericMinimumGrade);
+  const gradeMatchesAssignment =
+    !Number.isFinite(numericMinimumGrade) ||
+    (!Number.isFinite(numericWorkedGrade)
+      ? true
+      : numericWorkedGrade >= numericMinimumGrade);
   const assignedAt = effective.assignedAt || now;
   const effectiveUntil = effective.effectiveUntil || effective.dueAt || null;
-  const insideAssignmentWindow = effective.enabled
-    && gradeMatchesAssignment
-    && now >= assignedAt
-    && (!effectiveUntil || now <= effectiveUntil);
+  const insideAssignmentWindow =
+    effective.enabled &&
+    gradeMatchesAssignment &&
+    now >= assignedAt &&
+    (!effectiveUntil || now <= effectiveUntil);
 
-  const eventRef = ref(db, `institutions/${SCHOOL_ID}/students/${studentId}/results/${id}`);
+  const eventRef = ref(
+    db,
+    `institutions/${SCHOOL_ID}/students/${studentId}/results/${id}`,
+  );
   const eventResult = await runTransaction(eventRef, (existing) => {
     if (existing) return;
     return {
@@ -351,18 +444,21 @@ export async function recordResult(taskType, correct, taskId, eventId = null, mo
       mode,
       workedGrade: workedGrade ?? null,
       minimumGrade: minimumGrade ?? null,
-      countedForAssignment: insideAssignmentWindow
+      countedForAssignment: insideAssignmentWindow,
     };
   });
   if (!eventResult.committed) return null;
 
-  const practiceRef = ref(db, `institutions/${SCHOOL_ID}/students/${studentId}/practiceStats/${taskType}`);
+  const practiceRef = ref(
+    db,
+    `institutions/${SCHOOL_ID}/students/${studentId}/practiceStats/${taskType}`,
+  );
   await runTransaction(practiceRef, (current) => {
     const value = current || {
       attempted: 0,
       correct: 0,
       wrong: 0,
-      lastSeen: now
+      lastSeen: now,
     };
     value.attempted = (value.attempted || 0) + 1;
     value.lastSeen = now;
@@ -371,19 +467,31 @@ export async function recordResult(taskType, correct, taskId, eventId = null, mo
     } else {
       value.wrong = (value.wrong || 0) + 1;
     }
-    value.successPercent = value.attempted > 0
-      ? Math.round((value.correct / value.attempted) * 100)
-      : 0;
+    value.successPercent =
+      value.attempted > 0
+        ? Math.round((value.correct / value.attempted) * 100)
+        : 0;
     return value;
   });
 
   if (insideAssignmentWindow) {
-    const progressRef = ref(db, `institutions/${SCHOOL_ID}/students/${studentId}/assignmentProgress/${effective.assignmentId}/${taskType}`);
+    const progressRef = ref(
+      db,
+      `institutions/${SCHOOL_ID}/students/${studentId}/assignmentProgress/${effective.assignmentId}/${taskType}`,
+    );
     let completedOnThisAnswer = false;
     const progressResult = await runTransaction(progressRef, (current) => {
-      const progress = updateAssignmentProgress(current, effective, correct, now);
-      completedOnThisAnswer = correct && !current?.completedAt && !!progress.completedAt
-        && assignmentGoalProgress(effective, progress) === effective.target;
+      const progress = updateAssignmentProgress(
+        current,
+        effective,
+        correct,
+        now,
+      );
+      completedOnThisAnswer =
+        correct &&
+        !current?.completedAt &&
+        !!progress.completedAt &&
+        assignmentGoalProgress(effective, progress) === effective.target;
       return progress;
     });
     const progress = progressResult.snapshot.val();
@@ -392,91 +500,109 @@ export async function recordResult(taskType, correct, taskId, eventId = null, mo
         taskType,
         target: effective.target,
         targetMode: effective.targetMode,
-        correct: progress.correct
+        correct: progress.correct,
       };
     }
 
-    const legacyProgressRef = ref(db, `institutions/${SCHOOL_ID}/students/${studentId}/progress/${taskType}`);
+    const legacyProgressRef = ref(
+      db,
+      `institutions/${SCHOOL_ID}/students/${studentId}/progress/${taskType}`,
+    );
     await runTransaction(legacyProgressRef, (current) => ({
       ...updateAssignmentProgress(current, effective, correct, now),
-      completedAt: progress?.completedAt ?? null
+      completedAt: progress?.completedAt ?? null,
     }));
   }
 
   await recordActivity(taskType, taskId);
   return {
     id,
-    completedAssignment
+    completedAssignment,
   };
 }
 
 export async function getStudentDashboard() {
   const session = getCurrentSession();
-  if (!session.claims?.studentId) throw new Error("Nicht als Schüler angemeldet.");
+  if (!session.claims?.studentId)
+    throw new Error("Nicht als Schüler angemeldet.");
   const { studentId, classId } = session.claims;
   const base = `institutions/${SCHOOL_ID}`;
-  const [classSnap, studentOverridesSnap, assignmentProgressSnap] = await Promise.all([
-    get(ref(db, `${base}/classTaskSettings/${classId}`)),
-    get(ref(db, `${base}/studentTaskSettings/${studentId}`)),
-    get(ref(db, `${base}/students/${studentId}/assignmentProgress`))
-  ]);
+  const [classSnap, studentOverridesSnap, assignmentProgressSnap] =
+    await Promise.all([
+      get(ref(db, `${base}/classTaskSettings/${classId}`)),
+      get(ref(db, `${base}/studentTaskSettings/${studentId}`)),
+      get(ref(db, `${base}/students/${studentId}/assignmentProgress`)),
+    ]);
   const classSettings = classSnap.val() || {};
   const overrides = studentOverridesSnap.val() || {};
   const assignmentProgress = assignmentProgressSnap.val() || {};
 
-  return Object.entries(classSettings).map(([taskType, classSetting]) => {
-    const override = overrides[taskType] || {};
-    const assignedStudentIds = classSetting.assignedStudentIds;
-    const recipientCheck = assignedStudentIds == null
-      || (Array.isArray(assignedStudentIds)
-        ? assignedStudentIds.includes(studentId)
-        : !!assignedStudentIds[studentId]);
-    if (!recipientCheck) return null;
-    const setting = {
-      enabled: classSetting.enabled ?? false,
-      target: classSetting.target ?? 0,
-      targetMode: assignmentTargetMode(classSetting),
-      dueAt: classSetting.dueAt ?? null,
-      assignedAt: classSetting.assignedAt ?? null,
-      effectiveUntil: classSetting.effectiveUntil ?? classSetting.dueAt ?? null,
-      assignmentId: classSetting.assignmentId ?? `legacy-${taskType}`
-    };
-    if (!setting.enabled) return null;
-    const values = assignmentProgress[setting.assignmentId]?.[taskType] || {};
-    const correct = values.correct || 0;
-    const target = setting.target || 0;
-    const goalProgress = assignmentGoalProgress(setting, values);
-    const percent = assignmentGoalPercent(goalProgress, target);
-    const completedAt = percent === 100 ? (values.completedAt || null) : null;
-    const now = Date.now();
-    const overDue = !!setting.dueAt && now > setting.dueAt;
-    let status = "active";
-    if (percent >= 100) {
-      status = setting.dueAt && completedAt && completedAt > setting.dueAt ? "late" : "complete";
-    } else if (overDue) {
-      status = "late";
-    }
-    return {
-      taskType,
-      target,
-      targetMode: setting.targetMode,
-      goalProgress,
-      correct,
-      attempted: values.attempted || 0,
-      wrong: values.wrong || 0,
-      percent,
-      dueAt: setting.dueAt,
-      assignedAt: setting.assignedAt,
-      completedAt,
-      status
-    };
-  }).filter(Boolean);
+  return Object.entries(classSettings)
+    .map(([taskType, classSetting]) => {
+      const override = overrides[taskType] || {};
+      const assignedStudentIds = classSetting.assignedStudentIds;
+      const recipientCheck =
+        assignedStudentIds == null ||
+        (Array.isArray(assignedStudentIds)
+          ? assignedStudentIds.includes(studentId)
+          : !!assignedStudentIds[studentId]);
+      if (!recipientCheck) return null;
+      const setting = {
+        enabled: classSetting.enabled ?? false,
+        target: classSetting.target ?? 0,
+        targetMode: assignmentTargetMode(classSetting),
+        dueAt: classSetting.dueAt ?? null,
+        assignedAt: classSetting.assignedAt ?? null,
+        effectiveUntil:
+          classSetting.effectiveUntil ?? classSetting.dueAt ?? null,
+        assignmentId: classSetting.assignmentId ?? `legacy-${taskType}`,
+      };
+      if (!setting.enabled) return null;
+      const values = assignmentProgress[setting.assignmentId]?.[taskType] || {};
+      const correct = values.correct || 0;
+      const target = setting.target || 0;
+      const goalProgress = assignmentGoalProgress(setting, values);
+      const percent = assignmentGoalPercent(goalProgress, target);
+      const completedAt = percent === 100 ? values.completedAt || null : null;
+      const now = Date.now();
+      const overDue = !!setting.dueAt && now > setting.dueAt;
+      let status = "active";
+      if (percent >= 100) {
+        status =
+          setting.dueAt && completedAt && completedAt > setting.dueAt
+            ? "late"
+            : "complete";
+      } else if (overDue) {
+        status = "late";
+      }
+      return {
+        taskType,
+        target,
+        targetMode: setting.targetMode,
+        goalProgress,
+        correct,
+        attempted: values.attempted || 0,
+        wrong: values.wrong || 0,
+        percent,
+        dueAt: setting.dueAt,
+        assignedAt: setting.assignedAt,
+        completedAt,
+        status,
+      };
+    })
+    .filter(Boolean);
 }
 
 export async function getStudentPracticeStats() {
   const session = getCurrentSession();
-  if (!session.claims?.studentId) throw new Error("Nicht als Schüler angemeldet.");
-  const snap = await get(ref(db, `institutions/${SCHOOL_ID}/students/${session.claims.studentId}/practiceStats`));
+  if (!session.claims?.studentId)
+    throw new Error("Nicht als Schüler angemeldet.");
+  const snap = await get(
+    ref(
+      db,
+      `institutions/${SCHOOL_ID}/students/${session.claims.studentId}/practiceStats`,
+    ),
+  );
   return snap.val() || {};
 }
 
@@ -485,10 +611,19 @@ export async function clearStudentPracticeStats(studentId, taskType) {
   if (!claimsMatch(claims, SCHOOL_ID) || claims.role !== "teacher") {
     throw new Error("Lehrerrechte erforderlich.");
   }
-  if ([studentId, taskType].some(key => typeof key !== "string" || !key || key.includes("/"))) {
+  if (
+    [studentId, taskType].some(
+      (key) => typeof key !== "string" || !key || key.includes("/"),
+    )
+  ) {
     throw new Error("Schüler oder Aufgabentyp ungültig.");
   }
-  await remove(ref(db, `institutions/${SCHOOL_ID}/students/${studentId}/practiceStats/${taskType}`));
+  await remove(
+    ref(
+      db,
+      `institutions/${SCHOOL_ID}/students/${studentId}/practiceStats/${taskType}`,
+    ),
+  );
 }
 
 export function onStudentDashboard(cb) {
@@ -498,10 +633,25 @@ export function onStudentDashboard(cb) {
   const refresh = async () => {
     cb(await getStudentDashboard());
   };
-  const unsubProgress = onValue(ref(db, `institutions/${SCHOOL_ID}/students/${studentId}/progress`), refresh);
-  const unsubAssignmentProgress = onValue(ref(db, `institutions/${SCHOOL_ID}/students/${studentId}/assignmentProgress`), refresh);
-  const unsubClassSettings = onValue(ref(db, `institutions/${SCHOOL_ID}/classTaskSettings/${classId}`), refresh);
-  const unsubStudentSettings = onValue(ref(db, `institutions/${SCHOOL_ID}/studentTaskSettings/${studentId}`), refresh);
+  const unsubProgress = onValue(
+    ref(db, `institutions/${SCHOOL_ID}/students/${studentId}/progress`),
+    refresh,
+  );
+  const unsubAssignmentProgress = onValue(
+    ref(
+      db,
+      `institutions/${SCHOOL_ID}/students/${studentId}/assignmentProgress`,
+    ),
+    refresh,
+  );
+  const unsubClassSettings = onValue(
+    ref(db, `institutions/${SCHOOL_ID}/classTaskSettings/${classId}`),
+    refresh,
+  );
+  const unsubStudentSettings = onValue(
+    ref(db, `institutions/${SCHOOL_ID}/studentTaskSettings/${studentId}`),
+    refresh,
+  );
   return () => {
     unsubProgress();
     unsubAssignmentProgress();
@@ -514,9 +664,12 @@ export function onStudentPracticeStats(cb) {
   const session = getCurrentSession();
   if (!session.claims?.studentId) return () => {};
   const { studentId } = session.claims;
-  return onValue(ref(db, `institutions/${SCHOOL_ID}/students/${studentId}/practiceStats`), snap => {
-    cb(snap.val() || {});
-  });
+  return onValue(
+    ref(db, `institutions/${SCHOOL_ID}/students/${studentId}/practiceStats`),
+    (snap) => {
+      cb(snap.val() || {});
+    },
+  );
 }
 
 export function onPresence(cb) {
@@ -525,41 +678,53 @@ export function onPresence(cb) {
     const claimClassIds = session.claims.classIds || {};
     if (session.claims?.allClasses === true) {
       const presenceListeners = new Set();
-      const unsubscribeClasses = onValue(ref(db, `institutions/${SCHOOL_ID}/classes`), (snap) => {
-        presenceListeners.forEach((unsubscribe) => unsubscribe());
-        presenceListeners.clear();
-        for (const classId of Object.keys(snap.val() || {})) {
-          const unsubscribe = onValue(
-            ref(db, `institutions/${SCHOOL_ID}/presence/${classId}`),
-            (presenceSnap) => cb(presenceSnap.val() || {}, classId)
-          );
-          presenceListeners.add(unsubscribe);
-        }
-      });
+      const unsubscribeClasses = onValue(
+        ref(db, `institutions/${SCHOOL_ID}/classes`),
+        (snap) => {
+          presenceListeners.forEach((unsubscribe) => unsubscribe());
+          presenceListeners.clear();
+          for (const classId of Object.keys(snap.val() || {})) {
+            const unsubscribe = onValue(
+              ref(db, `institutions/${SCHOOL_ID}/presence/${classId}`),
+              (presenceSnap) => cb(presenceSnap.val() || {}, classId),
+            );
+            presenceListeners.add(unsubscribe);
+          }
+        },
+      );
       return () => {
         unsubscribeClasses();
         presenceListeners.forEach((unsubscribe) => unsubscribe());
       };
     }
-    const classIds = Array.isArray(claimClassIds) ? claimClassIds : Object.keys(claimClassIds);
+    const classIds = Array.isArray(claimClassIds)
+      ? claimClassIds
+      : Object.keys(claimClassIds);
     const listeners = classIds.map((classId) =>
-      onValue(ref(db, `institutions/${SCHOOL_ID}/presence/${classId}`), (snap) => {
-        cb(snap.val() || {}, classId);
-      })
+      onValue(
+        ref(db, `institutions/${SCHOOL_ID}/presence/${classId}`),
+        (snap) => {
+          cb(snap.val() || {}, classId);
+        },
+      ),
     );
     return () => listeners.forEach((unsubscribe) => unsubscribe());
   }
   if (session.claims?.classId) {
-    return onValue(ref(db, `institutions/${SCHOOL_ID}/presence/${session.claims.classId}`), (snap) => {
-      cb(snap.val() || {}, session.claims.classId);
-    });
+    return onValue(
+      ref(db, `institutions/${SCHOOL_ID}/presence/${session.claims.classId}`),
+      (snap) => {
+        cb(snap.val() || {}, session.claims.classId);
+      },
+    );
   }
   return () => {};
 }
 
 export async function getClassStudents() {
   const session = getCurrentSession();
-  if (session.claims?.role !== "teacher") throw new Error("Lehrerrechte erforderlich.");
+  if (session.claims?.role !== "teacher")
+    throw new Error("Lehrerrechte erforderlich.");
   await auth.currentUser?.getIdToken(true);
   const claimClassIds = session.claims.classIds || {};
   let classIds;
@@ -567,18 +732,42 @@ export async function getClassStudents() {
     const classesSnap = await get(ref(db, `institutions/${SCHOOL_ID}/classes`));
     classIds = Object.keys(classesSnap.val() || {});
   } else {
-    classIds = Array.isArray(claimClassIds) ? claimClassIds : Object.keys(claimClassIds);
+    classIds = Array.isArray(claimClassIds)
+      ? claimClassIds
+      : Object.keys(claimClassIds);
   }
   const data = [];
   for (const classId of classIds) {
-    const membersSnap = await get(ref(db, `institutions/${SCHOOL_ID}/classes/${classId}/memberIds`));
+    const membersSnap = await get(
+      ref(db, `institutions/${SCHOOL_ID}/classes/${classId}/memberIds`),
+    );
     for (const studentId of Object.keys(membersSnap.val() || {})) {
-      const [profileSnap, progressSnap, assignmentProgressSnap, practiceStatsSnap, activitySnap] = await Promise.all([
+      const [
+        profileSnap,
+        progressSnap,
+        assignmentProgressSnap,
+        practiceStatsSnap,
+        activitySnap,
+      ] = await Promise.all([
         get(ref(db, `institutions/${SCHOOL_ID}/students/${studentId}/profile`)),
-        get(ref(db, `institutions/${SCHOOL_ID}/students/${studentId}/progress`)),
-        get(ref(db, `institutions/${SCHOOL_ID}/students/${studentId}/assignmentProgress`)),
-        get(ref(db, `institutions/${SCHOOL_ID}/students/${studentId}/practiceStats`)),
-        get(ref(db, `institutions/${SCHOOL_ID}/students/${studentId}/activity`))
+        get(
+          ref(db, `institutions/${SCHOOL_ID}/students/${studentId}/progress`),
+        ),
+        get(
+          ref(
+            db,
+            `institutions/${SCHOOL_ID}/students/${studentId}/assignmentProgress`,
+          ),
+        ),
+        get(
+          ref(
+            db,
+            `institutions/${SCHOOL_ID}/students/${studentId}/practiceStats`,
+          ),
+        ),
+        get(
+          ref(db, `institutions/${SCHOOL_ID}/students/${studentId}/activity`),
+        ),
       ]);
       data.push({
         studentId,
@@ -587,7 +776,7 @@ export async function getClassStudents() {
         progress: progressSnap.val() || {},
         assignmentProgress: assignmentProgressSnap.val() || {},
         practiceStats: practiceStatsSnap.val() || {},
-        activity: activitySnap.val() || null
+        activity: activitySnap.val() || null,
       });
     }
   }
@@ -596,23 +785,35 @@ export async function getClassStudents() {
 
 export async function getClassLeaderboard(classId, dateKey) {
   const session = getCurrentSession();
-  if (!claimsMatch(session.claims, SCHOOL_ID, classId) || session.claims.role !== "teacher") {
+  if (
+    !claimsMatch(session.claims, SCHOOL_ID, classId) ||
+    session.claims.role !== "teacher"
+  ) {
     throw new Error("Keine Berechtigung für diese Klasse.");
   }
 
-  const read = async path => (await get(ref(db, `institutions/${SCHOOL_ID}/${path}`))).val();
+  const read = async (path) =>
+    (await get(ref(db, `institutions/${SCHOOL_ID}/${path}`))).val();
   return buildClassLeaderboard(read, classId, dateKey);
 }
 
 export function subscribeClassPresence(classId, cb) {
   const session = getCurrentSession();
-  if (!claimsMatch(session.claims, SCHOOL_ID, classId) || session.claims.role !== "teacher") {
+  if (
+    !claimsMatch(session.claims, SCHOOL_ID, classId) ||
+    session.claims.role !== "teacher"
+  ) {
     throw new Error("Keine Berechtigung für diese Klasse.");
   }
-  const monitor = createPresenceMonitor(onlineByClass => cb(onlineByClass[classId] || {}));
-  const unsubscribeValue = onValue(ref(db, `institutions/${SCHOOL_ID}/presence/${classId}`), (snap) => {
-    monitor.update({ [classId]: snap.val() });
-  });
+  const monitor = createPresenceMonitor((onlineByClass) =>
+    cb(onlineByClass[classId] || {}),
+  );
+  const unsubscribeValue = onValue(
+    ref(db, `institutions/${SCHOOL_ID}/presence/${classId}`),
+    (snap) => {
+      monitor.update({ [classId]: snap.val() });
+    },
+  );
   const intervalId = window.setInterval(monitor.refresh, 15000);
   return () => {
     window.clearInterval(intervalId);
@@ -623,7 +824,8 @@ export function subscribeClassPresence(classId, cb) {
 
 export async function getTeacherClasses() {
   const session = getCurrentSession();
-  if (session.claims?.role !== "teacher") throw new Error("Lehrerrechte erforderlich.");
+  if (session.claims?.role !== "teacher")
+    throw new Error("Lehrerrechte erforderlich.");
   await auth.currentUser?.getIdToken(true);
   const claimClassIds = session.claims.classIds || {};
   let classIds;
@@ -631,11 +833,15 @@ export async function getTeacherClasses() {
     const classesSnap = await get(ref(db, `institutions/${SCHOOL_ID}/classes`));
     classIds = Object.keys(classesSnap.val() || {});
   } else {
-    classIds = Array.isArray(claimClassIds) ? claimClassIds : Object.keys(claimClassIds);
+    classIds = Array.isArray(claimClassIds)
+      ? claimClassIds
+      : Object.keys(claimClassIds);
   }
   const classes = [];
   for (const classId of classIds) {
-    const snap = await get(ref(db, `institutions/${SCHOOL_ID}/classes/${classId}/profile`));
+    const snap = await get(
+      ref(db, `institutions/${SCHOOL_ID}/classes/${classId}/profile`),
+    );
     classes.push({ classId, ...(snap.val() || {}) });
   }
   return classes;
@@ -643,32 +849,51 @@ export async function getTeacherClasses() {
 
 export async function getClassTaskSettings(classId) {
   const session = getCurrentSession();
-  if (!claimsMatch(session.claims, SCHOOL_ID, classId) || session.claims.role !== "teacher") {
+  if (
+    !claimsMatch(session.claims, SCHOOL_ID, classId) ||
+    session.claims.role !== "teacher"
+  ) {
     throw new Error("Keine Berechtigung für diese Klasse.");
   }
-  const snap = await get(ref(db, `institutions/${SCHOOL_ID}/classTaskSettings/${classId}`));
+  const snap = await get(
+    ref(db, `institutions/${SCHOOL_ID}/classTaskSettings/${classId}`),
+  );
   return snap.val() || {};
 }
 
 export async function getStudentTaskSettings(studentId, classId) {
   const session = getCurrentSession();
-  if (!claimsMatch(session.claims, SCHOOL_ID, classId) || session.claims.role !== "teacher") {
+  if (
+    !claimsMatch(session.claims, SCHOOL_ID, classId) ||
+    session.claims.role !== "teacher"
+  ) {
     throw new Error("Keine Berechtigung für diese Klasse.");
   }
-  const snap = await get(ref(db, `institutions/${SCHOOL_ID}/studentTaskSettings/${studentId}`));
+  const snap = await get(
+    ref(db, `institutions/${SCHOOL_ID}/studentTaskSettings/${studentId}`),
+  );
   return snap.val() || {};
 }
 
 export async function getStudentDashboardConfig(studentId, classId, taskType) {
   const session = getCurrentSession();
-  if (!claimsMatch(session.claims, SCHOOL_ID, classId) || session.claims.role !== "teacher") {
+  if (
+    !claimsMatch(session.claims, SCHOOL_ID, classId) ||
+    session.claims.role !== "teacher"
+  ) {
     throw new Error("Keine Berechtigung für diese Klasse.");
   }
-  const classSnap = await get(ref(db, `institutions/${SCHOOL_ID}/classTaskSettings/${classId}/${taskType}`));
+  const classSnap = await get(
+    ref(
+      db,
+      `institutions/${SCHOOL_ID}/classTaskSettings/${classId}/${taskType}`,
+    ),
+  );
   const classSetting = classSnap.val() || {};
   const assignedStudentIds = classSetting.assignedStudentIds;
-  const recipientCheck = assignedStudentIds == null
-    || (Array.isArray(assignedStudentIds)
+  const recipientCheck =
+    assignedStudentIds == null ||
+    (Array.isArray(assignedStudentIds)
       ? assignedStudentIds.includes(studentId)
       : !!assignedStudentIds[studentId]);
   return {
@@ -679,38 +904,56 @@ export async function getStudentDashboardConfig(studentId, classId, taskType) {
     assignedAt: classSetting.assignedAt ?? null,
     effectiveUntil: classSetting.effectiveUntil ?? classSetting.dueAt ?? null,
     assignmentId: classSetting.assignmentId ?? `legacy-${taskType}`,
-    minimumGrade: classSetting.minimumGrade ?? null
+    minimumGrade: classSetting.minimumGrade ?? null,
   };
 }
 
 export async function setClassTaskSetting(classId, taskType, setting) {
   const session = getCurrentSession();
-  if (!claimsMatch(session.claims, SCHOOL_ID, classId) || session.claims.role !== "teacher") {
+  if (
+    !claimsMatch(session.claims, SCHOOL_ID, classId) ||
+    session.claims.role !== "teacher"
+  ) {
     throw new Error("Keine Berechtigung für diese Klasse.");
   }
   validateClassTaskType(classId, taskType);
   const now = Date.now();
   const dueAt = setting.dueAt ? Number(setting.dueAt) : null;
-  const classProfileSnap = await get(ref(db, `institutions/${SCHOOL_ID}/classes/${classId}/profile`));
+  const classProfileSnap = await get(
+    ref(db, `institutions/${SCHOOL_ID}/classes/${classId}/profile`),
+  );
   const minimumGrade = Number(classProfileSnap.val()?.grade) || null;
   const recipientIds = Array.isArray(setting.studentIds)
     ? [...new Set(setting.studentIds.map(String))]
     : null;
-  const oldSettingSnap = await get(ref(db, `institutions/${SCHOOL_ID}/classTaskSettings/${classId}/${taskType}`));
+  const oldSettingSnap = await get(
+    ref(
+      db,
+      `institutions/${SCHOOL_ID}/classTaskSettings/${classId}/${taskType}`,
+    ),
+  );
   const oldSetting = oldSettingSnap.val() || {};
-  const targetMode = assignmentTargetMode(setting.targetMode == null ? oldSetting : setting);
-  const modeChanged = oldSettingSnap.exists() && targetMode !== assignmentTargetMode(oldSetting);
+  const targetMode = assignmentTargetMode(
+    setting.targetMode == null ? oldSetting : setting,
+  );
+  const modeChanged =
+    oldSettingSnap.exists() && targetMode !== assignmentTargetMode(oldSetting);
   const isActivation = !!setting.enabled && oldSetting.enabled === false;
-  const isNewInactiveTask = !!setting.enabled === false
-    && !oldSetting.assignmentId;
-  const assignmentId = isActivation || isNewInactiveTask || modeChanged
-    ? crypto.randomUUID()
-    : (oldSetting.assignmentId || crypto.randomUUID());
+  const isNewInactiveTask =
+    !!setting.enabled === false && !oldSetting.assignmentId;
+  const assignmentId =
+    isActivation || isNewInactiveTask || modeChanged
+      ? crypto.randomUUID()
+      : oldSetting.assignmentId || crypto.randomUUID();
   const assignedAt = setting.enabled
-    ? (isActivation || modeChanged ? now : (oldSetting.assignedAt || now))
+    ? isActivation || modeChanged
+      ? now
+      : oldSetting.assignedAt || now
     : null;
   if (isActivation) {
-    const membersSnap = await get(ref(db, `institutions/${SCHOOL_ID}/classes/${classId}/memberIds`));
+    const membersSnap = await get(
+      ref(db, `institutions/${SCHOOL_ID}/classes/${classId}/memberIds`),
+    );
     const memberIds = Object.keys(membersSnap.val() || {});
     const oldRecipientIds = Array.isArray(oldSetting.assignedStudentIds)
       ? oldSetting.assignedStudentIds.map(String)
@@ -718,44 +961,77 @@ export async function setClassTaskSetting(classId, taskType, setting) {
     const recipientIds = Array.isArray(setting.studentIds)
       ? setting.studentIds.map(String)
       : memberIds;
-    await Promise.all([...new Set([...oldRecipientIds, ...recipientIds])].map(studentId => Promise.all([
-      ...(oldSetting.assignmentId ? [remove(ref(db,
-        `institutions/${SCHOOL_ID}/students/${studentId}/assignmentProgress/${oldSetting.assignmentId}/${taskType}`
-      ))] : []),
-      remove(ref(db,
-        `institutions/${SCHOOL_ID}/students/${studentId}/progress/${taskType}`
-      ))
-    ])));
+    await Promise.all(
+      [...new Set([...oldRecipientIds, ...recipientIds])].map((studentId) =>
+        Promise.all([
+          ...(oldSetting.assignmentId
+            ? [
+                remove(
+                  ref(
+                    db,
+                    `institutions/${SCHOOL_ID}/students/${studentId}/assignmentProgress/${oldSetting.assignmentId}/${taskType}`,
+                  ),
+                ),
+              ]
+            : []),
+          remove(
+            ref(
+              db,
+              `institutions/${SCHOOL_ID}/students/${studentId}/progress/${taskType}`,
+            ),
+          ),
+        ]),
+      ),
+    );
   }
-  await set(ref(db, `institutions/${SCHOOL_ID}/classTaskSettings/${classId}/${taskType}`), {
-    enabled: !!setting.enabled,
-    target: Math.max(0, Number(setting.target) || 0),
-    targetMode,
-    dueAt,
-    assignedAt,
-    effectiveUntil: dueAt,
-    assignmentId,
-    minimumGrade,
-    assignedStudentIds: recipientIds
-  });
-  const savedSnap = await get(ref(db, `institutions/${SCHOOL_ID}/classTaskSettings/${classId}/${taskType}`));
+  await set(
+    ref(
+      db,
+      `institutions/${SCHOOL_ID}/classTaskSettings/${classId}/${taskType}`,
+    ),
+    {
+      enabled: !!setting.enabled,
+      target: Math.max(0, Number(setting.target) || 0),
+      targetMode,
+      dueAt,
+      assignedAt,
+      effectiveUntil: dueAt,
+      assignmentId,
+      minimumGrade,
+      assignedStudentIds: recipientIds,
+    },
+  );
+  const savedSnap = await get(
+    ref(
+      db,
+      `institutions/${SCHOOL_ID}/classTaskSettings/${classId}/${taskType}`,
+    ),
+  );
   const saved = savedSnap.val();
-  if (!saved?.assignmentId || saved.target !== Math.max(0, Number(setting.target) || 0)
-    || saved.targetMode !== targetMode || saved.enabled !== !!setting.enabled || saved.minimumGrade !== minimumGrade) {
+  if (
+    !saved?.assignmentId ||
+    saved.target !== Math.max(0, Number(setting.target) || 0) ||
+    saved.targetMode !== targetMode ||
+    saved.enabled !== !!setting.enabled ||
+    saved.minimumGrade !== minimumGrade
+  ) {
     throw new Error("Der Klassenauftrag wurde nicht vollständig gespeichert.");
   }
 }
 
 export async function clearClassTaskSetting(classId, taskType) {
   const session = getCurrentSession();
-  if (!claimsMatch(session.claims, SCHOOL_ID, classId) || session.claims.role !== "teacher") {
+  if (
+    !claimsMatch(session.claims, SCHOOL_ID, classId) ||
+    session.claims.role !== "teacher"
+  ) {
     throw new Error("Keine Berechtigung für diese Klasse.");
   }
   const schoolPath = `institutions/${SCHOOL_ID}`;
   const settingPath = `classTaskSettings/${classId}/${taskType}`;
   const [settingSnap, membersSnap] = await Promise.all([
     get(ref(db, `${schoolPath}/${settingPath}`)),
-    get(ref(db, `${schoolPath}/classes/${classId}/memberIds`))
+    get(ref(db, `${schoolPath}/classes/${classId}/memberIds`)),
   ]);
   const setting = settingSnap.val();
   if (!setting) return;
@@ -764,65 +1040,120 @@ export async function clearClassTaskSetting(classId, taskType) {
   const assignedStudentIds = setting.assignedStudentIds;
   const recipients = Array.isArray(assignedStudentIds)
     ? new Set(assignedStudentIds.map(String))
-    : new Set(Object.keys(assignedStudentIds || {}).filter(studentId => assignedStudentIds[studentId]));
+    : new Set(
+        Object.keys(assignedStudentIds || {}).filter(
+          (studentId) => assignedStudentIds[studentId],
+        ),
+      );
   const assignmentId = setting.assignmentId ?? `legacy-${taskType}`;
   const removals = { [settingPath]: null };
   for (const studentId of memberIds) {
     if (assignedStudentIds != null && !recipients.has(studentId)) continue;
     removals[`studentTaskSettings/${studentId}/${taskType}`] = null;
     removals[`students/${studentId}/progress/${taskType}`] = null;
-    removals[`students/${studentId}/assignmentProgress/${assignmentId}/${taskType}`] = null;
+    removals[
+      `students/${studentId}/assignmentProgress/${assignmentId}/${taskType}`
+    ] = null;
   }
   await update(ref(db, schoolPath), removals);
 }
 
-export async function setStudentTaskSetting(studentId, classId, taskType, setting) {
+export async function setStudentTaskSetting(
+  studentId,
+  classId,
+  taskType,
+  setting,
+) {
   const session = getCurrentSession();
-  if (!claimsMatch(session.claims, SCHOOL_ID, classId) || session.claims.role !== "teacher") {
+  if (
+    !claimsMatch(session.claims, SCHOOL_ID, classId) ||
+    session.claims.role !== "teacher"
+  ) {
     throw new Error("Keine Berechtigung für diese Klasse.");
   }
   validateClassTaskType(classId, taskType);
-  const classSnap = await get(ref(db, `institutions/${SCHOOL_ID}/classTaskSettings/${classId}/${taskType}`));
+  const classSnap = await get(
+    ref(
+      db,
+      `institutions/${SCHOOL_ID}/classTaskSettings/${classId}/${taskType}`,
+    ),
+  );
   const classSetting = classSnap.val() || {};
   const dueAt = setting.dueAt ? Number(setting.dueAt) : null;
   const now = Date.now();
-  await set(ref(db, `institutions/${SCHOOL_ID}/studentTaskSettings/${studentId}/${taskType}`), {
-    enabled: !!setting.enabled,
-    target: setting.target === null ? null : Math.max(0, Number(setting.target) || 0),
-    dueAt,
-    assignedAt: classSetting.assignedAt || now,
-    effectiveUntil: dueAt,
-    assignmentId: classSetting.assignmentId || `legacy-${taskType}`,
-    minimumGrade: classSetting.minimumGrade ?? null
-  });
+  await set(
+    ref(
+      db,
+      `institutions/${SCHOOL_ID}/studentTaskSettings/${studentId}/${taskType}`,
+    ),
+    {
+      enabled: !!setting.enabled,
+      target:
+        setting.target === null
+          ? null
+          : Math.max(0, Number(setting.target) || 0),
+      dueAt,
+      assignedAt: classSetting.assignedAt || now,
+      effectiveUntil: dueAt,
+      assignmentId: classSetting.assignmentId || `legacy-${taskType}`,
+      minimumGrade: classSetting.minimumGrade ?? null,
+    },
+  );
 }
 
 export async function clearStudentTaskSetting(studentId, classId, taskType) {
   const session = getCurrentSession();
-  if (!claimsMatch(session.claims, SCHOOL_ID, classId) || session.claims.role !== "teacher") {
+  if (
+    !claimsMatch(session.claims, SCHOOL_ID, classId) ||
+    session.claims.role !== "teacher"
+  ) {
     throw new Error("Keine Berechtigung für diese Klasse.");
   }
   const [classSnap] = await Promise.all([
-    get(ref(db, `institutions/${SCHOOL_ID}/classTaskSettings/${classId}/${taskType}`))
+    get(
+      ref(
+        db,
+        `institutions/${SCHOOL_ID}/classTaskSettings/${classId}/${taskType}`,
+      ),
+    ),
   ]);
   const classSetting = classSnap.val() || {};
   if (classSetting.assignmentId) {
     await Promise.all([
-      remove(ref(db,
-        `institutions/${SCHOOL_ID}/students/${studentId}/assignmentProgress/${classSetting.assignmentId}/${taskType}`
-      )),
-      remove(ref(db, `institutions/${SCHOOL_ID}/students/${studentId}/progress/${taskType}`))
+      remove(
+        ref(
+          db,
+          `institutions/${SCHOOL_ID}/students/${studentId}/assignmentProgress/${classSetting.assignmentId}/${taskType}`,
+        ),
+      ),
+      remove(
+        ref(
+          db,
+          `institutions/${SCHOOL_ID}/students/${studentId}/progress/${taskType}`,
+        ),
+      ),
     ]);
   }
-  await remove(ref(db, `institutions/${SCHOOL_ID}/studentTaskSettings/${studentId}/${taskType}`));
+  await remove(
+    ref(
+      db,
+      `institutions/${SCHOOL_ID}/studentTaskSettings/${studentId}/${taskType}`,
+    ),
+  );
 }
 
 export async function updateStudentProfile(studentId, classId, profile) {
   const session = getCurrentSession();
-  if (!claimsMatch(session.claims, SCHOOL_ID, classId) || session.claims.role !== "teacher") {
+  if (
+    !claimsMatch(session.claims, SCHOOL_ID, classId) ||
+    session.claims.role !== "teacher"
+  ) {
     throw new Error("Keine Berechtigung für diese Klasse.");
   }
-  const profileRef = ref(db, `institutions/${SCHOOL_ID}/students/${studentId}/profile`);
+  const profileRef = ref(
+    db,
+    `institutions/${SCHOOL_ID}/students/${studentId}/profile`,
+  );
   const currentSnap = await get(profileRef);
   const current = currentSnap.val();
   if (!current) throw new Error("Schülerprofil nicht gefunden.");
@@ -839,12 +1170,23 @@ export async function updateStudentProfile(studentId, classId, profile) {
     displayName,
     classId: profile.classId,
     grade: Number(profile.grade) || Number(current.grade) || 0,
-    active: profile.active !== false
+    active: profile.active !== false,
   });
   if (current.classId !== profile.classId) {
-    await remove(ref(db, `institutions/${SCHOOL_ID}/classes/${current.classId}/memberIds/${studentId}`));
+    await remove(
+      ref(
+        db,
+        `institutions/${SCHOOL_ID}/classes/${current.classId}/memberIds/${studentId}`,
+      ),
+    );
   }
-  await set(ref(db, `institutions/${SCHOOL_ID}/classes/${profile.classId}/memberIds/${studentId}`), true);
+  await set(
+    ref(
+      db,
+      `institutions/${SCHOOL_ID}/classes/${profile.classId}/memberIds/${studentId}`,
+    ),
+    true,
+  );
 }
 
 if (typeof window !== "undefined") {
@@ -879,7 +1221,7 @@ if (typeof window !== "undefined") {
     subscribeClassPresence,
     joinPresence,
     leavePresence,
-    updateStudentProfile
+    updateStudentProfile,
   };
   window.dispatchEvent(new CustomEvent("mtg-presence-ready"));
 }

@@ -1,244 +1,802 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="de">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="icon" type="image/x-icon" href="../../img/favicon.ico">
-<title>Winkel an Geraden</title>
-<link rel="stylesheet" href="../../css/typography.css">
-<style>
-:root{--bg:#f4f5f2;--surf:#fff;--txt:#1d2433;--mut:#667085;--line:#d9dde5;--acc:#1f5fbf;--giv:#1a7f37;--err:#b42318;
-box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171d;--surf:#1c2029;--txt:#e8eaf0;--mut:#9aa3b2;--line:#323846;--acc:#7fb0ff;--giv:#5fd38a;--err:#ff8a80}}
-:root[data-theme="dark"]{--bg:#14171d;--surf:#1c2029;--txt:#e8eaf0;--mut:#9aa3b2;--line:#323846;--acc:#7fb0ff;--giv:#5fd38a;--err:#ff8a80}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.45 var(--font-ui)}
-main{max-width:1180px;margin:0 auto;padding:16px}
-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
-h1{font-size:1.3rem;margin:0}
-.tabs{display:flex;gap:6px;flex-wrap:wrap}
-button,select,input{font:inherit;color:var(--txt)}
-.tab,.btn{border:1px solid var(--line);background:var(--surf);padding:7px 14px;border-radius:8px;cursor:pointer}
-.tab.on,.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
-:root:not([data-theme="light"]) .tab.on,:root:not([data-theme="light"]) .btn.pri{color:#0b1220}
-.btn.sm{padding:4px 10px;font-size:.88rem}
-.layout{display:grid;grid-template-columns:minmax(290px,360px) minmax(0,1fr);gap:14px;align-items:start}
-.panel,.stage{display:flex;flex-direction:column;gap:10px;min-width:0}
-@media (max-width:860px){.layout{grid-template-columns:1fr}.stage{order:-1}}
-.card{background:var(--surf);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
-.card h2{font-size:1rem;margin:0 0 10px}
-.top{margin-bottom:14px}
-details.card>summary{cursor:pointer;font-weight:600;font-size:.98rem;list-style:none;display:flex;justify-content:space-between}
-details.card>summary::-webkit-details-marker{display:none}
-details.card>summary::after{content:'▾';color:var(--mut)}
-details.card[open]>summary::after{content:'▴'}
-details.card>.ctl{margin-top:10px}
-.gridg{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
-.gridg label{display:flex;gap:8px;align-items:center;font-size:.95rem}
-.grow{display:flex;gap:8px;align-items:center}
-.grow span{color:var(--mut);font-size:.9rem}
-input[type=text],select{padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
-input[type=text]{width:80px}
-input[type=color]{width:34px;height:26px;padding:0;border:1px solid var(--line);border-radius:6px;background:none;cursor:pointer}
-.hint{font-size:.88rem;color:var(--mut);margin:8px 0 0}
-.err{color:var(--err);margin:8px 0 0;font-weight:600}
-.btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
-.ctl{display:flex;flex-direction:column;gap:9px}
-.ctl label{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:.93rem}
-.ctl label.ck{justify-content:flex-start;gap:8px}
-.ctl input[type=range]{width:52%}
-.arow2{display:grid;grid-template-columns:34px 1fr 1fr 34px;gap:6px;align-items:center;font-size:.92rem}
-.arow2 label{display:flex;gap:5px;align-items:center;justify-content:flex-start}
-#svg{width:100%;height:auto;display:block}
-table{border-collapse:collapse;width:100%;font-size:.92rem}
-td,th{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
-th{color:var(--mut);font-weight:600;font-size:.82rem}
-.gv{color:var(--giv)}.cv{color:var(--acc)}
-mjx-container{margin:0!important}
-@media print{.panel,.tabs,.btns,.top,.hint{display:none!important}.layout{display:block}.card{border:none;padding:0}body{background:#fff}}
-</style>
-<script>window.MathJax={loader:{load:["[tex]/html"]},svg:{fontCache:"none"},output:{font:"mathjax-stix2"},options:{enableMenu:false}};</script>
-<script defer src="https://cdn.jsdelivr.net/npm/mathjax@4.1.3/tex-svg.js"></script>
-</head>
-<body>
-<main>
-<header><h1>Winkel an Geraden</h1><div class="tabs" id="tabs"></div></header>
-<section class="card top">
-  <h2 id="modeName">Aufgabe</h2>
-  <div class="gridg" id="given"></div>
-  <div class="gridg" id="modeOpts" style="margin-top:10px"></div>
-  <p class="hint" id="hint"></p>
-  <div class="btns"><button class="btn pri" id="rnd">Neue Aufgabe (Zufall)</button><button class="btn" id="redo">Zeichnung neu verzerren</button></div>
-  <p class="err" id="err"></p>
-</section>
-<div class="layout">
-<aside class="panel">
-  <details class="card" open><summary>Anzeige</summary><div class="ctl">
-    <label class="ck"><input type="checkbox" id="sol" checked> Lösung (Tabelle) anzeigen</label>
-    <label class="ck"><input type="checkbox" id="dst" checked> <span id="dstLabel">Zeichnung bewusst verzerren (Winkel 5–20°)</span></label>
-    <label id="luRow" style="display:none">Einheit der Längen <select id="lu"><option value="">keine</option><option>mm</option><option selected>cm</option><option>dm</option><option>m</option></select></label>
-    <label>Nachkommastellen <select id="dec"><option>0</option><option selected>1</option><option>2</option></select></label>
-  </div></details>
-  <details class="card" open><summary>Größen: zeigen, Wert, Farbe</summary><div class="ctl">
-    <div class="ctl" id="chk"></div>
-    <div class="btns" style="margin-top:0"><button class="btn sm" id="all">alle Werte</button><button class="btn sm" id="none">nur gegebene</button><button class="btn sm" id="showall">alle einblenden</button></div>
-  </div></details>
-  <details class="card"><summary>Darstellung</summary><div class="ctl">
-    <label>Schriftgröße <input type="range" id="fs" min="10" max="26" value="15"></label>
-    <label>Strichstärke <input type="range" id="sw" min="0.5" max="4" step="0.1" value="1.3"></label>
-    <label>Radius der Winkelbögen <input type="range" id="rad" min="18" max="70" value="34"></label>
-    <label id="gapRow" style="display:none">Abstand der Parallelen <input type="range" id="gap" min="80" max="260" value="130"></label>
-    <label id="lenRow" style="display:none">Länge der Parallelen <input type="range" id="plen" min="240" max="600" value="580"></label>
-    <div class="hint" id="posHint" style="margin:6px 0 0"></div>
-    <div class="ctl" id="posBox"></div>
-    <label>Farbe gegebener Winkel <input type="color" id="cg" value="#1a7f37"></label>
-    <label>Farbe berechneter Winkel <input type="color" id="cc" value="#1f5fbf"></label>
-    <div><button class="btn sm" id="creset">Farben zurücksetzen</button></div>
-  </div></details>
-</aside>
-<section class="stage">
-  <div class="card"><svg id="svg" viewBox="0 0 640 460" role="img" aria-label="Geraden"></svg></div>
-  <div class="card" id="tbl"></div>
-  <p id="legend" class="hint">Grün = gegeben, blau = berechnet (Farben einstellbar). Die Zeichnung weicht bewusst vom realen Wert ab, damit nicht gemessen werden kann.</p>
-</section>
-</div>
-</main>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <link rel="icon" type="image/x-icon" href="../../img/favicon.ico" />
+    <title>Winkel an Geraden</title>
+    <link rel="stylesheet" href="../../css/typography.css" />
+    <style>
+      :root {
+        --bg: #f4f5f2;
+        --surf: #fff;
+        --txt: #1d2433;
+        --mut: #667085;
+        --line: #d9dde5;
+        --acc: #1f5fbf;
+        --giv: #1a7f37;
+        --err: #b42318;
+        box-sizing: border-box;
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --bg: #14171d;
+          --surf: #1c2029;
+          --txt: #e8eaf0;
+          --mut: #9aa3b2;
+          --line: #323846;
+          --acc: #7fb0ff;
+          --giv: #5fd38a;
+          --err: #ff8a80;
+        }
+      }
+      :root[data-theme="dark"] {
+        --bg: #14171d;
+        --surf: #1c2029;
+        --txt: #e8eaf0;
+        --mut: #9aa3b2;
+        --line: #323846;
+        --acc: #7fb0ff;
+        --giv: #5fd38a;
+        --err: #ff8a80;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--txt);
+        font: 16px/1.45 var(--font-ui);
+      }
+      main {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 16px;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+      h1 {
+        font-size: 1.3rem;
+        margin: 0;
+      }
+      .tabs {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        color: var(--txt);
+      }
+      .tab,
+      .btn {
+        border: 1px solid var(--line);
+        background: var(--surf);
+        padding: 7px 14px;
+        border-radius: 8px;
+        cursor: pointer;
+      }
+      .tab.on,
+      .btn.pri {
+        background: var(--acc);
+        border-color: var(--acc);
+        color: #fff;
+      }
+      :root:not([data-theme="light"]) .tab.on,
+      :root:not([data-theme="light"]) .btn.pri {
+        color: #0b1220;
+      }
+      .btn.sm {
+        padding: 4px 10px;
+        font-size: 0.88rem;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(290px, 360px) minmax(0, 1fr);
+        gap: 14px;
+        align-items: start;
+      }
+      .panel,
+      .stage {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-width: 0;
+      }
+      @media (max-width: 860px) {
+        .layout {
+          grid-template-columns: 1fr;
+        }
+        .stage {
+          order: -1;
+        }
+      }
+      .card {
+        background: var(--surf);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px 14px;
+      }
+      .card h2 {
+        font-size: 1rem;
+        margin: 0 0 10px;
+      }
+      .top {
+        margin-bottom: 14px;
+      }
+      details.card > summary {
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 0.98rem;
+        list-style: none;
+        display: flex;
+        justify-content: space-between;
+      }
+      details.card > summary::-webkit-details-marker {
+        display: none;
+      }
+      details.card > summary::after {
+        content: "▾";
+        color: var(--mut);
+      }
+      details.card[open] > summary::after {
+        content: "▴";
+      }
+      details.card > .ctl {
+        margin-top: 10px;
+      }
+      .gridg {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 22px;
+        align-items: center;
+      }
+      .gridg label {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        font-size: 0.95rem;
+      }
+      .grow {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .grow span {
+        color: var(--mut);
+        font-size: 0.9rem;
+      }
+      input[type="text"],
+      select {
+        padding: 7px 9px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--bg);
+      }
+      input[type="text"] {
+        width: 80px;
+      }
+      input[type="color"] {
+        width: 34px;
+        height: 26px;
+        padding: 0;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: none;
+        cursor: pointer;
+      }
+      .hint {
+        font-size: 0.88rem;
+        color: var(--mut);
+        margin: 8px 0 0;
+      }
+      .err {
+        color: var(--err);
+        margin: 8px 0 0;
+        font-weight: 600;
+      }
+      .btns {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        margin-top: 12px;
+      }
+      .ctl {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+      .ctl label {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: 0.93rem;
+      }
+      .ctl label.ck {
+        justify-content: flex-start;
+        gap: 8px;
+      }
+      .ctl input[type="range"] {
+        width: 52%;
+      }
+      .arow2 {
+        display: grid;
+        grid-template-columns: 34px 1fr 1fr 34px;
+        gap: 6px;
+        align-items: center;
+        font-size: 0.92rem;
+      }
+      .arow2 label {
+        display: flex;
+        gap: 5px;
+        align-items: center;
+        justify-content: flex-start;
+      }
+      #svg {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 0.92rem;
+      }
+      td,
+      th {
+        padding: 5px 8px;
+        border-bottom: 1px solid var(--line);
+        text-align: left;
+        vertical-align: middle;
+      }
+      th {
+        color: var(--mut);
+        font-weight: 600;
+        font-size: 0.82rem;
+      }
+      .gv {
+        color: var(--giv);
+      }
+      .cv {
+        color: var(--acc);
+      }
+      mjx-container {
+        margin: 0 !important;
+      }
+      @media print {
+        .panel,
+        .tabs,
+        .btns,
+        .top,
+        .hint {
+          display: none !important;
+        }
+        .layout {
+          display: block;
+        }
+        .card {
+          border: none;
+          padding: 0;
+        }
+        body {
+          background: #fff;
+        }
+      }
+    </style>
+    <script>
+      window.MathJax = {
+        loader: { load: ["[tex]/html"] },
+        svg: { fontCache: "none" },
+        output: { font: "mathjax-stix2" },
+        options: { enableMenu: false },
+      };
+    </script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/mathjax@4.1.3/tex-svg.js"
+    ></script>
+  </head>
+  <body>
+    <main>
+      <header
+        ><h1>Winkel an Geraden</h1><div class="tabs" id="tabs"></div
+      ></header>
+      <section class="card top">
+        <h2 id="modeName">Aufgabe</h2>
+        <div class="gridg" id="given"></div>
+        <div class="gridg" id="modeOpts" style="margin-top: 10px"></div>
+        <p class="hint" id="hint"></p>
+        <div class="btns"
+          ><button class="btn pri" id="rnd">Neue Aufgabe (Zufall)</button
+          ><button class="btn" id="redo">Zeichnung neu verzerren</button></div
+        >
+        <p class="err" id="err"></p>
+      </section>
+      <div class="layout">
+        <aside class="panel">
+          <details class="card" open
+            ><summary>Anzeige</summary
+            ><div class="ctl">
+              <label class="ck"
+                ><input type="checkbox" id="sol" checked /> Lösung (Tabelle)
+                anzeigen</label
+              >
+              <label class="ck"
+                ><input type="checkbox" id="dst" checked />
+                <span id="dstLabel"
+                  >Zeichnung bewusst verzerren (Winkel 5–20°)</span
+                ></label
+              >
+              <label id="luRow" style="display: none"
+                >Einheit der Längen
+                <select id="lu"
+                  ><option value="">keine</option
+                  ><option>mm</option
+                  ><option selected>cm</option
+                  ><option>dm</option
+                  ><option>m</option></select
+                ></label
+              >
+              <label
+                >Nachkommastellen
+                <select id="dec"
+                  ><option>0</option
+                  ><option selected>1</option
+                  ><option>2</option></select
+                ></label
+              >
+            </div></details
+          >
+          <details class="card" open
+            ><summary>Größen: zeigen, Wert, Farbe</summary
+            ><div class="ctl">
+              <div class="ctl" id="chk"></div>
+              <div class="btns" style="margin-top: 0"
+                ><button class="btn sm" id="all">alle Werte</button
+                ><button class="btn sm" id="none">nur gegebene</button
+                ><button class="btn sm" id="showall"
+                  >alle einblenden</button
+                ></div
+              >
+            </div></details
+          >
+          <details class="card"
+            ><summary>Darstellung</summary
+            ><div class="ctl">
+              <label
+                >Schriftgröße
+                <input type="range" id="fs" min="10" max="26" value="15"
+              /></label>
+              <label
+                >Strichstärke
+                <input
+                  type="range"
+                  id="sw"
+                  min="0.5"
+                  max="4"
+                  step="0.1"
+                  value="1.3"
+              /></label>
+              <label
+                >Radius der Winkelbögen
+                <input type="range" id="rad" min="18" max="70" value="34"
+              /></label>
+              <label id="gapRow" style="display: none"
+                >Abstand der Parallelen
+                <input type="range" id="gap" min="80" max="260" value="130"
+              /></label>
+              <label id="lenRow" style="display: none"
+                >Länge der Parallelen
+                <input type="range" id="plen" min="240" max="600" value="580"
+              /></label>
+              <div class="hint" id="posHint" style="margin: 6px 0 0"></div>
+              <div class="ctl" id="posBox"></div>
+              <label
+                >Farbe gegebener Winkel
+                <input type="color" id="cg" value="#1a7f37"
+              /></label>
+              <label
+                >Farbe berechneter Winkel
+                <input type="color" id="cc" value="#1f5fbf"
+              /></label>
+              <div
+                ><button class="btn sm" id="creset"
+                  >Farben zurücksetzen</button
+                ></div
+              >
+            </div></details
+          >
+        </aside>
+        <section class="stage">
+          <div class="card"
+            ><svg
+              id="svg"
+              viewBox="0 0 640 460"
+              role="img"
+              aria-label="Geraden"
+            ></svg
+          ></div>
+          <div class="card" id="tbl"></div>
+          <p id="legend" class="hint"
+            >Grün = gegeben, blau = berechnet (Farben einstellbar). Die
+            Zeichnung weicht bewusst vom realen Wert ab, damit nicht gemessen
+            werden kann.</p
+          >
+        </section>
+      </div>
+    </main>
 
-<script src="../../js/solver/solver-base.js"></script>
-<script src="../../js/solver/line-solver.js"></script>
-<script src="../../js/renderer/renderer-base.js"></script>
-<script src="../../js/renderer/line-renderer.js"></script>
-<script src="../../js/geometrie-aufgaben.js"></script>
-<script>
-(()=>{
-const C=MTGLineSolver,D=MTGLineRenderer,$=s=>document.querySelector(s);
-const modes={cross:'geradenkreuzung',parallel:'parallelen',triangle:'dreieck',concurrent:'geradenbuendel',quad:'viereck',rays:'strahlensatz'};
-const S={mode:'cross',opt:{},given:[],extra:new Set(),hid:new Set(),col:{},pos:{},sol:true,seed:1,sc:null};
-const typ=()=>S.opt.proof?'dreieckBeweis':S.opt.par?'viereckParallel':S.opt.sand?'sanduhr':modes[S.mode];
-const meta=()=>C.typen[typ()];
-const keys=()=>meta().zeichenmasse;
-const isLen=()=>S.mode==='rays';
-const lu=()=>$('#lu').value;
-const isGiven=k=>S.given.some(g=>g.key===k);
-const entries=m=>Object.entries(m).map(([key,value])=>({key,value}));
-function buildTabs(){
-  $('#tabs').innerHTML=Object.entries(modes).map(([k,id])=>`<button class="tab${k===S.mode?' on':''}" data-m="${k}">${C.typen[id].bezeichnung}</button>`).join('');
-  document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>setMode(b.dataset.m));
-}
-function buildInputs(){
-  const M=meta(),ik=M.felder;
-  $('#modeName').textContent=M.bezeichnung;$('#hint').textContent=M.hinweis;
-  $('#gapRow').style.display=$('#lenRow').style.display=S.mode==='parallel'?'flex':'none';
-  $('#luRow').style.display=isLen()?'flex':'none';
-  const suffix=isLen()?(lu()||''):'°';
-  $('#given').innerHTML=S.given.map((g,i)=>`<div class="grow"><span>${i?'und':'Gegeben:'}</span><select data-i="${i}">${ik.map(k=>`<option value="${k}"${k===g.key?' selected':''}>${meta().labels[k]}</option>`).join('')}</select><input type="text" inputmode="decimal" data-v="${i}" value="${String(g.value).replace('.',',')}">${suffix}</div>`).join('');
-  $('#given').querySelectorAll('select,input').forEach(e=>e.oninput=()=>update(true));
-  $('#modeOpts').innerHTML=S.mode==='triangle'?`<label><input type="checkbox" id="o_proof"${S.opt.proof?' checked':''}> Parallele durch die Spitze (Beweis des Innenwinkelsatzes)</label>`
-    :S.mode==='quad'?`<label><input type="checkbox" id="o_par"${S.opt.par?' checked':''}> Mit parallelen Geraden (Seite 1–2 ∥ Seite 3–4)</label>`
-    :S.mode==='rays'?`<label><input type="checkbox" id="o_sand"${S.opt.sand?' checked':''}> Sanduhr-Figur (Z liegt zwischen den Parallelen)</label>`:'';
-  const op=$('#o_proof');if(op)op.onchange=()=>{S.opt.proof=op.checked;buildInputs();update(false)};
-  const pa=$('#o_par');if(pa)pa.onchange=()=>{S.opt.par=pa.checked;S.given=entries(meta().beispiel);S.extra=new Set();S.pos={};buildInputs();update(true)};
-  const sa=$('#o_sand');if(sa)sa.onchange=()=>{S.opt.sand=sa.checked;buildInputs();update(true)};
-  $('#posHint').textContent=isLen()?'Lage der Beschriftung auf der Bemaßungslinie (0 % = Anfang, 100 % = Ende)':'Lage der gegebenen Winkel (0 % = erster Schenkel, 100 % = zweiter Schenkel)';
-}
-function buildChecks(){
-  $('#chk').innerHTML=keys().map(k=>{const g=isGiven(k),h=S.hid.has(k);
-    return `<div class="arow2"><b>${meta().labels[k]}</b><label><input type="checkbox" data-vis="${k}"${h?'':' checked'}> zeigen</label><label><input type="checkbox" data-k="${k}"${g||S.extra.has(k)?' checked':''}${g||h?' disabled':''}> Wert</label><input type="color" data-c="${k}" value="${S.col[k]||$(g?'#cg':'#cc').value}" title="Farbe"></div>`}).join('');
-  $('#chk').querySelectorAll('input[data-vis]').forEach(c=>c.onchange=()=>{c.checked?S.hid.delete(c.dataset.vis):S.hid.add(c.dataset.vis);buildChecks();render()});
-  $('#chk').querySelectorAll('input[data-k]').forEach(c=>c.onchange=()=>{c.checked?S.extra.add(c.dataset.k):S.extra.delete(c.dataset.k);render()});
-  $('#chk').querySelectorAll('input[data-c]').forEach(c=>c.oninput=()=>{S.col[c.dataset.c]=c.value;render()});
-}
-function buildPos(){
-  $('#posBox').innerHTML=S.given.length?S.given.map(g=>`<label>${meta().labels[g.key]} <span id="pp_${g.key}" style="color:var(--mut);min-width:3em;text-align:right"></span><input type="range" min="0" max="100" value="${Math.round((S.pos[g.key]??.5)*100)}" data-pk="${g.key}"></label>`).join(''):'';
-  $('#posBox').querySelectorAll('input').forEach(i=>i.oninput=()=>{S.pos[i.dataset.pk]=i.value/100;render()});
-}
-function setMode(m){
-  S.mode=m;S.opt={par:false,proof:false,sand:false};S.given=entries(meta().beispiel);S.extra=new Set();S.hid=new Set(m==='rays'?['aa2','bb2']:[]);S.col={};S.pos={};S.sol=true;$('#sol').checked=true;
-  $('#dstLabel').textContent=m==='rays'?'Zeichnung bewusst verzerren (Längen 10–35 %)':'Zeichnung bewusst verzerren (Winkel 5–20°)';
-  buildTabs();buildInputs();update(true);
-}
-function readGiven(){
-  return [...document.querySelectorAll('#given .grow')].map(row=>{
-    const key=row.querySelector('select').value,t=row.querySelector('input').value.trim().replace(',','.'),v=Number(t);
-    if(t===''||!isFinite(v))throw 'Bitte alle Werte als Zahl eingeben.';
-    return {key,value:v};
-  });
-}
-function update(newDev){
-  $('#err').textContent='';
-  try{
-    S.given=readGiven();
-    const m=Object.fromEntries(S.given.map(g=>[g.key,g.value]));
-    if(Object.keys(m).length!==S.given.length)throw Error('Jede Größe nur einmal angeben.');
-    S.sc=C.berechne(typ(),m,{einheit:{laenge:lu()},stellen:+$('#dec').value,rundung:'exakt',formelsatz:'tex'});
-  }catch(e){
-    $('#err').textContent=e.message||e;
-    S.sc=null;
-    MTGRendererBase.leere($('#svg'));
-    $('#tbl').replaceChildren();
-    buildChecks();
-    return;
-  }
-  S.given.forEach(g=>S.extra.delete(g.key));
-  if(newDev)S.seed=1+Math.floor(Math.random()*2147483646);
-  buildPos();buildChecks();render();
-}
-function render(){
-  if(!S.sc)return;
-  const versatz=$('#dst').checked;
-  const o={
-    formelsatz:'tex',zeichnungsversatz:{aktiv:versatz,seed:S.seed},
-    parallelenabstand:+$('#gap').value,parallelenlaenge:+$('#plen').value,
-    stil:{schriftgroesse:+$('#fs').value,linienbreite:+$('#sw').value,winkelradius:+$('#rad').value},
-    farben:{gegeben:$('#cg').value,berechnet:$('#cc').value},
-    beschriftungen:{},einzelwerte:{},hervorhebungen:{},winkelbeschriftung:{},linienbeschriftung:{}
-  };
-  for(const key of keys()){
-    o.beschriftungen[key]=!S.hid.has(key);
-    o.einzelwerte[key]=isGiven(key)||S.extra.has(key);
-    if(S.col[key])o.hervorhebungen[key]={farbe:S.col[key],linie:S.col[key]};
-    if(!isGiven(key))continue;
-    const position=S.pos[key]??.5;
-    if(isLen())o.linienbeschriftung[key]={position:2*position-1};
-    else o.winkelbeschriftung[key]={position};
-    $('#pp_'+key).textContent=Math.round(position*100)+' %';
-  }
-  D.zeichne($('#svg'),S.sc,o).catch(e=>$('#err').textContent=e.message);
-  $('#legend').textContent=versatz?'Die Zeichnung kann bewusst von den tatsächlichen Maßen abweichen.':'Die Zeichnung verwendet die berechneten Maße.';
-  const tbl=$('#tbl');
-  window.MathJax?.typesetClear?.([tbl]);
-  if(!S.sol){tbl.textContent='Die Lösung ist verborgen.';return}
-  const rows=keys().map(k=>{
-    const g=S.sc.groessen.find(g=>g.schluessel===k);
-    return `<tr><td>\\(${MTGRendererBase.SYMBOLE[k].tex}\\)</td><td class="${g.gegeben?'gv':'cv'}">${g.anzeige}</td><td>${S.sc.saetze[k]}</td><td>${S.sc.kurzLoesungsweg[k]||''}</td></tr>`;
-  }).join('');
-  const proof=S.opt.proof?String.raw`<p><b>Beweis des Innenwinkelsatzes</b></p>
+    <script src="../../js/solver/solver-base.js"></script>
+    <script src="../../js/solver/line-solver.js"></script>
+    <script src="../../js/renderer/renderer-base.js"></script>
+    <script src="../../js/renderer/line-renderer.js"></script>
+    <script src="../../js/geometrie-aufgaben.js"></script>
+    <script>
+      (() => {
+        const C = MTGLineSolver,
+          D = MTGLineRenderer,
+          $ = (s) => document.querySelector(s);
+        const modes = {
+          cross: "geradenkreuzung",
+          parallel: "parallelen",
+          triangle: "dreieck",
+          concurrent: "geradenbuendel",
+          quad: "viereck",
+          rays: "strahlensatz",
+        };
+        const S = {
+          mode: "cross",
+          opt: {},
+          given: [],
+          extra: new Set(),
+          hid: new Set(),
+          col: {},
+          pos: {},
+          sol: true,
+          seed: 1,
+          sc: null,
+        };
+        const typ = () =>
+          S.opt.proof
+            ? "dreieckBeweis"
+            : S.opt.par
+              ? "viereckParallel"
+              : S.opt.sand
+                ? "sanduhr"
+                : modes[S.mode];
+        const meta = () => C.typen[typ()];
+        const keys = () => meta().zeichenmasse;
+        const isLen = () => S.mode === "rays";
+        const lu = () => $("#lu").value;
+        const isGiven = (k) => S.given.some((g) => g.key === k);
+        const entries = (m) =>
+          Object.entries(m).map(([key, value]) => ({ key, value }));
+        function buildTabs() {
+          $("#tabs").innerHTML = Object.entries(modes)
+            .map(
+              ([k, id]) =>
+                `<button class="tab${k === S.mode ? " on" : ""}" data-m="${k}">${C.typen[id].bezeichnung}</button>`,
+            )
+            .join("");
+          document
+            .querySelectorAll("#tabs button")
+            .forEach((b) => (b.onclick = () => setMode(b.dataset.m)));
+        }
+        function buildInputs() {
+          const M = meta(),
+            ik = M.felder;
+          $("#modeName").textContent = M.bezeichnung;
+          $("#hint").textContent = M.hinweis;
+          $("#gapRow").style.display = $("#lenRow").style.display =
+            S.mode === "parallel" ? "flex" : "none";
+          $("#luRow").style.display = isLen() ? "flex" : "none";
+          const suffix = isLen() ? lu() || "" : "°";
+          $("#given").innerHTML = S.given
+            .map(
+              (g, i) =>
+                `<div class="grow"><span>${i ? "und" : "Gegeben:"}</span><select data-i="${i}">${ik.map((k) => `<option value="${k}"${k === g.key ? " selected" : ""}>${meta().labels[k]}</option>`).join("")}</select><input type="text" inputmode="decimal" data-v="${i}" value="${String(g.value).replace(".", ",")}">${suffix}</div>`,
+            )
+            .join("");
+          $("#given")
+            .querySelectorAll("select,input")
+            .forEach((e) => (e.oninput = () => update(true)));
+          $("#modeOpts").innerHTML =
+            S.mode === "triangle"
+              ? `<label><input type="checkbox" id="o_proof"${S.opt.proof ? " checked" : ""}> Parallele durch die Spitze (Beweis des Innenwinkelsatzes)</label>`
+              : S.mode === "quad"
+                ? `<label><input type="checkbox" id="o_par"${S.opt.par ? " checked" : ""}> Mit parallelen Geraden (Seite 1–2 ∥ Seite 3–4)</label>`
+                : S.mode === "rays"
+                  ? `<label><input type="checkbox" id="o_sand"${S.opt.sand ? " checked" : ""}> Sanduhr-Figur (Z liegt zwischen den Parallelen)</label>`
+                  : "";
+          const op = $("#o_proof");
+          if (op)
+            op.onchange = () => {
+              S.opt.proof = op.checked;
+              buildInputs();
+              update(false);
+            };
+          const pa = $("#o_par");
+          if (pa)
+            pa.onchange = () => {
+              S.opt.par = pa.checked;
+              S.given = entries(meta().beispiel);
+              S.extra = new Set();
+              S.pos = {};
+              buildInputs();
+              update(true);
+            };
+          const sa = $("#o_sand");
+          if (sa)
+            sa.onchange = () => {
+              S.opt.sand = sa.checked;
+              buildInputs();
+              update(true);
+            };
+          $("#posHint").textContent = isLen()
+            ? "Lage der Beschriftung auf der Bemaßungslinie (0 % = Anfang, 100 % = Ende)"
+            : "Lage der gegebenen Winkel (0 % = erster Schenkel, 100 % = zweiter Schenkel)";
+        }
+        function buildChecks() {
+          $("#chk").innerHTML = keys()
+            .map((k) => {
+              const g = isGiven(k),
+                h = S.hid.has(k);
+              return `<div class="arow2"><b>${meta().labels[k]}</b><label><input type="checkbox" data-vis="${k}"${h ? "" : " checked"}> zeigen</label><label><input type="checkbox" data-k="${k}"${g || S.extra.has(k) ? " checked" : ""}${g || h ? " disabled" : ""}> Wert</label><input type="color" data-c="${k}" value="${S.col[k] || $(g ? "#cg" : "#cc").value}" title="Farbe"></div>`;
+            })
+            .join("");
+          $("#chk")
+            .querySelectorAll("input[data-vis]")
+            .forEach(
+              (c) =>
+                (c.onchange = () => {
+                  c.checked
+                    ? S.hid.delete(c.dataset.vis)
+                    : S.hid.add(c.dataset.vis);
+                  buildChecks();
+                  render();
+                }),
+            );
+          $("#chk")
+            .querySelectorAll("input[data-k]")
+            .forEach(
+              (c) =>
+                (c.onchange = () => {
+                  c.checked
+                    ? S.extra.add(c.dataset.k)
+                    : S.extra.delete(c.dataset.k);
+                  render();
+                }),
+            );
+          $("#chk")
+            .querySelectorAll("input[data-c]")
+            .forEach(
+              (c) =>
+                (c.oninput = () => {
+                  S.col[c.dataset.c] = c.value;
+                  render();
+                }),
+            );
+        }
+        function buildPos() {
+          $("#posBox").innerHTML = S.given.length
+            ? S.given
+                .map(
+                  (g) =>
+                    `<label>${meta().labels[g.key]} <span id="pp_${g.key}" style="color:var(--mut);min-width:3em;text-align:right"></span><input type="range" min="0" max="100" value="${Math.round((S.pos[g.key] ?? 0.5) * 100)}" data-pk="${g.key}"></label>`,
+                )
+                .join("")
+            : "";
+          $("#posBox")
+            .querySelectorAll("input")
+            .forEach(
+              (i) =>
+                (i.oninput = () => {
+                  S.pos[i.dataset.pk] = i.value / 100;
+                  render();
+                }),
+            );
+        }
+        function setMode(m) {
+          S.mode = m;
+          S.opt = { par: false, proof: false, sand: false };
+          S.given = entries(meta().beispiel);
+          S.extra = new Set();
+          S.hid = new Set(m === "rays" ? ["aa2", "bb2"] : []);
+          S.col = {};
+          S.pos = {};
+          S.sol = true;
+          $("#sol").checked = true;
+          $("#dstLabel").textContent =
+            m === "rays"
+              ? "Zeichnung bewusst verzerren (Längen 10–35 %)"
+              : "Zeichnung bewusst verzerren (Winkel 5–20°)";
+          buildTabs();
+          buildInputs();
+          update(true);
+        }
+        function readGiven() {
+          return [...document.querySelectorAll("#given .grow")].map((row) => {
+            const key = row.querySelector("select").value,
+              t = row.querySelector("input").value.trim().replace(",", "."),
+              v = Number(t);
+            if (t === "" || !isFinite(v))
+              throw "Bitte alle Werte als Zahl eingeben.";
+            return { key, value: v };
+          });
+        }
+        function update(newDev) {
+          $("#err").textContent = "";
+          try {
+            S.given = readGiven();
+            const m = Object.fromEntries(S.given.map((g) => [g.key, g.value]));
+            if (Object.keys(m).length !== S.given.length)
+              throw Error("Jede Größe nur einmal angeben.");
+            S.sc = C.berechne(typ(), m, {
+              einheit: { laenge: lu() },
+              stellen: +$("#dec").value,
+              rundung: "exakt",
+              formelsatz: "tex",
+            });
+          } catch (e) {
+            $("#err").textContent = e.message || e;
+            S.sc = null;
+            MTGRendererBase.leere($("#svg"));
+            $("#tbl").replaceChildren();
+            buildChecks();
+            return;
+          }
+          S.given.forEach((g) => S.extra.delete(g.key));
+          if (newDev) S.seed = 1 + Math.floor(Math.random() * 2147483646);
+          buildPos();
+          buildChecks();
+          render();
+        }
+        function render() {
+          if (!S.sc) return;
+          const versatz = $("#dst").checked;
+          const o = {
+            formelsatz: "tex",
+            zeichnungsversatz: { aktiv: versatz, seed: S.seed },
+            parallelenabstand: +$("#gap").value,
+            parallelenlaenge: +$("#plen").value,
+            stil: {
+              schriftgroesse: +$("#fs").value,
+              linienbreite: +$("#sw").value,
+              winkelradius: +$("#rad").value,
+            },
+            farben: { gegeben: $("#cg").value, berechnet: $("#cc").value },
+            beschriftungen: {},
+            einzelwerte: {},
+            hervorhebungen: {},
+            winkelbeschriftung: {},
+            linienbeschriftung: {},
+          };
+          for (const key of keys()) {
+            o.beschriftungen[key] = !S.hid.has(key);
+            o.einzelwerte[key] = isGiven(key) || S.extra.has(key);
+            if (S.col[key])
+              o.hervorhebungen[key] = { farbe: S.col[key], linie: S.col[key] };
+            if (!isGiven(key)) continue;
+            const position = S.pos[key] ?? 0.5;
+            if (isLen())
+              o.linienbeschriftung[key] = { position: 2 * position - 1 };
+            else o.winkelbeschriftung[key] = { position };
+            $("#pp_" + key).textContent = Math.round(position * 100) + " %";
+          }
+          D.zeichne($("#svg"), S.sc, o).catch(
+            (e) => ($("#err").textContent = e.message),
+          );
+          $("#legend").textContent = versatz
+            ? "Die Zeichnung kann bewusst von den tatsächlichen Maßen abweichen."
+            : "Die Zeichnung verwendet die berechneten Maße.";
+          const tbl = $("#tbl");
+          window.MathJax?.typesetClear?.([tbl]);
+          if (!S.sol) {
+            tbl.textContent = "Die Lösung ist verborgen.";
+            return;
+          }
+          const rows = keys()
+            .map((k) => {
+              const g = S.sc.groessen.find((g) => g.schluessel === k);
+              return `<tr><td>\\(${MTGRendererBase.SYMBOLE[k].tex}\\)</td><td class="${g.gegeben ? "gv" : "cv"}">${g.anzeige}</td><td>${S.sc.saetze[k]}</td><td>${S.sc.kurzLoesungsweg[k] || ""}</td></tr>`;
+            })
+            .join("");
+          const proof = S.opt.proof
+            ? String.raw`<p><b>Beweis des Innenwinkelsatzes</b></p>
     Die Parallele durch C liefert die Wechselwinkel \(\varepsilon=\alpha_1\) und \(\varphi=\alpha_2\).
     Am gestreckten Winkel gilt \(\varepsilon+\alpha_3+\varphi=180^\circ\).
-    Also gilt \(\alpha_1+\alpha_2+\alpha_3=180^\circ\).`:'';
-  tbl.innerHTML=`<div style="overflow-x:auto"><table><tr><th>Größe</th><th>Wert</th><th>Satz</th><th>Rechnung</th></tr>${rows}</table></div>${proof}<details><summary>Ausführlicher Lösungsweg</summary>${S.sc.html}</details>`;
-  if(window.MathJax?.typesetPromise)MathJax.startup.promise.then(()=>MathJax.typesetPromise([tbl])).catch(e=>$('#err').textContent=e.message);
-}
-$('#rnd').onclick=()=>{
-  const vorlage=geometrieAufgaben.geraden.find(v=>v.typ===typ());
-  const vs=meta().varianten;
-  const variante=vs[Math.floor(Math.random()*vs.length)];
-  S.given=entries(generiereExpertenWerte({vorlage,solver:C,variante,optionen:{rundung:'exakt'}}).eingabe);
-  S.extra.clear();S.pos={};S.sol=false;$('#sol').checked=false;buildInputs();update(true);
-};
-$('#redo').onclick=()=>update(true);
-$('#dst').onchange=()=>update(true);
-$('#sol').onchange=()=>{S.sol=$('#sol').checked;render()};
-$('#all').onclick=()=>{S.extra=new Set(S.sc?keys().filter(k=>!isGiven(k)&&!S.hid.has(k)):[]);buildChecks();render()};
-$('#none').onclick=()=>{S.extra=new Set();buildChecks();render()};
-$('#showall').onclick=()=>{S.hid=new Set();buildChecks();render()};
-['#cg','#cc'].forEach(s=>$(s).oninput=()=>{buildChecks();render()});
-$('#creset').onclick=()=>{$('#cg').value='#1a7f37';$('#cc').value='#1f5fbf';S.col={};buildChecks();render()};
-['#dec','#fs','#sw','#rad','#gap','#plen'].forEach(s=>$(s).oninput=render);
-$('#dec').oninput=()=>update(false);
-$('#lu').onchange=()=>{buildInputs();update(false)};
-setMode('cross');
-})();
-</script>
-</body>
+    Also gilt \(\alpha_1+\alpha_2+\alpha_3=180^\circ\).`
+            : "";
+          tbl.innerHTML = `<div style="overflow-x:auto"><table><tr><th>Größe</th><th>Wert</th><th>Satz</th><th>Rechnung</th></tr>${rows}</table></div>${proof}<details><summary>Ausführlicher Lösungsweg</summary>${S.sc.html}</details>`;
+          if (window.MathJax?.typesetPromise)
+            MathJax.startup.promise
+              .then(() => MathJax.typesetPromise([tbl]))
+              .catch((e) => ($("#err").textContent = e.message));
+        }
+        $("#rnd").onclick = () => {
+          const vorlage = geometrieAufgaben.geraden.find(
+            (v) => v.typ === typ(),
+          );
+          const vs = meta().varianten;
+          const variante = vs[Math.floor(Math.random() * vs.length)];
+          S.given = entries(
+            generiereExpertenWerte({
+              vorlage,
+              solver: C,
+              variante,
+              optionen: { rundung: "exakt" },
+            }).eingabe,
+          );
+          S.extra.clear();
+          S.pos = {};
+          S.sol = false;
+          $("#sol").checked = false;
+          buildInputs();
+          update(true);
+        };
+        $("#redo").onclick = () => update(true);
+        $("#dst").onchange = () => update(true);
+        $("#sol").onchange = () => {
+          S.sol = $("#sol").checked;
+          render();
+        };
+        $("#all").onclick = () => {
+          S.extra = new Set(
+            S.sc ? keys().filter((k) => !isGiven(k) && !S.hid.has(k)) : [],
+          );
+          buildChecks();
+          render();
+        };
+        $("#none").onclick = () => {
+          S.extra = new Set();
+          buildChecks();
+          render();
+        };
+        $("#showall").onclick = () => {
+          S.hid = new Set();
+          buildChecks();
+          render();
+        };
+        ["#cg", "#cc"].forEach(
+          (s) =>
+            ($(s).oninput = () => {
+              buildChecks();
+              render();
+            }),
+        );
+        $("#creset").onclick = () => {
+          $("#cg").value = "#1a7f37";
+          $("#cc").value = "#1f5fbf";
+          S.col = {};
+          buildChecks();
+          render();
+        };
+        ["#dec", "#fs", "#sw", "#rad", "#gap", "#plen"].forEach(
+          (s) => ($(s).oninput = render),
+        );
+        $("#dec").oninput = () => update(false);
+        $("#lu").onchange = () => {
+          buildInputs();
+          update(false);
+        };
+        setMode("cross");
+      })();
+    </script>
+  </body>
 </html>

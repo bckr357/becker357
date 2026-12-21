@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import admin from "firebase-admin";
 
-const usage = "Aufruf: node scripts/import-students-csv.js <schueler.csv> [--dry-run] [--mode=upsert|create]";
+const usage =
+  "Aufruf: node scripts/import-students-csv.js <schueler.csv> [--dry-run] [--mode=upsert|create]";
 const inputPath = process.argv[2];
 const args = process.argv.slice(3);
 
@@ -29,19 +30,26 @@ let auth = null;
 if (!dryRun) {
   const serviceAccountPath = process.env.FIREBASE_SERVICE_ACCOUNT;
   if (!serviceAccountPath) {
-    console.error("FIREBASE_SERVICE_ACCOUNT muss auf die lokale JSON-Datei des Service Accounts zeigen.");
+    console.error(
+      "FIREBASE_SERVICE_ACCOUNT muss auf die lokale JSON-Datei des Service Accounts zeigen.",
+    );
     process.exit(1);
   }
   admin.initializeApp({
-    credential: admin.credential.cert(JSON.parse(fs.readFileSync(serviceAccountPath, "utf8"))),
-    databaseURL: "https://becker357-de-default-rtdb.europe-west1.firebasedatabase.app/"
+    credential: admin.credential.cert(
+      JSON.parse(fs.readFileSync(serviceAccountPath, "utf8")),
+    ),
+    databaseURL:
+      "https://becker357-de-default-rtdb.europe-west1.firebasedatabase.app/",
   });
   db = admin.database();
   auth = admin.auth();
 }
 
 function normalizeCode(code) {
-  return String(code || "").trim().toLowerCase();
+  return String(code || "")
+    .trim()
+    .toLowerCase();
 }
 
 function normalizeHeader(value) {
@@ -85,13 +93,21 @@ function parseCsv(text) {
     }
   }
 
-  if (quoted) throw new Error("CSV enthält ein nicht geschlossenes Anführungszeichen.");
+  if (quoted)
+    throw new Error("CSV enthält ein nicht geschlossenes Anführungszeichen.");
   row.push(field);
   if (row.some((value) => String(value).trim() !== "")) rows.push(row);
-  if (rows.length < 2) throw new Error("CSV braucht eine Kopfzeile und mindestens eine Datenzeile.");
+  if (rows.length < 2)
+    throw new Error(
+      "CSV braucht eine Kopfzeile und mindestens eine Datenzeile.",
+    );
 
   const headers = rows.shift().map(normalizeHeader);
-  if (!headers.includes("studentid") || !headers.includes("displayname") || !headers.includes("classid")) {
+  if (
+    !headers.includes("studentid") ||
+    !headers.includes("displayname") ||
+    !headers.includes("classid")
+  ) {
     throw new Error("Pflichtspalten fehlen: studentId, displayName, classId.");
   }
 
@@ -113,7 +129,9 @@ async function findUserByStudentId(studentId) {
   let pageToken;
   do {
     const page = await auth.listUsers(1000, pageToken);
-    const found = page.users.find((user) => user.customClaims?.studentId === studentId);
+    const found = page.users.find(
+      (user) => user.customClaims?.studentId === studentId,
+    );
     if (found) return found;
     pageToken = page.pageToken;
   } while (pageToken);
@@ -133,37 +151,65 @@ async function main() {
     const classId = row.classid;
     const code = normalizeCode(row.code);
     const grade = Number(row.grade || 6);
-    const activeValue = String(row.active || "true").trim().toLowerCase();
-    const active = !["false", "0", "nein", "gesperrt", "no"].includes(activeValue);
+    const activeValue = String(row.active || "true")
+      .trim()
+      .toLowerCase();
+    const active = !["false", "0", "nein", "gesperrt", "no"].includes(
+      activeValue,
+    );
 
     if (!studentId || !displayName || !classId) {
-      throw new Error(`Zeile ${row._row}: studentId, displayName und classId sind erforderlich.`);
+      throw new Error(
+        `Zeile ${row._row}: studentId, displayName und classId sind erforderlich.`,
+      );
     }
     if (!/^[a-zA-Z0-9_-]+$/.test(studentId)) {
-      throw new Error(`Zeile ${row._row}: studentId enthält ungültige Zeichen.`);
+      throw new Error(
+        `Zeile ${row._row}: studentId enthält ungültige Zeichen.`,
+      );
     }
     if (!Number.isInteger(grade) || grade < 1 || grade > 13) {
-      throw new Error(`Zeile ${row._row}: grade muss eine ganze Zahl von 1 bis 13 sein.`);
+      throw new Error(
+        `Zeile ${row._row}: grade muss eine ganze Zahl von 1 bis 13 sein.`,
+      );
     }
     if (seenIds.has(studentId)) {
-      throw new Error(`Zeile ${row._row}: studentId "${studentId}" kommt mehrfach vor.`);
+      throw new Error(
+        `Zeile ${row._row}: studentId "${studentId}" kommt mehrfach vor.`,
+      );
     }
     if (code && seenCodes.has(code)) {
-      throw new Error(`Zeile ${row._row}: persönlicher Code kommt mehrfach vor.`);
+      throw new Error(
+        `Zeile ${row._row}: persönlicher Code kommt mehrfach vor.`,
+      );
     }
     if (mode === "create" && !code) {
-      throw new Error(`Zeile ${row._row}: Im create-Modus ist code erforderlich.`);
+      throw new Error(
+        `Zeile ${row._row}: Im create-Modus ist code erforderlich.`,
+      );
     }
 
     seenIds.add(studentId);
     if (code) seenCodes.add(code);
-    normalized.push({ _row: row._row, studentId, displayName, classId, code, grade, active });
+    normalized.push({
+      _row: row._row,
+      studentId,
+      displayName,
+      classId,
+      code,
+      grade,
+      active,
+    });
   }
 
   if (dryRun) {
-    console.log(`CSV-Prüfung erfolgreich: ${normalized.length} Schülerzeile(n).`);
+    console.log(
+      `CSV-Prüfung erfolgreich: ${normalized.length} Schülerzeile(n).`,
+    );
     for (const row of normalized) {
-      console.log(`Zeile ${row._row}: ${row.displayName} (${row.studentId}), Klasse ${row.classId}, Stufe ${row.grade}, ${row.active ? "aktiv" : "gesperrt"}${row.code ? ", Code gesetzt" : ""}`);
+      console.log(
+        `Zeile ${row._row}: ${row.displayName} (${row.studentId}), Klasse ${row.classId}, Stufe ${row.grade}, ${row.active ? "aktiv" : "gesperrt"}${row.code ? ", Code gesetzt" : ""}`,
+      );
     }
     return;
   }
@@ -179,12 +225,16 @@ async function main() {
         if (error.code !== "auth/user-not-found") throw error;
       }
       if (emailUser && emailUser.uid !== user?.uid) {
-        throw new Error(`Zeile ${row._row}: Persönlicher Code wird bereits von einem anderen Schüler verwendet.`);
+        throw new Error(
+          `Zeile ${row._row}: Persönlicher Code wird bereits von einem anderen Schüler verwendet.`,
+        );
       }
     }
 
     if (mode === "create" && user) {
-      throw new Error(`Zeile ${row._row}: Schüler-ID "${row.studentId}" existiert bereits.`);
+      throw new Error(
+        `Zeile ${row._row}: Schüler-ID "${row.studentId}" existiert bereits.`,
+      );
     }
 
     if (!user && row.code) {
@@ -192,43 +242,57 @@ async function main() {
         email: codeEmail(row.code),
         password: row.code,
         emailVerified: false,
-        disabled: !row.active
+        disabled: !row.active,
       });
     } else if (user && row.code) {
       await auth.updateUser(user.uid, {
         email: codeEmail(row.code),
         password: row.code,
-        disabled: !row.active
+        disabled: !row.active,
       });
     } else if (user) {
       await auth.updateUser(user.uid, { disabled: !row.active });
     } else {
-      throw new Error(`Zeile ${row._row}: Neues Konto benötigt eine Code-Spalte.`);
+      throw new Error(
+        `Zeile ${row._row}: Neues Konto benötigt eine Code-Spalte.`,
+      );
     }
 
     await auth.setCustomUserClaims(user.uid, {
       role: "student",
       studentId: row.studentId,
       classId: row.classId,
-      schoolId: SCHOOL_ID
+      schoolId: SCHOOL_ID,
     });
 
-    const profileRef = db.ref(`institutions/${SCHOOL_ID}/students/${row.studentId}/profile`);
+    const profileRef = db.ref(
+      `institutions/${SCHOOL_ID}/students/${row.studentId}/profile`,
+    );
     const current = (await profileRef.get()).val();
     if (current?.classId && current.classId !== row.classId) {
-      await db.ref(`institutions/${SCHOOL_ID}/classes/${current.classId}/memberIds/${row.studentId}`).remove();
+      await db
+        .ref(
+          `institutions/${SCHOOL_ID}/classes/${current.classId}/memberIds/${row.studentId}`,
+        )
+        .remove();
     }
     await profileRef.set({
       displayName: row.displayName,
       classId: row.classId,
       grade: row.grade,
-      active: row.active
+      active: row.active,
     });
-    await db.ref(`institutions/${SCHOOL_ID}/classes/${row.classId}/memberIds/${row.studentId}`).set(true);
+    await db
+      .ref(
+        `institutions/${SCHOOL_ID}/classes/${row.classId}/memberIds/${row.studentId}`,
+      )
+      .set(true);
     console.log(`Importiert: ${row.displayName} (${row.studentId})`);
   }
 
-  console.log(`CSV-Import abgeschlossen: ${normalized.length} Schülerzeile(n).`);
+  console.log(
+    `CSV-Import abgeschlossen: ${normalized.length} Schülerzeile(n).`,
+  );
 }
 
 main()

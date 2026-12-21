@@ -3,838 +3,953 @@
 // mit Streaks und Musterlösung
 // ============================================================
 
-const { createApp, ref, reactive, computed, watch, nextTick, onMounted, onBeforeUnmount } = Vue;
+const {
+  createApp,
+  ref,
+  reactive,
+  computed,
+  watch,
+  nextTick,
+  onMounted,
+  onBeforeUnmount,
+} = Vue;
 
 const app = createApp({
-	components: {
-		'math-key-input': window.MathKeyInputComponent
-	},
-	setup() {
-		const grade = ref(10);
-		const selectedTypes = ref([]);
-		const shareLink = window.MTGShareLinkModule.createCodec(window.MTGShareLinkTypeRegistry);
-		const quizTypeLabels = Object.fromEntries(
-			Object.entries(window.MTGTaskTypes.definitions).map(([key, definition]) => [
-				key,
-				definition.quizLabel ?? definition.label
-			])
-		);
-		const initialShareConfig = shareLink.read(window.location.href);
-		if (initialShareConfig.grade !== null) {
-			grade.value = initialShareConfig.grade;
-		}
-		const quizStarted = ref(false);
-	const savedTheme = localStorage.getItem('quiz-auto-theme');
-	const systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-	const isDarkMode = ref(savedTheme ? savedTheme === 'dark' : systemDark);
-	document.documentElement.setAttribute('data-theme', isDarkMode.value ? 'dark' : 'light');
-	const toggleDarkMode = () => {
-		isDarkMode.value = !isDarkMode.value;
-		const theme = isDarkMode.value ? 'dark' : 'light';
-		document.documentElement.setAttribute('data-theme', theme);
-		localStorage.setItem('quiz-auto-theme', theme);
-	};
-		const showResultOverview = ref(false);
-		const resultOverview = ref(null);
-		const studentName = ref('');
-		const accessMode = ref('free');
-		const studentCode = ref('');
-		const studentCodeInput = ref(null);
-		const loginError = ref('');
-		const loggedInProfile = ref(null);
-		const studentTasks = ref([]);
-		const studentPracticeStats = ref([]);
-		const completionModal = ref(null);
-		let loggingOut = false;
-		let studentDashboardUnsubscribe = null;
-		let studentPracticeUnsubscribe = null;
-
-		const urlParams = new URLSearchParams(window.location.search);
-		const showProgressView = ref(urlParams.get('view') === 'progress');
-		const directTaskType = urlParams.get('taskType');
-		const directGrade = urlParams.get('grade');
-		if (urlParams.get('mode') === 'student') {
-			accessMode.value = 'student';
-		}
-		if (directTaskType) {
-			grade.value = directGrade ? (directGrade === 'GS' ? 'GS' : Number(directGrade)) : grade.value;
-		}
-
-		// Aktuelle Einzelfrage
-		const currentTask = ref(null);
-		const taskHistory = ref([]);
-		const currentTaskIndex = ref(0);
-		const taskCounter = ref(0);
-		const taskInputRef = ref(null);
-		const taskCardRef = ref(null);
-		const taskHelpOpen = ref(false);
-		const worksheetImportInput = ref(null);
-
-		const currentTaskHasHelp = computed(() => (
-			!!window.MTGTaskTypes.definitions[currentTask.value?.type]?.hasHelp &&
-			!!currentTask.value?.help
-		));
-		const currentTaskHelp = computed(() => currentTask.value?.help ?? null);
-		const toggleTaskHelp = () => {
-			if (currentTaskHasHelp.value) {
-				taskHelpOpen.value = !taskHelpOpen.value;
-			}
-		};
-		watch(currentTask, () => {
-			taskHelpOpen.value = false;
-		});
-
-		// Laufende Statistiken
-		const stats = reactive({
-			correct: 0,
-			totalChecked: 0,
-			streak: 0,
-			bestStreak: 0
-		});
-
-		// Verfügbare Typen je nach Stufe: alle für die Klasse definierten Aufgabentypen anzeigen
-		const availableTypes = computed(() => {
-			const gradeKey = grade.value === 'GS' ? 'grundschule' : `klasse${grade.value}`;
-			return window.MTGTaskTypes.forGrade('quiz', gradeKey);
-		});
-
-		if (initialShareConfig.types && initialShareConfig.types.length > 0) {
-			const allowed = new Set(availableTypes.value);
-			selectedTypes.value = initialShareConfig.types.filter(type => allowed.has(type));
-		}
-		if (directTaskType) {
-			const allowed = new Set(availableTypes.value);
-			if (allowed.has(directTaskType)) selectedTypes.value = [directTaskType];
-		}
-
-		const stripHtml = (value = '') => String(value)
-			.replace(/<br\s*\/?>/gi, '\n')
-			.replace(/<[^>]*>/g, '')
-			.replace(/&nbsp;/gi, ' ')
-			.replace(/&amp;/gi, '&')
-			.replace(/&lt;/gi, '<')
-			.replace(/&gt;/gi, '>')
-			.replace(/&quot;/gi, '"')
-			.replace(/&#039;/gi, "'")
-			.replace(/\s+/g, ' ')
-			.trim();
-
-		const buildResultOverview = () => {
-			const checkedTasks = taskHistory.value.filter(task => !!task.checked);
-			const tasks = checkedTasks.map((task, index) => ({
-				taskNumber: index + 1,
-				type: task.type,
-				typeLabel: quizTypeLabels?.[task.type] || task.type,
-				prompt: stripHtml(task.textDisplay),
-				promptHtml: task.textDisplay || '',
-				userInput: task.userInput || '',
-				status: task.checked ? (task.correct ? 'richtig' : 'falsch') : 'nicht geprüft',
-				correct: !!task.correct,
-				solution: stripHtml(task.solution || ''),
-				solutionHtml: task.solution || ''
-			}));
-			const currentStudentName = (studentName.value || '').trim();
-			const totalChecked = checkedTasks.length;
-			const correctCount = checkedTasks.filter(task => task.correct).length;
-
-			return {
-				studentName: currentStudentName,
-				quizName: currentStudentName,
-				grade: grade.value,
-				date: new Date().toLocaleDateString('de-DE'),
-				selectedTypes: [...selectedTypes.value],
-				totalTasks: tasks.length,
-				totalChecked,
-				correct: correctCount,
-				incorrect: Math.max(totalChecked - correctCount, 0),
-				successRate: totalChecked === 0 ? 0 : Math.round((correctCount / totalChecked) * 100),
-				bestStreak: stats.bestStreak,
-				tasks
-			};
-		};
-
-		const selectRandomTypes = () => {
-			const result = window.MTGRandomSelection?.select({
-				mode: 'quiz',
-				grade,
-				availableTypes: availableTypes.value
-			});
-			selectedTypes.value = result?.selectedTypes ?? [];
-			if (selectedTypes.value.length === 0) {
-				selectedTypes.value = [...availableTypes.value];
-			}
-		};
-
-		const selectAllTypes = () => {
-			selectedTypes.value = [...availableTypes.value];
-		};
-
-		const clearTypes = () => {
-			selectedTypes.value = [];
-		};
-
-		const onGradeChange = () => {
-			const allowed = new Set(availableTypes.value);
-			selectedTypes.value = selectedTypes.value.filter(type => allowed.has(type));
-		};
-
-		const openWorksheetImportDialog = () => {
-			worksheetImportInput.value?.click();
-		};
-
-		const getImportedGrade = data => {
-			if (!data || Array.isArray(data) || typeof data !== 'object') {
-				return null;
-			}
-
-			const rawGrade = data.grade ?? data.klasse ?? data.class;
-			if (rawGrade === 'GS' || rawGrade === 'grundschule') {
-				return 'GS';
-			}
-
-			const numericGrade = Number(rawGrade);
-			return [5, 6, 7, 8, 9, 10].includes(numericGrade) ? numericGrade : null;
-		};
-
-		const importWorksheetJSON = event => {
-			const file = event.target.files?.[0];
-			if (!file) return;
-
-			const reader = new FileReader();
-			reader.onload = ev => {
-				try {
-					const parseResult = safeJSONParse(ev.target?.result || '');
-					if (!parseResult.ok) {
-						window.alert('Fehler beim Laden der JSON-Datei. Bitte prüfe das Format.');
-						return;
-					}
-
-					const data = parseResult.data;
-					const importedGrade = getImportedGrade(data);
-					if (importedGrade !== null) {
-						grade.value = importedGrade;
-					}
-					const rawTasks = Array.isArray(data)
-						? data
-						: Array.isArray(data?.tasks)
-							? data.tasks
-							: [];
-					const importedTypes = [...new Set(rawTasks
-						.filter(item => item && typeof item === 'object')
-						.map(item => item.aufgabentyp || item.type || '')
-						.filter(type => typeof type === 'string' && type))];
-					const allowedTypes = new Set(availableTypes.value);
-					const selected = importedTypes.filter(type => allowedTypes.has(type));
-
-					selectedTypes.value = selected;
-					if (selected.length === 0) {
-						window.alert('Die JSON-Datei enthält keine für Quiz-Auto verfügbaren Aufgabentypen in der aktuellen Klassenstufe.');
-					}
-				} catch (error) {
-					console.error('Quiz-Auto: JSON-Datei konnte nicht verarbeitet werden.', error);
-					window.alert('Fehler beim Laden der JSON-Datei. Bitte prüfe das Format.');
-				} finally {
-					event.target.value = '';
-				}
-			};
-			reader.onerror = () => {
-				window.alert('Die JSON-Datei konnte nicht gelesen werden.');
-				event.target.value = '';
-			};
-			reader.readAsText(file);
-		};
-
-		const syncShareUrl = () => {
-			const allowed = new Set(availableTypes.value);
-			const types = selectedTypes.value.filter(type => allowed.has(type));
-			const url = shareLink.write(window.location.href, {
-				grade: grade.value,
-				types
-			});
-			const nextUrl = `${url.pathname}${url.search}${url.hash}`;
-			const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-			if (nextUrl !== currentUrl) {
-				try {
-					window.history.replaceState({}, '', url);
-				} catch (e) {
-					// Ignore on restrictive file:// environments
-				}
-			}
-		};
-
-		watch([grade, selectedTypes], syncShareUrl, { deep: true });
-
-		const typesetMathJax = async () => {
-			const waitForMathJax = async (maxAttempts = 30) => {
-				for (let attempt = 0; attempt < maxAttempts; attempt++) {
-					if (window.MathJax?.typesetPromise) return true;
-					await new Promise(resolve => setTimeout(resolve, 150));
-				}
-				return !!window.MathJax?.typesetPromise;
-			};
-
-			if (await waitForMathJax()) {
-				try {
-					await window.MathJax.typesetPromise();
-				} catch (error) {
-					console.warn('MathJax rendering failed:', error);
-					try {
-						window.MathJax.typeset();
-					} catch (fallbackError) {
-						console.warn('MathJax fallback rendering failed:', fallbackError);
-					}
-				}
-			}
-		};
-
-		const renderMathInSummary = async () => {
-			await nextTick();
-			await new Promise(resolve => setTimeout(resolve, 0));
-			await typesetMathJax();
-		};
-
-		const generateSingleTask = () => {
-			if (selectedTypes.value.length === 0) return null;
-
-			const type = selectedTypes.value[randInt(0, selectedTypes.value.length - 1)];
-			let generated;
-			try {
-				generated = createTask(type, grade.value, { mode: 'quiz' });
-			} catch (error) {
-				console.error(`Aufgabe konnte nicht erzeugt werden (${type}).`, error);
-				loginError.value = 'Diese Aufgabe konnte gerade nicht erzeugt werden. Bitte wähle einen anderen Aufgabentyp.';
-				return null;
-			}
-			if (!generated) return null;
-
-			return reactive({
-				resultId: crypto.randomUUID?.() || `${Date.now()}_${Math.random().toString(36).slice(2)}`,
-				type,
-				textDisplay: generated.textDisplay,
-				solution: generated.solution,
-				answer: generated.answer,
-				help: generated.help ?? null,
-				userInput: '',
-				checked: false,
-				correct: false
-			});
-		};
-
-		const focusCurrentInput = async () => {
-			await nextTick();
-			taskInputRef.value?.focusInput?.();
-		};
-
-		const showConfetti = () => {
-			if (!taskCardRef.value) return;
-
-			const container = document.createElement('div');
-			container.className = 'quiz-single-confetti';
-			container.setAttribute('aria-hidden', 'true');
-
-			for (let index = 0; index < 70; index++) {
-				const piece = document.createElement('span');
-				piece.className = 'quiz-single-confetti-piece';
-				const size = Math.random() * 9 + 6;
-				piece.style.width = `${size}px`;
-				piece.style.height = `${size}px`;
-				piece.style.left = `${Math.random() * 100}%`;
-				piece.style.backgroundColor = `hsl(${Math.floor(Math.random() * 360)}, 85%, 60%)`;
-				piece.style.animationDuration = `${Math.random() * 1.2 + 0.8}s`;
-				container.appendChild(piece);
-			}
-
-			taskCardRef.value.appendChild(container);
-			window.setTimeout(() => container.remove(), 2000);
-		};
-
-		const startQuiz = async () => {
-			if (selectedTypes.value.length === 0) return;
-
-			showResultOverview.value = false;
-			resultOverview.value = null;
-			loginError.value = '';
-
-			if (accessMode.value === 'student') {
-				const session = window.MTGPresence?.getCurrentSession();
-				if (!session?.claims?.studentId) {
-					loginError.value = 'Bitte zuerst mit deinem persönlichen Code anmelden.';
-					return;
-				}
-				studentName.value = loggedInProfile.value?.displayName || 'Schüler';
-			} else {
-				studentName.value = '';
-			}
-
-			const firstTask = generateSingleTask();
-			if (!firstTask) return;
-
-			resetCurrentStats();
-			quizStarted.value = true;
-			taskHistory.value = [firstTask];
-			currentTaskIndex.value = 0;
-			taskCounter.value = 1;
-			currentTask.value = firstTask;
-			if (window.MTGPresence?.getCurrentSession()?.claims?.studentId) {
-				window.MTGPresence.recordActivity(currentTask.value.type, taskCounter.value);
-			}
-
-			await nextTick();
-			await typesetMathJax();
-			await focusCurrentInput();
-		};
-
-		const checkCurrentTask = async () => {
-			if (!currentTask.value || currentTask.value.checked) return;
-
-			const task = currentTask.value;
-			task.checked = true;
-			task.correct = quizAutoGrading.isCorrect(task.answer, task.userInput);
-
-			if (window.MTGPresence?.getCurrentSession()?.claims?.studentId) {
-				try {
-					const result = await window.MTGPresence.recordResult(task.type, task.correct, task.resultId, null, accessMode.value, grade.value);
-					if (result?.completedAssignment) {
-						completionModal.value = {
-							taskType: result.completedAssignment.taskType,
-							taskLabel: quizTypeLabels[result.completedAssignment.taskType] || result.completedAssignment.taskType,
-							target: result.completedAssignment.target
-						};
-					}
-				} catch (error) {
-					console.error(error);
-					loginError.value = error.message || 'Fortschritt konnte nicht gespeichert werden.';
-				}
-			}
-
-			stats.totalChecked++;
-
-			if (task.correct) {
-				stats.correct++;
-				stats.streak++;
-				if (stats.streak > stats.bestStreak) {
-					stats.bestStreak = stats.streak;
-				}
-				showConfetti();
-			} else {
-				stats.streak = 0;
-			}
-
-			await nextTick();
-			await typesetMathJax();
-		};
-
-		const goToPreviousTask = async () => {
-			if (currentTaskIndex.value <= 0) return;
-
-			currentTaskIndex.value -= 1;
-			currentTask.value = taskHistory.value[currentTaskIndex.value];
-			taskCounter.value = currentTaskIndex.value + 1;
-			if (window.MTGPresence?.getCurrentSession()?.claims?.studentId) {
-				window.MTGPresence.recordActivity(currentTask.value.type, taskCounter.value);
-			}
-
-			await nextTick();
-			await typesetMathJax();
-			await focusCurrentInput();
-		};
-
-		const goToNextTask = async () => {
-			if (!currentTask.value) return;
-			if (currentTaskIndex.value >= taskHistory.value.length - 1) return;
-
-			currentTaskIndex.value += 1;
-			currentTask.value = taskHistory.value[currentTaskIndex.value];
-			taskCounter.value = currentTaskIndex.value + 1;
-			if (window.MTGPresence?.getCurrentSession()?.claims?.studentId) {
-				window.MTGPresence.recordActivity(currentTask.value.type, taskCounter.value);
-			}
-
-			await nextTick();
-			await typesetMathJax();
-			await focusCurrentInput();
-		};
-
-		const nextTask = async () => {
-			if (!currentTask.value) return;
-			if (!currentTask.value.checked) {
-				const lastIndex = taskHistory.value.length - 1;
-				if (lastIndex >= 0 && currentTaskIndex.value !== lastIndex) {
-					currentTaskIndex.value = lastIndex;
-					currentTask.value = taskHistory.value[lastIndex];
-					taskCounter.value = lastIndex + 1;
-				}
-				return;
-			}
-
-			const nextGeneratedTask = generateSingleTask();
-			if (!nextGeneratedTask) return;
-
-			taskHistory.value.push(nextGeneratedTask);
-			currentTaskIndex.value = taskHistory.value.length - 1;
-			currentTask.value = nextGeneratedTask;
-			taskCounter.value = taskHistory.value.length;
-			if (window.MTGPresence?.getCurrentSession()?.claims?.studentId) {
-				window.MTGPresence.recordActivity(currentTask.value.type, taskCounter.value);
-			}
-
-			await nextTick();
-			await typesetMathJax();
-			await focusCurrentInput();
-		};
-
-		const handleGlobalKeydown = async (event) => {
-			if (event.key !== 'Enter') return;
-			if (!currentTask.value || !currentTask.value.checked) return;
-			if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
-				return;
-			}
-			event.preventDefault();
-			await nextTask();
-		};
-
-		const handleGlobalJsonDragOver = event => {
-			if (event.dataTransfer?.types?.includes('Files')) {
-				event.preventDefault();
-				event.dataTransfer.dropEffect = 'copy';
-			}
-		};
-
-		const handleGlobalJsonDrop = event => {
-			const file = event.dataTransfer?.files?.[0];
-			if (!file) return;
-
-			event.preventDefault();
-			if (!file.name.toLowerCase().endsWith('.json') && file.type !== 'application/json') {
-				return;
-			}
-
-			importWorksheetJSON({ target: { files: [file] } });
-		};
-
-		const formatDate = value => new Date(value).toLocaleString('de-DE', {
-			dateStyle: 'short',
-			timeStyle: 'short'
-		});
-		const formatTaskDate = value => new Date(value).toLocaleDateString('de-DE');
-
-		const subscribeToStudentProgress = async () => {
-			if (!window.MTGPresence) return;
-			const session = window.MTGPresence.getCurrentSession();
-			if (session?.claims?.role !== 'student') return;
-
-			studentDashboardUnsubscribe?.();
-			studentPracticeUnsubscribe?.();
-			studentDashboardUnsubscribe = null;
-			studentPracticeUnsubscribe = null;
-
-			try {
-				studentTasks.value = await window.MTGPresence.getStudentDashboard();
-				const rawStats = await window.MTGPresence.getStudentPracticeStats();
-				studentPracticeStats.value = Object.entries(rawStats).map(([taskType, values]) => ({
-					taskType,
-					attempted: values.attempted || 0,
-					correct: values.correct || 0,
-					successPercent: values.successPercent ?? (
-						values.attempted
-							? Math.round((values.correct || 0) / values.attempted * 100)
-							: 0
-					)
-				}));
-			} catch (error) {
-				console.error('Schülerfortschritt konnte nicht geladen werden.', error);
-				loginError.value = error.message || 'Lernfortschritt konnte nicht geladen werden.';
-			}
-
-			studentDashboardUnsubscribe = window.MTGPresence.onStudentDashboard?.((tasks) => {
-				studentTasks.value = tasks;
-			});
-			studentPracticeUnsubscribe = window.MTGPresence.onStudentPracticeStats?.((values) => {
-				studentPracticeStats.value = Object.entries(values).map(([taskType, stat]) => ({
-					taskType,
-					attempted: stat.attempted || 0,
-					correct: stat.correct || 0,
-					successPercent: stat.successPercent ?? (
-						stat.attempted
-							? Math.round((stat.correct || 0) / stat.attempted * 100)
-							: 0
-					)
-				}));
-			});
-		};
-
-		const clearStudentProgress = () => {
-			studentDashboardUnsubscribe?.();
-			studentPracticeUnsubscribe?.();
-			studentDashboardUnsubscribe = null;
-			studentPracticeUnsubscribe = null;
-			studentTasks.value = [];
-			studentPracticeStats.value = [];
-		};
-
-		const openStudentProgress = () => {
-			showProgressView.value = true;
-		};
-
-		const closeStudentProgress = () => {
-			showProgressView.value = false;
-		};
-
-		const toggleStudentView = () => {
-			showProgressView.value = !showProgressView.value;
-		};
-
-		const openStudentTasksFromResult = () => {
-			showResultOverview.value = false;
-			quizStarted.value = false;
-			resultOverview.value = null;
-			openStudentProgress();
-		};
-
-		const closeCompletionModal = () => {
-			completionModal.value = null;
-		};
-
-		const openTasksFromCompletionModal = () => {
-			closeCompletionModal();
-			openStudentTasksFromResult();
-		};
-
-		const practiceStudentTask = async (taskType) => {
-			showProgressView.value = false;
-			const studentGrade = loggedInProfile.value?.grade;
-			if (studentGrade !== undefined && studentGrade !== null) {
-				grade.value = studentGrade;
-			}
-			selectedTypes.value = availableTypes.value.includes(taskType) ? [taskType] : [];
-			if (selectedTypes.value.length > 0) {
-				await startQuiz();
-			}
-		};
-
-		const applyAuthSession = (session) => {
-			if (loggingOut) return;
-			if (session?.claims?.role === 'student') {
-				accessMode.value = 'student';
-				loggedInProfile.value = session.profile;
-				studentName.value = session.profile?.displayName || 'Schüler';
-				if (session.profile?.grade) grade.value = session.profile.grade;
-				subscribeToStudentProgress();
-			} else {
-				accessMode.value = 'free';
-				loggedInProfile.value = null;
-				studentName.value = '';
-				clearStudentProgress();
-			}
-		};
-
-		const restorePresenceAuth = async () => {
-			if (!window.MTGPresence) return;
-			applyAuthSession(window.MTGPresence.getCurrentSession());
-			const restoredSession = await window.MTGPresence.authReady;
-			applyAuthSession(restoredSession);
-			window.MTGPresence.onAuthChanged?.(applyAuthSession);
-			window.setTimeout(() => {
-				applyAuthSession(window.MTGPresence.getCurrentSession());
-			}, 500);
-		};
-
-		const activateStudentLogin = async () => {
-			accessMode.value = 'student';
-			await nextTick();
-			studentCodeInput.value?.focus();
-			studentCodeInput.value?.select();
-		};
-
-		onMounted(() => {
-			if (isDarkMode.value) document.documentElement.setAttribute('data-theme', 'dark');
-			window.addEventListener('keydown', handleGlobalKeydown);
-			window.addEventListener('dragover', handleGlobalJsonDragOver);
-			window.addEventListener('drop', handleGlobalJsonDrop);
-			restorePresenceAuth();
-			window.addEventListener('mtg-presence-ready', restorePresenceAuth, { once: true });
-			if (accessMode.value === 'student') {
-				activateStudentLogin();
-			}
-		});
-
-		onBeforeUnmount(() => {
-			window.removeEventListener('keydown', handleGlobalKeydown);
-			window.removeEventListener('dragover', handleGlobalJsonDragOver);
-			window.removeEventListener('drop', handleGlobalJsonDrop);
-			window.removeEventListener('mtg-presence-ready', restorePresenceAuth);
-			clearStudentProgress();
-			if (accessMode.value === 'student' && window.MTGPresence) {
-				window.MTGPresence.leavePresence();
-			}
-		});
-
-		const resetCurrentStats = () => {
-			stats.correct = 0;
-			stats.totalChecked = 0;
-			stats.streak = 0;
-			stats.bestStreak = 0;
-		};
-
-		const loginStudent = async () => {
-			loginError.value = '';
-			if (!window.MTGPresence) {
-				loginError.value = 'Firebase konnte nicht geladen werden.';
-				return;
-			}
-			try {
-				const session = await window.MTGPresence.loginWithCode(studentCode.value);
-				accessMode.value = 'student';
-				loggedInProfile.value = session.profile;
-				studentName.value = session.profile?.displayName || 'Schüler';
-				if (session.profile?.grade) grade.value = session.profile.grade;
-				studentCode.value = '';
-				await subscribeToStudentProgress();
-			} catch (error) {
-				loginError.value = error.message || 'Anmeldung fehlgeschlagen.';
-			}
-		};
-
-		const logoutStudent = async () => {
-			loggingOut = true;
-			accessMode.value = 'free';
-			loggedInProfile.value = null;
-			studentName.value = '';
-			showProgressView.value = false;
-			clearStudentProgress();
-			try {
-				await window.MTGPresence?.logout();
-			} catch (error) {
-				console.error('Schüler konnte nicht abgemeldet werden.', error);
-				loginError.value = error.message || 'Abmeldung fehlgeschlagen.';
-			} finally {
-				accessMode.value = 'free';
-				loggedInProfile.value = null;
-				studentName.value = '';
-				loggingOut = false;
-			}
-		};
-
-		const exitQuiz = async () => {
-			const snapshot = buildResultOverview();
-			resultOverview.value = snapshot;
-			showResultOverview.value = true;
-			quizStarted.value = false;
-			taskHistory.value = [];
-			currentTaskIndex.value = 0;
-			taskCounter.value = 0;
-			currentTask.value = null;
-			await renderMathInSummary();
-		};
-
-		const returnToSetup = () => {
-			showResultOverview.value = false;
-			quizStarted.value = false;
-			resultOverview.value = null;
-			taskHistory.value = [];
-			currentTaskIndex.value = 0;
-			taskCounter.value = 0;
-			currentTask.value = null;
-			resetCurrentStats();
-		};
-
-		const sanitizeFileNamePart = (value = '') => {
-			const normalized = (value == null ? '' : String(value))
-				.trim()
-				.replace(/[\\/:*?"<>|]+/g, '')
-				.replace(/\s+/g, ' ')
-				.replace(/^\.+/, '')
-				.slice(0, 40);
-			return normalized || 'Schueler';
-		};
-
-		const isValidStudentNameWithClass = (value = '') => {
-			const normalized = String(value || '').replace(/\s+/g, '').toLowerCase();
-			if (!normalized) return false;
-			if (!/[a-z]{2,}/.test(normalized)) return false;
-			return /(?:[5-9]|10)[a-c]/.test(normalized);
-		};
-
-		const AUTH_SECRET = 'PythagorasThalesLaplace';
-
-		const encryptJsonAesGcm = async (jsonString, password) => {
-			const enc = new TextEncoder();
-			const keyHash = await crypto.subtle.digest('SHA-256', enc.encode(password));
-			const cryptoKey = await crypto.subtle.importKey(
-				'raw',
-				keyHash,
-				{ name: 'AES-GCM' },
-				false,
-				['encrypt']
-			);
-			const iv = crypto.getRandomValues(new Uint8Array(12));
-			const encryptedBuffer = await crypto.subtle.encrypt(
-				{ name: 'AES-GCM', iv },
-				cryptoKey,
-				enc.encode(jsonString)
-			);
-			const combined = new Uint8Array(iv.length + encryptedBuffer.byteLength);
-			combined.set(iv, 0);
-			combined.set(new Uint8Array(encryptedBuffer), iv.length);
-
-			let binary = '';
-			const chunkSize = 0x8000;
-			for (let i = 0; i < combined.length; i += chunkSize) {
-				binary += String.fromCharCode.apply(null, combined.subarray(i, i + chunkSize));
-			}
-			return btoa(binary);
-		};
-
-		const saveResultOverview = async () => {
-			try {
-				let enteredStudentName = '';
-				while (true) {
-					enteredStudentName = window.prompt('Gib für die richtige Zuordnung der Datei deinen Namen und deine Klasse ein:', studentName.value || '');
-					if (enteredStudentName === null) return;
-					const trimmedName = enteredStudentName.trim();
-					if (isValidStudentNameWithClass(trimmedName)) {
-						studentName.value = trimmedName;
-						break;
-					}
-					alert('Gib einen gültigen Namen mit Klassenangabe ein, z. B. "Bernd 8b".');
-				}
-				const data = resultOverview.value || buildResultOverview();
-				const resolvedStudentName = studentName.value || data.studentName || 'Schüler';
-				const exportRows = data.tasks.map(task => ({
-					taskNumber: task.taskNumber,
-					typeLabel: task.typeLabel,
-					prompt: task.prompt,
-					promptHtml: task.promptHtml || task.prompt || '',
-					userInput: task.userInput,
-					correct: !!task.correct,
-					solution: task.solution,
-					solutionHtml: task.solutionHtml || task.solution || ''
-				}));
-
-				const payload = {
-					quizName: data.quizName,
-					studentName: resolvedStudentName,
-					grade: data.grade,
-					date: data.date,
-					selectedTypes: data.selectedTypes,
-					totalTasks: data.totalTasks,
-					totalChecked: data.totalChecked,
-					correct: data.correct,
-					incorrect: data.incorrect,
-					successRate: data.successRate,
-					bestStreak: data.bestStreak,
-					tasks: exportRows
-				};
-
-				const plainJson = JSON.stringify(payload, null, 2);
-				const encryptedAuthor = await encryptJsonAesGcm(plainJson, AUTH_SECRET);
-				const safePlainJson = plainJson.replace(/<\/script/gi, '<\\/script');
-
-				const safeName = sanitizeFileNamePart(resolvedStudentName || data.studentName || 'Schueler');
-				const exportDate = new Date().toISOString().slice(0, 10);
-				const exportFileName = `Mathe-Training_${exportDate}_${safeName}.html`;
-
-				const html = `<!DOCTYPE html>
+  components: {
+    "math-key-input": window.MathKeyInputComponent,
+  },
+  setup() {
+    const grade = ref(10);
+    const selectedTypes = ref([]);
+    const shareLink = window.MTGShareLinkModule.createCodec(
+      window.MTGShareLinkTypeRegistry,
+    );
+    const quizTypeLabels = Object.fromEntries(
+      Object.entries(window.MTGTaskTypes.definitions).map(
+        ([key, definition]) => [key, definition.quizLabel ?? definition.label],
+      ),
+    );
+    const initialShareConfig = shareLink.read(window.location.href);
+    if (initialShareConfig.grade !== null) {
+      grade.value = initialShareConfig.grade;
+    }
+    const quizStarted = ref(false);
+    const savedTheme = localStorage.getItem("quiz-auto-theme");
+    const systemDark =
+      window.matchMedia &&
+      window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const isDarkMode = ref(savedTheme ? savedTheme === "dark" : systemDark);
+    document.documentElement.setAttribute(
+      "data-theme",
+      isDarkMode.value ? "dark" : "light",
+    );
+    const toggleDarkMode = () => {
+      isDarkMode.value = !isDarkMode.value;
+      const theme = isDarkMode.value ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", theme);
+      localStorage.setItem("quiz-auto-theme", theme);
+    };
+    const showResultOverview = ref(false);
+    const resultOverview = ref(null);
+    const studentName = ref("");
+    const accessMode = ref("free");
+    const studentCode = ref("");
+    const studentCodeInput = ref(null);
+    const loginError = ref("");
+    const loggedInProfile = ref(null);
+    const studentTasks = ref([]);
+    const studentPracticeStats = ref([]);
+    const completionModal = ref(null);
+    let loggingOut = false;
+    let studentDashboardUnsubscribe = null;
+    let studentPracticeUnsubscribe = null;
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const showProgressView = ref(urlParams.get("view") === "progress");
+    const directTaskType = urlParams.get("taskType");
+    const directGrade = urlParams.get("grade");
+    if (urlParams.get("mode") === "student") {
+      accessMode.value = "student";
+    }
+    if (directTaskType) {
+      grade.value = directGrade
+        ? directGrade === "GS"
+          ? "GS"
+          : Number(directGrade)
+        : grade.value;
+    }
+
+    // Aktuelle Einzelfrage
+    const currentTask = ref(null);
+    const taskHistory = ref([]);
+    const currentTaskIndex = ref(0);
+    const taskCounter = ref(0);
+    const taskInputRef = ref(null);
+    const taskCardRef = ref(null);
+    const taskHelpOpen = ref(false);
+    const worksheetImportInput = ref(null);
+
+    const currentTaskHasHelp = computed(
+      () =>
+        !!window.MTGTaskTypes.definitions[currentTask.value?.type]?.hasHelp &&
+        !!currentTask.value?.help,
+    );
+    const currentTaskHelp = computed(() => currentTask.value?.help ?? null);
+    const toggleTaskHelp = () => {
+      if (currentTaskHasHelp.value) {
+        taskHelpOpen.value = !taskHelpOpen.value;
+      }
+    };
+    watch(currentTask, () => {
+      taskHelpOpen.value = false;
+    });
+
+    // Laufende Statistiken
+    const stats = reactive({
+      correct: 0,
+      totalChecked: 0,
+      streak: 0,
+      bestStreak: 0,
+    });
+
+    // Verfügbare Typen je nach Stufe: alle für die Klasse definierten Aufgabentypen anzeigen
+    const availableTypes = computed(() => {
+      const gradeKey =
+        grade.value === "GS" ? "grundschule" : `klasse${grade.value}`;
+      return window.MTGTaskTypes.forGrade("quiz", gradeKey);
+    });
+
+    if (initialShareConfig.types && initialShareConfig.types.length > 0) {
+      const allowed = new Set(availableTypes.value);
+      selectedTypes.value = initialShareConfig.types.filter((type) =>
+        allowed.has(type),
+      );
+    }
+    if (directTaskType) {
+      const allowed = new Set(availableTypes.value);
+      if (allowed.has(directTaskType)) selectedTypes.value = [directTaskType];
+    }
+
+    const stripHtml = (value = "") =>
+      String(value)
+        .replace(/<br\s*\/?>/gi, "\n")
+        .replace(/<[^>]*>/g, "")
+        .replace(/&nbsp;/gi, " ")
+        .replace(/&amp;/gi, "&")
+        .replace(/&lt;/gi, "<")
+        .replace(/&gt;/gi, ">")
+        .replace(/&quot;/gi, '"')
+        .replace(/&#039;/gi, "'")
+        .replace(/\s+/g, " ")
+        .trim();
+
+    const buildResultOverview = () => {
+      const checkedTasks = taskHistory.value.filter((task) => !!task.checked);
+      const tasks = checkedTasks.map((task, index) => ({
+        taskNumber: index + 1,
+        type: task.type,
+        typeLabel: quizTypeLabels?.[task.type] || task.type,
+        prompt: stripHtml(task.textDisplay),
+        promptHtml: task.textDisplay || "",
+        userInput: task.userInput || "",
+        status: task.checked
+          ? task.correct
+            ? "richtig"
+            : "falsch"
+          : "nicht geprüft",
+        correct: !!task.correct,
+        solution: stripHtml(task.solution || ""),
+        solutionHtml: task.solution || "",
+      }));
+      const currentStudentName = (studentName.value || "").trim();
+      const totalChecked = checkedTasks.length;
+      const correctCount = checkedTasks.filter((task) => task.correct).length;
+
+      return {
+        studentName: currentStudentName,
+        quizName: currentStudentName,
+        grade: grade.value,
+        date: new Date().toLocaleDateString("de-DE"),
+        selectedTypes: [...selectedTypes.value],
+        totalTasks: tasks.length,
+        totalChecked,
+        correct: correctCount,
+        incorrect: Math.max(totalChecked - correctCount, 0),
+        successRate:
+          totalChecked === 0
+            ? 0
+            : Math.round((correctCount / totalChecked) * 100),
+        bestStreak: stats.bestStreak,
+        tasks,
+      };
+    };
+
+    const selectRandomTypes = () => {
+      const result = window.MTGRandomSelection?.select({
+        mode: "quiz",
+        grade,
+        availableTypes: availableTypes.value,
+      });
+      selectedTypes.value = result?.selectedTypes ?? [];
+      if (selectedTypes.value.length === 0) {
+        selectedTypes.value = [...availableTypes.value];
+      }
+    };
+
+    const selectAllTypes = () => {
+      selectedTypes.value = [...availableTypes.value];
+    };
+
+    const clearTypes = () => {
+      selectedTypes.value = [];
+    };
+
+    const onGradeChange = () => {
+      const allowed = new Set(availableTypes.value);
+      selectedTypes.value = selectedTypes.value.filter((type) =>
+        allowed.has(type),
+      );
+    };
+
+    const openWorksheetImportDialog = () => {
+      worksheetImportInput.value?.click();
+    };
+
+    const getImportedGrade = (data) => {
+      if (!data || Array.isArray(data) || typeof data !== "object") {
+        return null;
+      }
+
+      const rawGrade = data.grade ?? data.klasse ?? data.class;
+      if (rawGrade === "GS" || rawGrade === "grundschule") {
+        return "GS";
+      }
+
+      const numericGrade = Number(rawGrade);
+      return [5, 6, 7, 8, 9, 10].includes(numericGrade) ? numericGrade : null;
+    };
+
+    const importWorksheetJSON = (event) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parseResult = safeJSONParse(ev.target?.result || "");
+          if (!parseResult.ok) {
+            window.alert(
+              "Fehler beim Laden der JSON-Datei. Bitte prüfe das Format.",
+            );
+            return;
+          }
+
+          const data = parseResult.data;
+          const importedGrade = getImportedGrade(data);
+          if (importedGrade !== null) {
+            grade.value = importedGrade;
+          }
+          const rawTasks = Array.isArray(data)
+            ? data
+            : Array.isArray(data?.tasks)
+              ? data.tasks
+              : [];
+          const importedTypes = [
+            ...new Set(
+              rawTasks
+                .filter((item) => item && typeof item === "object")
+                .map((item) => item.aufgabentyp || item.type || "")
+                .filter((type) => typeof type === "string" && type),
+            ),
+          ];
+          const allowedTypes = new Set(availableTypes.value);
+          const selected = importedTypes.filter((type) =>
+            allowedTypes.has(type),
+          );
+
+          selectedTypes.value = selected;
+          if (selected.length === 0) {
+            window.alert(
+              "Die JSON-Datei enthält keine für Quiz-Auto verfügbaren Aufgabentypen in der aktuellen Klassenstufe.",
+            );
+          }
+        } catch (error) {
+          console.error(
+            "Quiz-Auto: JSON-Datei konnte nicht verarbeitet werden.",
+            error,
+          );
+          window.alert(
+            "Fehler beim Laden der JSON-Datei. Bitte prüfe das Format.",
+          );
+        } finally {
+          event.target.value = "";
+        }
+      };
+      reader.onerror = () => {
+        window.alert("Die JSON-Datei konnte nicht gelesen werden.");
+        event.target.value = "";
+      };
+      reader.readAsText(file);
+    };
+
+    const syncShareUrl = () => {
+      const allowed = new Set(availableTypes.value);
+      const types = selectedTypes.value.filter((type) => allowed.has(type));
+      const url = shareLink.write(window.location.href, {
+        grade: grade.value,
+        types,
+      });
+      const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+      const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (nextUrl !== currentUrl) {
+        try {
+          window.history.replaceState({}, "", url);
+        } catch (e) {
+          // Ignore on restrictive file:// environments
+        }
+      }
+    };
+
+    watch([grade, selectedTypes], syncShareUrl, { deep: true });
+
+    const typesetMathJax = async () => {
+      const waitForMathJax = async (maxAttempts = 30) => {
+        for (let attempt = 0; attempt < maxAttempts; attempt++) {
+          if (window.MathJax?.typesetPromise) return true;
+          await new Promise((resolve) => setTimeout(resolve, 150));
+        }
+        return !!window.MathJax?.typesetPromise;
+      };
+
+      if (await waitForMathJax()) {
+        try {
+          await window.MathJax.typesetPromise();
+        } catch (error) {
+          console.warn("MathJax rendering failed:", error);
+          try {
+            window.MathJax.typeset();
+          } catch (fallbackError) {
+            console.warn("MathJax fallback rendering failed:", fallbackError);
+          }
+        }
+      }
+    };
+
+    const renderMathInSummary = async () => {
+      await nextTick();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await typesetMathJax();
+    };
+
+    const generateSingleTask = () => {
+      if (selectedTypes.value.length === 0) return null;
+
+      const type =
+        selectedTypes.value[randInt(0, selectedTypes.value.length - 1)];
+      let generated;
+      try {
+        generated = createTask(type, grade.value, { mode: "quiz" });
+      } catch (error) {
+        console.error(`Aufgabe konnte nicht erzeugt werden (${type}).`, error);
+        loginError.value =
+          "Diese Aufgabe konnte gerade nicht erzeugt werden. Bitte wähle einen anderen Aufgabentyp.";
+        return null;
+      }
+      if (!generated) return null;
+
+      return reactive({
+        resultId:
+          crypto.randomUUID?.() ||
+          `${Date.now()}_${Math.random().toString(36).slice(2)}`,
+        type,
+        textDisplay: generated.textDisplay,
+        solution: generated.solution,
+        answer: generated.answer,
+        help: generated.help ?? null,
+        userInput: "",
+        checked: false,
+        correct: false,
+      });
+    };
+
+    const focusCurrentInput = async () => {
+      await nextTick();
+      taskInputRef.value?.focusInput?.();
+    };
+
+    const showConfetti = () => {
+      if (!taskCardRef.value) return;
+
+      const container = document.createElement("div");
+      container.className = "quiz-single-confetti";
+      container.setAttribute("aria-hidden", "true");
+
+      for (let index = 0; index < 70; index++) {
+        const piece = document.createElement("span");
+        piece.className = "quiz-single-confetti-piece";
+        const size = Math.random() * 9 + 6;
+        piece.style.width = `${size}px`;
+        piece.style.height = `${size}px`;
+        piece.style.left = `${Math.random() * 100}%`;
+        piece.style.backgroundColor = `hsl(${Math.floor(Math.random() * 360)}, 85%, 60%)`;
+        piece.style.animationDuration = `${Math.random() * 1.2 + 0.8}s`;
+        container.appendChild(piece);
+      }
+
+      taskCardRef.value.appendChild(container);
+      window.setTimeout(() => container.remove(), 2000);
+    };
+
+    const startQuiz = async () => {
+      if (selectedTypes.value.length === 0) return;
+
+      showResultOverview.value = false;
+      resultOverview.value = null;
+      loginError.value = "";
+
+      if (accessMode.value === "student") {
+        const session = window.MTGPresence?.getCurrentSession();
+        if (!session?.claims?.studentId) {
+          loginError.value =
+            "Bitte zuerst mit deinem persönlichen Code anmelden.";
+          return;
+        }
+        studentName.value = loggedInProfile.value?.displayName || "Schüler";
+      } else {
+        studentName.value = "";
+      }
+
+      const firstTask = generateSingleTask();
+      if (!firstTask) return;
+
+      resetCurrentStats();
+      quizStarted.value = true;
+      taskHistory.value = [firstTask];
+      currentTaskIndex.value = 0;
+      taskCounter.value = 1;
+      currentTask.value = firstTask;
+      if (window.MTGPresence?.getCurrentSession()?.claims?.studentId) {
+        window.MTGPresence.recordActivity(
+          currentTask.value.type,
+          taskCounter.value,
+        );
+      }
+
+      await nextTick();
+      await typesetMathJax();
+      await focusCurrentInput();
+    };
+
+    const checkCurrentTask = async () => {
+      if (!currentTask.value || currentTask.value.checked) return;
+
+      const task = currentTask.value;
+      task.checked = true;
+      task.correct = quizAutoGrading.isCorrect(task.answer, task.userInput);
+
+      if (window.MTGPresence?.getCurrentSession()?.claims?.studentId) {
+        try {
+          const result = await window.MTGPresence.recordResult(
+            task.type,
+            task.correct,
+            task.resultId,
+            null,
+            accessMode.value,
+            grade.value,
+          );
+          if (result?.completedAssignment) {
+            completionModal.value = {
+              taskType: result.completedAssignment.taskType,
+              taskLabel:
+                quizTypeLabels[result.completedAssignment.taskType] ||
+                result.completedAssignment.taskType,
+              target: result.completedAssignment.target,
+            };
+          }
+        } catch (error) {
+          console.error(error);
+          loginError.value =
+            error.message || "Fortschritt konnte nicht gespeichert werden.";
+        }
+      }
+
+      stats.totalChecked++;
+
+      if (task.correct) {
+        stats.correct++;
+        stats.streak++;
+        if (stats.streak > stats.bestStreak) {
+          stats.bestStreak = stats.streak;
+        }
+        showConfetti();
+      } else {
+        stats.streak = 0;
+      }
+
+      await nextTick();
+      await typesetMathJax();
+    };
+
+    const goToPreviousTask = async () => {
+      if (currentTaskIndex.value <= 0) return;
+
+      currentTaskIndex.value -= 1;
+      currentTask.value = taskHistory.value[currentTaskIndex.value];
+      taskCounter.value = currentTaskIndex.value + 1;
+      if (window.MTGPresence?.getCurrentSession()?.claims?.studentId) {
+        window.MTGPresence.recordActivity(
+          currentTask.value.type,
+          taskCounter.value,
+        );
+      }
+
+      await nextTick();
+      await typesetMathJax();
+      await focusCurrentInput();
+    };
+
+    const goToNextTask = async () => {
+      if (!currentTask.value) return;
+      if (currentTaskIndex.value >= taskHistory.value.length - 1) return;
+
+      currentTaskIndex.value += 1;
+      currentTask.value = taskHistory.value[currentTaskIndex.value];
+      taskCounter.value = currentTaskIndex.value + 1;
+      if (window.MTGPresence?.getCurrentSession()?.claims?.studentId) {
+        window.MTGPresence.recordActivity(
+          currentTask.value.type,
+          taskCounter.value,
+        );
+      }
+
+      await nextTick();
+      await typesetMathJax();
+      await focusCurrentInput();
+    };
+
+    const nextTask = async () => {
+      if (!currentTask.value) return;
+      if (!currentTask.value.checked) {
+        const lastIndex = taskHistory.value.length - 1;
+        if (lastIndex >= 0 && currentTaskIndex.value !== lastIndex) {
+          currentTaskIndex.value = lastIndex;
+          currentTask.value = taskHistory.value[lastIndex];
+          taskCounter.value = lastIndex + 1;
+        }
+        return;
+      }
+
+      const nextGeneratedTask = generateSingleTask();
+      if (!nextGeneratedTask) return;
+
+      taskHistory.value.push(nextGeneratedTask);
+      currentTaskIndex.value = taskHistory.value.length - 1;
+      currentTask.value = nextGeneratedTask;
+      taskCounter.value = taskHistory.value.length;
+      if (window.MTGPresence?.getCurrentSession()?.claims?.studentId) {
+        window.MTGPresence.recordActivity(
+          currentTask.value.type,
+          taskCounter.value,
+        );
+      }
+
+      await nextTick();
+      await typesetMathJax();
+      await focusCurrentInput();
+    };
+
+    const handleGlobalKeydown = async (event) => {
+      if (event.key !== "Enter") return;
+      if (!currentTask.value || !currentTask.value.checked) return;
+      if (
+        document.activeElement &&
+        ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)
+      ) {
+        return;
+      }
+      event.preventDefault();
+      await nextTask();
+    };
+
+    const handleGlobalJsonDragOver = (event) => {
+      if (event.dataTransfer?.types?.includes("Files")) {
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "copy";
+      }
+    };
+
+    const handleGlobalJsonDrop = (event) => {
+      const file = event.dataTransfer?.files?.[0];
+      if (!file) return;
+
+      event.preventDefault();
+      if (
+        !file.name.toLowerCase().endsWith(".json") &&
+        file.type !== "application/json"
+      ) {
+        return;
+      }
+
+      importWorksheetJSON({ target: { files: [file] } });
+    };
+
+    const formatDate = (value) =>
+      new Date(value).toLocaleString("de-DE", {
+        dateStyle: "short",
+        timeStyle: "short",
+      });
+    const formatTaskDate = (value) =>
+      new Date(value).toLocaleDateString("de-DE");
+
+    const subscribeToStudentProgress = async () => {
+      if (!window.MTGPresence) return;
+      const session = window.MTGPresence.getCurrentSession();
+      if (session?.claims?.role !== "student") return;
+
+      studentDashboardUnsubscribe?.();
+      studentPracticeUnsubscribe?.();
+      studentDashboardUnsubscribe = null;
+      studentPracticeUnsubscribe = null;
+
+      try {
+        studentTasks.value = await window.MTGPresence.getStudentDashboard();
+        const rawStats = await window.MTGPresence.getStudentPracticeStats();
+        studentPracticeStats.value = Object.entries(rawStats).map(
+          ([taskType, values]) => ({
+            taskType,
+            attempted: values.attempted || 0,
+            correct: values.correct || 0,
+            successPercent:
+              values.successPercent ??
+              (values.attempted
+                ? Math.round(((values.correct || 0) / values.attempted) * 100)
+                : 0),
+          }),
+        );
+      } catch (error) {
+        console.error("Schülerfortschritt konnte nicht geladen werden.", error);
+        loginError.value =
+          error.message || "Lernfortschritt konnte nicht geladen werden.";
+      }
+
+      studentDashboardUnsubscribe = window.MTGPresence.onStudentDashboard?.(
+        (tasks) => {
+          studentTasks.value = tasks;
+        },
+      );
+      studentPracticeUnsubscribe = window.MTGPresence.onStudentPracticeStats?.(
+        (values) => {
+          studentPracticeStats.value = Object.entries(values).map(
+            ([taskType, stat]) => ({
+              taskType,
+              attempted: stat.attempted || 0,
+              correct: stat.correct || 0,
+              successPercent:
+                stat.successPercent ??
+                (stat.attempted
+                  ? Math.round(((stat.correct || 0) / stat.attempted) * 100)
+                  : 0),
+            }),
+          );
+        },
+      );
+    };
+
+    const clearStudentProgress = () => {
+      studentDashboardUnsubscribe?.();
+      studentPracticeUnsubscribe?.();
+      studentDashboardUnsubscribe = null;
+      studentPracticeUnsubscribe = null;
+      studentTasks.value = [];
+      studentPracticeStats.value = [];
+    };
+
+    const openStudentProgress = () => {
+      showProgressView.value = true;
+    };
+
+    const closeStudentProgress = () => {
+      showProgressView.value = false;
+    };
+
+    const toggleStudentView = () => {
+      showProgressView.value = !showProgressView.value;
+    };
+
+    const openStudentTasksFromResult = () => {
+      showResultOverview.value = false;
+      quizStarted.value = false;
+      resultOverview.value = null;
+      openStudentProgress();
+    };
+
+    const closeCompletionModal = () => {
+      completionModal.value = null;
+    };
+
+    const openTasksFromCompletionModal = () => {
+      closeCompletionModal();
+      openStudentTasksFromResult();
+    };
+
+    const practiceStudentTask = async (taskType) => {
+      showProgressView.value = false;
+      const studentGrade = loggedInProfile.value?.grade;
+      if (studentGrade !== undefined && studentGrade !== null) {
+        grade.value = studentGrade;
+      }
+      selectedTypes.value = availableTypes.value.includes(taskType)
+        ? [taskType]
+        : [];
+      if (selectedTypes.value.length > 0) {
+        await startQuiz();
+      }
+    };
+
+    const applyAuthSession = (session) => {
+      if (loggingOut) return;
+      if (session?.claims?.role === "student") {
+        accessMode.value = "student";
+        loggedInProfile.value = session.profile;
+        studentName.value = session.profile?.displayName || "Schüler";
+        if (session.profile?.grade) grade.value = session.profile.grade;
+        subscribeToStudentProgress();
+      } else {
+        accessMode.value = "free";
+        loggedInProfile.value = null;
+        studentName.value = "";
+        clearStudentProgress();
+      }
+    };
+
+    const restorePresenceAuth = async () => {
+      if (!window.MTGPresence) return;
+      applyAuthSession(window.MTGPresence.getCurrentSession());
+      const restoredSession = await window.MTGPresence.authReady;
+      applyAuthSession(restoredSession);
+      window.MTGPresence.onAuthChanged?.(applyAuthSession);
+      window.setTimeout(() => {
+        applyAuthSession(window.MTGPresence.getCurrentSession());
+      }, 500);
+    };
+
+    const activateStudentLogin = async () => {
+      accessMode.value = "student";
+      await nextTick();
+      studentCodeInput.value?.focus();
+      studentCodeInput.value?.select();
+    };
+
+    onMounted(() => {
+      if (isDarkMode.value)
+        document.documentElement.setAttribute("data-theme", "dark");
+      window.addEventListener("keydown", handleGlobalKeydown);
+      window.addEventListener("dragover", handleGlobalJsonDragOver);
+      window.addEventListener("drop", handleGlobalJsonDrop);
+      restorePresenceAuth();
+      window.addEventListener("mtg-presence-ready", restorePresenceAuth, {
+        once: true,
+      });
+      if (accessMode.value === "student") {
+        activateStudentLogin();
+      }
+    });
+
+    onBeforeUnmount(() => {
+      window.removeEventListener("keydown", handleGlobalKeydown);
+      window.removeEventListener("dragover", handleGlobalJsonDragOver);
+      window.removeEventListener("drop", handleGlobalJsonDrop);
+      window.removeEventListener("mtg-presence-ready", restorePresenceAuth);
+      clearStudentProgress();
+      if (accessMode.value === "student" && window.MTGPresence) {
+        window.MTGPresence.leavePresence();
+      }
+    });
+
+    const resetCurrentStats = () => {
+      stats.correct = 0;
+      stats.totalChecked = 0;
+      stats.streak = 0;
+      stats.bestStreak = 0;
+    };
+
+    const loginStudent = async () => {
+      loginError.value = "";
+      if (!window.MTGPresence) {
+        loginError.value = "Firebase konnte nicht geladen werden.";
+        return;
+      }
+      try {
+        const session = await window.MTGPresence.loginWithCode(
+          studentCode.value,
+        );
+        accessMode.value = "student";
+        loggedInProfile.value = session.profile;
+        studentName.value = session.profile?.displayName || "Schüler";
+        if (session.profile?.grade) grade.value = session.profile.grade;
+        studentCode.value = "";
+        await subscribeToStudentProgress();
+      } catch (error) {
+        loginError.value = error.message || "Anmeldung fehlgeschlagen.";
+      }
+    };
+
+    const logoutStudent = async () => {
+      loggingOut = true;
+      accessMode.value = "free";
+      loggedInProfile.value = null;
+      studentName.value = "";
+      showProgressView.value = false;
+      clearStudentProgress();
+      try {
+        await window.MTGPresence?.logout();
+      } catch (error) {
+        console.error("Schüler konnte nicht abgemeldet werden.", error);
+        loginError.value = error.message || "Abmeldung fehlgeschlagen.";
+      } finally {
+        accessMode.value = "free";
+        loggedInProfile.value = null;
+        studentName.value = "";
+        loggingOut = false;
+      }
+    };
+
+    const exitQuiz = async () => {
+      const snapshot = buildResultOverview();
+      resultOverview.value = snapshot;
+      showResultOverview.value = true;
+      quizStarted.value = false;
+      taskHistory.value = [];
+      currentTaskIndex.value = 0;
+      taskCounter.value = 0;
+      currentTask.value = null;
+      await renderMathInSummary();
+    };
+
+    const returnToSetup = () => {
+      showResultOverview.value = false;
+      quizStarted.value = false;
+      resultOverview.value = null;
+      taskHistory.value = [];
+      currentTaskIndex.value = 0;
+      taskCounter.value = 0;
+      currentTask.value = null;
+      resetCurrentStats();
+    };
+
+    const sanitizeFileNamePart = (value = "") => {
+      const normalized = (value == null ? "" : String(value))
+        .trim()
+        .replace(/[\\/:*?"<>|]+/g, "")
+        .replace(/\s+/g, " ")
+        .replace(/^\.+/, "")
+        .slice(0, 40);
+      return normalized || "Schueler";
+    };
+
+    const isValidStudentNameWithClass = (value = "") => {
+      const normalized = String(value || "")
+        .replace(/\s+/g, "")
+        .toLowerCase();
+      if (!normalized) return false;
+      if (!/[a-z]{2,}/.test(normalized)) return false;
+      return /(?:[5-9]|10)[a-c]/.test(normalized);
+    };
+
+    const AUTH_SECRET = "PythagorasThalesLaplace";
+
+    const encryptJsonAesGcm = async (jsonString, password) => {
+      const enc = new TextEncoder();
+      const keyHash = await crypto.subtle.digest(
+        "SHA-256",
+        enc.encode(password),
+      );
+      const cryptoKey = await crypto.subtle.importKey(
+        "raw",
+        keyHash,
+        { name: "AES-GCM" },
+        false,
+        ["encrypt"],
+      );
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const encryptedBuffer = await crypto.subtle.encrypt(
+        { name: "AES-GCM", iv },
+        cryptoKey,
+        enc.encode(jsonString),
+      );
+      const combined = new Uint8Array(iv.length + encryptedBuffer.byteLength);
+      combined.set(iv, 0);
+      combined.set(new Uint8Array(encryptedBuffer), iv.length);
+
+      let binary = "";
+      const chunkSize = 0x8000;
+      for (let i = 0; i < combined.length; i += chunkSize) {
+        binary += String.fromCharCode.apply(
+          null,
+          combined.subarray(i, i + chunkSize),
+        );
+      }
+      return btoa(binary);
+    };
+
+    const saveResultOverview = async () => {
+      try {
+        let enteredStudentName = "";
+        while (true) {
+          enteredStudentName = window.prompt(
+            "Gib für die richtige Zuordnung der Datei deinen Namen und deine Klasse ein:",
+            studentName.value || "",
+          );
+          if (enteredStudentName === null) return;
+          const trimmedName = enteredStudentName.trim();
+          if (isValidStudentNameWithClass(trimmedName)) {
+            studentName.value = trimmedName;
+            break;
+          }
+          alert(
+            'Gib einen gültigen Namen mit Klassenangabe ein, z. B. "Bernd 8b".',
+          );
+        }
+        const data = resultOverview.value || buildResultOverview();
+        const resolvedStudentName =
+          studentName.value || data.studentName || "Schüler";
+        const exportRows = data.tasks.map((task) => ({
+          taskNumber: task.taskNumber,
+          typeLabel: task.typeLabel,
+          prompt: task.prompt,
+          promptHtml: task.promptHtml || task.prompt || "",
+          userInput: task.userInput,
+          correct: !!task.correct,
+          solution: task.solution,
+          solutionHtml: task.solutionHtml || task.solution || "",
+        }));
+
+        const payload = {
+          quizName: data.quizName,
+          studentName: resolvedStudentName,
+          grade: data.grade,
+          date: data.date,
+          selectedTypes: data.selectedTypes,
+          totalTasks: data.totalTasks,
+          totalChecked: data.totalChecked,
+          correct: data.correct,
+          incorrect: data.incorrect,
+          successRate: data.successRate,
+          bestStreak: data.bestStreak,
+          tasks: exportRows,
+        };
+
+        const plainJson = JSON.stringify(payload, null, 2);
+        const encryptedAuthor = await encryptJsonAesGcm(plainJson, AUTH_SECRET);
+        const safePlainJson = plainJson.replace(/<\/script/gi, "<\\/script");
+
+        const safeName = sanitizeFileNamePart(
+          resolvedStudentName || data.studentName || "Schueler",
+        );
+        const exportDate = new Date().toISOString().slice(0, 10);
+        const exportFileName = `Mathe-Training_${exportDate}_${safeName}.html`;
+
+        const html = `<!DOCTYPE html>
 <html lang="de">
 <head>
   <meta charset="UTF-8">
@@ -1042,88 +1157,88 @@ ${safePlainJson}
 </body>
 </html>`;
 
-				const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-				const url = URL.createObjectURL(blob);
-				const link = document.createElement('a');
-				link.href = url;
-				link.download = exportFileName;
-				document.body.appendChild(link);
-				link.click();
-				link.remove();
-				URL.revokeObjectURL(url);
-			} catch (error) {
-				console.error('Ergebnis konnte nicht exportiert werden:', error);
-				alert('Das Ergebnis konnte nicht gespeichert werden.');
-			}
-		};
+        const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = exportFileName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+      } catch (error) {
+        console.error("Ergebnis konnte nicht exportiert werden:", error);
+        alert("Das Ergebnis konnte nicht gespeichert werden.");
+      }
+    };
 
-		const successRate = computed(() => {
-			if (stats.totalChecked === 0) return 0;
-			return Math.round((stats.correct / stats.totalChecked) * 100);
-		});
+    const successRate = computed(() => {
+      if (stats.totalChecked === 0) return 0;
+      return Math.round((stats.correct / stats.totalChecked) * 100);
+    });
 
-		return {
-			grade,
-			selectedTypes,
-			quizStarted,
-		isDarkMode,
-	toggleDarkMode,
-			currentTask,
-			taskHistory,
-			currentTaskIndex,
-			taskCounter,
-			taskInputRef,
-			taskCardRef,
-			taskHelpOpen,
-			currentTaskHasHelp,
-			currentTaskHelp,
-			toggleTaskHelp,
-			worksheetImportInput,
-			stats,
-			availableTypes,
-			typeLabels: quizTypeLabels,
-			successRate,
-			accessMode,
-			studentCode,
-			studentCodeInput,
-			loginError,
-			loggedInProfile,
-			showProgressView,
-			studentTasks,
-			studentPracticeStats,
-			completionModal,
-			formatDate,
-			formatTaskDate,
-			activateStudentLogin,
-			loginStudent,
-			logoutStudent,
-			openStudentProgress,
-			closeStudentProgress,
-			toggleStudentView,
-			openStudentTasksFromResult,
-			closeCompletionModal,
-			openTasksFromCompletionModal,
-			practiceStudentTask,
-			selectRandomTypes,
-			selectAllTypes,
-			clearTypes,
-			onGradeChange,
-			openWorksheetImportDialog,
-			importWorksheetJSON,
-			startQuiz,
-			checkCurrentTask,
-			goToPreviousTask,
-			goToNextTask,
-			nextTask,
-			resetCurrentStats,
-			exitQuiz,
-			returnToSetup,
-			showResultOverview,
-			resultOverview,
-			// saveResultOverview
-		};
-	}
+    return {
+      grade,
+      selectedTypes,
+      quizStarted,
+      isDarkMode,
+      toggleDarkMode,
+      currentTask,
+      taskHistory,
+      currentTaskIndex,
+      taskCounter,
+      taskInputRef,
+      taskCardRef,
+      taskHelpOpen,
+      currentTaskHasHelp,
+      currentTaskHelp,
+      toggleTaskHelp,
+      worksheetImportInput,
+      stats,
+      availableTypes,
+      typeLabels: quizTypeLabels,
+      successRate,
+      accessMode,
+      studentCode,
+      studentCodeInput,
+      loginError,
+      loggedInProfile,
+      showProgressView,
+      studentTasks,
+      studentPracticeStats,
+      completionModal,
+      formatDate,
+      formatTaskDate,
+      activateStudentLogin,
+      loginStudent,
+      logoutStudent,
+      openStudentProgress,
+      closeStudentProgress,
+      toggleStudentView,
+      openStudentTasksFromResult,
+      closeCompletionModal,
+      openTasksFromCompletionModal,
+      practiceStudentTask,
+      selectRandomTypes,
+      selectAllTypes,
+      clearTypes,
+      onGradeChange,
+      openWorksheetImportDialog,
+      importWorksheetJSON,
+      startQuiz,
+      checkCurrentTask,
+      goToPreviousTask,
+      goToNextTask,
+      nextTask,
+      resetCurrentStats,
+      exitQuiz,
+      returnToSetup,
+      showResultOverview,
+      resultOverview,
+      // saveResultOverview
+    };
+  },
 });
 
-app.component('math-key-input', window.MathKeyInputComponent);
-app.mount('#app');
+app.component("math-key-input", window.MathKeyInputComponent);
+app.mount("#app");

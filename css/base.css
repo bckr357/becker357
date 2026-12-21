@@ -1,43 +1,43 @@
 ﻿@import url("typography.css");
 
 :root {
-    --primary: #008000;
-    --primary-dark: #4ade80;
-    --slate-800: #1e293b;
-    --slate-700: #334155;
-    --slate-500: #64748b;
-    --slate-300: #cbd5e1;
-    --slate-100: #f1f5f9;
+  --primary: #008000;
+  --primary-dark: #4ade80;
+  --slate-800: #1e293b;
+  --slate-700: #334155;
+  --slate-500: #64748b;
+  --slate-300: #cbd5e1;
+  --slate-100: #f1f5f9;
 }
 
 body {
-    margin: 0;
-    background-color: white;
-    overflow-x: hidden;
+  margin: 0;
+  background-color: white;
+  overflow-x: hidden;
 }
 
 mjx-container[jax="CHTML"],
 mjx-container[jax="CHTML"][display="true"] {
-    margin: 0 !important;
-    padding: 0 !important;
-    box-sizing: border-box;
+  margin: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box;
 }
 
 .math-q {
-    font-size: 2rem;
-    font-weight: 400;
-    line-height: 1.25;
+  font-size: 2rem;
+  font-weight: 400;
+  line-height: 1.25;
 }
 
 .math-a {
-    font-size: 2rem;
-    font-weight: 400;
-    color: var(--primary);
-    line-height: 1.25;
+  font-size: 2rem;
+  font-weight: 400;
+  color: var(--primary);
+  line-height: 1.25;
 }
 
-.task-grid--single .math-q .math-a{
-    font-size: 1.8rem;
+.task-grid--single .math-q .math-a {
+  font-size: 1.8rem;
 }
 
 mjx-container[jax="CHTML"] mjx-math,
@@ -46,16 +46,16 @@ mjx-container[jax="CHTML"] mjx-mi,
 mjx-container[jax="CHTML"] mjx-mo,
 mjx-container[jax="CHTML"] mjx-mn,
 mjx-container[jax="CHTML"] mjx-mtext {
-    white-space: nowrap !important;
-    overflow-wrap: normal !important;
-    word-break: normal !important;
-    display: inline-block !important;
+  white-space: nowrap !important;
+  overflow-wrap: normal !important;
+  word-break: normal !important;
+  display: inline-block !important;
 }
 
 mjx-container[jax="CHTML"][display="true"] {
-    width: 100% !important;
+  width: 100% !important;
 }
 
 .hidden {
-    display: none !important;
+  display: none !important;
 }

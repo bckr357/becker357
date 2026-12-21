@@ -1,32 +1,35 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="de">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <base href="/quiz-auto/">
-    <link rel="icon" type="image/x-icon" href="../img/favicon.ico">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <base href="/quiz-auto/" />
+    <link rel="icon" type="image/x-icon" href="../img/favicon.ico" />
     <title>becker357 - Mathe-Quiz</title>
-    <link rel="stylesheet" href="../css/base.css">
-    <link rel="stylesheet" href="../css/shell.css">
-    <link rel="stylesheet" href="./quiz-auto.css?v=20261208-progress-theme">
+    <link rel="stylesheet" href="../css/base.css" />
+    <link rel="stylesheet" href="../css/shell.css" />
+    <link rel="stylesheet" href="./quiz-auto.css?v=20261208-progress-theme" />
 
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
     <script>
-        window.MathJax = {
-            tex: {
-                inlineMath: [['\\(', '\\)']],
-                displayMath: [['\\[', '\\]']]
-            },
-            chtml: { mtextInheritFont: true, matchFontHeight: false, scale: 1 },
-            output: { font: 'mathjax-stix2' }
-        };
+      window.MathJax = {
+        tex: {
+          inlineMath: [["\\(", "\\)"]],
+          displayMath: [["\\[", "\\]"]],
+        },
+        chtml: { mtextInheritFont: true, matchFontHeight: false, scale: 1 },
+        output: { font: "mathjax-stix2" },
+      };
     </script>
-    <script id="MathJax-script" defer src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
-</head>
-<body>
-
-<header class="site-header">
-    <!--
+    <script
+      id="MathJax-script"
+      defer
+      src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"
+    ></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <!--
     <button class="site-hamburger" aria-label="Hauptmenü öffnen" title="Module" type="button">
         <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
             <line x1="2.5" y1="4" x2="17.5" y2="4"></line>
@@ -35,388 +38,590 @@
         </svg>
     </button>
     -->
-    <a href="../index.html" class="site-header-brand" aria-label="becker357 - Startseite">becker357</a>
-    <span class="site-header-sep" aria-hidden="true">-</span>
-    <span class="site-header-page">Mathe-Quiz</span>
-</header>
+      <a
+        href="../index.html"
+        class="site-header-brand"
+        aria-label="becker357 - Startseite"
+        >becker357</a
+      >
+      <span class="site-header-sep" aria-hidden="true">-</span>
+      <span class="site-header-page">Mathe-Quiz</span>
+    </header>
 
-<div id="app" v-cloak>
-    <main class="quiz-single-main">
+    <div id="app" v-cloak>
+      <main class="quiz-single-main">
         <div class="quiz-single-header">
-            <h1 class="quiz-single-title">✅ Mathe-Quiz</h1>
-<!--             <p class="quiz-single-subtitle">
+          <h1 class="quiz-single-title">✅ Mathe-Quiz</h1>
+          <!--             <p class="quiz-single-subtitle">
                 <span v-if="loggedInProfile">Angemeldet – Ergebnisse aus freiem und persönlichem Üben werden dauerhaft gespeichert.</span>
                 <span v-else>Freies Üben – ohne Anmeldung und ohne gespeicherten Fortschritt.</span>
             </p> -->
         </div>
 
         <!-- SETUP BEREICH -->
-        <section v-if="!quizStarted && !showResultOverview" class="quiz-single-setup">
-            <div class="quiz-access-panel">
-                <div v-if="loggedInProfile" class="quiz-access-signed-in">
-                    <strong>Hallo {{ loggedInProfile?.displayName || 'Schüler' }}!</strong>
-                    <div class="quiz-access-actions">
-                        <button class="btn btn--primary" type="button" @click="toggleStudentView">
-                            {{ showProgressView ? 'Freies Üben' : 'Meine Aufgaben' }}
-                        </button>
-                        <button class="btn" type="button" @click="logoutStudent">Abmelden</button>
-                    </div>
-                </div>
-                <div v-else class="quiz-access-login">
-                    <button class="btn" type="button" :class="{ 'btn--primary': accessMode === 'free' }" @click="accessMode = 'free'">
-                        Freies Üben
-                    </button>
-                    <button class="btn" type="button" :class="{ 'btn--primary': accessMode === 'student' }" @click="activateStudentLogin">
-                        Anmelde-Code
-                    </button>
-                    <div v-if="accessMode === 'student'" class="quiz-code-login">
-                        <input
-                            ref="studentCodeInput"
-                            v-model="studentCode"
-                            type="password"
-                            autocomplete="current-password"
-                            placeholder="Anmelde-Code eingeben"
-                            @keyup.enter="loginStudent"
-                        >
-                        <button class="btn btn--primary" type="button" @click="loginStudent">Anmelden</button>
-                    </div>
-                    <div v-if="loginError" class="quiz-access-error">{{ loginError }}</div>
-                </div>
+        <section
+          v-if="!quizStarted && !showResultOverview"
+          class="quiz-single-setup"
+        >
+          <div class="quiz-access-panel">
+            <div v-if="loggedInProfile" class="quiz-access-signed-in">
+              <strong
+                >Hallo {{ loggedInProfile?.displayName || 'Schüler' }}!</strong
+              >
+              <div class="quiz-access-actions">
+                <button
+                  class="btn btn--primary"
+                  type="button"
+                  @click="toggleStudentView"
+                >
+                  {{ showProgressView ? 'Freies Üben' : 'Meine Aufgaben' }}
+                </button>
+                <button class="btn" type="button" @click="logoutStudent"
+                  >Abmelden</button
+                >
+              </div>
             </div>
+            <div v-else class="quiz-access-login">
+              <button
+                class="btn"
+                type="button"
+                :class="{ 'btn--primary': accessMode === 'free' }"
+                @click="accessMode = 'free'"
+              >
+                Freies Üben
+              </button>
+              <button
+                class="btn"
+                type="button"
+                :class="{ 'btn--primary': accessMode === 'student' }"
+                @click="activateStudentLogin"
+              >
+                Anmelde-Code
+              </button>
+              <div v-if="accessMode === 'student'" class="quiz-code-login">
+                <input
+                  ref="studentCodeInput"
+                  v-model="studentCode"
+                  type="password"
+                  autocomplete="current-password"
+                  placeholder="Anmelde-Code eingeben"
+                  @keyup.enter="loginStudent"
+                />
+                <button
+                  class="btn btn--primary"
+                  type="button"
+                  @click="loginStudent"
+                  >Anmelden</button
+                >
+              </div>
+              <div v-if="loginError" class="quiz-access-error"
+                >{{ loginError }}</div
+              >
+            </div>
+          </div>
 
-            <section v-if="showProgressView" class="student-progress-panel" aria-label="Aufgaben">
-<!--                 <div class="student-progress-header">
+          <section
+            v-if="showProgressView"
+            class="student-progress-panel"
+            aria-label="Aufgaben"
+          >
+            <!--                 <div class="student-progress-header">
                     <div>
                         <h2>Aufgaben</h2>
                         <p>Meine erteilten Aufgaben und meine Statistik im freien Üben.</p>
                     </div>
                 </div> -->
 
-                <div class="student-progress-title-row">
-                    <h3>Meine Aufgaben</h3>
-                    <button class="btn" type="button" @click="toggleDarkMode" :aria-label="isDarkMode ? 'Hellen Modus aktivieren' : 'Dunklen Modus aktivieren'"><span v-if="isDarkMode">&#9728;&#65039;</span><span v-else>&#127769;</span></button>
-                </div>
-                <div v-if="studentTasks.length === 0" class="student-progress-empty">Noch keine Aufgabe erteilt.</div>
-                <div v-for="task in studentTasks" :key="task.taskType" class="student-progress-task">
-                    <div class="student-progress-task-name">
-                        <strong>{{ typeLabels[task.taskType] || task.taskType }}</strong>
-                        <span v-if="task.assignedAt && task.dueAt">Zeitraum: {{ formatTaskDate(task.assignedAt) }} bis {{ formatTaskDate(task.dueAt) }}</span>
-                        <span v-else-if="task.assignedAt">Erteilt am {{ formatTaskDate(task.assignedAt) }}</span>
-                    </div>
-                    <div class="student-progress-task-bar">
-                        <div class="student-progress-bar"><div class="student-progress-fill" :class="{ 'student-progress-fill--complete': task.percent >= 100 }" :style="{ width: task.percent + '%' }"></div></div>
-                        <span class="student-progress-values-desktop">
-                            {{ task.goalProgress }} / {{ task.target }} {{ task.targetMode === 'streak' ? 'richtig in Folge' : 'richtig' }} -
-                            <strong :class="{ 'student-progress-status--complete': task.percent >= 100 }">{{ task.percent }} %</strong>
-                        </span>
-                        <span class="student-progress-values-mobile">
-                            {{ task.goalProgress }} von {{ task.target }}<template v-if="task.targetMode === 'streak'"> in Folge</template> -
-                            <strong :class="{ 'student-progress-status--complete': task.percent >= 100 }">{{ task.percent }} %</strong>
-                        </span>
-                    </div>
-                    <button class="btn btn--primary" type="button" @click="practiceStudentTask(task.taskType)">Jetzt üben</button>
-                </div>
-
-                <div class="student-practice-stats">
-                    <h3>Meine Statistiken</h3>
-                    <div v-if="studentPracticeStats.length === 0" class="student-progress-empty">Noch keine Aufgaben erledigt.</div>
-                    <div class="student-progress-stats-grid">
-                        <div v-for="stat in studentPracticeStats" :key="stat.taskType" class="student-progress-stat">
-                            <strong>{{ typeLabels[stat.taskType] || stat.taskType }}</strong>
-                            <span>{{ stat.attempted }} Aufgaben - {{ stat.correct }} richtig</span>
-                            <span>{{ stat.successPercent }} % Trefferquote</span>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <template v-else>
-            <div class="quiz-single-setup-row">
-                <label>
-                    Klassenstufe
-                    <select v-model.number="grade" @change="onGradeChange">
-                        <option value="GS">Grundschule</option>
-                        <option v-for="g in [5,6,7,8,9,10]" :key="g" :value="g">Klasse {{ g }}</option>
-                    </select>
-                </label>
-                <div class="quiz-single-setup-import-group">
-                    <button class="btn quiz-single-import-task-button" type="button" @click="openWorksheetImportDialog">
-                        Aufgabentypen laden
-                    </button>
-                    <button class="btn" type="button" @click="toggleDarkMode" :aria-label="isDarkMode ? 'Hellen Modus aktivieren' : 'Dunklen Modus aktivieren'"><span v-if="isDarkMode">&#9728;&#65039;</span><span v-else>&#127769;</span></button>
-                </div>
-                <input
-                    ref="worksheetImportInput"
-                    type="file"
-                    name="worksheetImport"
-                    accept=".json,application/json"
-                    class="u-hidden-file-input"
-                    @change="importWorksheetJSON"
+            <div class="student-progress-title-row">
+              <h3>Meine Aufgaben</h3>
+              <button
+                class="btn"
+                type="button"
+                @click="toggleDarkMode"
+                :aria-label="isDarkMode ? 'Hellen Modus aktivieren' : 'Dunklen Modus aktivieren'"
+                ><span v-if="isDarkMode">&#9728;&#65039;</span
+                ><span v-else>&#127769;</span></button
+              >
+            </div>
+            <div v-if="studentTasks.length === 0" class="student-progress-empty"
+              >Noch keine Aufgabe erteilt.</div
+            >
+            <div
+              v-for="task in studentTasks"
+              :key="task.taskType"
+              class="student-progress-task"
+            >
+              <div class="student-progress-task-name">
+                <strong
+                  >{{ typeLabels[task.taskType] || task.taskType }}</strong
                 >
+                <span v-if="task.assignedAt && task.dueAt"
+                  >Zeitraum: {{ formatTaskDate(task.assignedAt) }} bis {{
+                  formatTaskDate(task.dueAt) }}</span
+                >
+                <span v-else-if="task.assignedAt"
+                  >Erteilt am {{ formatTaskDate(task.assignedAt) }}</span
+                >
+              </div>
+              <div class="student-progress-task-bar">
+                <div class="student-progress-bar"
+                  ><div
+                    class="student-progress-fill"
+                    :class="{ 'student-progress-fill--complete': task.percent >= 100 }"
+                    :style="{ width: task.percent + '%' }"
+                  ></div
+                ></div>
+                <span class="student-progress-values-desktop">
+                  {{ task.goalProgress }} / {{ task.target }} {{ task.targetMode
+                  === 'streak' ? 'richtig in Folge' : 'richtig' }} -
+                  <strong
+                    :class="{ 'student-progress-status--complete': task.percent >= 100 }"
+                    >{{ task.percent }} %</strong
+                  >
+                </span>
+                <span class="student-progress-values-mobile">
+                  {{ task.goalProgress }} von {{ task.target }}<template
+                    v-if="task.targetMode === 'streak'"
+                  >
+                    in Folge</template
+                  >
+                  -
+                  <strong
+                    :class="{ 'student-progress-status--complete': task.percent >= 100 }"
+                    >{{ task.percent }} %</strong
+                  >
+                </span>
+              </div>
+              <button
+                class="btn btn--primary"
+                type="button"
+                @click="practiceStudentTask(task.taskType)"
+                >Jetzt üben</button
+              >
             </div>
 
-            <div style="margin-bottom: 12px; font-weight: 600; color: var(--slate-700);">
-                Aufgabentypen auswählen:
+            <div class="student-practice-stats">
+              <h3>Meine Statistiken</h3>
+              <div
+                v-if="studentPracticeStats.length === 0"
+                class="student-progress-empty"
+                >Noch keine Aufgaben erledigt.</div
+              >
+              <div class="student-progress-stats-grid">
+                <div
+                  v-for="stat in studentPracticeStats"
+                  :key="stat.taskType"
+                  class="student-progress-stat"
+                >
+                  <strong
+                    >{{ typeLabels[stat.taskType] || stat.taskType }}</strong
+                  >
+                  <span
+                    >{{ stat.attempted }} Aufgaben - {{ stat.correct }}
+                    richtig</span
+                  >
+                  <span>{{ stat.successPercent }} % Trefferquote</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <template v-else>
+            <div class="quiz-single-setup-row">
+              <label>
+                Klassenstufe
+                <select v-model.number="grade" @change="onGradeChange">
+                  <option value="GS">Grundschule</option>
+                  <option v-for="g in [5,6,7,8,9,10]" :key="g" :value="g"
+                    >Klasse {{ g }}</option
+                  >
+                </select>
+              </label>
+              <div class="quiz-single-setup-import-group">
+                <button
+                  class="btn quiz-single-import-task-button"
+                  type="button"
+                  @click="openWorksheetImportDialog"
+                >
+                  Aufgabentypen laden
+                </button>
+                <button
+                  class="btn"
+                  type="button"
+                  @click="toggleDarkMode"
+                  :aria-label="isDarkMode ? 'Hellen Modus aktivieren' : 'Dunklen Modus aktivieren'"
+                  ><span v-if="isDarkMode">&#9728;&#65039;</span
+                  ><span v-else>&#127769;</span></button
+                >
+              </div>
+              <input
+                ref="worksheetImportInput"
+                type="file"
+                name="worksheetImport"
+                accept=".json,application/json"
+                class="u-hidden-file-input"
+                @change="importWorksheetJSON"
+              />
+            </div>
+
+            <div
+              style="
+                margin-bottom: 12px;
+                font-weight: 600;
+                color: var(--slate-700);
+              "
+            >
+              Aufgabentypen auswählen:
             </div>
 
             <div class="quiz-single-type-grid">
-                <label
-                    v-for="type in availableTypes"
-                    :key="type"
-                    class="quiz-single-type-chip"
-                    :class="{ 'quiz-single-type-chip--selected': selectedTypes.includes(type) }"
+              <label
+                v-for="type in availableTypes"
+                :key="type"
+                class="quiz-single-type-chip"
+                :class="{ 'quiz-single-type-chip--selected': selectedTypes.includes(type) }"
+              >
+                <input type="checkbox" :value="type" v-model="selectedTypes" />
+                <span class="quiz-single-type-name"
+                  >{{ typeLabels[type] || type }}</span
                 >
-                    <input type="checkbox" :value="type" v-model="selectedTypes">
-                    <span class="quiz-single-type-name">{{ typeLabels[type] || type }}</span>
-                </label>
+              </label>
             </div>
 
             <div class="quiz-single-setup-actions">
-                <button class="btn" type="button" @click="selectRandomTypes">Zufällige Auswahl</button>
-                <button class="btn" type="button" @click="selectAllTypes">Alle auswählen</button>
-                <button class="btn" type="button" @click="clearTypes">Keine auswählen</button>
-                <button class="btn btn--primary" type="button" @click="startQuiz" :disabled="selectedTypes.length === 0">Quiz starten 🎲</button>
+              <button class="btn" type="button" @click="selectRandomTypes"
+                >Zufällige Auswahl</button
+              >
+              <button class="btn" type="button" @click="selectAllTypes"
+                >Alle auswählen</button
+              >
+              <button class="btn" type="button" @click="clearTypes"
+                >Keine auswählen</button
+              >
+              <button
+                class="btn btn--primary"
+                type="button"
+                @click="startQuiz"
+                :disabled="selectedTypes.length === 0"
+                >Quiz starten 🎲</button
+              >
             </div>
-            </template>
+          </template>
         </section>
 
         <!-- ERGEBNIS-ÜBERSICHT -->
         <section v-else-if="showResultOverview" class="quiz-single-summary">
-            <div class="quiz-single-summary-card">
-                <div class="quiz-single-summary-header">
-                    <h2>Ergebnisübersicht</h2>
-                    <div class="quiz-summary-header-actions">
-                        <button class="btn" type="button" @click="returnToSetup">Neues Quiz</button>
-                        <button v-if="loggedInProfile" class="btn btn--primary" type="button" @click="openStudentTasksFromResult">Meine Aufgaben</button>
-                    </div>
-                    <!--<button class="btn btn--primary" type="button" @click="saveResultOverview">Speichern</button> -->
-                    <!-- Ergebnisübersicht speichern ist für das freie Üben deaktiviert. -->
-                </div>
-
-                <div class="quiz-single-summary-grid">
-                    <div v-if="resultOverview?.studentName" class="quiz-single-summary-metric">
-                        <span class="quiz-single-summary-label">Name / Klasse</span>
-                        <strong>{{ resultOverview.studentName }}</strong>
-                    </div>
-                    <div class="quiz-single-summary-metric">
-                        <span class="quiz-single-summary-label">Stufe</span>
-                        <strong>{{ resultOverview?.grade ?? '-' }}</strong>
-                    </div>
-                    <div class="quiz-single-summary-metric">
-                        <span class="quiz-single-summary-label">Datum</span>
-                        <strong>{{ resultOverview?.date ?? '-' }}</strong>
-                    </div>
-                    <div class="quiz-single-summary-metric">
-                        <span class="quiz-single-summary-label">Ergebnis</span>
-                        <strong>{{ resultOverview?.correct ?? 0 }}/{{ resultOverview?.totalChecked ?? 0 }} richtig</strong>
-                    </div>
-                    <div class="quiz-single-summary-metric">
-                        <span class="quiz-single-summary-label">Quote</span>
-                        <strong>{{ resultOverview?.successRate ?? 0 }}%</strong>
-                    </div>
-                    <div class="quiz-single-summary-metric">
-                        <span class="quiz-single-summary-label">Bestserie</span>
-                        <strong>{{ resultOverview?.bestStreak ?? 0 }}</strong>
-                    </div>
-                </div>
-
-                <div class="quiz-single-summary-table-wrap">
-                    <table class="quiz-single-summary-table">
-                        <thead>
-                            <tr>
-                                <th>#</th>
-                                <th>Typ</th>
-                                <th>Aufgabe</th>
-                                <th>Antwort</th>
-                                <th>R/F</th>
-                                <th>Lösung</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr v-for="task in resultOverview?.tasks ?? []" :key="task.taskNumber">
-                                <td>{{ task.taskNumber }}</td>
-                                <td>{{ task.typeLabel }}</td>
-                                <td v-html="task.promptHtml || task.prompt"></td>
-                                <td>{{ task.userInput || '–' }}</td>
-                                <td :class="task.correct ? 'result-status result-status--correct' : 'result-status result-status--incorrect'">{{ task.correct ? 'R' : 'F' }}</td>
-                                <td v-html="task.solutionHtml || task.solution || '–'"></td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-
-                <div class="quiz-single-summary-actions">
-                    <button class="btn" type="button" @click="returnToSetup">Neues Quiz</button>
-                    <button v-if="loggedInProfile" class="btn btn--primary" type="button" @click="openStudentTasksFromResult">Meine Aufgaben</button>
-                </div>
+          <div class="quiz-single-summary-card">
+            <div class="quiz-single-summary-header">
+              <h2>Ergebnisübersicht</h2>
+              <div class="quiz-summary-header-actions">
+                <button class="btn" type="button" @click="returnToSetup"
+                  >Neues Quiz</button
+                >
+                <button
+                  v-if="loggedInProfile"
+                  class="btn btn--primary"
+                  type="button"
+                  @click="openStudentTasksFromResult"
+                  >Meine Aufgaben</button
+                >
+              </div>
+              <!--<button class="btn btn--primary" type="button" @click="saveResultOverview">Speichern</button> -->
+              <!-- Ergebnisübersicht speichern ist für das freie Üben deaktiviert. -->
             </div>
+
+            <div class="quiz-single-summary-grid">
+              <div
+                v-if="resultOverview?.studentName"
+                class="quiz-single-summary-metric"
+              >
+                <span class="quiz-single-summary-label">Name / Klasse</span>
+                <strong>{{ resultOverview.studentName }}</strong>
+              </div>
+              <div class="quiz-single-summary-metric">
+                <span class="quiz-single-summary-label">Stufe</span>
+                <strong>{{ resultOverview?.grade ?? '-' }}</strong>
+              </div>
+              <div class="quiz-single-summary-metric">
+                <span class="quiz-single-summary-label">Datum</span>
+                <strong>{{ resultOverview?.date ?? '-' }}</strong>
+              </div>
+              <div class="quiz-single-summary-metric">
+                <span class="quiz-single-summary-label">Ergebnis</span>
+                <strong
+                  >{{ resultOverview?.correct ?? 0 }}/{{
+                  resultOverview?.totalChecked ?? 0 }} richtig</strong
+                >
+              </div>
+              <div class="quiz-single-summary-metric">
+                <span class="quiz-single-summary-label">Quote</span>
+                <strong>{{ resultOverview?.successRate ?? 0 }}%</strong>
+              </div>
+              <div class="quiz-single-summary-metric">
+                <span class="quiz-single-summary-label">Bestserie</span>
+                <strong>{{ resultOverview?.bestStreak ?? 0 }}</strong>
+              </div>
+            </div>
+
+            <div class="quiz-single-summary-table-wrap">
+              <table class="quiz-single-summary-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Typ</th>
+                    <th>Aufgabe</th>
+                    <th>Antwort</th>
+                    <th>R/F</th>
+                    <th>Lösung</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="task in resultOverview?.tasks ?? []"
+                    :key="task.taskNumber"
+                  >
+                    <td>{{ task.taskNumber }}</td>
+                    <td>{{ task.typeLabel }}</td>
+                    <td v-html="task.promptHtml || task.prompt"></td>
+                    <td>{{ task.userInput || '–' }}</td>
+                    <td
+                      :class="task.correct ? 'result-status result-status--correct' : 'result-status result-status--incorrect'"
+                      >{{ task.correct ? 'R' : 'F' }}</td
+                    >
+                    <td v-html="task.solutionHtml || task.solution || '–'"></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="quiz-single-summary-actions">
+              <button class="btn" type="button" @click="returnToSetup"
+                >Neues Quiz</button
+              >
+              <button
+                v-if="loggedInProfile"
+                class="btn btn--primary"
+                type="button"
+                @click="openStudentTasksFromResult"
+                >Meine Aufgaben</button
+              >
+            </div>
+          </div>
         </section>
 
         <!-- QUIZ ENDLOS-BEREICH -->
         <section v-else-if="currentTask">
-            <!-- STATS & STREAK BAR -->
-            <div class="quiz-single-stats-bar">
-                <div class="quiz-single-stat-group">
-                    <div class="quiz-single-streak-badge" title="Aktueller Streak (aufeinanderfolgende richtige Antworten)">
-                        🔥 Serie: {{ stats.streak }}
-                    </div>
-                    <!--<button type="button" class="quiz-single-btn-reset" @click="resetCurrentStats" title="Laufende Zähler auf 0 zurücksetzen">🔄 Reset Zähler</button>-->
-                </div>
-                <div class="quiz-single-stat-group">
-                    <div class="quiz-single-stat-item">
-                        <span>🎯 {{ stats.correct }} von {{ stats.totalChecked }} richtig</span>
-                    </div>
-                    <div class="quiz-single-stat-item">
-                        <span>📈 Quote:</span>
-                        <span class="quiz-single-stat-value">{{ successRate }}%</span>
-                    </div>
-                </div>
-
+          <!-- STATS & STREAK BAR -->
+          <div class="quiz-single-stats-bar">
+            <div class="quiz-single-stat-group">
+              <div
+                class="quiz-single-streak-badge"
+                title="Aktueller Streak (aufeinanderfolgende richtige Antworten)"
+              >
+                🔥 Serie: {{ stats.streak }}
+              </div>
+              <!--<button type="button" class="quiz-single-btn-reset" @click="resetCurrentStats" title="Laufende Zähler auf 0 zurücksetzen">🔄 Reset Zähler</button>-->
             </div>
+            <div class="quiz-single-stat-group">
+              <div class="quiz-single-stat-item">
+                <span
+                  >🎯 {{ stats.correct }} von {{ stats.totalChecked }}
+                  richtig</span
+                >
+              </div>
+              <div class="quiz-single-stat-item">
+                <span>📈 Quote:</span>
+                <span class="quiz-single-stat-value">{{ successRate }}%</span>
+              </div>
+            </div>
+          </div>
 
-            <!-- AUFGABENKARTE -->
-            <div
-                ref="taskCardRef"
-                class="quiz-single-card"
-                :class="{
+          <!-- AUFGABENKARTE -->
+          <div
+            ref="taskCardRef"
+            class="quiz-single-card"
+            :class="{
                     'quiz-single-card--correct': currentTask.checked && currentTask.correct,
                     'quiz-single-card--incorrect': currentTask.checked && !currentTask.correct
                 }"
+          >
+            <div class="quiz-single-card-header">
+              <span>Frage #{{ taskCounter }}</span>
+              <span class="quiz-single-task-type-tag"
+                >{{ typeLabels[currentTask.type] || currentTask.type }}</span
+              >
+            </div>
+
+            <div
+              class="quiz-single-task-text"
+              v-html="currentTask.textDisplay"
+            ></div>
+
+            <div class="quiz-single-answer-section">
+              <math-key-input
+                ref="taskInputRef"
+                v-model="currentTask.userInput"
+                @confirm="checkCurrentTask"
+                :mode="currentTask.answer?.kind === 'equation' ? 'equation' : 'advanced'"
+                :disabled="currentTask.checked"
+              >
+                <template #leading>
+                  <button
+                    v-if="currentTaskHasHelp"
+                    class="math-key-input-toggle quiz-single-help-toggle"
+                    type="button"
+                    :aria-expanded="taskHelpOpen"
+                    aria-controls="quiz-task-help"
+                    :aria-label="taskHelpOpen ? 'Hilfe ausblenden' : 'Hilfe anzeigen'"
+                    :title="taskHelpOpen ? 'Hilfe ausblenden' : 'Hilfe anzeigen'"
+                    @click="toggleTaskHelp"
+                    >?</button
+                  >
+                </template>
+                <template #help>
+                  <div
+                    v-if="taskHelpOpen"
+                    id="quiz-task-help"
+                    class="quiz-single-task-help"
+                    role="note"
+                  >
+                    <p v-if="currentTaskHelp.text"
+                      >{{ currentTaskHelp.text }}</p
+                    >
+                    <div
+                      v-if="currentTaskHelp.graphic"
+                      class="quiz-single-task-help-graphic"
+                      v-html="currentTaskHelp.graphic"
+                    ></div>
+                    <img
+                      v-if="currentTaskHelp?.image"
+                      :src="currentTaskHelp.image"
+                      :alt="currentTaskHelp.imageAlt || 'Grafische Hilfe zur Aufgabe'"
+                    />
+                  </div>
+                </template>
+              </math-key-input>
+
+              <div class="quiz-single-answer-actions">
+                <button
+                  v-if="!currentTask.checked"
+                  class="btn btn--primary quiz-single-check-button"
+                  type="button"
+                  @click="checkCurrentTask"
+                >
+                  Prüfen
+                </button>
+
+                <button
+                  v-else
+                  class="btn btn--primary quiz-single-next-button"
+                  type="button"
+                  @click="nextTask"
+                >
+                  Nächste Aufgabe ➡
+                </button>
+              </div>
+
+              <div
+                v-if="currentTask.checked"
+                class="quiz-single-feedback"
+                :class="currentTask.correct ? 'quiz-single-feedback--correct' : 'quiz-single-feedback--incorrect'"
+              >
+                {{ currentTask.correct ? '✅ Richtig!' : '❌ Falsch' }}
+              </div>
+            </div>
+
+            <!-- MUSTERLÖSUNG -->
+            <div v-if="currentTask.checked" class="quiz-single-solution-box">
+              <div class="quiz-single-solution-title">Musterlösung:</div>
+              <div
+                class="quiz-single-solution-content"
+                v-html="currentTask.solution"
+              ></div>
+            </div>
+          </div>
+
+          <!-- CONTROLS UNTEN -->
+          <div class="quiz-single-controls">
+            <button class="btn" type="button" @click="toggleDarkMode"
+              ><span v-if="isDarkMode">&#9728;&#65039;</span
+              ><span v-else>&#127769;</span></button
             >
-                <div class="quiz-single-card-header">
-                    <span>Frage #{{ taskCounter }}</span>
-                    <span class="quiz-single-task-type-tag">{{ typeLabels[currentTask.type] || currentTask.type }}</span>
-                </div>
-
-                <div class="quiz-single-task-text" v-html="currentTask.textDisplay"></div>
-
-                <div class="quiz-single-answer-section">
-                    <math-key-input
-                        ref="taskInputRef"
-                        v-model="currentTask.userInput"
-                        @confirm="checkCurrentTask"
-                        :mode="currentTask.answer?.kind === 'equation' ? 'equation' : 'advanced'"
-                        :disabled="currentTask.checked"
-                    >
-                        <template #leading>
-                            <button
-                                v-if="currentTaskHasHelp"
-                                class="math-key-input-toggle quiz-single-help-toggle"
-                                type="button"
-                                :aria-expanded="taskHelpOpen"
-                                aria-controls="quiz-task-help"
-                                :aria-label="taskHelpOpen ? 'Hilfe ausblenden' : 'Hilfe anzeigen'"
-                                :title="taskHelpOpen ? 'Hilfe ausblenden' : 'Hilfe anzeigen'"
-                                @click="toggleTaskHelp"
-                            >?</button>
-                        </template>
-                        <template #help>
-                            <div v-if="taskHelpOpen" id="quiz-task-help" class="quiz-single-task-help" role="note">
-                                <p v-if="currentTaskHelp.text">{{ currentTaskHelp.text }}</p>
-                                <div
-                                    v-if="currentTaskHelp.graphic"
-                                    class="quiz-single-task-help-graphic"
-                                    v-html="currentTaskHelp.graphic"
-                                ></div>
-                                <img
-                                    v-if="currentTaskHelp?.image"
-                                    :src="currentTaskHelp.image"
-                                    :alt="currentTaskHelp.imageAlt || 'Grafische Hilfe zur Aufgabe'"
-                                >
-                            </div>
-                        </template>
-                    </math-key-input>
-
-                    <div class="quiz-single-answer-actions">
-                        <button
-                            v-if="!currentTask.checked"
-                            class="btn btn--primary quiz-single-check-button"
-                            type="button"
-                            @click="checkCurrentTask"
-                        >
-                            Prüfen
-                        </button>
-
-                        <button
-                            v-else
-                            class="btn btn--primary quiz-single-next-button"
-                            type="button"
-                            @click="nextTask"
-                        >
-                            Nächste Aufgabe ➡
-                        </button>
-                    </div>
-
-                    <div v-if="currentTask.checked" class="quiz-single-feedback" :class="currentTask.correct ? 'quiz-single-feedback--correct' : 'quiz-single-feedback--incorrect'">
-                        {{ currentTask.correct ? '✅ Richtig!' : '❌ Falsch' }}
-                    </div>
-                </div>
-
-                <!-- MUSTERLÖSUNG -->
-                <div v-if="currentTask.checked" class="quiz-single-solution-box">
-                    <div class="quiz-single-solution-title">Musterlösung:</div>
-                    <div class="quiz-single-solution-content" v-html="currentTask.solution"></div>
-                </div>
+            <button class="btn" type="button" @click="exitQuiz"
+              >Quiz beenden</button
+            >
+            <button
+              v-if="loggedInProfile"
+              class="btn btn--primary"
+              type="button"
+              @click="openStudentTasksFromResult"
+              >Meine Aufgaben</button
+            >
+            <div class="quiz-single-navigation-pair">
+              <button
+                class="btn"
+                type="button"
+                @click="goToPreviousTask"
+                :disabled="currentTaskIndex === 0"
+              >
+                ← Zurück
+              </button>
+              <button
+                class="btn"
+                type="button"
+                @click="goToNextTask"
+                :disabled="currentTaskIndex >= taskHistory.length - 1"
+              >
+                Weiter →
+              </button>
             </div>
-
-            <!-- CONTROLS UNTEN -->
-            <div class="quiz-single-controls">
-                <button class="btn" type="button" @click="toggleDarkMode"><span v-if="isDarkMode">&#9728;&#65039;</span><span v-else>&#127769;</span></button>
-                <button class="btn" type="button" @click="exitQuiz">Quiz beenden</button>
-                <button v-if="loggedInProfile" class="btn btn--primary" type="button" @click="openStudentTasksFromResult">Meine Aufgaben</button>
-                <div class="quiz-single-navigation-pair">
-                    <button
-                        class="btn"
-                        type="button"
-                        @click="goToPreviousTask"
-                        :disabled="currentTaskIndex === 0"
-                    >
-                        ← Zurück
-                    </button>
-                    <button
-                        class="btn"
-                        type="button"
-                        @click="goToNextTask"
-                        :disabled="currentTaskIndex >= taskHistory.length - 1"
-                    >
-                        Weiter →
-                    </button>
-                </div>
-            </div>
+          </div>
         </section>
-    </main>
-    <div v-if="completionModal && quizStarted && currentTask?.checked" class="quiz-completion-backdrop" @click.self="closeCompletionModal">
-        <section class="quiz-completion-modal" role="dialog" aria-modal="true" aria-labelledby="completion-title">
-            <div class="quiz-completion-icon" aria-hidden="true">🎉</div>
-            <h2 id="completion-title">Herzlichen Glückwunsch!</h2>
-            <p>
-                Du hast die Aufgabe
-                <strong>{{ completionModal.taskLabel }}</strong>
-                zu <strong>100 %</strong> erledigt!
-            </p>
-            <button class="btn btn--primary" type="button" @click="openTasksFromCompletionModal">
-                Zurück zu meinen Aufgaben
-            </button>
+      </main>
+      <div
+        v-if="completionModal && quizStarted && currentTask?.checked"
+        class="quiz-completion-backdrop"
+        @click.self="closeCompletionModal"
+      >
+        <section
+          class="quiz-completion-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="completion-title"
+        >
+          <div class="quiz-completion-icon" aria-hidden="true">🎉</div>
+          <h2 id="completion-title">Herzlichen Glückwunsch!</h2>
+          <p>
+            Du hast die Aufgabe
+            <strong>{{ completionModal.taskLabel }}</strong>
+            zu <strong>100 %</strong> erledigt!
+          </p>
+          <button
+            class="btn btn--primary"
+            type="button"
+            @click="openTasksFromCompletionModal"
+          >
+            Zurück zu meinen Aufgaben
+          </button>
         </section>
+      </div>
     </div>
-</div>
 
-<script type="module" src="./presence.js?v=assignment-streak"></script>
-<script src="../js/utils.js"></script>
-<script src="../js/modules/share-link.js"></script>
-<script src="../js/solver/solver-base.js"></script>
-<script src="../js/solver/triangle-solver.js"></script>
-<script src="../js/solver/quadrilateral-solver.js"></script>
-<script src="../js/renderer/renderer-base.js"></script>
-<script src="../js/renderer/triangle-renderer.js"></script>
-<script src="../js/renderer/quadrilateral-renderer.js"></script>
-<script src="../generator/task-types.js"></script>
-<script src="../generator/tasks.js"></script>
-<script src="../generator/random-selection-config.js"></script>
-<script src="./grading.js?v=20261216-signed-equation"></script>
-<script src="./mathKeyInput.js"></script>
-<script src="./quiz-auto.js?v=20261204-11"></script>
-<script src="../js/modules/site-shell.js"></script>
-</body>
+    <script type="module" src="./presence.js?v=assignment-streak"></script>
+    <script src="../js/utils.js"></script>
+    <script src="../js/modules/share-link.js"></script>
+    <script src="../js/solver/solver-base.js"></script>
+    <script src="../js/solver/triangle-solver.js"></script>
+    <script src="../js/solver/quadrilateral-solver.js"></script>
+    <script src="../js/renderer/renderer-base.js"></script>
+    <script src="../js/renderer/triangle-renderer.js"></script>
+    <script src="../js/renderer/quadrilateral-renderer.js"></script>
+    <script src="../generator/task-types.js"></script>
+    <script src="../generator/tasks.js"></script>
+    <script src="../generator/random-selection-config.js"></script>
+    <script src="./grading.js?v=20261216-signed-equation"></script>
+    <script src="./mathKeyInput.js"></script>
+    <script src="./quiz-auto.js?v=20261204-11"></script>
+    <script src="../js/modules/site-shell.js"></script>
+  </body>
 </html>
-

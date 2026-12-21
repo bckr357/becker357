@@ -26,7 +26,8 @@ export function summarizePresence(classes, now = Date.now()) {
           currentTaskType = device.currentTaskType;
         }
       }
-      if (lastSeen) onlineStudents[studentId] = { online: true, lastSeen, currentTaskType };
+      if (lastSeen)
+        onlineStudents[studentId] = { online: true, lastSeen, currentTaskType };
     }
   }
   return { onlineByClass, nextExpiry };
@@ -39,7 +40,10 @@ export function createPresenceMonitor(publish) {
     clearTimeout(expiryTimer);
     const { onlineByClass, nextExpiry } = summarizePresence(classes);
     if (Number.isFinite(nextExpiry)) {
-      const delay = Math.min(PRESENCE_TIMEOUT_MS, Math.max(0, nextExpiry - Date.now()));
+      const delay = Math.min(
+        PRESENCE_TIMEOUT_MS,
+        Math.max(0, nextExpiry - Date.now()),
+      );
       expiryTimer = setTimeout(refresh, delay);
     }
     publish(onlineByClass);
@@ -52,6 +56,6 @@ export function createPresenceMonitor(publish) {
     refresh,
     stop() {
       clearTimeout(expiryTimer);
-    }
+    },
   };
 }

@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "format": "prettier --ignore-path .gitignore --ignore-path .prettierignore --write \"**/*.{html,css,js,json}\"",
+    "format:check": "prettier --ignore-path .gitignore --ignore-path .prettierignore --check \"**/*.{html,css,js,json}\"",
     "firebase:rules": "firebase.cmd deploy --only database",
     "admin:student": "node scripts/provision-students.js",
     "admin:teacher": "node scripts/provision-teacher.js",
@@ -11,5 +13,8 @@
   },
   "dependencies": {
     "firebase-admin": "^13.5.0"
+  },
+  "devDependencies": {
+    "prettier": "3.10.3"
   }
 }

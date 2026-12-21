@@ -1,66 +1,80 @@
 window.MTGPresentationModeModule = {
-    createPresentationMode({ state, taskGeneration, nextTick, typesetMathJax, createJsonImportHandler, getVisibleTypeKeys, onTasksGenerated }) {
-        const toggleSolutions = async () => {
-            state.showSolutions.value = !state.showSolutions.value;
-            await nextTick();
-            await typesetMathJax();
-        };
+  createPresentationMode({
+    state,
+    taskGeneration,
+    nextTick,
+    typesetMathJax,
+    createJsonImportHandler,
+    getVisibleTypeKeys,
+    onTasksGenerated,
+  }) {
+    const toggleSolutions = async () => {
+      state.showSolutions.value = !state.showSolutions.value;
+      await nextTick();
+      await typesetMathJax();
+    };
 
-        const toggleDarkMode = () => {
-            state.isDarkMode.value = !state.isDarkMode.value;
-        };
+    const toggleDarkMode = () => {
+      state.isDarkMode.value = !state.isDarkMode.value;
+    };
 
-        const togglePresentationFullWindow = () => {
-            state.presentationFullWindow.value = !state.presentationFullWindow.value;
-            document.body.classList.toggle('presentation-full-window', state.presentationFullWindow.value);
-        };
+    const togglePresentationFullWindow = () => {
+      state.presentationFullWindow.value = !state.presentationFullWindow.value;
+      document.body.classList.toggle(
+        "presentation-full-window",
+        state.presentationFullWindow.value,
+      );
+    };
 
-        const generateAll = async () => {
-            if (!taskGeneration.buildTasks()) return;
+    const generateAll = async () => {
+      if (!taskGeneration.buildTasks()) return;
 
-            state.currentView.value = 'presentation';
-            state.isSettingsSidebarOpen.value = false;
-            if (typeof onTasksGenerated === 'function') {
-                onTasksGenerated();
-            }
+      state.currentView.value = "presentation";
+      state.isSettingsSidebarOpen.value = false;
+      if (typeof onTasksGenerated === "function") {
+        onTasksGenerated();
+      }
 
-            await nextTick();
-            await typesetMathJax();
-        };
+      await nextTick();
+      await typesetMathJax();
+    };
 
-        const exportJSON = () => {
-			const date = new Date().toISOString().slice(0, 10);
-            taskGeneration.downloadJSONFile(
-                `becker357-präsentation-${date}.json`,
-                taskGeneration.getTaskExportDocument(),
-                { syncDocumentLocation: true }
-            );
-        };
+    const exportJSON = () => {
+      const date = new Date().toISOString().slice(0, 10);
+      taskGeneration.downloadJSONFile(
+        `becker357-präsentation-${date}.json`,
+        taskGeneration.getTaskExportDocument(),
+        { syncDocumentLocation: true },
+      );
+    };
 
-        const presentationImportInput = Vue.ref(null);
+    const presentationImportInput = Vue.ref(null);
 
-        const openPresentationImportDialog = () =>
-            taskGeneration.openJSONDocument(presentationImportInput.value, importPresentationJSON);
+    const openPresentationImportDialog = () =>
+      taskGeneration.openJSONDocument(
+        presentationImportInput.value,
+        importPresentationJSON,
+      );
 
-        const importPresentationJSON = createJsonImportHandler({
-            loadTasks: taskGeneration.loadTasksFromJSON,
-            getVisibleKeys: getVisibleTypeKeys,
-            setSelectedTypes: types => {
-                state.selectedTypes.value = types;
-            },
-            onAfterLoad: async () => {
-                state.currentView.value = 'presentation';
-                state.isSettingsSidebarOpen.value = false;
-                state.showSolutions.value = false;
-            }
-        });
+    const importPresentationJSON = createJsonImportHandler({
+      loadTasks: taskGeneration.loadTasksFromJSON,
+      getVisibleKeys: getVisibleTypeKeys,
+      setSelectedTypes: (types) => {
+        state.selectedTypes.value = types;
+      },
+      onAfterLoad: async () => {
+        state.currentView.value = "presentation";
+        state.isSettingsSidebarOpen.value = false;
+        state.showSolutions.value = false;
+      },
+    });
 
-        const exportHTML = () => {
-            const oddTasks = state.rowWiseFirstColumnTasks.value;
-            const evenTasks = state.rowWiseSecondColumnTasks.value;
-            const taskNumbers = state.taskNumbers.value;
+    const exportHTML = () => {
+      const oddTasks = state.rowWiseFirstColumnTasks.value;
+      const evenTasks = state.rowWiseSecondColumnTasks.value;
+      const taskNumbers = state.taskNumbers.value;
 
-            const htmlContent = `
+      const htmlContent = `
 			<!DOCTYPE html>
 			<html lang="de">
 			<head>
@@ -235,21 +249,29 @@ window.MTGPresentationModeModule = {
 
 				<div class="grid">
 					<div class="column">
-						${oddTasks.map((task, index) => `
+						${oddTasks
+              .map(
+                (task, index) => `
 							<div class="task-row">
-								<div class="num">${taskNumbers[index * 2]}${task.zusatzaufgabe ? ')' : ''}</div>
-								<div class="math task-text">${task.textDisplay ?? ''}</div>
+								<div class="num">${taskNumbers[index * 2]}${task.zusatzaufgabe ? ")" : ""}</div>
+								<div class="math task-text">${task.textDisplay ?? ""}</div>
 								<div class="math sol-text" style="display:none; color: #16a34a; font-weight: 500;">${task.solution}</div>
-							</div>`).join('')}
+							</div>`,
+              )
+              .join("")}
 					</div>
 
 					<div class="column">
-						${evenTasks.map((task, index) => `
+						${evenTasks
+              .map(
+                (task, index) => `
 							<div class="task-row">
-								<div class="num">${taskNumbers[index * 2 + 1]}${task.zusatzaufgabe ? ')' : ''}</div>
-								<div class="math task-text">${task.textDisplay ?? ''}</div>
+								<div class="num">${taskNumbers[index * 2 + 1]}${task.zusatzaufgabe ? ")" : ""}</div>
+								<div class="math task-text">${task.textDisplay ?? ""}</div>
 								<div class="math sol-text" style="display:none; color: #16a34a; font-weight: 500;">${task.solution}</div>
-							</div>`).join('')}
+							</div>`,
+              )
+              .join("")}
 					</div>
 				</div>
 
@@ -279,21 +301,21 @@ window.MTGPresentationModeModule = {
 			</body>
 			</html>`;
 
-            const blob = new Blob([htmlContent], { type: 'text/html' });
-            const url = URL.createObjectURL(blob);
-            window.open(url, '_blank');
-        };
+      const blob = new Blob([htmlContent], { type: "text/html" });
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank");
+    };
 
-        return {
-            toggleSolutions,
-            toggleDarkMode,
-            togglePresentationFullWindow,
-            generateAll,
-            exportJSON,
-            openPresentationImportDialog,
-            importPresentationJSON,
-            presentationImportInput,
-            exportHTML
-        };
-    }
+    return {
+      toggleSolutions,
+      toggleDarkMode,
+      togglePresentationFullWindow,
+      generateAll,
+      exportJSON,
+      openPresentationImportDialog,
+      importPresentationJSON,
+      presentationImportInput,
+      exportHTML,
+    };
+  },
 };

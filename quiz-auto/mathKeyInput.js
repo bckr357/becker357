@@ -6,56 +6,61 @@
 // ============================================================
 
 (function () {
-	// Umschalter-Taste (ersetzt die vormals freie Taste)
-	const KEY_TOGGLE = '⇄';
+  // Umschalter-Taste (ersetzt die vormals freie Taste)
+  const KEY_TOGGLE = "⇄";
 
-	// Standard Tasten-Layout (Zahlen/Operatoren)
-	const KEY_ROWS = [
-		['+', '–', '7', '8', '9'],
-		['·', '⁄', '4', '5', '6'],
-		['(', ')', '1', '2', '3'],
-		['x²', 'x³', 'π', '0', ','],
-		[KEY_TOGGLE, '=', '←', '⌫', '→']
-	];
-	const KEY_ROWS_EQUATION = KEY_ROWS.map(row => row.map(key => key === 'π' ? '√' : key));
+  // Standard Tasten-Layout (Zahlen/Operatoren)
+  const KEY_ROWS = [
+    ["+", "–", "7", "8", "9"],
+    ["·", "⁄", "4", "5", "6"],
+    ["(", ")", "1", "2", "3"],
+    ["x²", "x³", "π", "0", ","],
+    [KEY_TOGGLE, "=", "←", "⌫", "→"],
+  ];
+  const KEY_ROWS_EQUATION = KEY_ROWS.map((row) =>
+    row.map((key) => (key === "π" ? "√" : key)),
+  );
 
-	// Variablen-/Einheiten-Layout (für Terme, Gleichungen und Einheiten).
-	// Enthält a, b, x, y, z sowie die nötigen Einheiten ohne ² und ³.
-	// Steuer- und =-Tasten bleiben unverändert.
+  // Variablen-/Einheiten-Layout (für Terme, Gleichungen und Einheiten).
+  // Enthält a, b, x, y, z sowie die nötigen Einheiten ohne ² und ³.
+  // Steuer- und =-Tasten bleiben unverändert.
 
-	const KEY_ROWS_VARIABLES = [
-		['€', '%', 'x²', 'x³', '⌫'],
-		['a', 'b', 'c', 'd', 'f'],
-		['g', 'h', 'i', 'k', 'l'],
-		['m', 'n', 'r', 's', 't'],
-		[KEY_TOGGLE, 'u', 'x', 'y', 'z']
-	];
+  const KEY_ROWS_VARIABLES = [
+    ["€", "%", "x²", "x³", "⌫"],
+    ["a", "b", "c", "d", "f"],
+    ["g", "h", "i", "k", "l"],
+    ["m", "n", "r", "s", "t"],
+    [KEY_TOGGLE, "u", "x", "y", "z"],
+  ];
 
-	const MathKeyInputComponent = {
-		props: {
-			modelValue: { type: String, default: '' },
-			disabled: { type: Boolean, default: false },
-			mode: { type: String, default: 'basic' } // 'basic' | 'advanced' | 'equation'
-		},
-		emits: ['update:modelValue', 'confirm'],
-		data() {
-			return {
-				keyboardOpen: false,
-				inputKeyboardEnabled: false,
-				variableMode: false
-			};
-		},
-		computed: {
-			activeKeyRows() {
-				if (this.variableMode) return KEY_ROWS_VARIABLES;
-				return this.mode === 'equation' ? KEY_ROWS_EQUATION : KEY_ROWS;
-			}
-		},
-		mounted() {
-			if (typeof document !== 'undefined' && !document.getElementById('math-key-input-styles')) {
-				const style = document.createElement('style');
-				style.id = 'math-key-input-styles';
-				style.textContent = `
+  const MathKeyInputComponent = {
+    props: {
+      modelValue: { type: String, default: "" },
+      disabled: { type: Boolean, default: false },
+      mode: { type: String, default: "basic" }, // 'basic' | 'advanced' | 'equation'
+    },
+    emits: ["update:modelValue", "confirm"],
+    data() {
+      return {
+        keyboardOpen: false,
+        inputKeyboardEnabled: false,
+        variableMode: false,
+      };
+    },
+    computed: {
+      activeKeyRows() {
+        if (this.variableMode) return KEY_ROWS_VARIABLES;
+        return this.mode === "equation" ? KEY_ROWS_EQUATION : KEY_ROWS;
+      },
+    },
+    mounted() {
+      if (
+        typeof document !== "undefined" &&
+        !document.getElementById("math-key-input-styles")
+      ) {
+        const style = document.createElement("style");
+        style.id = "math-key-input-styles";
+        style.textContent = `
 					.math-key-input { font-family: inherit; }
 					.math-key-input-row { display: flex; gap: 8px; margin-bottom: 8px; }
 					.math-key-input-field { flex: 1; padding: 12px 16px; font-size: 1.1rem; border: 2px solid #ddd; border-radius: 8px; background: #fafafa; color: #333; transition: border-color 0.2s, box-shadow 0.2s; }
@@ -121,149 +126,163 @@
 					:root[data-theme="dark"] .math-key-pad-btn--toggle:hover:not(:disabled) { background: #3730a3; border-color: #6366f1; }
 					:root[data-theme="dark"] .math-key-pad-btn--toggle[aria-pressed="true"] { background: #4338ca; color: #fff; border-color: #818cf8; }
 				`;
-				document.head.appendChild(style);
-			}
-		},
-		methods: {
-			setValue(next) {
-				this.$emit('update:modelValue', next);
-			},
-			onInput(event) {
-				this.setValue(this.toModelValue(event.target.value));
-			},
-			toDisplayValue(value) {
-				return String(value ?? '')
-					.replace(/\^2/g, '²')
-					.replace(/\^3/g, '³');
-			},
-			toModelValue(value) {
-				return String(value ?? '')
-					.replace(/²/g, '^2')
-					.replace(/³/g, '^3');
-			},
-			pressKey(key) {
-				if (this.disabled) return;
-				const input = this.$refs.input;
-				const displayValue = this.toDisplayValue(this.modelValue);
-				const start = input?.selectionStart ?? displayValue.length;
-				const end = input?.selectionEnd ?? start;
-				const displayKey = key === 'x²' ? '²' : key === 'x³' ? '³' : key === '√' ? '√(' : key === '⁄' ? '/' : key;
-				const nextDisplayValue = `${displayValue.slice(0, start)}${displayKey}${displayValue.slice(end)}`;
-				this.setValue(this.toModelValue(nextDisplayValue));
-				this.setCursorPosition(start + displayKey.length);
-			},
-			handleKey(key) {
-				if (key === KEY_TOGGLE) {
-					this.toggleVariableMode();
-				} else if (key === '⌫') {
-					this.backspace();
-				} else if (key === '←') {
-					this.moveCursor(-1);
-				} else if (key === '→') {
-					this.moveCursor(1);
-				} else {
-					this.pressKey(key);
-				}
-			},
-			toggleVariableMode() {
-				if (this.disabled) return;
-				this.variableMode = !this.variableMode;
-				this.focusInput();
-			},
-			keyLabel(key) {
-				if (key === KEY_TOGGLE) return this.variableMode ? '123' : 'abc';
-				return key;
-			},
-			keyAriaLabel(key) {
-				if (key === KEY_TOGGLE) return 'Umschalter zwischen Zahlen- und Variablen-/Einheiten-Tastatur';
-				if (key === '√') return 'Quadratwurzel';
-				if (key === '⌫') return 'Letztes Zeichen löschen';
-				if (key === '←') return 'Cursor nach links';
-				if (key === '→') return 'Cursor nach rechts';
-				return 'Eingabe ' + key;
-			},
-			backspace() {
-				if (this.disabled) return;
-				const input = this.$refs.input;
-				const displayValue = this.toDisplayValue(this.modelValue);
-				const start = input?.selectionStart ?? displayValue.length;
-				const end = input?.selectionEnd ?? start;
-				if (start === 0 && end === 0) return;
-				const nextDisplayValue = start === end
-					? `${displayValue.slice(0, start - 1)}${displayValue.slice(end)}`
-					: `${displayValue.slice(0, start)}${displayValue.slice(end)}`;
-				this.setValue(this.toModelValue(nextDisplayValue));
-				this.setCursorPosition(start === end ? start - 1 : start);
-			},
-			moveCursor(direction) {
-				if (this.disabled) return;
-				const input = this.$refs.input;
-				const displayValue = this.toDisplayValue(this.modelValue);
-				const start = input?.selectionStart ?? displayValue.length;
-				const end = input?.selectionEnd ?? start;
-				const position = direction < 0 ? start : end;
-				const nextPosition = Math.max(0, Math.min(displayValue.length, position + direction));
-				this.focusInput();
-				this.setCursorPosition(nextPosition);
-			},
-			setCursorPosition(position) {
-				this.$nextTick(() => {
-					const input = this.$refs.input;
-					if (!input) return;
-					if (this.keyboardOpen) {
-						input.setSelectionRange(position, position);
-						return;
-					}
-					input.focus();
-					input.setSelectionRange(position, position);
-				});
-			},
-			clear() {
-				if (this.disabled) return;
-				this.setValue('');
-				this.focusInput();
-			},
-			confirm() {
-				if (this.disabled) return;
-				this.$emit('confirm');
-			},
-			onKeydown(event) {
-				if (event.key === 'Enter') {
-					event.preventDefault();
-					this.confirm();
-				}
-			},
-			toggleKeyboard() {
-				if (this.disabled) return;
-				const shouldFocusInput = !this.keyboardOpen;
-				this.keyboardOpen = shouldFocusInput;
-				this.inputKeyboardEnabled = false;
-				if (shouldFocusInput) {
-					this.$nextTick(() => {
-						const input = this.$refs.input;
-						if (!input) return;
-						input.focus();
-						const position = this.toDisplayValue(this.modelValue).length;
-						input.setSelectionRange(position, position);
-					});
-				}
-			},
-			enableSystemKeyboard(event) {
-				if (this.disabled || !this.keyboardOpen) return;
-				const input = event?.currentTarget || this.$refs.input;
-				if (input) {
-					input.removeAttribute('readonly');
-					input.setAttribute('inputmode', 'text');
-					input.focus();
-				}
-				this.inputKeyboardEnabled = true;
-			},
-			focusInput() {
-				if (this.keyboardOpen) return;
-				this.$refs.input?.focus();
-			}
-		},
-		template: `
+        document.head.appendChild(style);
+      }
+    },
+    methods: {
+      setValue(next) {
+        this.$emit("update:modelValue", next);
+      },
+      onInput(event) {
+        this.setValue(this.toModelValue(event.target.value));
+      },
+      toDisplayValue(value) {
+        return String(value ?? "")
+          .replace(/\^2/g, "²")
+          .replace(/\^3/g, "³");
+      },
+      toModelValue(value) {
+        return String(value ?? "")
+          .replace(/²/g, "^2")
+          .replace(/³/g, "^3");
+      },
+      pressKey(key) {
+        if (this.disabled) return;
+        const input = this.$refs.input;
+        const displayValue = this.toDisplayValue(this.modelValue);
+        const start = input?.selectionStart ?? displayValue.length;
+        const end = input?.selectionEnd ?? start;
+        const displayKey =
+          key === "x²"
+            ? "²"
+            : key === "x³"
+              ? "³"
+              : key === "√"
+                ? "√("
+                : key === "⁄"
+                  ? "/"
+                  : key;
+        const nextDisplayValue = `${displayValue.slice(0, start)}${displayKey}${displayValue.slice(end)}`;
+        this.setValue(this.toModelValue(nextDisplayValue));
+        this.setCursorPosition(start + displayKey.length);
+      },
+      handleKey(key) {
+        if (key === KEY_TOGGLE) {
+          this.toggleVariableMode();
+        } else if (key === "⌫") {
+          this.backspace();
+        } else if (key === "←") {
+          this.moveCursor(-1);
+        } else if (key === "→") {
+          this.moveCursor(1);
+        } else {
+          this.pressKey(key);
+        }
+      },
+      toggleVariableMode() {
+        if (this.disabled) return;
+        this.variableMode = !this.variableMode;
+        this.focusInput();
+      },
+      keyLabel(key) {
+        if (key === KEY_TOGGLE) return this.variableMode ? "123" : "abc";
+        return key;
+      },
+      keyAriaLabel(key) {
+        if (key === KEY_TOGGLE)
+          return "Umschalter zwischen Zahlen- und Variablen-/Einheiten-Tastatur";
+        if (key === "√") return "Quadratwurzel";
+        if (key === "⌫") return "Letztes Zeichen löschen";
+        if (key === "←") return "Cursor nach links";
+        if (key === "→") return "Cursor nach rechts";
+        return "Eingabe " + key;
+      },
+      backspace() {
+        if (this.disabled) return;
+        const input = this.$refs.input;
+        const displayValue = this.toDisplayValue(this.modelValue);
+        const start = input?.selectionStart ?? displayValue.length;
+        const end = input?.selectionEnd ?? start;
+        if (start === 0 && end === 0) return;
+        const nextDisplayValue =
+          start === end
+            ? `${displayValue.slice(0, start - 1)}${displayValue.slice(end)}`
+            : `${displayValue.slice(0, start)}${displayValue.slice(end)}`;
+        this.setValue(this.toModelValue(nextDisplayValue));
+        this.setCursorPosition(start === end ? start - 1 : start);
+      },
+      moveCursor(direction) {
+        if (this.disabled) return;
+        const input = this.$refs.input;
+        const displayValue = this.toDisplayValue(this.modelValue);
+        const start = input?.selectionStart ?? displayValue.length;
+        const end = input?.selectionEnd ?? start;
+        const position = direction < 0 ? start : end;
+        const nextPosition = Math.max(
+          0,
+          Math.min(displayValue.length, position + direction),
+        );
+        this.focusInput();
+        this.setCursorPosition(nextPosition);
+      },
+      setCursorPosition(position) {
+        this.$nextTick(() => {
+          const input = this.$refs.input;
+          if (!input) return;
+          if (this.keyboardOpen) {
+            input.setSelectionRange(position, position);
+            return;
+          }
+          input.focus();
+          input.setSelectionRange(position, position);
+        });
+      },
+      clear() {
+        if (this.disabled) return;
+        this.setValue("");
+        this.focusInput();
+      },
+      confirm() {
+        if (this.disabled) return;
+        this.$emit("confirm");
+      },
+      onKeydown(event) {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          this.confirm();
+        }
+      },
+      toggleKeyboard() {
+        if (this.disabled) return;
+        const shouldFocusInput = !this.keyboardOpen;
+        this.keyboardOpen = shouldFocusInput;
+        this.inputKeyboardEnabled = false;
+        if (shouldFocusInput) {
+          this.$nextTick(() => {
+            const input = this.$refs.input;
+            if (!input) return;
+            input.focus();
+            const position = this.toDisplayValue(this.modelValue).length;
+            input.setSelectionRange(position, position);
+          });
+        }
+      },
+      enableSystemKeyboard(event) {
+        if (this.disabled || !this.keyboardOpen) return;
+        const input = event?.currentTarget || this.$refs.input;
+        if (input) {
+          input.removeAttribute("readonly");
+          input.setAttribute("inputmode", "text");
+          input.focus();
+        }
+        this.inputKeyboardEnabled = true;
+      },
+      focusInput() {
+        if (this.keyboardOpen) return;
+        this.$refs.input?.focus();
+      },
+    },
+    template: `
 			<div class="math-key-input">
 				<div class="math-key-input-row">
 					<slot name="leading"></slot>
@@ -293,10 +312,10 @@
 				</div>
 			</div>
 		`,
-		KEY_ROWS
-	};
+    KEY_ROWS,
+  };
 
-	if (typeof window !== 'undefined') {
-		window.MathKeyInputComponent = MathKeyInputComponent;
-	}
+  if (typeof window !== "undefined") {
+    window.MathKeyInputComponent = MathKeyInputComponent;
+  }
 })();

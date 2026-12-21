@@ -1,0 +1,1001 @@
+<!doctype html>
+<html lang="de"
+  ><head
+    ><meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Prozentstreifen</title>
+    <style>
+      :root {
+        box-sizing: border-box;
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        --bg: #f4f6fa;
+        --card: #fff;
+        --ink: #1d2433;
+        --mut: #667085;
+        --line: #c9d1de;
+        --fill: #9ccbf2;
+        --rest: #eef2f7;
+        --band: #2b6cb0;
+        --q: #d9480f;
+        --sol: #2b8a3e;
+        --acc: #2b6cb0;
+        --inc: #9bdc8f;
+        --dec: #f4a8a8;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          color-scheme: dark;
+          --bg: #12151c;
+          --card: #1b2029;
+          --ink: #e8ecf4;
+          --mut: #9aa4b8;
+          --line: #3a4354;
+          --fill: #2f6aa3;
+          --rest: #252c39;
+          --band: #7fb8ee;
+          --q: #ff9f6b;
+          --sol: #6fd08a;
+          --acc: #7fb8ee;
+          --inc: #3b8a4a;
+          --dec: #a14a4a;
+        }
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --bg: #12151c;
+        --card: #1b2029;
+        --ink: #e8ecf4;
+        --mut: #9aa4b8;
+        --line: #3a4354;
+        --fill: #2f6aa3;
+        --rest: #252c39;
+        --band: #7fb8ee;
+        --q: #ff9f6b;
+        --sol: #6fd08a;
+        --acc: #7fb8ee;
+        --inc: #3b8a4a;
+        --dec: #a14a4a;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      html {
+        scroll-padding-top: env(safe-area-inset-top, 0px);
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.5 system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        padding: 14px;
+      }
+      h1 {
+        font-size: 1.3rem;
+        margin: 0 0 10px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 12px 14px;
+        margin-bottom: 12px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 18px;
+        align-items: center;
+      }
+      .modes button {
+        font: inherit;
+        padding: 7px 14px;
+        border: 1px solid var(--line);
+        background: var(--rest);
+        color: var(--ink);
+        cursor: pointer;
+      }
+      .modes button:first-child {
+        border-radius: 10px 0 0 10px;
+      }
+      .modes button:last-child {
+        border-radius: 0 10px 10px 0;
+      }
+      .modes button.on {
+        background: var(--acc);
+        color: var(--card);
+        border-color: var(--acc);
+      }
+      label {
+        display: flex;
+        flex-direction: column;
+        font-size: 0.85rem;
+        color: var(--mut);
+        gap: 2px;
+      }
+      input[type="text"],
+      select {
+        font: inherit;
+        padding: 6px 8px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--card);
+        color: var(--ink);
+      }
+      input[type="text"] {
+        width: 120px;
+      }
+      input:disabled {
+        background: var(--rest);
+        font-style: italic;
+      }
+      label.chk {
+        flex-direction: row;
+        align-items: center;
+        gap: 6px;
+        color: var(--ink);
+        font-size: 1rem;
+      }
+      #stage {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 6px;
+        margin-bottom: 12px;
+      }
+      #wrap {
+        overflow-x: auto;
+        max-width: 100%;
+      }
+      svg {
+        display: block;
+        margin: 0 auto;
+      }
+      svg text {
+        fill: var(--ink);
+        font:
+          14px system-ui,
+          sans-serif;
+      }
+      svg .t {
+        fill: var(--mut);
+        font-size: 12px;
+      }
+      svg .k {
+        font-weight: 700;
+        font-size: 16px;
+      }
+      svg .q {
+        fill: var(--q);
+        font-size: 24px;
+      }
+      svg .s {
+        fill: var(--sol);
+        font-size: 20px;
+      }
+      #task {
+        font-size: 1.1rem;
+        font-weight: 600;
+      }
+      table.dt {
+        border-collapse: collapse;
+        font-size: 1.25rem;
+      }
+      .dt td {
+        border: 2px solid var(--line);
+        padding: 8px 26px;
+        text-align: center;
+        min-width: 100px;
+      }
+      .dt .q {
+        color: var(--q);
+        font-weight: 700;
+      }
+      .dt .s {
+        color: var(--sol);
+        font-weight: 700;
+      }
+      .hint {
+        color: var(--q);
+        font-size: 0.9rem;
+        margin: 4px 8px;
+      }
+      button.ghost {
+        font: inherit;
+        padding: 6px 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--rest);
+        color: var(--ink);
+        cursor: pointer;
+      }
+      #pw {
+        position: relative;
+      }
+      #pal {
+        position: absolute;
+        top: 110%;
+        left: 0;
+        z-index: 5;
+        display: flex;
+        gap: 8px;
+        padding: 10px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        box-shadow: 0 4px 14px #0003;
+      }
+      .sw {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        border: 2px solid var(--line);
+        cursor: pointer;
+        padding: 0;
+      }
+      #solCard {
+        overflow: auto;
+      }
+      #task {
+        overflow-wrap: anywhere;
+      }
+      #pal {
+        flex-wrap: wrap;
+        width: 208px;
+        max-width: calc(100vw - 90px);
+      }
+      .modes {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      .modes button[data-m] {
+        border-radius: 8px;
+      }
+      button:hover {
+        border-color: var(--acc);
+      }
+      button,
+      select {
+        min-height: 36px;
+      }
+      button.sw {
+        min-height: 28px;
+      }
+      #svg {
+        touch-action: pan-y;
+      }
+      @media (max-width: 540px) {
+        body {
+          padding: 6px;
+        }
+        .card {
+          padding: 9px;
+        }
+        .dt td {
+          min-width: 0;
+          padding: 6px 12px;
+        }
+        input[type="text"] {
+          width: 100px;
+        }
+      }
+      details,
+      details .row,
+      #primaryControls .row {
+        margin-top: 10px;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 0.9rem;
+        width: fit-content;
+      }
+    </style></head
+  ><body>
+    <h1>Prozentstreifen</h1>
+    <div class="card">
+      <div class="row"
+        ><div class="modes" id="modes"
+          ><button data-m="W">Prozentwert gesucht</button
+          ><button data-m="P">Prozentsatz gesucht</button
+          ><button data-m="G">Grundwert gesucht</button
+          ><button data-m="Z">Zunahme</button
+          ><button data-m="D">Abnahme / Rabatt</button></div
+        ></div
+      >
+      <div class="row" id="vrow" hidden style="margin-top: 10px">
+        <label
+          >Angabe<select id="vf"
+            ><option value="um">um … %</option
+            ><option value="auf">auf … %</option></select
+          ></label
+        >
+        <label
+          >Gesucht<select id="vs"
+            ><option value="N">Neuer Wert</option
+            ><option value="A">Alter Wert</option
+            ><option value="Q">Prozentsatz</option></select
+          ></label
+        >
+      </div>
+      <div class="row" style="margin-top: 10px">
+        <label
+          ><span id="lG">Grundwert</span
+          ><input type="text" id="G" value="80" inputmode="decimal"
+        /></label>
+        <label
+          ><span id="lW">Prozentwert</span
+          ><input type="text" id="W" inputmode="decimal"
+        /></label>
+        <label
+          ><span id="lP">Prozentsatz (%)</span
+          ><input type="text" id="P" value="75" inputmode="decimal"
+        /></label>
+        <label
+          >Einheit<input
+            type="text"
+            id="U"
+            maxlength="16"
+            value="€"
+            style="width: 70px"
+        /></label>
+      </div>
+      <div class="row" style="margin-top: 10px">
+        <label class="chk"
+          ><input type="checkbox" id="cDreis" />Dreisatztabelle anzeigen</label
+        >
+        <label class="chk"
+          ><input type="checkbox" id="cSol" />Lösung anzeigen</label
+        >
+        <button class="ghost" id="rnd">Zufallsaufgabe</button> </div
+      ><details
+        ><summary>Aufgabentext und Darstellung</summary
+        ><div class="row">
+          <label class="chk"
+            ><input type="checkbox" id="cTask" checked />Aufgabe anzeigen</label
+          >
+          <label class="chk"
+            ><input type="checkbox" id="cGrid" checked />Einteilung</label
+          >
+          <label
+            >Schrittweite<select id="step"
+              ><option>1</option
+              ><option>5</option
+              ><option selected>10</option
+              ><option>20</option
+              ><option>25</option
+              ><option>50</option></select
+            ></label
+          >
+          <label
+            >Nachkommastellen<select id="dec"
+              ><option>0</option
+              ><option>1</option
+              ><option selected>2</option></select
+            ></label
+          >
+          <div id="pw" class="row" style="gap: 8px"
+            ><button class="ghost" id="pb">Farben</button
+            ><span
+              class="sw"
+              id="cur"
+              style="width: 20px; height: 20px; cursor: default"
+            ></span
+            ><div id="pal" hidden></div
+          ></div> </div
+      ></details>
+    </div>
+    <div class="card" id="taskCard"><div id="task"></div></div>
+    <div id="stage"
+      ><div id="wrap"><svg id="svg"></svg></div
+      ><div class="hint" id="hint" role="status"></div
+    ></div>
+    <div class="card" id="solCard" hidden
+      ><table class="dt" id="dt"></table
+    ></div>
+    <script>
+      const $ = (i) => document.getElementById(i);
+      let mode = "W",
+        w = 640,
+        dragP = false,
+        dec = 2,
+        vAx = 120,
+        curAx = 100,
+        sAx = 100;
+      const PL = 50,
+        PR = 50,
+        H = 44;
+      const isV = () => mode === "Z" || mode === "D",
+        SG = () => (mode === "Z" ? 1 : -1);
+      const rnd = (n) =>
+        Number(
+          Number(n.toPrecision(14)).toLocaleString("en-US", {
+            useGrouping: false,
+            maximumFractionDigits: dec,
+          }),
+        );
+      const fmt = (n) =>
+        isFinite(n)
+          ? rnd(n).toLocaleString("de-DE", { maximumFractionDigits: dec })
+          : "x";
+      const fmtIn = (n) => String(rnd(n)).replace(".", ","),
+        fmtR = (n) =>
+          Number(n.toPrecision(14)).toLocaleString("de-DE", {
+            useGrouping: false,
+            maximumFractionDigits: 20,
+          });
+      const num = (e) => {
+        const v = e.value.trim().replace(",", ".");
+        return /^\+?(?:\d+\.?\d*|\.\d+)$/.test(v) ? Number(v) : NaN;
+      };
+      const U = () => $("U").value.trim(),
+        uu = () =>
+          U()
+            ? "\u00a0" + U().replaceAll("&", "&amp;").replaceAll("<", "&lt;")
+            : "",
+        fu = (n) => fmt(n) + uu();
+      // Keep given values exact when the result is rounded.
+      const given = (n) =>
+        n.toLocaleString("de-DE", { maximumFractionDigits: 20 });
+      const amount = (n, id) => (srch() === id ? fmt(n) : given(n)) + uu();
+      const srch = () =>
+        isV() ? { N: "W", A: "G", Q: "P" }[$("vs").value] : mode;
+      function calc() {
+        let G = num($("G")),
+          W = num($("W")),
+          p = num($("P")),
+          ok = false,
+          q = 0,
+          s = 1,
+          pct;
+        if (isV()) {
+          s = SG();
+          const au = $("vf").value === "auf",
+            vs = $("vs").value,
+            tq = (P) => (au ? s * (P - 100) : P);
+          if (vs === "N") {
+            q = tq(p);
+            ok = G > 0 && q >= 0 && (s > 0 || q <= 100);
+            if (ok) W = G * ((100 + s * q) / 100);
+          } else if (vs === "A") {
+            q = tq(p);
+            ok = W >= 0 && q >= 0 && (s > 0 || q < 100);
+            if (ok) G = W / ((100 + s * q) / 100);
+          } else {
+            ok = G > 0 && W >= 0;
+            if (ok) {
+              q = s * (W / G - 1) * 100;
+              ok = s * (W - G) >= 0;
+              if (ok) {
+                q = Math.max(0, q);
+                p = au ? 100 + s * q : q;
+              }
+            }
+          }
+          pct = 100 + s * q;
+        } else {
+          if (mode === "W") {
+            ok = G > 0 && p >= 0;
+            if (ok) W = (G * p) / 100;
+          } else if (mode === "P") {
+            ok = G > 0 && W >= 0;
+            if (ok) p = (W / G) * 100;
+          } else {
+            ok = p > 0 && W >= 0;
+            if (ok) G = (W * 100) / p;
+          }
+          pct = p;
+        }
+        ok = ok && G > 0 && [G, W, p, pct].every(Number.isFinite);
+        return { G, W, p, ok, q, s, pct };
+      }
+      function draw() {
+        const { G, W, p, ok, q, s, pct } = calc(),
+          V = isV(),
+          sr = srch(),
+          sol = $("cSol").checked && ok,
+          u = uu(),
+          Y0 = V ? 100 : 70;
+        if (V && s > 0 && ok) {
+          const need = Math.max(120, Math.ceil(pct / 20) * 20);
+          if (!dragP || need > vAx) vAx = need;
+        }
+        const ax = ok
+          ? V
+            ? s > 0
+              ? vAx
+              : 100
+            : dragP
+              ? sAx
+              : Math.max(100, p)
+          : 100;
+        curAx = ax;
+        const xp = (c) => PL + w * (c / ax),
+          st = +$("step").value,
+          pxs = (w * st) / ax,
+          grid = $("cGrid").checked;
+        const seg = (a, b, f) =>
+          `<rect x="${xp(a)}" y="${Y0}" width="${xp(b) - xp(a)}" height="${H}" fill="${f}" stroke="var(--acc)" stroke-width="1.5"/>`;
+        let keys = [{ c: 0, t: "0\u00a0%", b: "0" + u }];
+        if (ok) {
+          if (pct === 0)
+            keys = [
+              {
+                c: 0,
+                t: "0 %",
+                b: amount(W, "W"),
+                ut: sr === "P",
+                ub: sr === "W",
+              },
+              { c: 100, t: "100 %", b: amount(G, "G"), ub: sr === "G" },
+            ];
+          else if (Math.abs(pct - 100) < 1e-9)
+            keys.push({
+              c: 100,
+              t: "100\u00a0%",
+              b: amount(G, "G"),
+              ut: sr === "P",
+              ub: sr === "G" || sr === "W",
+            });
+          else
+            keys.push(
+              {
+                c: pct,
+                t:
+                  (sr === "P" ? fmt(pct) : given(Number(pct.toPrecision(14)))) +
+                  "\u00a0%",
+                b: amount(W, "W"),
+                ut: sr === "P",
+                ub: sr === "W",
+              },
+              { c: 100, t: "100\u00a0%", b: amount(G, "G"), ub: sr === "G" },
+            );
+        } else
+          keys.push({
+            c: 100,
+            t: "100\u00a0%",
+            b: sr === "G" ? "x" + u : "",
+            ub: sr === "G",
+          });
+        keys.sort((a, b) => a.c - b.c);
+        let o = `<rect x="${PL}" y="${Y0}" width="${w}" height="${H}" rx="4" fill="var(--rest)" stroke="var(--line)"/>`,
+          hint = "";
+        if (ok) {
+          if (V)
+            o +=
+              s > 0
+                ? seg(0, 100, "var(--fill)") + seg(100, pct, "var(--inc)")
+                : seg(0, pct, "var(--fill)") + seg(pct, 100, "var(--dec)");
+          else o += seg(0, p, "var(--fill)");
+        }
+        if (grid) {
+          if (pxs < 3)
+            hint =
+              st === 1
+                ? "Oben ist die 1 %-Einteilung zu fein – siehe Vergrößerung unten."
+                : "Für die Einteilung eine größere Schrittweite wählen.";
+          else {
+            const n =
+              [1, 2, 5, 10, 20, 25, 50, 100].find((v) => v * pxs >= 42) || 100;
+            for (let k = 0; k * st < ax + 1e-9; k++) {
+              const c = k * st,
+                x = xp(c);
+              if (k % 2 && c < ax)
+                o += `<rect x="${x}" y="${Y0}" width="${Math.min(pxs, xp(ax) - x)}" height="${H}" fill="var(--band)" opacity=".13"/>`;
+              o += `<line x1="${x}" x2="${x}" y1="${Y0}" y2="${Y0 + H}" stroke="var(--acc)"/>`;
+              if (
+                k % n === 0 &&
+                !keys.some((k2) => Math.abs(k2.c - c) < 1e-9)
+              ) {
+                o += `<text class="t" x="${x}" y="${Y0 - 8}" text-anchor="middle">${fmt(c)} %</text>`;
+                if (ok && (sol || sr !== "G"))
+                  o += `<text class="t" x="${x}" y="${Y0 + H + 18}" text-anchor="middle">${fmt(G * (c / 100))}</text>`;
+              }
+            }
+          }
+        }
+        keys.forEach((k, i) => {
+          const x = xp(k.c);
+          const T =
+              k.ut && V && $("vf").value === "um"
+                ? ["k", sol ? k.t : "? %"]
+                : k.ut
+                  ? sol
+                    ? ["k s", k.t]
+                    : ["k q", "x\u00a0%"]
+                  : ["k", k.t],
+            B = k.ub ? (sol ? ["k s", k.b] : ["k q", "x" + u]) : ["k", k.b];
+          o += `<line x1="${x}" x2="${x}" y1="${Y0 - 30}" y2="${Y0 + H + 30}" stroke="var(--ink)" stroke-width="2" opacity=".55"/>`;
+          o += `<text class="${T[0]}" x="${x}" y="${Y0 - 36}" text-anchor="middle">${T[1]}</text><text class="${B[0]}" x="${x}" y="${Y0 + H + 50}" text-anchor="middle">${B[1]}</text>`;
+        });
+        if (V && ok) {
+          const a = xp(Math.min(100, pct)),
+            b = xp(Math.max(100, pct)),
+            sg = s > 0 ? "+" : "\u2212",
+            qu = sr === "P" && $("vf").value === "um",
+            du = sr === "W" || sr === "G",
+            m = (a + b) / 2;
+          const br = (y) =>
+            `<path d="M${a} ${y - 5}v10M${a} ${y}H${b}M${b} ${y - 5}v10" stroke="var(--ink)" fill="none" opacity=".6"/>`;
+          o += br(30) + br(Y0 + H + 68);
+          o += `<text class="${qu ? (sol ? "s" : "q") : "k"}" x="${m}" y="22" text-anchor="middle">${sg}${sr === "P" && !sol ? (qu ? "x" : "?") : fmt(q)}\u00a0%</text>`;
+          o += `<text class="${du ? (sol ? "s" : "q") : "k"}" x="${m}" y="${Y0 + H + 92}" text-anchor="middle">${sg}${du && !sol ? "x" + u : fu(Math.abs(W - G))}</text>`;
+        }
+        if (ok) {
+          const x = xp(pct);
+          o += `<g id="hp" style="cursor:ew-resize;touch-action:none"><rect x="${x - 7}" y="${Y0 - 4}" width="14" height="${H + 8}" rx="7" fill="var(--acc)"/><path d="M${x - 2} ${Y0 + 12}v${H - 24}M${x + 2} ${Y0 + 12}v${H - 24}" stroke="var(--card)" stroke-width="1.5"/></g>`;
+        }
+        let ht = Y0 + H + (V ? 110 : 70);
+        if (grid && st === 1) {
+          const zy = Y0 + H + (V ? 160 : 130),
+            zw = w / 10,
+            nn = zw >= 46 ? 1 : zw >= 24 ? 2 : 5;
+          o += `<text class="t" x="${PL}" y="${zy - 34}">Vergrößerung: 0 % bis 10 %</text>`;
+          o += `<path d="M${PL} ${Y0 + H + (V ? 102 : 58)}L${PL} ${zy}M${xp(10)} ${Y0 + H + (V ? 102 : 58)}L${PL + w} ${zy}" stroke="var(--acc)" stroke-dasharray="4 4" fill="none"/>`;
+          o += `<rect x="${PL}" y="${zy}" width="${w}" height="${H}" rx="4" fill="var(--rest)" stroke="var(--line)"/>`;
+          if (ok) {
+            if (V && s < 0)
+              o += `<rect x="${PL}" y="${zy}" width="${w}" height="${H}" fill="var(--dec)"/>`;
+            const e = V ? Math.min(10, pct) : Math.min(10, p);
+            if (e > 0)
+              o += `<rect x="${PL}" y="${zy}" width="${zw * e}" height="${H}" fill="var(--fill)" stroke="var(--acc)" stroke-width="1.5"/>`;
+          }
+          for (let k = 0; k <= 10; k++) {
+            const x = PL + zw * k;
+            if (k % 2 && k < 10)
+              o += `<rect x="${x}" y="${zy}" width="${zw}" height="${H}" fill="var(--band)" opacity=".13"/>`;
+            o += `<line x1="${x}" x2="${x}" y1="${zy}" y2="${zy + H}" stroke="var(--acc)"/>`;
+            if (k % nn === 0) {
+              o += `<text class="t" x="${x}" y="${zy - 8}" text-anchor="middle">${k} %</text>`;
+              if (ok && (sol || sr !== "G"))
+                o += `<text class="t" x="${x}" y="${zy + H + 18}" text-anchor="middle">${fmt(G * (k / 100))}</text>`;
+            }
+          }
+          ht = zy + H + 34;
+        }
+        const svg = $("svg");
+        svg.setAttribute("width", PL + w + PR);
+        svg.setAttribute("height", ht);
+        svg.innerHTML = o;
+        // Keep labels within the drawing even for long units and nearby endpoints.
+        const rows = new Map();
+        for (const label of svg.querySelectorAll("text")) {
+          const y = label.getAttribute("y"),
+            width = label.getComputedTextLength();
+          const x = Math.max(
+            width / 2 + 2,
+            Math.min(PL + w + PR - width / 2 - 2, +label.getAttribute("x")),
+          );
+          const row = rows.get(y) || [];
+          row.push({ label, width, x });
+          rows.set(y, row);
+        }
+        for (const row of rows.values()) {
+          if (row[0].label.classList.contains("t")) {
+            let end = -1;
+            for (const { label, width, x } of row) {
+              if (x - width / 2 < end || x + width / 2 > PL + w + PR)
+                label.remove();
+              else end = x + width / 2 + 6;
+            }
+            continue;
+          }
+          const limit = (PL + w + PR) / row.length - 8;
+          for (const item of row) {
+            if (item.width > limit) {
+              item.label.setAttribute("textLength", limit);
+              item.label.setAttribute("lengthAdjust", "spacingAndGlyphs");
+              item.width = limit;
+            }
+          }
+          row.sort((a, b) => a.x - b.x);
+          let edge = PL + w + PR;
+          for (const item of row.reverse()) {
+            item.x = Math.min(item.x, edge - item.width / 2 - 3);
+            edge = item.x - item.width / 2;
+          }
+          edge = 0;
+          for (const { label, width, x } of row.reverse()) {
+            const center = Math.max(edge + width / 2 + 3, x);
+
+            label.setAttribute("text-anchor", "middle");
+            label.setAttribute("x", center);
+            edge = center + width / 2;
+          }
+        }
+        if (!ok)
+          hint = isV()
+            ? "Werte und Richtung prüfen. Der alte Wert muss positiv sein. Bei 100 % Rabatt lässt er sich nicht bestimmen."
+            : "Positive Zahlen eingeben. Null ist nur als Anteil bei gegebenem Grundwert möglich.";
+        $("step").disabled = !grid;
+        $("hint").textContent = hint;
+        text(G, W, p, ok, pct, sol);
+      }
+      function text(G, W, p, ok, pct, sol) {
+        const u = U() ? "\u00a0" + U() : "",
+          g = $("G").value || "x",
+          pp = $("P").value || "x",
+          ww = $("W").value || "x",
+          sr = srch(),
+          vs = $("vs").value;
+        const verb = mode === "Z" ? "erhöht" : "vermindert",
+          fm = $("vf").value === "um" ? "um" : "auf";
+        let t = "";
+        if (mode === "W") t = `Wie viel sind ${pp}\u00a0% von ${g}${u}?`;
+        if (mode === "P") t = `${ww}${u} von ${g}${u} sind wie viel Prozent?`;
+        if (mode === "G") t = `${pp}\u00a0% von x${u} sind ${ww}${u}.`;
+        if (isV()) {
+          if (vs === "N")
+            t = `Ein Wert von ${g}${u} wird ${fm} ${pp}\u00a0% ${verb}. Wie groß ist der neue Wert?`;
+          if (vs === "A")
+            t = `Ein Wert wird ${fm} ${pp}\u00a0% ${verb} und beträgt danach ${ww}${u}. Wie groß war der alte Wert?`;
+          if (vs === "Q")
+            t = `Ein Wert von ${g}${u} wird ${verb} und beträgt danach ${ww}${u}. ${fm === "um" ? "Um wie viel" : "Auf wie viel"} Prozent?`;
+        }
+        $("task").textContent = t;
+        $("taskCard").hidden = !$("cTask").checked;
+        $("solCard").hidden = !ok || !$("cDreis").checked;
+        if (!ok) {
+          $("dt").replaceChildren();
+          return;
+        }
+        const unit = uu();
+        const f = (v, unk, suf) =>
+          unk
+            ? sol
+              ? `<span class="s">${fmt(v)}${suf}</span>`
+              : `<span class="q">x</span>${suf}`
+            : isFinite(v)
+              ? given(Number(v.toPrecision(14))) + suf
+              : "&nbsp;";
+        const change = isV() && $("vf").value === "um" && sr === "P";
+        $("dt").innerHTML =
+          `<tr><td>100\u00a0%</td><td>${f(G, sr === "G", unit)}</td></tr><tr><td>1\u00a0%</td><td>${sol ? fmt(G / 100) + unit : "&nbsp;"}</td></tr><tr><td>${change && !sol ? "? %" : f(pct, sr === "P" && !change, "\u00a0%")}</td><td>${f(W, sr === "W", unit)}</td></tr>` +
+          (change
+            ? `<tr><td>${mode === "Z" ? "Zunahme" : "Abnahme"}</td><td>${f(p, true, " %")}</td></tr>`
+            : "");
+      }
+      function show() {
+        const { G, W, p, ok } = calc(),
+          e = $(srch());
+        e.value = $("cSol").checked && ok ? fmtIn({ G, W, P: p }[e.id]) : "";
+      }
+      function upd() {
+        previous = calc();
+        show();
+        draw();
+      }
+      function defaults() {
+        const sr = srch(),
+          V = isV(),
+          up = mode === "Z",
+          au = $("vf").value === "auf";
+        const d = {
+          G: "80",
+          W: V ? (up ? "91,2" : "72,8") : "60",
+          P: V ? (au ? (up ? "114" : "91") : up ? "14" : "9") : "75",
+        };
+        ["G", "W", "P"].forEach((i) => {
+          if (i !== sr && !$(i).value) $(i).value = d[i];
+        });
+      }
+      function setMode(m) {
+        mode = m;
+        $("vrow").hidden = !isV();
+        document
+          .querySelectorAll("#modes button")
+          .forEach((b) =>
+            b.setAttribute(
+              "aria-pressed",
+              b.classList.toggle("on", b.dataset.m === m),
+            ),
+          );
+        const V = isV();
+        $("lG").textContent = V ? "Alter Wert" : "Grundwert";
+        $("lW").textContent = V ? "Neuer Wert" : "Prozentwert";
+        $("lP").textContent = V
+          ? $("vf").value === "um"
+            ? "Veränderung um … %"
+            : "Neuer Stand auf … %"
+          : "Prozentsatz (%)";
+        const sr = srch();
+        ["G", "W", "P"].forEach((i) => {
+          const e = $(i);
+          e.disabled = i === sr;
+          e.placeholder = i === sr ? "gesucht" : "";
+        });
+        $(sr).value = "";
+        defaults();
+        upd();
+      }
+      function dragTo(pc) {
+        if (!isV()) {
+          const np = Math.round(
+            Math.max(mode === "G" ? 1 : 0, Math.min(sAx, pc)),
+          );
+          if (mode === "P") $("W").value = fmtR((num($("G")) * np) / 100);
+          else $("P").value = String(np);
+          return;
+        }
+        const s = SG(),
+          vs = $("vs").value;
+        let q = Math.max(0, s * (Math.round(pc) - 100));
+        if (s < 0) q = Math.min(q, vs === "A" ? 99 : 100);
+        if (vs === "Q")
+          $("W").value = fmtR((num($("G")) * (100 + s * q)) / 100);
+        else $("P").value = String($("vf").value === "um" ? q : 100 + s * q);
+      }
+      // Preserve the full example when changing the unknown, even with solutions hidden.
+      let previous;
+      function switchTask(next) {
+        const v = previous;
+        if (v?.ok) {
+          let { G, W, p } = v;
+          if (next === "Z" || next === "D") {
+            const sign = next === "Z" ? 1 : -1;
+            let rate = isV() ? v.q : p;
+            if (sign < 0 && rate > 100) rate = 10;
+            W = G * (1 + (sign * rate) / 100);
+            p = $("vf").value === "auf" ? 100 + sign * rate : rate;
+          } else if (isV()) p = v.pct;
+          if (next === "G" && p === 0) {
+            p = 75;
+            W = G * 0.75;
+          }
+          if (
+            (next === "Z" || next === "D") &&
+            $("vs").value === "A" &&
+            W === 0
+          ) {
+            W = G * 0.9;
+            p = $("vf").value === "auf" ? 90 : 10;
+          }
+          for (const [id, value] of Object.entries({ G, W, P: p }))
+            $(id).value = fmtR(value);
+        }
+        setMode(next);
+      }
+      document
+        .querySelectorAll("#modes button")
+        .forEach((b) => (b.onclick = () => switchTask(b.dataset.m)));
+      $("vs").onchange = $("vf").onchange = () => switchTask(mode);
+      ["G", "W", "P", "U"].forEach((i) => ($(i).oninput = upd));
+      ["cTask", "cDreis", "cSol", "cGrid", "step"].forEach(
+        (i) => ($(i).onchange = upd),
+      );
+      $("dec").onchange = () => {
+        dec = +$("dec").value;
+        upd();
+      };
+      const svg = $("svg");
+      svg.addEventListener("pointerdown", (e) => {
+        if (!e.isPrimary || e.button !== 0 || !e.target.closest("#hp")) return;
+        dragP = true;
+        sAx = curAx;
+        svg.setPointerCapture(e.pointerId);
+        e.preventDefault();
+      });
+      svg.addEventListener("pointermove", (e) => {
+        if (!dragP || !svg.hasPointerCapture(e.pointerId)) return;
+        dragTo(((e.clientX - svg.getBoundingClientRect().left - PL) / w) * sAx);
+        upd();
+      });
+      for (const event of [
+        "pointerup",
+        "pointercancel",
+        "lostpointercapture",
+      ]) {
+        svg.addEventListener(event, () => {
+          if (dragP) {
+            dragP = false;
+            upd();
+          }
+        });
+      }
+      $("rnd").onclick = () => {
+        const r = (a) => a[Math.floor(Math.random() * a.length)],
+          Gs = [20, 25, 40, 50, 60, 80, 100, 120, 150, 200, 250, 300, 400, 500];
+        $("U").value = r(["€", "GB", "kg", "l", "m"]);
+        $("cSol").checked = false;
+        if (isV()) {
+          const G = r(Gs),
+            s = SG(),
+            q = r([2, 5, 7, 9, 10, 12, 14, 15, 20, 25, 30]),
+            au = Math.random() < 0.5;
+          $("vf").value = au ? "auf" : "um";
+          $("G").value = fmtR(G);
+          $("W").value = fmtR(Math.round(G * (100 + s * q)) / 100);
+          $("P").value = String(au ? 100 + s * q : q);
+        } else {
+          const Ps = [
+            5, 10, 15, 20, 25, 30, 40, 45, 50, 60, 65, 70, 75, 80, 90,
+          ];
+          let G, P, W;
+          do {
+            G = r(Gs);
+            P = r(Ps);
+            W = (G * P) / 100;
+          } while (W !== Math.round(W * 10) / 10);
+          $("G").value = fmtR(G);
+          $("P").value = String(P);
+          $("W").value = fmtR(W);
+        }
+        setMode(mode);
+      };
+      // Farben
+      const dk = matchMedia("(prefers-color-scheme: dark)");
+      let hue = null;
+      function pal(h) {
+        hue = h;
+        $("cur").style.background = `hsl(${h === null ? 210 : h} 60% 55%)`;
+        const r = document.documentElement.style,
+          d = dk.matches;
+        if (h === null)
+          ["--acc", "--band", "--fill"].forEach((v) => r.removeProperty(v));
+        else {
+          r.setProperty("--acc", `hsl(${h} 60% ${d ? 68 : 38}%)`);
+          r.setProperty("--band", `hsl(${h} 60% ${d ? 68 : 38}%)`);
+          r.setProperty("--fill", `hsl(${h} ${d ? 45 : 80}% ${d ? 32 : 82}%)`);
+        }
+      }
+      dk.addEventListener("change", () => pal(hue));
+      [null, 150, 30, 280, 350, 180].forEach((h) => {
+        const b = document.createElement("button");
+        b.className = "sw";
+        b.title =
+          {
+            150: "Grün",
+            30: "Orange",
+            280: "Violett",
+            350: "Rot",
+            180: "Türkis",
+          }[h] || "Blau";
+        b.style.background = `hsl(${h === null ? 210 : h} 60% 55%)`;
+        b.onclick = () => {
+          pal(h);
+          $("pal").hidden = true;
+        };
+        $("pal").appendChild(b);
+      });
+      $("pb").onclick = () => {
+        const panel = $("pal");
+        panel.hidden = !panel.hidden;
+        panel.style.left = "0";
+        panel.style.left =
+          Math.min(0, innerWidth - panel.getBoundingClientRect().right - 8) +
+          "px";
+      };
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !$("pal").hidden) {
+          $("pal").hidden = true;
+          $("pb").focus();
+        }
+      });
+      document.addEventListener("click", (e) => {
+        if (!e.target.closest("#pw")) $("pal").hidden = true;
+      });
+      function fit() {
+        w = Math.max(
+          260,
+          Math.min(1500, $("stage").clientWidth - 12 - PL - PR),
+        );
+      }
+      new ResizeObserver(() => {
+        fit();
+        draw();
+      }).observe($("stage"));
+      fit();
+      pal(null);
+      setMode("W");
+    </script></body
+  ></html
+>

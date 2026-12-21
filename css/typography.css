@@ -1,22 +1,22 @@
 @font-face {
-    font-family: 'Reddit Sans';
-    src: url('fonts/reddit-sans/RedditSans-Variable.woff2') format('woff2');
-    font-style: normal;
-    font-weight: 200 900;
-    font-display: swap;
+  font-family: "Reddit Sans";
+  src: url("fonts/reddit-sans/RedditSans-Variable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
 }
 
 @font-face {
-    font-family: 'Reddit Sans';
-    src: url('fonts/reddit-sans/RedditSans-Italic-Variable.woff2') format('woff2');
-    font-style: italic;
-    font-weight: 200 900;
-    font-display: swap;
+  font-family: "Reddit Sans";
+  src: url("fonts/reddit-sans/RedditSans-Italic-Variable.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 200 900;
+  font-display: swap;
 }
 
 :root {
-    --font-ui: 'Reddit Sans', system-ui, -apple-system, sans-serif;
-    font-family: var(--font-ui);
+  --font-ui: "Reddit Sans", system-ui, -apple-system, sans-serif;
+  font-family: var(--font-ui);
 }
 
 button,
@@ -24,10 +24,19 @@ input,
 select,
 textarea,
 ::file-selector-button {
-    font-family: inherit;
+  font-family: inherit;
 }
 
-:where(a, button, input, select, textarea, summary, [tabindex], [contenteditable]):focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: 2px;
+:where(
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary,
+  [tabindex],
+  [contenteditable]
+):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }
