@@ -20,7 +20,7 @@ Ein leichtgewichtiges, client-seitiges Tool zum Erzeugen von Mathematik-Aufgaben
 	- `generator/tasks.js` — gemeinsamer Aufgaben-Generator für Generator und Quiz-Auto
 		- Jeder Aufgabentyp hat genau einen implementierenden `case` in `createTask`.
 		- Quiz- und Arbeitsblattunterschiede werden innerhalb dieses Cases über `mode: 'quiz'` beziehungsweise den normalen Modus verzweigt.
-	- `js/app.js` — App-Initialisierung und UI-Integration
+	- `generator/app.js` — App-Initialisierung und UI-Integration
 	- `js/utils.js` — Hilfsfunktionen
 - `css/` — Stile
 - `img/` — Bilder und Icons
@@ -53,7 +53,7 @@ muss die Generator-Seite neu geladen werden.
 ## Entwicklung
 - Utility-Schnittstellen und Formatierungsregeln stehen in der [Utils-Spezifikation](UTILS.md).
 - Lokales Editieren: Änderungen im Projektordner vornehmen und `index.html` im Browser neu laden.
-- Tests: keine speziellen Test-Skripte vorhanden; einfache manuelle Tests im Browser.
+- JavaScript-Tests: `npm test` im Projektordner. Die Tests liegen in `tests/`.
 - Beiträge: Fork → Branch → Pull Request.
 
 ## Firebase-Livebetrieb

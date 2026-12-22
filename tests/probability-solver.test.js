@@ -1,6 +1,6 @@
 ﻿import test from "node:test";
 import assert from "node:assert/strict";
-import "../probability-solver.js";
+import "../js/solver/probability-solver.js";
 
 const s = globalThis.MTGProbabilitySolver;
 const urne = s.typen.urne.beispiel;

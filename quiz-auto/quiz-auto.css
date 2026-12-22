@@ -756,6 +756,9 @@
 
 .quiz-single-task-help p {
   margin: 0;
+  white-space: pre-line;
+  overflow-x: auto;
+  padding-block: 0.4em;
   text-align: center;
 }
 

@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="de"
+  ><head
+    ><meta charset="utf-8" /><meta
+      name="viewport"
+      content="width=device-width, initial-scale=1" /><title
+      >Jahresplaner · Grundlagen</title
+    >
+    <link rel="stylesheet" href="style.css"
+  /></head>
+  <body
+    ><main>
+      <header
+        ><div
+          ><small>MATH TASK GENERATOR</small
+          ><h1>Grundlagen · Jahresplaner</h1></div
+        >
+        <div
+          ><button id="load">JSON laden</button>
+          <input type="file" id="file" accept=".json" hidden /><button id="save"
+            >Einstellungen speichern</button
+          ></div
+        ></header
+      >
+      <section id="form">
+        <label
+          >Zielklasse<select id="grade"
+            ><option>5</option
+            ><option>6</option
+            ><option>7</option
+            ><option selected>8</option
+            ><option>9</option
+            ><option>10</option></select
+          ></label
+        >
+        <label>Aufgabenstufe<output id="level"></output></label>
+        <label
+          >Taschenrechner<select id="mode"
+            ><option value="standard">Ohne</option
+            ><option value="calculator">Mit</option></select
+          ></label
+        >
+        <label
+          >Blätter<input
+            id="sheets"
+            type="number"
+            min="1"
+            max="300"
+            value="36"
+            required
+        /></label>
+        <label
+          >Aufgaben je Blatt<input
+            id="count"
+            type="number"
+            min="1"
+            max="300"
+            value="13"
+            required
+        /></label>
+        <label
+          >Typen je Blatt<input
+            id="size"
+            type="number"
+            min="1"
+            max="300"
+            value="13"
+            required
+        /></label>
+        <label
+          >Titel mit {Nr}<input id="title" value="Grundlagenübung Nr. {Nr}"
+        /></label>
+        <label
+          >Format<select id="format"
+            ><option value="2">A5</option
+            ><option value="1">A4</option></select
+          ></label
+        >
+        <label
+          >Reihenfolge<select id="order"
+            ><option value="ordered">Geordnet</option
+            ><option value="random">Zufällig</option
+            ><option value="random-ordered">Zufällig gruppiert</option></select
+          ></label
+        >
+        <label
+          >Dateiname ohne Endung<input id="filename" value="GU_{Klasse}_{Nr}"
+        /></label>
+      </section>
+      <details id="production"
+        ><summary>Serienproduktion · JSON, Excel und PDF</summary>
+        <p id="hint"
+          >Für die automatische Produktion den Jahresplaner über
+          <b>start.bat</b> öffnen.</p
+        >
+        <div id="desktop" hidden>
+          <p
+            >Die Zielklasse ist dabei. Weitere Klassen nutzen dieselben
+            Einstellungen und jeweils ihre eigene Vorstufe. Für jede Klasse
+            entsteht ein Unterordner.</p
+          >
+          <div id="grades"></div>
+          <div class="actions">
+            <label
+              >Einzel-PDFs<select id="pdf">
+                <option value="off">Keine</option>
+                <option value="tasks">Nur Aufgaben</option>
+                <option value="solutions">Aufgaben mit Lösungen</option>
+              </select></label
+            >
+            <label
+              >PDF-Format<select id="pdfFormat">
+                <option value="auto">Wie Arbeitsblatt</option>
+                <option value="1">A4 · Hochformat</option>
+                <option value="2">A5 · zweimal auf A4 quer</option>
+              </select></label
+            >
+          </div>
+          <p
+            >Bei aktivem PDF-Export erstellt „Produzieren / fortsetzen“ auch für
+            vorhandene JSON-Dateien die PDFs im Unterordner PDF neu. Lösungen
+            beginnen auf einer neuen Seite derselben Datei. Nach zweimaliger
+            Überlänge entfällt je Versuch ein weiterer zufälliger Wechseltyp und
+            die Aufgabenanzahl sinkt um eins. Ist Versuch 5 noch zu lang,
+            erhalten JSON und PDF die Markierung <code>__WARNUNG__</code>.
+            Vorhandene JSON-Blätter bleiben beim PDF-Nachexport unverändert.</p
+          >
+          <p
+            ><button id="folder">Ausgabeordner wählen</button>
+            <span id="path"></span
+          ></p>
+          <div class="actions">
+            <button data-action="all">Produzieren / fortsetzen</button>
+            <button data-action="links">Nur URLs und Konfiguration</button>
+            <button data-action="excel">Excel aktualisieren</button>
+            <label
+              >Blatt <input type="number" id="number" min="1" value="1"
+            /></label>
+            <button data-action="single">Einzelblatt neu erzeugen</button>
+            <button id="stop" disabled>Anhalten</button></div
+          >
+          <p
+            >Zum Fortsetzen die config.json des Klassenordners laden und
+            denselben übergeordneten Ausgabeordner wählen. Einzelblätter werden
+            vor dem Ersetzen gesichert.</p
+          >
+          <progress id="progress" value="0" max="1"></progress
+          ><p id="status" role="status"></p> </div
+      ></details>
+      <nav
+        ><button data-tab="types">Aufgabentypen</button
+        ><button data-tab="matrix">Jahresmatrix</button
+        ><button data-tab="overview">Jahresübersicht</button
+        ><button id="roll">Neu mischen</button></nav
+      >
+      <p id="info" role="status"></p><p id="error" role="alert"></p>
+      <section id="types"
+        ><input
+          type="search"
+          id="search"
+          placeholder="Aufgabentyp suchen"
+          aria-label="Aufgabentyp suchen" />
+        <p>Kategorie und Gewicht (0–9) · 0 für einmalige Verwendung</p
+        ><div id="list"></div
+      ></section>
+      <section id="matrix" hidden
+        ><p
+          >● Geplant pro Blatt · Σ Anzahl der Blätter. Zusätzliche Aufgaben
+          verteilt der Generator beim Erstellen.</p
+        ><div class="scroll"></div
+      ></section>
+      <section id="overview" hidden
+        ><button id="links">URLs herunterladen</button
+        ><p
+          >Der Link öffnet die Einstellungen im Generator. Dort „Arbeitsblatt“
+          wählen und als JSON speichern.</p
+        ><div id="rows"></div
+      ></section> </main
+    ><script src="planner.js"></script
+    ><script src="app.js"></script></body
+></html>

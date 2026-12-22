@@ -24,6 +24,9 @@ htmlcov/
 *.code-workspace
 !MTG.code-workspace
 temp/
+debug.log
+/tests/legacy/
+/jahresgenerator/projektpfad.txt
 
 # Firebase admin credentials and local setup secrets
 *firebase*admin*.json

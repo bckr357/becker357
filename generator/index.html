@@ -651,8 +651,8 @@
                   name="worksheetGroupByType"
                   class="settings-input settings-select settings-topbar-select"
                 >
+                <option :value="true">Bündel</option>
                   <option :value="false">Einzeln</option>
-                  <option :value="true">Bündel</option>
                 </select>
               </label>
             </div>
@@ -759,7 +759,10 @@
               </div>
             </div>
 
-            <div class="worksheet-list worksheet-list--columns">
+            <div
+              class="worksheet-list worksheet-list--columns"
+              :class="{ 'worksheet-list--grouped': worksheetGroupByType }"
+            >
               <div
                 v-for="side in ['left', 'right']"
                 :key="side"
@@ -842,6 +845,15 @@
                       v-html="task.textDisplay"
                     ></div>
                     <div v-else class="math-a" v-html="task.solution"></div>
+                  <details
+                    v-if="!showWorksheetSolutions && task.help?.text"
+                    :key="task.textDisplay"
+                    class="no-print"
+                    style="font-size: 0.95rem; white-space: pre-line"
+                  >
+                    <summary style="cursor: pointer">Hilfe</summary>
+                    {{ task.help.text }}
+                  </details>
                   </div>
                 </div>
               </div>
@@ -860,6 +872,15 @@
                       v-html="task.textDisplay"
                     ></div>
                     <div v-else class="math-a" v-html="task.solution"></div>
+                  <details
+                    v-if="!showWorksheetSolutions && task.help?.text"
+                    :key="task.textDisplay"
+                    class="no-print"
+                    style="font-size: 0.95rem; white-space: pre-line"
+                  >
+                    <summary style="cursor: pointer">Hilfe</summary>
+                    {{ task.help.text }}
+                  </details>
                   </div>
                 </div>
               </div>
@@ -1796,6 +1817,15 @@
                     v-html="presentationColumns === 1 && entry.task.type !== 'zahlengerade' ? entry.task.textPrint : entry.task.textDisplay"
                   ></div>
                   <div v-else class="math-a" v-html="entry.task.solution"></div>
+                  <details
+                    v-if="!showSolutions && entry.task.help?.text"
+                    :key="entry.task.textDisplay"
+                    class="no-print"
+                    style="font-size: 0.95rem; white-space: pre-line"
+                  >
+                    <summary style="cursor: pointer">Hilfe</summary>
+                    {{ entry.task.help.text }}
+                  </details>
                 </div>
               </div>
             </div>

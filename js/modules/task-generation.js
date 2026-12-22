@@ -154,6 +154,7 @@ window.MTGTaskGenerationModule = {
         textDisplay: generated.textDisplay ?? "",
         textPrint: generated.textPrint ?? "",
         solution: generated.solution,
+        help: generated.help,
         punkte: normalizeTaskPoints(
           generated.punkte ?? window.MTGTaskTypes?.definitions?.[type]?.punkte,
         ),

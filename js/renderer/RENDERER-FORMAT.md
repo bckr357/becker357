@@ -306,7 +306,7 @@ const bild = MTGLineRenderer.zeichneAlsTexSvg(ergebnis, {
 });
 ```
 
-**Tests.** `node js/renderer/line-renderer.test.js` prüft alle Typen, Beschriftungen, Export, Versatz und Streckenverhältnisse.
+**Tests.** `node tests/line-renderer.test.js` prüft alle Typen, Beschriftungen, Export, Versatz und Streckenverhältnisse.
 
 ## Exakte Zeichnungsmaße, Vorlagen und Versatz
 

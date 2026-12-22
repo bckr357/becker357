@@ -1,15 +1,15 @@
 "use strict";
 
-import "./renderer-base.js";
-import "./triangle-renderer.js";
-import "./quadrilateral-renderer.js";
-import "./solid-renderer.js";
-import "./circle-renderer.js";
-import "../solver/solver-base.js";
-import "../solver/triangle-solver.js";
-import "../solver/quadrilateral-solver.js";
-import "../solver/solid-solver.js";
-import "../solver/circle-solver.js";
+import "../js/renderer/renderer-base.js";
+import "../js/renderer/triangle-renderer.js";
+import "../js/renderer/quadrilateral-renderer.js";
+import "../js/renderer/solid-renderer.js";
+import "../js/renderer/circle-renderer.js";
+import "../js/solver/solver-base.js";
+import "../js/solver/triangle-solver.js";
+import "../js/solver/quadrilateral-solver.js";
+import "../js/solver/solid-solver.js";
+import "../js/solver/circle-solver.js";
 
 const {
   MTGRendererBase: Base,

@@ -28,6 +28,37 @@ const {
  - Bruch zwischen zwei Brüchen
 */
 
+function fractionHelp(example, rule = "") {
+  const formula = "\\(\\displaystyle " + example + "\\)";
+  return { text: rule ? rule + "\n" + formula : formula };
+}
+
+function fractionProductHelp(isMult, natural, numerator) {
+  const alternate = numerator === 2;
+  let example;
+  if (natural && isMult) {
+    example = alternate
+      ? "\\frac34 \\cdot 5 = \\frac34 \\cdot \\frac51 = \\frac{15}4"
+      : "\\frac25 \\cdot 3 = \\frac25 \\cdot \\frac31 = \\frac65";
+  } else if (natural) {
+    example = alternate
+      ? "\\frac34 : 5 = \\frac34 \\cdot \\frac15 = \\frac3{20}"
+      : "\\frac25 : 3 = \\frac25 \\cdot \\frac13 = \\frac2{15}";
+  } else if (isMult) {
+    example = alternate
+      ? "\\frac34 \\cdot \\frac27 = \\frac32 \\cdot \\frac17 = \\frac3{14}"
+      : "\\frac23 \\cdot \\frac35 = \\frac21 \\cdot \\frac15 = \\frac25";
+  } else {
+    example = alternate
+      ? "\\frac34 : \\frac27 = \\frac34 \\cdot \\frac72 = \\frac{21}8"
+      : "\\frac23 : \\frac45 = \\frac23 \\cdot \\frac54 = \\frac56";
+  }
+  const rule = isMult
+    ? "Zähler mal Zähler, Nenner mal Nenner."
+    : "Mit dem Kehrwert des zweiten Bruchs multiplizieren.";
+  return fractionHelp(example, rule + " Kürze, wenn möglich.");
+}
+
 function createTask(type, grade = 5, options = {}) {
   if (
     options?.mode === "calculator" &&
@@ -136,17 +167,23 @@ function createTask(type, grade = 5, options = {}) {
       const squareEquation = `${wrapNegative(base)}^2=${square}`;
       const root = `sqrt(${square})`;
       const rootEquation = `${root}=${magnitude}`;
+      const productExample = product === 42
+        ? ["4 · 8 = 32", "32 : 8 = 4"]
+        : ["6 · 7 = 42", "42 : 7 = 6"];
       const variants = [
-        [additions, subtractions],
-        [...subtractionTask, true],
-        [multiplications, divisions],
-        [divisions, multiplications, true],
-        [[rootEquation], [`${magnitude}^2=${square}`]],
+        [additions, subtractions, false, "8 + 5 = 13 ↔ 13 − 5 = 8"],
+        [...subtractionTask, true, "13 − 5 = 8 ↔ 8 + 5 = 13"],
+        [multiplications, divisions, false, productExample.join(" ↔ ")],
+        [divisions, multiplications, true, productExample.slice().reverse().join(" ↔ ")],
+        [[rootEquation], [`${magnitude}^2=${square}`], false,
+          square === 64 ? "√36 = 6 ↔ 6² = 36" : "√64 = 8 ↔ 8² = 64"],
       ];
       if (!isQuizMode || options.allowRootAnswers) {
-        variants.push([[squareEquation], [`${root}=${base}`]]);
+        variants.push([[squareEquation], [`${root}=${base}`], false,
+          square === 36 ? "8² = 64 ↔ √64 = 8" : "6² = 36 ↔ √36 = 6"]);
       }
-      const [givenVariants, inverses, commutativeInverse] = pick(variants);
+      const [givenVariants, inverses, commutativeInverse, example] = pick(variants);
+      taskHelp = { text: example };
       const given = pick(givenVariants);
       const givenLatex = formatUtils.formatEquation(given);
       const displayedInverses = commutativeInverse
@@ -475,6 +512,11 @@ function createTask(type, grade = 5, options = {}) {
       break;
     }
     case "ganze_zahlen_addieren_subtrahieren": {
+      if (!isQuizMode) {
+        taskHelp = {
+          text: "Negative Zahl addieren → nach links (a + (−b) = a − b)\nNegative Zahl abziehen → nach rechts (a − (−b) = a + b)\nBei positiven Zahlen gilt jeweils die Gegenrichtung.",
+        };
+      }
       const isGapTask = chooseGap(0.3);
       if (useFirstOperation ?? Math.random() > 0.5) {
         let first, second;
@@ -685,6 +727,7 @@ function createTask(type, grade = 5, options = {}) {
       break;
     }
     case "ganze_zahlen_multiplizieren_dividieren": {
+      taskHelp = { text: "Gleiche Vorzeichen ergeben Plus, verschiedene Vorzeichen ergeben Minus." };
       // Negative Zahlen (und negative Ergebnisse) erst ab Klasse 7.
       const allowNegative = grade >= 7;
 
@@ -952,6 +995,13 @@ function createTask(type, grade = 5, options = {}) {
         ez2 = z2 * f2;
       const op = isAdd ? "+" : "-";
       const finalZ = isAdd ? ez1 + ez2 : ez1 - ez2;
+      const example = n1 === 3 || n2 === 3
+        ? `\\frac34 ${op} \\frac12 = \\frac34 ${op} \\frac{1 \\cdot 2}{2 \\cdot 2} = \\frac{3 ${op} 2}4 = \\frac{${isAdd ? 5 : 1}}4`
+        : `\\frac12 ${op} \\frac13 = \\frac{1 \\cdot 3 ${op} 1 \\cdot 2}{2 \\cdot 3} = \\frac{3 ${op} 2}6 = \\frac{${isAdd ? 5 : 1}}6`;
+      taskHelp = fractionHelp(
+        example,
+        "Zuerst auf einen gemeinsamen Nenner erweitern.",
+      );
       const reduced = mathUtils.reduceFraction(finalZ, hn);
 
       textDisplay = `Berechne: \\( \\quad ${formatUtils.formatFraction(z1, n1)} ${op} ${formatUtils.formatFraction(z2, n2)} = \\)`;
@@ -1014,6 +1064,7 @@ function createTask(type, grade = 5, options = {}) {
         );
 
         const op = isMult ? "\\cdot" : ":";
+        taskHelp = fractionProductHelp(isMult, useNaturalNumberVariant, Z1);
         if (chooseGap(0.25)) {
           fractionGap(
             Z1,
@@ -1055,6 +1106,7 @@ function createTask(type, grade = 5, options = {}) {
         );
 
         const op = isMult ? "\\cdot" : ":";
+        taskHelp = fractionProductHelp(isMult, useNaturalNumberVariant, Z1);
         if (chooseGap(0.25)) {
           fractionGap(
             Z1,
@@ -1118,6 +1170,7 @@ function createTask(type, grade = 5, options = {}) {
         } while (true);
 
         const op = isMult ? "\\cdot" : ":";
+        taskHelp = fractionProductHelp(isMult, useNaturalNumberVariant, Z1);
         const resZ = z1_base * z2_base;
         const resN = n1_base * n2_base;
 
@@ -1171,6 +1224,10 @@ function createTask(type, grade = 5, options = {}) {
         Z % N === 0 ||
         N % Z === 0
       );
+      taskHelp = fractionHelp(
+        z_base === 2 ? "\\frac{20}{28} \\underset{2}{=} \\frac{10}{14} \\underset{2}{=} \\frac57" : "\\frac{12}{18} \\underset{2}{=} \\frac69 \\underset{3}{=} \\frac23",
+        "Zähler und Nenner durch dieselbe Zahl teilen.",
+      );
 
       if (chooseGap(0.4)) {
         if (chance(0.5)) fractionGap(Z, N, "=", z_base, n_base);
@@ -1198,6 +1255,7 @@ function createTask(type, grade = 5, options = {}) {
     }
 
     case "brueche_ordnen": {
+      taskHelp = { text: "Bringe alle Brüche auf denselben Nenner. Der kleinere Zähler ergibt den kleineren Bruch." };
       const mainDenominators = isQuizMode
         ? [12, 15, 18, 20, 24, 30, 36]
         : [12, 15, 18, 20, 24, 30, 36, 40, 60];
@@ -1380,6 +1438,12 @@ function createTask(type, grade = 5, options = {}) {
           let mult = p10 / n;
           let decStr = formatUtils.formatNumber(z / n, { maxDecimals: 4 });
           const convertedValue = z / n;
+          taskHelp = fractionHelp(
+            n === 4
+              ? "\\frac38 \\overset{125}{=} \\frac{375}{1000} = 0{,}375"
+              : "\\frac34 \\overset{25}{=} \\frac{75}{100} = 0{,}75",
+            "Erweitere auf den Nenner 10, 100 oder 1000.",
+          );
 
           textDisplay = `als Dezimalbruch: \\( \\quad ${formatUtils.formatFraction(z, n)} = \\)`;
 
@@ -1421,6 +1485,11 @@ function createTask(type, grade = 5, options = {}) {
           let p10 = getP10(n);
           let mult = p10 / n; // Das ist jetzt unser Kürzungsfaktor
           let decStr = formatUtils.formatNumber(z / n, { maxDecimals: 4 });
+          taskHelp = fractionHelp(
+            z / n === 0.35
+              ? "0{,}75 = \\frac{75}{100} \\underset{25}{=} \\frac34"
+              : "0{,}35 = \\frac{35}{100} \\underset{5}{=} \\frac7{20}",
+          );
 
           // Der Zähler des ungekürzten Zehnerbruchs (z. B. 35 bei 0,35)
           let z_p10 = z * mult;
@@ -1480,6 +1549,11 @@ function createTask(type, grade = 5, options = {}) {
 
           // Da wir auf 100 erweitern, ist der neue Zähler direkt die Prozentzahl
           let percStr = percentageValue.toString() + "\\,\\%";
+          taskHelp = fractionHelp(
+            z / n === 0.6
+              ? "\\frac14 \\overset{25}{=} \\frac{25}{100} = 25\\,\\%"
+              : "\\frac35 \\overset{20}{=} \\frac{60}{100} = 60\\,\\%",
+          );
 
           textDisplay = `in Prozent: \\( \\quad ${formatUtils.formatFraction(z, n)} = \\)`;
           s = `\\[ ${formatUtils.formatFraction(z, n, { inline: true })} \\overset{${mult}}{=} ${formatUtils.formatFraction(z * mult, 100, { inline: true })} = ${percStr} \\]`;
@@ -1490,6 +1564,7 @@ function createTask(type, grade = 5, options = {}) {
           break;
         }
         case "perc_to_frac": {
+          taskHelp = fractionHelp("35\\,\\% = \\frac{35}{100} \\underset{5}{=} \\frac7{20}");
           // 1. Spezialfälle: 100% und 200% (Wahrscheinlichkeit hier auf 10% = 0.1 eingestellt)
           const probSpecial = 0.3; // 30% Chance, in die Spezialfall-Logik zu gehen (kann angepasst werden)
 
@@ -1554,6 +1629,11 @@ function createTask(type, grade = 5, options = {}) {
           // Die Prozentzahl berechnet sich aus Zähler mal Erweiterungsfaktor
           let percVal = z * mult;
           let percStr = percVal.toString() + "\\,\\%";
+          taskHelp = fractionHelp(
+            percVal === 35
+              ? "60\\,\\% = \\frac{60}{100} \\underset{20}{=} \\frac35"
+              : "35\\,\\% = \\frac{35}{100} \\underset{5}{=} \\frac7{20}",
+          );
 
           // 4. Strings für Aufgabe und Lösung bauen
           textDisplay = `als max. gekürzter gem. Bruch: \\( \\quad ${percStr} = \\)`;
@@ -1580,6 +1660,11 @@ function createTask(type, grade = 5, options = {}) {
 
           let w_simp = Math.floor(z / n);
           let rem_simp = z % n;
+          taskHelp = fractionHelp(
+            z === 17
+              ? "\\frac{11}4 = 2\\frac34 \\quad (11 : 4 = 2 \\text{ Rest } 3)"
+              : "\\frac{17}5 = 3\\frac25 \\quad (17 : 5 = 3 \\text{ Rest } 2)",
+          );
 
           textDisplay = `in gemischter Schreibweise: \\( \\quad ${formatUtils.formatFraction(z, n)} = \\)`;
           s = `\\[ ${formatUtils.formatFraction(z, n, { inline: true })} = ${formatUtils.formatFraction(w_simp * n, n, { inline: true })} + ${formatUtils.formatFraction(rem_simp, n, { inline: true })} = ${w_simp} ${formatUtils.formatFraction(rem_simp, n, { inline: true })} \\]`;
@@ -1596,6 +1681,11 @@ function createTask(type, grade = 5, options = {}) {
 
           let w_simp = Math.floor(z / n);
           let rem_simp = z % n;
+          taskHelp = fractionHelp(
+            z === 11
+              ? "3\\frac25 = \\frac{3 \\cdot 5 + 2}5 = \\frac{17}5"
+              : "2\\frac34 = \\frac{2 \\cdot 4 + 3}4 = \\frac{11}4",
+          );
 
           textDisplay = `als gemeiner Bruch: \\( \\quad ${w_simp} ${formatUtils.formatFraction(rem_simp, n)} = \\)`;
           s = `\\[ ${w_simp} ${formatUtils.formatFraction(rem_simp, n, { inline: true })} = ${formatUtils.formatFraction(w_simp * n, n, { inline: true })} + ${formatUtils.formatFraction(rem_simp, n, { inline: true })} = ${formatUtils.formatFraction(z, n, { inline: true })} \\]`;
@@ -1611,6 +1701,11 @@ function createTask(type, grade = 5, options = {}) {
         case "dec_to_perc": {
           let p = (Math.floor(Math.random() * 400) + 1) / 2; // Schritte von 0,5%
           let decStr = formatUtils.formatNumber(p / 100, { maxDecimals: 4 });
+          taskHelp = fractionHelp(
+            p === 45
+              ? "0{,}35 = 35\\,\\%"
+              : "0{,}45 = 45\\,\\%",
+          );
           let percStr = formatUtils.toDecimalComma(p) + "\\,\\%";
 
           textDisplay = `in Prozent: \\( \\quad ${decStr} = \\)`;
@@ -1623,6 +1718,11 @@ function createTask(type, grade = 5, options = {}) {
         case "perc_to_dec": {
           let p = (Math.floor(Math.random() * 400) + 1) / 2;
           let decStr = formatUtils.formatNumber(p / 100, { maxDecimals: 4 });
+          taskHelp = fractionHelp(
+            p === 35
+              ? "45\\,\\% = 0{,}45"
+              : "35\\,\\% = 0{,}35",
+          );
           let percStr = formatUtils.toDecimalComma(p) + "\\,\\%";
 
           textDisplay = `als Dezimalbruch: \\( \\quad ${percStr} = \\)`;
@@ -2370,6 +2470,11 @@ function createTask(type, grade = 5, options = {}) {
         ? [8, 10, 12, 13, 15, 16, 18, 19, 20, 25, 27, 28, 29, 30, 33, 35]
         : [12, 15, 16, 18, 20, 28, 30, 32, 33, 34, 35, 37, 40, 45, 50];
       const n = pick(pool);
+      taskHelp = {
+        text: n === 12
+          ? "Suche Faktorpaare. 18 = 1 · 18 = 2 · 9 = 3 · 6"
+          : "Suche Faktorpaare. 12 = 1 · 12 = 2 · 6 = 3 · 4",
+      };
       // 2. Alle Teiler berechnen
       let teilerArray = [];
       for (let i = 1; i <= n; i++) {
@@ -2386,6 +2491,7 @@ function createTask(type, grade = 5, options = {}) {
       break;
     }
     case "runden": {
+      taskHelp = { text: "Die Ziffer direkt rechts der Rundungsstelle entscheidet. 0–4 → abrunden, 5–9 → aufrunden." };
       const useNaturalNumberRound = grade <= 5 || (grade >= 6 && chance(0.25));
       if (useNaturalNumberRound) {
         const unitNames = ["Zehner", "Hunderter", "Tausender"];
@@ -2482,6 +2588,11 @@ function createTask(type, grade = 5, options = {}) {
 
       const allowedDivisors = [5, 10, 20, 30, 50, 100, 200];
       const mode = ["mul", "div"][randInt(0, 1)];
+      taskHelp = {
+        text: mode === "mul"
+          ? "Runde auf einfache Faktoren. 39,8 · 5,1 ≈ 40 · 5 = 200"
+          : "Runde auf gut teilbare Zahlen. 78,9 : 19,7 ≈ 80 : 20 = 4",
+      };
       let taskExpr = "";
       let roundedExpr = "";
       let estimateResult = 0;
@@ -3292,6 +3403,7 @@ function createTask(type, grade = 5, options = {}) {
       break;
     }
     case "wortterme": {
+      taskHelp = { text: "Summand + Summand = Summe\nMinuend − Subtrahend = Differenz\nFaktor · Faktor = Produkt\nDividend : Divisor = Quotient" };
       const templates = [
         {
           text: (a, b) => `Addiere ${a} und ${b}.`,
@@ -3363,6 +3475,7 @@ function createTask(type, grade = 5, options = {}) {
       break;
     }
     case "primzahlen": {
+      taskHelp = { text: "Eine Primzahl hat genau zwei verschiedene positive Teiler – 1 und sich selbst." };
       const isPrim = mathUtils.isPrime;
       const start = randInt(0, 8) * 5;
       const prims = [];
@@ -4747,6 +4860,7 @@ function createTask(type, grade = 5, options = {}) {
       break;
     }
     case "bruchterme_berechnen": {
+      taskHelp = fractionHelp("0{,}5 + \\frac34 \\cdot 2 = 0{,}5 + 1{,}5 = 2", "Einheitliche Schreibweise. Klammer vor Punkt vor Strich.");
       // Positive Dezimalzahlen als Text mit Punkt.
       const dezimalbrueche = [
         "0.1",

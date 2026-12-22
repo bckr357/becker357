@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import "./solver/solver-base.js";
-import "./solver/triangle-solver.js";
-import "./solver/quadrilateral-solver.js";
-import "./solver/solid-solver.js";
-import "./solver/circle-solver.js";
-import "./geometrie-aufgaben.js";
+import "../js/solver/solver-base.js";
+import "../js/solver/triangle-solver.js";
+import "../js/solver/quadrilateral-solver.js";
+import "../js/solver/solid-solver.js";
+import "../js/solver/circle-solver.js";
+import "../js/geometrie-aufgaben.js";
 
 const optionen = {
   einheit: { laenge: "cm" },

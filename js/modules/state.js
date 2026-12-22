@@ -25,7 +25,9 @@ window.MTGStateModule = {
     const showWorksheetGrading = computed(
       () =>
         !showWorksheetSolutions.value &&
-        /^(LK|KA|GT)/.test(worksheetTitle.value.trim()),
+        /^(LK|KA|GT|Leistungskontrolle|Klassenarbeit|Grundlagen-Training)/.test(
+          worksheetTitle.value.trim(),
+        ),
     );
     const gtNumber = ref(1);
     const worksheetA5Pages = ref(2);

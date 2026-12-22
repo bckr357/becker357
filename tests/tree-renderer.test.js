@@ -1,7 +1,7 @@
 ﻿import test from "node:test";
 import assert from "node:assert/strict";
-import "../solver/probability-solver.js";
-import "./tree-renderer.js";
+import "../js/solver/probability-solver.js";
+import "../js/renderer/tree-renderer.js";
 
 const s = globalThis.MTGProbabilitySolver,
   r = globalThis.MTGTreeRenderer;

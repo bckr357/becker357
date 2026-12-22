@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import "../solver/solver-base.js";
-import "../solver/line-solver.js";
-import "./renderer-base.js";
-import "./line-renderer.js";
+import "../js/solver/solver-base.js";
+import "../js/solver/line-solver.js";
+import "../js/renderer/renderer-base.js";
+import "../js/renderer/line-renderer.js";
 
 const R = MTGLineRenderer;
 const svg = R.zeichneAlsSvg;

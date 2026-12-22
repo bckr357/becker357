@@ -997,17 +997,13 @@ const createNumberLineHelp = (
   };
   if (includeText) {
     const movement = operation === "+" ? second : -second;
-    const directionText =
-      movement === 0
-        ? "Der zweite Operand ist 0. Der Wert bleibt unverändert."
-        : operation === "+"
-          ? second < 0
-            ? "Addition einer negativen Zahl: Bewegung nach links."
-            : "Addition einer positiven Zahl: Bewegung nach rechts."
-          : second < 0
-            ? "Subtraktion einer negativen Zahl: Bewegung nach rechts."
-            : "Subtraktion einer positiven Zahl: Bewegung nach links.";
-    help.text = directionText;
+    const action = operation === "+" ? "addieren" : "abziehen";
+    const sign = second < 0 ? "Negative" : "Positive";
+    const direction = movement < 0 ? "links" : "rechts";
+    const rule = operation === "+" ? "a + (−b) = a − b" : "a − (−b) = a + b";
+    help.text = movement === 0
+      ? "Bei 0 bleibst du am Startpunkt."
+      : `${sign} Zahl ${action} → nach ${direction}${second < 0 ? " (" + rule + ")" : ""}`;
   }
   return help;
 };

@@ -1,9 +1,9 @@
-/* Tests für alle MTG-Solver – Aufruf: node solver-tests.js */
+/* Tests für alle MTG-Solver – Aufruf: node tests/solver.test.js */
 "use strict";
-import "../solver-base.js";
-import "../triangle-solver.js";
-import "../quadrilateral-solver.js";
-import "../solid-solver.js";
+import "../js/solver/solver-base.js";
+import "../js/solver/triangle-solver.js";
+import "../js/solver/quadrilateral-solver.js";
+import "../js/solver/solid-solver.js";
 
 const {
   MTGSolverBase: Base,

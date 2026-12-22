@@ -15,7 +15,7 @@
 //     default    = ohne Taschenrechner
 //     calculator = mit Taschenrechner
 //     quiz       = automatisches Quiz
-// - hasHelp: optional; true, wenn Quiz-Aufgaben dieses Typs Hinweise enthalten können.
+// - hasHelp: optional; true, wenn Aufgaben dieses Typs Hinweise enthalten können.
 //   Leeres modes = Typ ist (noch) nirgends registriert; from darf dann null sein.
 // - punkte: optionale Maximalpunktzahl für den Arbeitsblattdruck, z. B. punkte: 3.
 //   Ohne Angabe gilt 0. Ein erzeugter Aufgabenwert kann die Vorgabe überschreiben.
@@ -289,6 +289,7 @@ const taskTypeDefinitions = {
     label: "Zahlen runden",
     from: "klasse5",
     modes: ["default", "quiz"],
+    hasHelp: true,
   },
   ueberschlag: {
     shareLinkId: 58,
@@ -296,6 +297,7 @@ const taskTypeDefinitions = {
     label: "Überschlag",
     from: "klasse5",
     modes: ["default"],
+    hasHelp: true,
   },
   teiler: {
     shareLinkId: 34,
@@ -303,6 +305,7 @@ const taskTypeDefinitions = {
     label: "Teiler",
     from: "klasse5",
     modes: ["default"],
+    hasHelp: true,
   },
   primzahlen: {
     shareLinkId: 35,
@@ -310,6 +313,7 @@ const taskTypeDefinitions = {
     label: "Primzahlen",
     from: "klasse5",
     modes: ["default"],
+    hasHelp: true,
   },
   einheiten: {
     shareLinkId: 36,
@@ -324,6 +328,7 @@ const taskTypeDefinitions = {
     label: "Wortterme",
     from: "klasse5",
     modes: ["default"],
+    hasHelp: true,
   },
   schriftliche_addition_subtraktion: {
     shareLinkId: 40,
@@ -359,6 +364,7 @@ const taskTypeDefinitions = {
     label: "Umkehraufgabe",
     from: "klasse5",
     modes: ["default", "quiz"],
+    hasHelp: true,
   },
   ganze_zahlen_addieren_subtrahieren: {
     shareLinkId: 42,
@@ -374,6 +380,7 @@ const taskTypeDefinitions = {
     label: "Ganze Zahlen ×/÷",
     from: "klasse7",
     modes: ["default", "quiz"],
+    hasHelp: true,
   },
   dezimalbrueche_addieren_subtrahieren: {
     shareLinkId: 44,
@@ -446,6 +453,7 @@ const taskTypeDefinitions = {
     modes: ["default"],
   },
   brueche_kuerzen: {
+    hasHelp: true,
     shareLinkId: 52,
     topic: "brueche",
     label: "Brüche kürzen",
@@ -453,6 +461,7 @@ const taskTypeDefinitions = {
     modes: ["default", "quiz"],
   },
   brueche_umwandeln: {
+    hasHelp: true,
     shareLinkId: 53,
     topic: "brueche",
     label: "Brüche umwandeln",
@@ -460,6 +469,7 @@ const taskTypeDefinitions = {
     modes: ["default", "quiz"],
   },
   brueche_addieren_subtrahieren: {
+    hasHelp: true,
     shareLinkId: 54,
     topic: "brueche",
     label: "Brüche +/-",
@@ -467,6 +477,7 @@ const taskTypeDefinitions = {
     modes: ["default", "quiz"],
   },
   brueche_multiplizieren_dividieren: {
+    hasHelp: true,
     shareLinkId: 55,
     topic: "brueche",
     label: "Brüche ×/÷",
@@ -474,6 +485,7 @@ const taskTypeDefinitions = {
     modes: ["default", "quiz"],
   },
   bruchterme_berechnen: {
+    hasHelp: true,
     shareLinkId: 119,
     topic: "brueche",
     label: "Bruchterme berechnen",
@@ -481,6 +493,7 @@ const taskTypeDefinitions = {
     modes: ["default", "quiz"],
   },
   brueche_ordnen: {
+    hasHelp: true,
     shareLinkId: 56,
     topic: "brueche",
     label: "Brüche ordnen",

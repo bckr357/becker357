@@ -95,9 +95,13 @@ const app = createApp({
         !!currentTask.value?.help,
     );
     const currentTaskHelp = computed(() => currentTask.value?.help ?? null);
-    const toggleTaskHelp = () => {
+    const toggleTaskHelp = async () => {
       if (currentTaskHasHelp.value) {
         taskHelpOpen.value = !taskHelpOpen.value;
+        if (taskHelpOpen.value && currentTaskHelp.value?.text?.includes("\\(")) {
+          await nextTick();
+          await typesetMathJax();
+        }
       }
     };
     watch(currentTask, () => {

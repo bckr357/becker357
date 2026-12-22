@@ -79,5 +79,5 @@ const antwort = versuch.wahrscheinlichkeit; // { n: 3, d: 5 }
 ## Tests
 
 ~~~sh
-node --test js/solver/test/probability-solver-tests.js js/renderer/tree-renderer.test.js
+node --test tests/probability-solver.test.js tests/tree-renderer.test.js
 ~~~

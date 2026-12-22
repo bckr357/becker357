@@ -873,11 +873,11 @@ ol.task-letter-list {
 }
 
 :is(.worksheet-view, .builder-task-item:not(.builder-task-item--presentation))
-  ol.task-letter-list
+  ol.task-letter-list:where(:not(.worksheet-subtasks))
   > li {
   position: relative;
   padding-block-start: var(--task-padding-start);
-  padding-inline-start: 2em;
+  padding-inline-start: 1.5em;
 }
 
 :is(.worksheet-view, .builder-task-item:not(.builder-task-item--presentation))
@@ -890,8 +890,13 @@ ol.task-letter-list {
   ol.task-letter-list
   > li::before {
   content: counter(list-item, lower-alpha) ")";
+}
+
+:is(.worksheet-view, .builder-task-item:not(.builder-task-item--presentation))
+  ol.task-letter-list:where(:not(.worksheet-subtasks))
+  > li::before {
   position: absolute;
-  inset-inline-start: -0.3em;
+  inset-inline-start: -0.7em;
   inset-block-start: var(--task-padding-start);
 }
 
@@ -2018,7 +2023,7 @@ body.presentation-full-window .site-header {
   --worksheet-task-line-height: 1.35;
   --worksheet-task-font-size-print: 11pt;
   --worksheet-task-line-height-print: 1.35;
-  --worksheet-task-padding: 10px;
+  --worksheet-task-padding: 12px;
 }
 
 .worksheet-toolbar {
@@ -2277,8 +2282,8 @@ body.presentation-full-window .site-header {
 }
 
 .worksheet-copy {
-  --worksheet-number-width: 25px;
-  --worksheet-column-gap: 12px;
+  --worksheet-number-width: 22px;
+  --worksheet-column-gap: calc(12px + 0.1rem);
   display: grid;
   grid-template-columns: var(--worksheet-number-width) 1fr;
   column-gap: var(--worksheet-column-gap);
@@ -2306,12 +2311,25 @@ body.presentation-full-window .site-header {
 }
 
 .worksheet-subtasks {
-  grid-column: 2 / -1;
+  grid-column: 1 / -1;
+  margin-inline-start: 15px;
   margin-block-end: 0;
 }
 
 .worksheet-subtask {
+  position: relative;
+  padding-inline-start: calc(
+    var(--worksheet-number-width) + var(--worksheet-column-gap)
+  );
   break-inside: avoid;
+}
+
+.worksheet-subtask::before {
+  position: absolute;
+  inset-block-start: var(--task-padding-start);
+  inset-inline-start: 0;
+  inline-size: var(--worksheet-number-width);
+  text-align: end;
 }
 
 .worksheet-subtask:last-child {
@@ -2339,16 +2357,23 @@ body.presentation-full-window .site-header {
     padding: 10px 0;
 } */
 
+.worksheet-copy > .worksheet-num,
+.worksheet-copy > .worksheet-content:not(.worksheet-subtasks) {
+  align-self: first baseline;
+}
+
 .worksheet-num {
-  display: flex;
-  align-items: flex-start;
-  justify-content: right;
-  align-self: stretch;
+  min-width: 0;
   font-size: 9pt;
-  padding-top: 5px;
   line-height: 1;
-  text-align: center;
+  text-align: end;
   color: #64748b;
+}
+
+.worksheet-list--grouped .worksheet-num {
+  font-size: calc(var(--worksheet-task-font-size) - 1pt);
+  line-height: var(--worksheet-task-line-height);
+  color: inherit;
 }
 
 .worksheet-content {
@@ -2490,6 +2515,10 @@ body.presentation-full-window .site-header {
   vertical-align: top;
   padding: 0;
   border: none;
+}
+
+.worksheet-content .two-column-task-cell {
+  vertical-align: baseline;
 }
 
 #worksheetPresentationTasks .two-column-task,
@@ -2879,8 +2908,8 @@ body.presentation-full-window .site-header {
     } */
 
   .worksheet-copy {
-    --worksheet-number-width: 5mm;
-    --worksheet-column-gap: 3mm;
+    --worksheet-number-width: 4.5mm;
+    --worksheet-column-gap: calc(3mm + 0.1rem);
     box-sizing: border-box;
     align-items: start;
     break-inside: avoid;
@@ -2931,16 +2960,9 @@ body.presentation-full-window .site-header {
         padding-left: 8mm;
     } */
 
-  .worksheet-num {
-    display: flex;
-    align-items: flex-start;
-    justify-content: right;
-    align-self: stretch;
-    font-size: 9pt;
-    padding-top: 5px;
-    line-height: 1;
-    text-align: center;
-    color: #64748b;
+  .worksheet-list--grouped .worksheet-num {
+    font-size: calc(var(--worksheet-task-font-size-print) - 1pt);
+    line-height: var(--worksheet-task-line-height-print);
   }
 
   .worksheet-content {

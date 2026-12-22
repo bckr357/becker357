@@ -346,6 +346,12 @@ body:has(.presentation-view.dark-mode) .site-footer__grid a {
   box-shadow: 0 10px 30px rgba(15, 23, 42, 0.18);
 }
 
+@media print {
+  .cookie-notice {
+    display: none !important;
+  }
+}
+
 .cookie-notice__text {
   flex: 1;
   display: flex;

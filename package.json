@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test": "node --test tests/*.test.js",
     "format": "prettier --ignore-path .gitignore --ignore-path .prettierignore --write \"**/*.{html,css,js,json}\"",
     "format:check": "prettier --ignore-path .gitignore --ignore-path .prettierignore --check \"**/*.{html,css,js,json}\"",
     "firebase:rules": "firebase.cmd deploy --only database",

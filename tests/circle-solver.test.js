@@ -1,7 +1,7 @@
-/* circle-solver-tests.js – Rückrechnungstest für den Kreis-Solver. Aufruf: node circle-solver-tests.js */
+/* circle-solver.test.js – Rückrechnungstest für den Kreis-Solver. Aufruf: node tests/circle-solver.test.js */
 "use strict";
-import "../solver-base.js";
-import "../circle-solver.js";
+import "../js/solver/solver-base.js";
+import "../js/solver/circle-solver.js";
 
 const C = globalThis.MTGCircleSolver;
 const PI = Math.PI;

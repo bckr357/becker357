@@ -130,7 +130,7 @@ const ergebnis = MTGLineSolver.berechne('parallelen', {alpha: 65},
   {loesungFuer: ['betaStrich'], formelsatz: 'tex'});
 ```
 
-**Oberflächen und Tests.** `geometrie-aufgaben.js` nach dem Geradensolver laden. Die Vorlagen unter `geometrieAufgaben.geraden` versorgen die Geometrie-UI und das Werkzeug in der Visualisierung. `node js/solver/test/line-solver-tests.js` prüft alle 464 Kombinationen von Eingabefeldern einschließlich Rückrechnung, Zielauswahl und Zufallswerten.
+**Oberflächen und Tests.** `geometrie-aufgaben.js` nach dem Geradensolver laden. Die Vorlagen unter `geometrieAufgaben.geraden` versorgen die Geometrie-UI und das Werkzeug in der Visualisierung. `node tests/line-solver.test.js` prüft alle 464 Kombinationen von Eingabefeldern einschließlich Rückrechnung, Zielauswahl und Zufallswerten.
 
 ## Kreisfiguren (circle-solver.js)
 `berechneKreisfigur(figur, masse, optionen)` mit `figur` ∈ `kreis | kreisring | sektor | bogen` (API-Objekt `MTGCircleSolver`, nur `solver-base.js` nötig; Kurzformen `berechneKreis`, `berechneKreisring`, `berechneSektor`, `berechneBogen`). Ergebnis: `figur: 'kreisfigur'`, `typ`, `kreisfigur`, dazu `darstellbar`/`darstellbarFehlt`.
@@ -142,7 +142,7 @@ const ergebnis = MTGLineSolver.berechne('parallelen', {alpha: 65},
 | Sektor | `r,alpha` \| `r,b` \| `r,A` \| `alpha,b` \| `alpha,A` \| `b,A` (b Bogenlänge, A Sektorfläche) | `umfang` (b + 2 · r), `flaecheninhalt` |
 | Bogen | `r,alpha` \| `r,b` \| `alpha,b` | `bogenlaenge`, `sehne` |
 
-Der Mittelpunktswinkel liegt zwischen 0° und 360° (`winkelMax`). Eine gegebene Kennzahl (u, A, b beim Bogen) wird wie ein gegebenes Volumen mit `rw.gegeben(…, { eingabe, ziel: true })` angelegt. Verhältnisgleichungen (Bogen : Umfang = α : 360°) stehen als Äquivalenzumformung (`weg`). Test: `node circle-solver-tests.js` (Rückrechnung aller Varianten, alle Rundungsmodi, beide Formelsätze, Fehlerfälle).
+Der Mittelpunktswinkel liegt zwischen 0° und 360° (`winkelMax`). Eine gegebene Kennzahl (u, A, b beim Bogen) wird wie ein gegebenes Volumen mit `rw.gegeben(…, { eingabe, ziel: true })` angelegt. Verhältnisgleichungen (Bogen : Umfang = α : 360°) stehen als Äquivalenzumformung (`weg`). Test: `node tests/circle-solver.test.js` (Rückrechnung aller Varianten, alle Rundungsmodi, beide Formelsätze, Fehlerfälle).
 
 ## Prisma
 `berechneKoerper('prisma', { h, …Maße der Grundfläche }, { grundflaeche: 'raute' })`. Die Grundfläche rechnet der Dreieck- bzw. Viereck-Solver (alle Typen und Varianten dort, z. B. Raute aus e, f). Die Höhe der Grundfläche (Raute, Trapez) heißt im Prisma `hG`, weil `h` die Prismenhöhe ist. Der Lösungsweg enthält den Weg der Grundfläche als Abschnitte „Grundfläche (…): …“.
@@ -189,7 +189,7 @@ Weitere Optionen von `def`: `art` (`laenge|flaeche|volumen|winkel|zahl`), `hilfs
 1. UMD-Hülle und Export wie oben, Name `MTG<Name>Solver`; `typen` exportieren.
 2. Einstieg `berechne<Gegenstand>`, `Base.normalizeOptions(optionen, …)` pro Aufruf (kein globaler Zustand), `Base.normalisiereMasse(…)` und `Base.validateVariants(…)` für die Eingabe.
 3. Größen mit `rw.def`/`rw.defWinkel` beschreiben, Ergebnis mit `rw.ergebnis(…)`, mehrere Lösungen mit `Base.buildSolutionSet(…)`.
-4. Fälle in `solver-tests.js` (Liste `FAELLE`) eintragen, `node solver-tests.js` ausführen (prüft u. a. alle drei Rundungsmodi, Kurzlösungsweg, HTML, Fehlerfälle).
+4. Fälle in `tests/solver.test.js` (Liste `FAELLE`) eintragen, `node tests/solver.test.js` ausführen (prüft u. a. alle drei Rundungsmodi, Kurzlösungsweg, HTML, Fehlerfälle).
 
 ## Renderer
 Renderer (`triangle-renderer.js` u. a.) lagen dieser Überarbeitung nicht vor und wurden nicht angepasst. Grundsätze bleiben: ein Renderer zeichnet das Ergebnis eines Solvers und rechnet nichts selbst; er liest `<typ>`, `masse`, `gegeben`, `einheit`. Die Farbsemantik `'rolle'` (gegeben / berechnet) ist jetzt in allen Solver-Ergebnissen identisch; ein Körper-Renderer braucht dafür keine eigene Entscheidung mehr.

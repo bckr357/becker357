@@ -1,8 +1,8 @@
-// node js/solver/test/line-solver-tests.js
+// node tests/line-solver.test.js
 import assert from "node:assert/strict";
-import "../solver-base.js";
-import "../line-solver.js";
-import "../../geometrie-aufgaben.js";
+import "../js/solver/solver-base.js";
+import "../js/solver/line-solver.js";
+import "../js/solver/../geometrie-aufgaben.js";
 
 const solver = globalThis.MTGLineSolver;
 const opt = { formelsatz: "tex", rundung: "exakt" };
