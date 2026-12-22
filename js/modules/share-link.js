@@ -126,7 +126,7 @@ window.MTGShareLinkModule = {
       }
     };
 
-    const encodeWeights = (weights) => {
+    const encodeWeights = (weights, encodedTypes) => {
       const entries = [];
 
       for (const [type, rawWeight] of Object.entries(weights || {})) {
@@ -152,7 +152,19 @@ window.MTGShareLinkModule = {
         bytes[entryIndex * 2] = packed >> 8;
         bytes[entryIndex * 2 + 1] = packed & 0xff;
       });
-      return `.${byteToBase64Url(bytes)}`;
+      const sparse = `.${byteToBase64Url(bytes)}`;
+      // "*" folgt der Reihenfolge in t, unabhängig von Auswahl und Anzeige.
+      const types = decode(encodedTypes);
+      if (!types.length || Math.ceil(types.length / 2) >= bytes.length)
+        return sparse;
+
+      const byIndex = new Map(entries);
+      const packed = new Uint8Array(Math.ceil(types.length / 2));
+      types.forEach((type, i) => {
+        const weight = byIndex.get(keyToIndex.get(type)) ?? 1;
+        packed[Math.floor(i / 2)] |= weight << ((i % 2) * 4);
+      });
+      return `*${byteToBase64Url(packed)}`;
     };
 
     const decodeSparseWeights = (value) => {
@@ -174,22 +186,21 @@ window.MTGShareLinkModule = {
       return weights;
     };
 
-    const decodeWeights = (value) => {
+    const decodeWeights = (value, types) => {
       if (typeof value !== "string" || !value) return null;
 
       try {
         const sparseWeights = decodeSparseWeights(value);
         if (sparseWeights) return sparseWeights;
 
-        const bytes = base64UrlToBytes(value);
+        if (!value.startsWith("*") || !types.length) return null;
+        const bytes = base64UrlToBytes(value.slice(1));
+        if (bytes.length !== Math.ceil(types.length / 2)) return null;
         const weights = {};
-        for (let index = 0; index <= maxIndex; index++) {
-          if (!indexToKey[index]) continue;
+        for (let index = 0; index < types.length; index++) {
           const byte = bytes[Math.floor(index / 2)];
-          const weight =
-            byte === undefined ? 1 : (byte >> (index % 2 ? 4 : 0)) & 0x0f;
-          if (weight > 9) continue;
-          weights[indexToKey[index]] = weight;
+          const weight = (byte >> (index % 2 ? 4 : 0)) & 0x0f;
+          if (weight <= 9 && weight !== 1) weights[types[index]] = weight;
         }
         return weights;
       } catch (error) {
@@ -224,6 +235,8 @@ window.MTGShareLinkModule = {
       i: "individual",
     };
 
+    // Nach der optionalen Aufgabenanzahl: g für Bündel, h/p/b für die Bewertung.
+    const gradingCodes = { none: "", header: "h", points: "p", both: "b" };
     const read = (urlLike) => {
       try {
         const url = new URL(urlLike, window.location.href);
@@ -237,6 +250,8 @@ window.MTGShareLinkModule = {
           pages = null,
           presentationColumns = null,
           taskCount = null;
+        let worksheetGroupByType = url.searchParams.get("group") === "type";
+        let worksheetGrading = "none";
         const m = url.searchParams.get("m");
         if (m && m.length >= 4) {
           grade = charToGrade[m[0]] ?? null;
@@ -245,9 +260,14 @@ window.MTGShareLinkModule = {
           if (![1, 2].includes(pages)) pages = null;
           presentationColumns = Number(m[3]);
           if (![1, 2].includes(presentationColumns)) presentationColumns = null;
-          const tail = m.slice(4);
+          const tail = /^(\d*)(g?)([hpb]?)$/.exec(m.slice(4));
           if (tail) {
-            const tc = Number(tail);
+            const [, count, group, grading] = tail;
+            worksheetGroupByType ||= group === "g";
+            worksheetGrading = Object.keys(gradingCodes).find(
+              (key) => gradingCodes[key] === grading,
+            ) ?? "none";
+            const tc = Number(count);
             if (Number.isInteger(tc) && tc >= 1 && tc <= 300) taskCount = tc;
           }
         }
@@ -264,8 +284,7 @@ window.MTGShareLinkModule = {
           ),
         ];
         const worksheetTitle = url.searchParams.get("h");
-        const weights = decodeWeights(url.searchParams.get("w"));
-        const worksheetGroupByType = url.searchParams.get("group") === "type";
+        const weights = decodeWeights(url.searchParams.get("w"), types);
         return {
           grade,
           types,
@@ -275,6 +294,7 @@ window.MTGShareLinkModule = {
           pages,
           presentationColumns,
           worksheetGroupByType,
+          worksheetGrading,
           worksheetTitle: worksheetTitle || null,
           weights,
           taskMode,
@@ -290,6 +310,7 @@ window.MTGShareLinkModule = {
           pages: null,
           presentationColumns: null,
           worksheetGroupByType: false,
+          worksheetGrading: "none",
           worksheetTitle: null,
           weights: null,
           taskMode: "standard",
@@ -307,6 +328,7 @@ window.MTGShareLinkModule = {
         individualTaskTypeOrder = [],
         pages,
         worksheetGroupByType,
+        worksheetGrading,
         presentationColumns,
         worksheetTitle,
         weights,
@@ -350,16 +372,19 @@ window.MTGShareLinkModule = {
         taskCount !== MTG_SHARE_DEFAULT_TASK_COUNT
           ? String(taskCount)
           : "";
+      const worksheetOptions =
+        (worksheetGroupByType ? "g" : "") + (gradingCodes[worksheetGrading] ?? "");
       const allDefault =
         isDefaultGrade &&
         arrChar === "o" &&
         pagesChar === "2" &&
         colsChar === "2" &&
-        taskCountTail === "";
+        taskCountTail === "" &&
+        worksheetOptions === "";
       if (!allDefault) {
         url.searchParams.set(
           "m",
-          gradeChar + arrChar + pagesChar + colsChar + taskCountTail,
+          gradeChar + arrChar + pagesChar + colsChar + taskCountTail + worksheetOptions,
         );
       }
 
@@ -382,8 +407,7 @@ window.MTGShareLinkModule = {
       if (normalizedTitle) url.searchParams.set("h", normalizedTitle);
       else url.searchParams.delete("h");
 
-      if (worksheetGroupByType) url.searchParams.set("group", "type");
-      else url.searchParams.delete("group");
+      url.searchParams.delete("group");
 
       const selectedSet = new Set(Array.isArray(types) ? types : []);
       const filteredWeights = {};
@@ -394,7 +418,7 @@ window.MTGShareLinkModule = {
         }
       }
       const encodedWeights = weightsEnabled
-        ? encodeWeights(filteredWeights)
+        ? encodeWeights(filteredWeights, url.searchParams.get("t"))
         : "";
       if (encodedWeights) url.searchParams.set("w", encodedWeights);
       else url.searchParams.delete("w");

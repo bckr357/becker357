@@ -28,6 +28,26 @@ const {
  - Bruch zwischen zwei Brüchen
 */
 
+function unitTableHelp(group) {
+  const title = group.type === "Fläche" ? "Flächeninhalt" : group.type;
+  const rows = [];
+  const addRow = (from, factor, to) => {
+    rows.push(`1\\,\\text{${from}} & = & ${factor}\\,\\text{${to}}`);
+  };
+  if (group.type === "Zeit") addRow("d", 24, "h");
+  for (let i = group.units.length - 1; i > 0; i--) {
+    addRow(group.units[i], group.factors[i - 1], group.units[i - 1]);
+  }
+  if (group.type === "Volumen") {
+    addRow("l", 1000, "ml");
+    addRow("l", 1, "dm³");
+    addRow("ml", 1, "cm³");
+  }
+  return {
+    text: `${title}\n\\(\\begin{array}{lcl}\\hline ${rows.join(" \\\\ ")} \\\\ \\hline\\end{array}\\)`,
+  };
+}
+
 function fractionHelp(example, rule = "") {
   const formula = "\\(\\displaystyle " + example + "\\)";
   return { text: rule ? rule + "\n" + formula : formula };
@@ -94,8 +114,11 @@ function createTask(type, grade = 5, options = {}) {
   // Freie Schreibfläche mit eigener Höhe auch in Brüchen und Exponenten.
   const gapSpace = (width) => `\\vphantom{\\Large 8}\\hspace{${width}cm}`;
   const line = (width) => `\\underline{${gapSpace(width)}}`;
-  const fillGap = (value, render, blank = line(1.6)) => {
-    textDisplay = `\\( ${render(blank)} \\)`;
+  const fillGap = (value, render, blank = line(1.6), printBlank = blank) => {
+    // Nur direkte Klammern um die Lücke entfernen. Termklammern bleiben erhalten.
+    const question = render(blank).replace(`(${blank})`, blank);
+    textDisplay = `\\( ${question} \\)`;
+    if (printBlank !== blank) textPrint = `\\( ${render(printBlank)} \\)`;
     s = `\\( ${render(highlight(printNumber(value)))} \\)`;
     answer = numericAnswer(value);
   };
@@ -122,7 +145,8 @@ function createTask(type, grade = 5, options = {}) {
         const right = d === 1 ? c : formatUtils.formatFraction(c, d);
         return `${formatUtils.formatFraction(a, b)} ${op} ${right}${result}`;
       },
-      gapSpace(1.4),
+      "x",
+      gapSpace(0.93),
     );
   };
 
@@ -512,11 +536,6 @@ function createTask(type, grade = 5, options = {}) {
       break;
     }
     case "ganze_zahlen_addieren_subtrahieren": {
-      if (!isQuizMode) {
-        taskHelp = {
-          text: "Negative Zahl addieren → nach links (a + (−b) = a − b)\nNegative Zahl abziehen → nach rechts (a − (−b) = a + b)\nBei positiven Zahlen gilt jeweils die Gegenrichtung.",
-        };
-      }
       const isGapTask = chooseGap(0.3);
       if (useFirstOperation ?? Math.random() > 0.5) {
         let first, second;
@@ -1004,7 +1023,7 @@ function createTask(type, grade = 5, options = {}) {
       );
       const reduced = mathUtils.reduceFraction(finalZ, hn);
 
-      textDisplay = `Berechne: \\( \\quad ${formatUtils.formatFraction(z1, n1)} ${op} ${formatUtils.formatFraction(z2, n2)} = \\)`;
+      textDisplay = `\\[ ${formatUtils.formatFraction(z1, n1)} ${op} ${formatUtils.formatFraction(z2, n2)} = \\]`;
 
       if (chooseGap(0.25)) {
         fractionGap(
@@ -1080,7 +1099,7 @@ function createTask(type, grade = 5, options = {}) {
           ? `${formatUtils.formatFraction(Z1, N1, { inline: true })} \\cdot ${formatUtils.formatFraction(n, 1, { inline: true })}`
           : `${formatUtils.formatFraction(Z1, N1, { inline: true })} \\cdot ${formatUtils.formatFraction(1, n, { inline: true })}`;
 
-        textDisplay = `Berechne: \\( \\quad ${formatUtils.formatFraction(Z1, N1)} ${op} ${n} = \\)`;
+        textDisplay = `\\[ ${formatUtils.formatFraction(Z1, N1)} ${op} ${n} = \\]`;
         s = `\\[ ${formatUtils.formatFraction(Z1, N1, { inline: true })} ${op} ${n} = ${step1} = ${highlight(formatUtils.formatFraction(resultZ, resultN, { inline: true }))} \\]`;
         if (isQuizMode) {
           answer = fractionAnswer(resultZ, resultN, false);
@@ -1122,7 +1141,7 @@ function createTask(type, grade = 5, options = {}) {
           ? ""
           : `${formatUtils.formatFraction(Z1, N1, { inline: true })} \\cdot ${formatUtils.formatFraction(N2, Z2, { inline: true })} = `;
 
-        textDisplay = `Berechne: \\( \\quad ${formatUtils.formatFraction(Z1, N1)} ${op} ${formatUtils.formatFraction(Z2, N2)} = \\)`;
+        textDisplay = `\\[ ${formatUtils.formatFraction(Z1, N1)} ${op} ${formatUtils.formatFraction(Z2, N2)} = \\]`;
         s = `\\[ ${formatUtils.formatFraction(Z1, N1, { inline: true })} ${op} ${formatUtils.formatFraction(Z2, N2, { inline: true })} = ${step1} ${highlight(formatUtils.formatFraction(finalZ, finalN, { inline: true }))} \\]`;
         answer = fractionAnswer(finalZ, finalN, false);
       } else {
@@ -1194,7 +1213,7 @@ function createTask(type, grade = 5, options = {}) {
         // MidStep nutzt die gekürzten Werte
         const midStep = `${formatUtils.formatFraction(z1_base, n1_base, { inline: true })} \\cdot ${formatUtils.formatFraction(z2_base, n2_base, { inline: true })}`;
 
-        textDisplay = `Berechne: \\( \\quad ${formatUtils.formatFraction(Z1, N1)} ${op} ${formatUtils.formatFraction(Z2, N2)} = \\)`;
+        textDisplay = `\\[ ${formatUtils.formatFraction(Z1, N1)} ${op} ${formatUtils.formatFraction(Z2, N2)} = \\]`;
         s = `\\[ ${formatUtils.formatFraction(Z1, N1, { inline: true })} ${op} ${formatUtils.formatFraction(Z2, N2, { inline: true })} = ${stepKehrwert}${midStep} = ${highlight(formatUtils.formatFraction(resZ, resN, { inline: true }))} \\]`;
       }
       break;
@@ -2232,6 +2251,7 @@ function createTask(type, grade = 5, options = {}) {
 
       // 2. Zufällige Gruppe wählen
       const group = pick(unitGroups);
+      taskHelp = unitTableHelp(group);
       const displayUnits =
         group.type === "Volumen"
           ? getDisplayVolumeUnits(group.units)
@@ -2378,25 +2398,22 @@ function createTask(type, grade = 5, options = {}) {
 
     case "potenzen": {
       if (chooseGap(0.3)) {
+        const equation = (term, value) => {
+          textDisplay = `\\[ ${term} \\quad x = \\hspace{1.5cm} \\]`;
+          s = `\\[ ${term} \\quad x = ${highlight(value)} \\]`;
+          answer = numericAnswer(value);
+        };
         if (chance(0.35)) {
           const root = randInt(3, 13);
-          fillGap(
-            root * root,
-            (gap) => `\\sqrt{${gap}} = ${root}`,
-            gapSpace(1.7),
-          );
+          equation(`\\sqrt{x} = ${root}`, root * root);
         } else if (grade >= 8 && chance(0.5)) {
           // Ungerader Exponent für eine eindeutige Basis.
           const base = pick([-5, -4, -3, -2, 2, 3, 4, 5]);
-          fillGap(base, (gap) => `(${gap})^3 = ${base ** 3}`);
+          equation(`x^3 = ${base ** 3}`, base);
         } else {
           const base = randInt(2, 5);
           const exponent = randInt(grade <= 7 ? 1 : 0, base === 2 ? 9 : 4);
-          fillGap(
-            exponent,
-            (gap) => `${base}^{${gap}} = ${base ** exponent}`,
-            line(1.2),
-          );
+          equation(`${base}^{x} = ${base ** exponent}`, exponent);
         }
         break;
       }
@@ -2404,40 +2421,21 @@ function createTask(type, grade = 5, options = {}) {
       if (rdLocal > 0.6) {
         const value = grade <= 7 ? randInt(0, 13) : randInt(-13, 13);
         const result = value * value;
-        const expr = isQuizMode
-          ? value < 0
-            ? `\\[ (${value})^2 = \\]`
-            : `\\[ ${value}^2 = \\]`
-          : value < 0
-            ? `\\( (${value})^2 = \\)`
-            : `\\( ${value}^2 = \\)`;
-        textDisplay = expr;
-        s = isQuizMode
-          ? value < 0
-            ? `\\[ (${value})^2 = ${result} \\]`
-            : `\\[ ${value}^2 = ${result} \\]`
-          : value < 0
-            ? `\\( (${value})^2 = ${highlight(result)} \\)`
-            : `\\( ${value}^2 = ${highlight(result)} \\)`;
+        const expr = `${wrapNegative(value)}^2`;
+        textDisplay = `\\[ ${expr} = \\]`;
+        s = `\\[ ${expr} = ${highlight(result)} \\]`;
         answer = numericAnswer(result);
       } else if (rdLocal > 0.4) {
         const value = randInt(3, 13);
-        textDisplay = isQuizMode
-          ? `\\[ \\sqrt{${value * value}} = \\]`
-          : `\\( \\sqrt{${value * value}} = \\)`;
-        s = isQuizMode
-          ? `\\[ \\sqrt{${value * value}} = ${value} \\]`
-          : `\\( \\sqrt{${value * value}} = ${highlight(value)} \\)`;
+        const expr = `\\sqrt{${value * value}}`;
+        textDisplay = `\\[ ${expr} = \\]`;
+        s = `\\[ ${expr} = ${highlight(value)} \\]`;
         if (isQuizMode) answer = answerUtils.either(value, -value);
       } else if (rdLocal > 0.2) {
         const value = randInt(0, 9);
         const result = Math.pow(2, value);
-        textDisplay = isQuizMode
-          ? `\\[ 2^${value} = \\]`
-          : `\\( 2^${value} = \\)`;
-        s = isQuizMode
-          ? `\\[ 2^${value} = ${result} \\]`
-          : `\\( 2^${value} = ${highlight(result)} \\)`;
+        textDisplay = `\\[ 2^${value} = \\]`;
+        s = `\\[ 2^${value} = ${highlight(result)} \\]`;
         answer = numericAnswer(result);
       } else {
         const staticTasks = [
@@ -2452,14 +2450,8 @@ function createTask(type, grade = 5, options = {}) {
           { expr: `5^4`, result: Math.pow(5, 4) },
         ];
         const randomTask = pick(staticTasks);
-        const expr = isQuizMode
-          ? `\\[ ${randomTask.expr} = \\]`
-          : `\\( ${randomTask.expr} = \\)`;
-        const solution = isQuizMode
-          ? `\\[ ${randomTask.expr} = ${randomTask.result} \\]`
-          : `\\( ${randomTask.expr} = ${highlight(randomTask.result)} \\)`;
-        textDisplay = expr;
-        s = solution;
+        textDisplay = `\\[ ${randomTask.expr} = \\]`;
+        s = `\\[ ${randomTask.expr} = ${highlight(randomTask.result)} \\]`;
         answer = numericAnswer(randomTask.result);
       }
       break;
@@ -3700,26 +3692,47 @@ function createTask(type, grade = 5, options = {}) {
       break;
     }
     case "wahrscheinlichkeiten": {
-      let mode = randInt(0, 4); // 0: Urne (3 Farben), 1: Rel. Häufigkeit, 2: 12-seitiger Würfel, 3: Glücksrad, 4: Würfel
+      // Das vollständige Baumdiagramm hat keine einzelne Quizantwort.
+      const mode = randInt(0, isQuizMode ? 4 : 5);
       let taskStr, resStr, answerValue;
 
-      if (mode === 0) {
-        // --- TYP: LAPLACE URNE (3 FARBEN) ---
+      if (mode === 0 || mode === 5) {
         const farben = ["rote", "blaue", "grüne", "gelbe"];
         let w = fisherYatesShuffle(farben);
         let n1 = randInt(3, 9);
         let n2 = randInt(3, 9);
         let n3 = randInt(3, 9);
-        let gesamt = n1 + n2 + n3;
-        answerValue = n1 / gesamt;
-
-        // Grammatik-Fix: "rote" -> "Rot", "grüne" -> "Grün"
-        let farbeSubst = w[0].charAt(0).toUpperCase() + w[0].slice(1, -1);
-
-        taskStr = `Eine Urne enthält ${n1} ${w[0]}, ${n2} ${w[1]} und ${n3} ${w[2]} Kugeln. Nenne die Wahrscheinlichkeit, eine ${w[0]} Kugel zu ziehen?`;
-
-        // In der Lösung nutzen wir jetzt die substantivierte Form
-        resStr = `P(${farbeSubst}) = \\( ${formatUtils.formatFraction(n1, gesamt)} \\)`;
+        taskStr = `Eine Urne enthält ${n1} ${w[0]}, ${n2} ${w[1]} und ${n3} ${w[2]} Kugeln.`;
+        if (mode === 5) {
+          taskStr += " Es werden nacheinander zwei Kugeln ohne Zurücklegen gezogen.<br>Zeichne ein vollständiges Baumdiagramm, beschrifte alle Äste mit ihren Wahrscheinlichkeiten und berechne alle Pfadwahrscheinlichkeiten.";
+          const kugeln = {
+            rote: ["R", "#d62728"],
+            blaue: ["B", "#1f77b4"],
+            grüne: ["Gr", "#2ca02c"],
+            gelbe: ["Ge", "#facc15"],
+          };
+          const ergebnisse = [n1, n2, n3].map((anzahl, i) => ({
+            name: w[i],
+            kuerzel: kugeln[w[i]][0],
+            anzahl,
+          }));
+          const versuch = MTGProbabilitySolver.berechne("urne", {
+            ergebnisse,
+            zuege: 2,
+            zuruecklegen: false,
+          });
+          resStr = MTGTreeRenderer.zeichneAlsSvg(versuch, {
+            farben: ergebnisse.map(({ name }) => kugeln[name][1]),
+            stufenabstand: 135,
+            gekuerzt: true,
+          });
+        } else {
+          const gesamt = n1 + n2 + n3;
+          answerValue = n1 / gesamt;
+          const farbeSubst = w[0].charAt(0).toUpperCase() + w[0].slice(1, -1);
+          taskStr += ` Nenne die Wahrscheinlichkeit, eine ${w[0]} Kugel zu ziehen?`;
+          resStr = `P(${farbeSubst}) = \\( ${formatUtils.formatFraction(n1, gesamt)} \\)`;
+        }
       } else if (mode === 1) {
         // --- TYP: RELATIVE HÄUFIGKEIT (KONTEXT-SPEZIFISCH) ---
         const szenarien = [
@@ -5225,9 +5238,13 @@ function createTask(type, grade = 5, options = {}) {
     textDisplay = textPrint;
   }
 
-  const taskResult = { textDisplay, textPrint, solution: s };
+  const taskResult = {
+    textDisplay: formatUtils.formatStandaloneMath(textDisplay),
+    textPrint: formatUtils.formatStandaloneMath(textPrint),
+    solution: formatUtils.formatStandaloneMath(s),
+  };
   if (isQuizMode) taskResult.answer = answer;
-  if (taskHelp) taskResult.help = taskHelp;
+  if (isQuizMode && taskHelp) taskResult.help = taskHelp;
   return taskResult;
 }
 

@@ -222,6 +222,7 @@ createApp({
       state.worksheetA5Pages.value = initialShareConfig.pages;
     }
     state.worksheetGroupByType.value = initialShareConfig.worksheetGroupByType;
+    state.worksheetGrading.value = initialShareConfig.worksheetGrading;
     if (
       state.taskMode.value === "calculator" &&
       initialShareConfig.pages === null
@@ -736,6 +737,7 @@ createApp({
         individualTaskTypeOrder: state.individualTaskTypeOrder.value,
         pages: state.worksheetA5Pages.value,
         worksheetGroupByType: state.worksheetGroupByType.value,
+        worksheetGrading: state.worksheetGrading.value,
         presentationColumns: state.presentationColumns.value,
         worksheetTitle: state.worksheetTitle.value,
         weights: state.taskWeights.value,
@@ -2159,6 +2161,7 @@ createApp({
       await typesetMathJax();
     });
 
+    watch(state.worksheetGrading, syncShareUrl);
     watch(() => state.taskArrangementMode.value, syncShareUrl);
 
     const onWorksheetArrangementChange = async (event) => {

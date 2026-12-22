@@ -1466,6 +1466,7 @@ body.presentation-full-window .site-header {
   text-align: center !important;
 }
 
+.presentation-view .math-q .two-column-task,
 .presentation-view .math-a .two-column-task {
   display: block;
   width: 100%;
@@ -1473,6 +1474,7 @@ body.presentation-full-window .site-header {
   border-collapse: collapse;
 }
 
+.presentation-view .math-q .two-column-task > tbody,
 .presentation-view .math-q .two-column-task tr,
 .builder-task-item--presentation .math-q .two-column-task tr,
 .presentation-view .math-a .two-column-task > tbody,
@@ -1492,7 +1494,7 @@ body.presentation-full-window .site-header {
 }
 
 .presentation-view .math-a .two-column-task td,
-.presentation-view .content--centered .math-q .two-column-task td {
+.presentation-view .math-q .two-column-task td {
   text-align: center;
 }
 
@@ -2479,6 +2481,13 @@ body.presentation-full-window .site-header {
   margin: 0;
   box-sizing: border-box;
   border: 0.05mm solid rgb(190, 190, 190);
+}
+
+.mtg-tree {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  break-inside: avoid;
 }
 
 .worksheet-solutions-header {

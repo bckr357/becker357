@@ -2,7 +2,7 @@ window.MTGTaskGenerationModule = {
   createTaskGenerationModule({ state, createTask, selectedGrade }) {
     const buildTwoColumnTaskTable = (cells) => {
       const cellHtml = cells
-        .map((cell) => `<td class="two-column-task-cell">${cell}</td>`)
+        .map((cell) => `<td class="two-column-task-cell">${formatUtils.formatStandaloneMath(cell, true)}</td>`)
         .join("");
 
       return `<table class="two-column-task"><tr>${cellHtml}</tr></table>`;
@@ -154,7 +154,6 @@ window.MTGTaskGenerationModule = {
         textDisplay: generated.textDisplay ?? "",
         textPrint: generated.textPrint ?? "",
         solution: generated.solution,
-        help: generated.help,
         punkte: normalizeTaskPoints(
           generated.punkte ?? window.MTGTaskTypes?.definitions?.[type]?.punkte,
         ),

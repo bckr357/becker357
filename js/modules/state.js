@@ -22,12 +22,12 @@ window.MTGStateModule = {
     const presentationColumns = ref(2);
     const presentationFullWindow = ref(false);
     const worksheetTitle = ref("");
+    const worksheetGrading = ref("none");
     const showWorksheetGrading = computed(
-      () =>
-        !showWorksheetSolutions.value &&
-        /^(LK|KA|GT|Leistungskontrolle|Klassenarbeit|Grundlagen-Training)/.test(
-          worksheetTitle.value.trim(),
-        ),
+      () => !showWorksheetSolutions.value && ["header", "both"].includes(worksheetGrading.value),
+    );
+    const showWorksheetPoints = computed(
+      () => !showWorksheetSolutions.value && ["points", "both"].includes(worksheetGrading.value),
     );
     const gtNumber = ref(1);
     const worksheetA5Pages = ref(2);
@@ -166,7 +166,9 @@ window.MTGStateModule = {
       presentationColumns,
       presentationFullWindow,
       worksheetTitle,
+      worksheetGrading,
       showWorksheetGrading,
+      showWorksheetPoints,
       gtNumber,
       worksheetA5Pages,
       worksheetGroupByType,

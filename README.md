@@ -13,17 +13,27 @@ Ein leichtgewichtiges, client-seitiges Tool zum Erzeugen von Mathematik-Aufgaben
 2. Datei `index.html` im Browser öffnen.
 3. Aufgaben über die UI generieren; Druckansicht zum Ausdrucken verwenden.
 
-## Dateien (wichtig)
-- `index.html` — Hauptseite / UI
-- `generator/random-selection-config.js` — Regeln für die Schaltfläche „Zufall“ im Aufgabengenerator
-- `js/` — JavaScript-Quellcode
-	- `generator/tasks.js` — gemeinsamer Aufgaben-Generator für Generator und Quiz-Auto
-		- Jeder Aufgabentyp hat genau einen implementierenden `case` in `createTask`.
-		- Quiz- und Arbeitsblattunterschiede werden innerhalb dieses Cases über `mode: 'quiz'` beziehungsweise den normalen Modus verzweigt.
-	- `generator/app.js` — App-Initialisierung und UI-Integration
-	- `js/utils.js` — Hilfsfunktionen
-- `css/` — Stile
-- `img/` — Bilder und Icons
+## Projektstruktur
+
+| Ordner | Inhalt |
+| --- | --- |
+| `generator/` | Arbeitsblätter, Aufgaben, Aufgabentypen und Zufallsauswahl |
+| `quiz/`, `quiz-auto/` | Quiz, automatisches Üben und Lehrkräfte-Dashboard |
+| `visualisierung/` | Interaktive Werkzeuge und lokale Bibliotheken |
+| `js/` | Gemeinsame Module, Solver, Renderer und Hilfsfunktionen |
+| `css/`, `img/` | Gemeinsame Stile, Schriften und Bilder |
+| [jahresgenerator](jahresgenerator/README.md) | Lokaler Jahresplaner mit eigenen Tests |
+| `database/` | Firebase-Regeln und Reset-Vorlage |
+| `scripts/` | Verwaltung von Schüler- und Lehrerkonten |
+| `tests/` | Automatisierte Tests der Webanwendung |
+| `docs/` | [Solver](docs/SOLVER_INTERFACE.md), [Baumdiagramme](docs/BAUMDIAGRAMM.md) und [Hilfsfunktionen](docs/UTILS.md) |
+| `Archiv/`, `temp/` | Lokale Altstände und temporäre Arbeitsdateien außerhalb der Versionsverwaltung |
+
+Die Startseite `index.html` und die Projektkonfiguration bleiben im Hauptordner.
+Neue Webverzeichnisse auf oberster Ebene müssen in `.github/workflows/deploy-pages.yml` ergänzt werden.
+
+In `generator/tasks.js` hat jeder Aufgabentyp einen eigenen `case` in `createTask`.
+Der Parameter `mode` steuert die Unterschiede zwischen Quiz und Arbeitsblatt.
 
 ### Zufällige Aufgabenauswahl konfigurieren
 
@@ -47,11 +57,11 @@ Gruppenbeschränkungen nicht nachträglich verletzt werden.
 
 Ein Gewicht von `0` schließt einen Typ nicht aus, sondern erzeugt ihn im
 Arbeitsblatt genau einmal. Die Namen der Aufgabentypen entsprechen den
-internen Schlüsseln in `generator/tasks.js`. Nach Änderungen an der JSON-Datei
+internen Schlüsseln in `generator/tasks.js`. Nach Änderungen an der Konfigurationsdatei
 muss die Generator-Seite neu geladen werden.
 
 ## Entwicklung
-- Utility-Schnittstellen und Formatierungsregeln stehen in der [Utils-Spezifikation](UTILS.md).
+- Utility-Schnittstellen und Formatierungsregeln stehen in der [Utils-Spezifikation](docs/UTILS.md).
 - Lokales Editieren: Änderungen im Projektordner vornehmen und `index.html` im Browser neu laden.
 - JavaScript-Tests: `npm test` im Projektordner. Die Tests liegen in `tests/`.
 - Beiträge: Fork → Branch → Pull Request.
@@ -67,7 +77,7 @@ erforderlich.
 1. Firebase Authentication öffnen.
 2. Unter „Anmeldemethode“ Email/Password aktivieren.
 3. Realtime Database auf Spark/Free belassen.
-4. Die Datenbankregeln aus `database.rules.json` bereitstellen.
+4. Die Datenbankregeln aus `database/database.rules.json` bereitstellen.
 5. Einen lokalen privaten Service-Account-Key erzeugen:
    - Google Cloud Console → IAM und Verwaltung → Servicekonten
    - Projekt `becker357-de`

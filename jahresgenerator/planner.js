@@ -27,13 +27,48 @@ function planYear(config, available) {
     const j = Math.floor((state / 4294967296) * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
   }
-  const rows = Array.from({ length: sheets }, (_, i) =>
-    Array.from({ length: slots }, (_, j) => (i * slots + j) % pool.length),
+  // Gruppen belegen jeweils einen Platz. Erst nach den Tauschen wird
+  // der nächste Typ der jeweiligen Gruppe eingesetzt.
+  const groups = config.groups || [];
+  const byType = new Map();
+  const required = [];
+  for (const group of groups) {
+    const members = pool.filter(k => group.types.includes(k));
+    if (!members.length) {
+      if (group.exact && group.types.length)
+        throw Error('In „' + group.name + '“ ist kein Typ für diese Stufe verfügbar.');
+      continue;
+    }
+    const unit = { members, next: 0 };
+    for (const k of members) byType.set(k, unit);
+    if (group.exact) required.push(unit);
+  }
+  const units = [...new Set(pool.map(k => byType.get(k) ?? k))].filter(
+    unit => !required.includes(unit),
   );
-  if (slots > 1 && slots < pool.length && sheets > 1)
-    diversify(rows, pool.length, state);
-  const pages = rows.map((row) => fixed.concat(row.map((i) => pool[i])));
-  return { pages, fixed, pool, slots };
+  const free = slots - required.length;
+  if (free < 0)
+    throw Error("Standardtypen und Pflichtgruppen brauchen mindestens " +
+      (fixed.length + required.length) + " Typen je Blatt.");
+  if (free > units.length)
+    throw Error("Mit diesen Gruppen sind höchstens " +
+      (size - free + units.length) + " Typen je Blatt möglich.");
+  const rows = Array.from({ length: sheets }, (_, i) =>
+    Array.from({ length: free }, (_, j) => (i * free + j) % units.length),
+  );
+  if (free > 1 && free < units.length && sheets > 1)
+    diversify(rows, units.length, state);
+  const pages = rows.map(row => {
+    const picks = required.concat(row.map(i => units[i]));
+    const page = fixed.concat(picks.map(unit => unit.members
+      ? unit.members[unit.next++ % unit.members.length] : unit));
+    if (count > size && page.some(k => byType.has(k)) &&
+        !page.some(k => !byType.has(k) &&
+          (config.weightsEnabled === false || (config.weights?.[k] ?? 1) > 0)))
+      throw Error("Für Zusatzaufgaben braucht jedes Gruppenblatt einen Typ mit Gewicht über 0. Bitte einen solchen Standardtyp wählen oder die Aufgabenanzahl senken.");
+    return page;
+  });
+  return { pages, fixed, pool, slots: free };
 }
 
 // Tausche einzelne Einsätze zwischen Nachbarblättern. Dadurch bleiben

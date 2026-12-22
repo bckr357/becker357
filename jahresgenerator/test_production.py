@@ -5,21 +5,30 @@ import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
 from openpyxl import load_workbook
 from playwright.async_api import async_playwright, Page
 
-from production import choose_project, setup, MAX_SHEET_ATTEMPTS
+from production import choose_project, setup, MAX_SHEET_ATTEMPTS, read_generator_links
 
 
 async def check_series(base):
     async with async_playwright() as pw:
         browser = await pw.chromium.launch(executable_path=pw.chromium.executable_path)
-        ui = await browser.new_page()
+        context = await browser.new_context()
+        ui = await context.new_page()
         project = choose_project()
         assert project is not None, "Lokales Generatorprojekt auswählen."
-        await setup(ui, browser, base, project=project)
+        await setup(ui, browser, base, project=project, settings_dir=base)
         await ui.click("#production summary")
+
+        async def choose_folder(folder):
+            folder.mkdir(exist_ok=True)
+            with patch("production.dialog", return_value=str(folder)):
+                await ui.click("#folder")
+                await ui.wait_for_function("path => document.querySelector('#path').textContent === path",
+                                           arg=str(folder))
 
         async def click(action):
             await ui.click(f'[data-action="{action}"]')
@@ -35,33 +44,74 @@ async def check_series(base):
         assert not list(base.rglob("GU*.json"))
         await click("all")
         assert not list(base.rglob("*.pdf"))
+        await ui.click('[data-tab="weeks"]')
+        await ui.wait_for_selector("#weekList tbody tr")
+        assert await ui.locator("#weekGrades button").all_text_contents() == ["Klasse 8", "Klasse 9"]
+        for grade in (9, 8):
+            await ui.get_by_role("button", name=f"Klasse {grade}", exact=True).click()
+            rows = ui.locator("#weekList tbody tr")
+            assert await rows.count() == 2
+            folder = base / f"Klasse {grade}"
+            blocks = (folder / "URLs.txt").read_text(encoding="utf8").strip().split("\n\n")
+            for i, row in enumerate(await rows.all()):
+                assert await row.locator("td").nth(2).inner_text() == "–"
+                links = await row.locator("a").evaluate_all("links => links.map(a => a.href)")
+                assert links[0] == (folder / f"{i+1:02d}" / f"GU_{grade:02d}_{i+1:02d}.json").as_uri()
+                assert blocks[i].splitlines() == [f"Nummer {i+1:02d}", f"Generator: {links[1]}", f"Quiz-Auto: {links[2]}"]
+                assert links[1].startswith("https://becker357.de/generator/?")
+                assert links[2].startswith("https://becker357.de/quiz-auto/?")
+                text = (folder / f"{i+1:02d}" / "Links.txt").read_text(encoding="utf8")
+                assert text.splitlines() == ["Generator", links[1], "", "Quiz-Auto", links[2]]
+                generator, quiz = [parse_qs(urlsplit(url).query) for url in links[1:]]
+                assert generator["m"][0].endswith("gh")
+                assert quiz == {"t": generator["t"], "m": [f"{grade-1}o22"]}
+        for i in (0, 1):
+            async with context.expect_page() as opened:
+                await rows.first.locator("button").nth(i).click()
+            sheet = await opened.value
+            await ui.wait_for_function("!document.querySelector('#weekList button:disabled')")
+            assert await sheet.evaluate("""() => {
+                const app = document.querySelector('#app')._vnode.component.proxy;
+                return [app.tasks.length, app.showWorksheetSolutions];
+            }""") == [6, bool(i)]
+            await sheet.close()
+        await ui.click('[data-tab="types"]')
         for folder in base.iterdir():
             book = load_workbook(folder / "Jahresplanung.xlsx")
             matrix, overview = book.worksheets
             for i in (1, 2):
                 name = overview.cell(i+1, 4).value
-                tasks = json.loads((folder / name).read_bytes())["tasks"]
+                doc = json.loads((folder / f"{i:02d}" / name).read_bytes())
+                tasks = doc["tasks"]
+                assert doc["pageUrl"].startswith("https://becker357.de/generator/?")
+                assert overview.cell(i+1, 5).hyperlink.target.startswith("https://becker357.de/generator/?")
+                assert overview.cell(i+1, 8).hyperlink.target.startswith("https://becker357.de/quiz-auto/?")
                 counts = list(matrix.columns)[i+3][1:]
                 assert len(tasks) == sum(x.value or 0 for x in counts) == 6
             book.close()
 
         folder = base / "Klasse 8"
-        original = folder / "GU_08_01.json"
+        original = folder / "01" / "GU_08_01.json"
         old = original.read_bytes()
         await ui.uncheck('#grades input[value="9"]')
+        await choose_folder(folder)
         await ui.click("#roll")
         await ui.set_input_files("#file", folder / "config.json")
         await ui.wait_for_function("!document.querySelector('#file').value")
         await click("all")
         assert original.read_bytes() == old
-        pdf = folder / "PDF" / original.with_suffix(".pdf").name
+        pdf = original.with_suffix(".pdf")
         for layout in ("1", "2"):
             await ui.select_option("#pdfFormat", layout)
             for mode in ("tasks", "solutions"):
-                await ui.select_option("#pdf", mode)
+                await ui.check('#pdf input[value="tasks"]')
+                await ui.set_checked('#pdf input[value="solutions"]', mode == "solutions")
                 await click("all")
                 assert original.read_bytes() == old
-                assert len(list(pdf.parent.glob("*.pdf"))) == 2
+                assert len(list(pdf.parent.glob("*.pdf"))) == (2 if mode == "solutions" else 1)
+                if mode == "solutions":
+                    answers = pdf.with_name("GU_08_01_Loesungen.pdf").read_bytes()
+                    assert answers.startswith(b"%PDF-") and answers != pdf.read_bytes()
                 content = pdf.read_bytes()
                 assert content.startswith(b"%PDF-")
                 boxes = re.findall(rb"/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]", content)
@@ -70,14 +120,44 @@ async def check_series(base):
                 if mode == "tasks":
                     pages = len(boxes)
                 else:
-                    assert len(boxes) > pages
+                    assert len(boxes) == pages
+        await ui.click('[data-tab="weeks"]')
+        await ui.wait_for_selector("#weekList tbody tr")
+        assert await ui.locator("#weekGrades button").all_text_contents() == ["Klasse 8"]
+        await ui.click('[data-tab="types"]')
+
+        original_pdf = Page.pdf
+        async def long_solution(page, **options):
+            if await page.evaluate("document.querySelector('#app')._vnode.component.proxy.showWorksheetSolutions"):
+                await page.set_content('<p>1</p><p style="break-before:page">2</p><p style="break-before:page">3</p>')
+            return await original_pdf(page, **options)
+
+        with patch.object(Page, "pdf", long_solution):
+            await click("all")
+            answers = pdf.with_name("GU_08_01_Loesungen.pdf").read_bytes()
+            assert len(re.findall(rb"/Type\s*/Page\b", answers)) == 3
+        await ui.check('#pdf input[value="practice"]')
+        await click("all")
+        practice = original.with_stem(original.stem + "_Uebung")
+        practice_data = practice.read_bytes()
+        assert json.loads(practice_data)["tasks"] != json.loads(old)["tasks"]
+        assert len(list(original.parent.glob("*.pdf"))) == 3
+        assert json.loads(practice_data)["metadata"]["pages"] == 1
+        assert parse_qs(urlsplit(json.loads(practice_data)["pageUrl"]).query)["m"][0].endswith("gh")
+        boxes = re.findall(rb"/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]", practice.with_suffix(".pdf").read_bytes())
+        assert len(boxes) >= 2 and all(float(w) < float(h) for w, h in boxes)
+        await click("all")
+        assert practice.read_bytes() == practice_data
+        assert not practice.with_name("GU_08_01_Uebung_Loesungen.pdf").exists()
+        await ui.uncheck('#pdf input[value="practice"]')
+        await ui.uncheck('#pdf input[value="solutions"]')
+        content = pdf.read_bytes()
         await click("single")
-        assert next((folder / "Sicherungen").glob("*.json")).read_bytes() == old
-        assert next((folder / "Sicherungen").glob("*.pdf")).read_bytes() == content
+        assert next((original.parent / "Sicherungen").glob("*.json")).read_bytes() == old
+        assert next((original.parent / "Sicherungen").glob("*-GU_08_01.pdf")).read_bytes() == content
         await click("excel")
 
         # Im echten Chromium-Druck genau drei Seiten erzwingen.
-        original_pdf = Page.pdf
         calls = []
         selections = []
 
@@ -101,7 +181,16 @@ async def check_series(base):
             assert "3 PDF-Seiten" in status, status
 
         with patch.object(Page, "pdf", oversized):
-            other = folder / "GU_08_02.json"
+            await ui.uncheck('#pdf input[value="tasks"]')
+            await ui.check('#pdf input[value="practice"]')
+            reject = 1
+            await click("single")
+            assert len(calls) == 1 and practice.with_suffix(".pdf").exists()
+            assert len(re.findall(rb"/Type\s*/Page\b", practice.with_suffix(".pdf").read_bytes())) == 3
+            calls.clear()
+            await ui.uncheck('#pdf input[value="practice"]')
+            await ui.check('#pdf input[value="tasks"]')
+            other = folder / "02" / "GU_08_02.json"
             unchanged = other.read_bytes()
             reject = 1
             await click("single")
@@ -111,7 +200,7 @@ async def check_series(base):
             calls.clear()
             await click("single")
             assert len(calls) == reject
-            flagged = folder / "GU_08_01__WARNUNG__.json"
+            flagged = folder / "01" / "GU_08_01__WARNUNG__.json"
             flagged_pdf = pdf.parent / "GU_08_01__WARNUNG__.pdf"
             assert not original.exists() and not pdf.exists()
             saved = flagged.read_bytes(), flagged_pdf.read_bytes()
@@ -132,27 +221,28 @@ async def check_series(base):
             await ui.fill("#size", "9")
             await ui.fill("#count", "9")
             await ui.select_option("#pdfFormat", "1")
+            new = base / "Einzelserie"
+            await choose_folder(new)
             await click("all")
-            new = base / "Klasse 7"
             assert len(calls) == reject + 1, calls
             series = selections[-6:]
             assert [n for n, _ in series] == [9, 9, 8, 7, 6, 9]
             for i in range(2, 5):
                 assert set(series[i][1]) < set(series[i-1][1])
-            doc = json.loads((new / "GU_07_01__WARNUNG__.json").read_bytes())
+            doc = json.loads((new / "01" / "GU_07_01__WARNUNG__.json").read_bytes())
             assert len(doc["tasks"]) == doc["metadata"]["taskCount"] == 6
             assert len(set(doc["metadata"]["omittedForPrint"])) == 3
-            assert len(json.loads((new / "GU_07_02.json").read_bytes())["tasks"]) == 9
-            assert not (new / "GU_07_01.json").exists()
-            assert not (new / "PDF" / "GU_07_01.pdf").exists()
-            assert (new / "GU_07_01__WARNUNG__.json").exists()
-            assert (new / "PDF" / "GU_07_01__WARNUNG__.pdf").exists()
-            assert (new / "GU_07_02.json").exists()
-            assert (new / "PDF" / "GU_07_02.pdf").exists()
+            assert len(json.loads((new / "02" / "GU_07_02.json").read_bytes())["tasks"]) == 9
+            assert not (new / "01" / "GU_07_01.json").exists()
+            assert not (new / "01" / "GU_07_01.pdf").exists()
+            assert (new / "01" / "GU_07_01__WARNUNG__.json").exists()
+            assert (new / "01" / "GU_07_01__WARNUNG__.pdf").exists()
+            assert (new / "02" / "GU_07_02.json").exists()
+            assert (new / "02" / "GU_07_02.pdf").exists()
             await click("excel")
             book = load_workbook(new / "Jahresplanung.xlsx")
             assert book.worksheets[1]["D2"].value == "GU_07_01__WARNUNG__.json"
-            assert book.worksheets[1]["D2"].hyperlink.target == "GU_07_01__WARNUNG__.json"
+            assert book.worksheets[1]["D2"].hyperlink.target == "01/GU_07_01__WARNUNG__.json"
             assert book.worksheets[1]["B2"].value == 6
             assert book.worksheets[1]["D3"].value == "GU_07_02.json"
             book.close()
@@ -160,10 +250,10 @@ async def check_series(base):
             calls.clear()
             await click("single")
             assert len(calls) == 3
-            reduced = new / "GU_07_01.json"
+            reduced = new / "01" / "GU_07_01.json"
             saved = reduced.read_bytes()
             assert len(json.loads(saved)["tasks"]) == 8
-            assert not (new / "GU_07_01__WARNUNG__.json").exists()
+            assert not (new / "01" / "GU_07_01__WARNUNG__.json").exists()
             await click("all")
             assert reduced.read_bytes() == saved
             book = load_workbook(new / "Jahresplanung.xlsx")
@@ -176,6 +266,8 @@ async def check_series(base):
             book.close()
 
         await ui.select_option("#pdfFormat", "auto")
+        await ui.select_option("#worksheetGrading", "points")
+        await ui.fill("#foldername", "Blatt {Klasse}-{Nr}")
         for grade, mode in [("5", "standard"), ("10", "calculator")]:
             await ui.select_option("#grade", grade)
             await ui.select_option("#mode", mode)
@@ -184,9 +276,12 @@ async def check_series(base):
             await ui.fill("#sheets", "1")
             await ui.select_option("#format", "1")
             await ui.select_option("#order", "random")
+            output = base / ("Serie " + grade)
+            await choose_folder(output)
             await click("all")
-            assert list((base / ("Klasse " + grade)).glob("GU*.json"))
-            assert list((base / ("Klasse " + grade) / "PDF").glob("GU*.pdf"))
+            assert list((output / f"Blatt {int(grade):02d}-01").glob("GU*.json"))
+            assert list((output / f"Blatt {int(grade):02d}-01").glob("GU*.pdf"))
+            assert parse_qs(urlsplit(read_generator_links(output / "URLs.txt")[0]).query)["m"][0].endswith("gp")
         await browser.close()
 
 

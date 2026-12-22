@@ -216,17 +216,6 @@
   color: #d97706;
 }
 
-.portal-card--kompetenz {
-  background: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.98) 0%,
-    rgba(255, 228, 230, 0.55) 100%
-  );
-}
-.portal-card--kompetenz .portal-card-kicker {
-  color: #e11d48;
-}
-
 .portal-card--quiz-battle {
   background: linear-gradient(
     145deg,

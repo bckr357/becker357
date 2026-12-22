@@ -1,6 +1,6 @@
 # Spezifikation der Generator-Utils
 
-[`js/utils.js`](js/utils.js) stellt die gemeinsamen Bausteine für den Arbeitsblatt- und Quizgenerator bereit. Im Browser wird die Datei vor `generator/tasks.js` geladen. Die Utility-Gruppen und die eigenständigen Zufallshelfer stehen auf `window` zur Verfügung. Beim Laden in einer CommonJS-Umgebung werden dieselben Gruppen und Helfer über `module.exports` bereitgestellt.
+[`js/utils.js`](../js/utils.js) stellt die gemeinsamen Bausteine für den Arbeitsblatt- und Quizgenerator bereit. Im Browser wird die Datei vor `generator/tasks.js` geladen. Die Utility-Gruppen und die eigenständigen Zufallshelfer stehen auf `window` zur Verfügung. Beim Laden in einer CommonJS-Umgebung werden dieselben Gruppen und Helfer über `module.exports` bereitgestellt.
 
 `createTask` wählt Aufgabentyp, Zahlenbereiche, Varianten und Rechenschritte. Die Utils übernehmen gemeinsame Berechnungen und Darstellungen. Aufgabenspezifische Aufrufe dürfen Werte aus dem jeweiligen Aufgabenkontext vorbereiten und die Bausteine zu Text, Druckfassung und Lösung zusammensetzen.
 

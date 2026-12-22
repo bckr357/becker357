@@ -27,6 +27,7 @@ temp/
 debug.log
 /tests/legacy/
 /jahresgenerator/projektpfad.txt
+/jahresgenerator/*-[Cc]onfig.json
 
 # Firebase admin credentials and local setup secrets
 *firebase*admin*.json

@@ -316,6 +316,7 @@ const taskTypeDefinitions = {
     hasHelp: true,
   },
   einheiten: {
+    hasHelp: true,
     shareLinkId: 36,
     topic: "zahlen_groessen",
     label: "Einheiten",

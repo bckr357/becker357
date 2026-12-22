@@ -329,6 +329,16 @@ const formatAlignedMeasure = (label, value, given, unit = "") => {
 };
 
 const formatUtils = {
+  // Nur eine einzelne Formel umstellen. Texte, HTML und mehrere Formeln bleiben intakt.
+  formatStandaloneMath(value, inline = false) {
+    if (typeof value !== "string") return value;
+    const math = value.trim();
+    const [open, close] = inline ? ["\\[", "\\]"] : ["\\(", "\\)"];
+    if (!math.startsWith(open) || !math.endsWith(close)) return value;
+    const body = math.slice(2, -2);
+    if (/\\[()[\]]/.test(body)) return value;
+    return inline ? `\\(${body}\\)` : `\\[${body}\\]`;
+  },
   toDecimalComma,
   printNumber: (value) => formatNumber(Number(value), { maxDecimals: 10 }),
   formatTenths: (value) => formatNumber(value, { maxDecimals: 1 }),
@@ -1379,6 +1389,7 @@ const IMPORT_DROP_TAGS = new Set([
 ]);
 
 const IMPORT_ALLOWED_ATTRIBUTES = new Set([
+  "paint-order",
   "class",
   "colspan",
   "rowspan",

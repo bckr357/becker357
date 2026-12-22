@@ -655,6 +655,19 @@
                   <option :value="false">Einzeln</option>
                 </select>
               </label>
+              <label class="settings-topbar-label">
+                Bewertung
+                <select
+                  v-model="worksheetGrading"
+                  name="worksheetGrading"
+                  class="settings-input settings-select settings-topbar-select"
+                >
+                  <option value="none">Keine</option>
+                  <option value="header">Bewertung</option>
+                  <option value="points">Punkteanzeige</option>
+                  <option value="both">Beides</option>
+                </select>
+              </label>
             </div>
           </div>
           <div class="worksheet-toolbar-actions">
@@ -772,7 +785,7 @@
                   v-for="entry in worksheetTaskColumns[side]"
                   :key="entry.number"
                   class="worksheet-copy"
-                  :class="{ 'worksheet-copy--grouped': entry.subtasks, 'worksheet-copy--with-points': showWorksheetGrading && entry.points > 0 }"
+                  :class="{ 'worksheet-copy--grouped': entry.subtasks, 'worksheet-copy--with-points': showWorksheetPoints && entry.points > 0 }"
                 >
                   <div class="worksheet-num">{{ entry.number }})</div>
                   <div class="worksheet-content">
@@ -791,7 +804,7 @@
                     ></div>
                   </div>
                   <div
-                    v-if="showWorksheetGrading && entry.points > 0"
+                    v-if="showWorksheetPoints && entry.points > 0"
                     class="worksheet-points"
                   >
                     / {{ entry.task.zusatzaufgabe ? '+ ' : '' }}{{
@@ -845,15 +858,6 @@
                       v-html="task.textDisplay"
                     ></div>
                     <div v-else class="math-a" v-html="task.solution"></div>
-                  <details
-                    v-if="!showWorksheetSolutions && task.help?.text"
-                    :key="task.textDisplay"
-                    class="no-print"
-                    style="font-size: 0.95rem; white-space: pre-line"
-                  >
-                    <summary style="cursor: pointer">Hilfe</summary>
-                    {{ task.help.text }}
-                  </details>
                   </div>
                 </div>
               </div>
@@ -872,15 +876,6 @@
                       v-html="task.textDisplay"
                     ></div>
                     <div v-else class="math-a" v-html="task.solution"></div>
-                  <details
-                    v-if="!showWorksheetSolutions && task.help?.text"
-                    :key="task.textDisplay"
-                    class="no-print"
-                    style="font-size: 0.95rem; white-space: pre-line"
-                  >
-                    <summary style="cursor: pointer">Hilfe</summary>
-                    {{ task.help.text }}
-                  </details>
                   </div>
                 </div>
               </div>
@@ -1809,23 +1804,14 @@
                 >
                 <div
                   class="content"
-                  :class="{ 'content--centered': entry.task.type === 'potenzen', 'content--schraegbild': entry.task.type === 'schraegbild' }"
+                  :class="{ 'content--schraegbild': entry.task.type === 'schraegbild' }"
                 >
                   <div
                     v-if="!showSolutions"
                     class="math-q"
-                    v-html="presentationColumns === 1 && entry.task.type !== 'zahlengerade' ? entry.task.textPrint : entry.task.textDisplay"
+                    v-html="presentationColumns === 1 && entry.task.type !== 'zahlengerade' && !entry.task.type?.startsWith('brueche_') ? entry.task.textPrint : entry.task.textDisplay"
                   ></div>
                   <div v-else class="math-a" v-html="entry.task.solution"></div>
-                  <details
-                    v-if="!showSolutions && entry.task.help?.text"
-                    :key="entry.task.textDisplay"
-                    class="no-print"
-                    style="font-size: 0.95rem; white-space: pre-line"
-                  >
-                    <summary style="cursor: pointer">Hilfe</summary>
-                    {{ entry.task.help.text }}
-                  </details>
                 </div>
               </div>
             </div>
@@ -1906,6 +1892,8 @@
     <script src="../js/renderer/quadrilateral-renderer.js"></script>
     <script src="../js/renderer/solid-renderer.js"></script>
     <script src="./task-types.js"></script>
+    <script src="../js/solver/probability-solver.js"></script>
+    <script src="../js/renderer/tree-renderer.js"></script>
     <script src="./tasks.js"></script>
     <script src="./tasks-calculator.js"></script>
     <script src="../js/modules/state.js"></script>

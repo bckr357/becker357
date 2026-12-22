@@ -8,7 +8,7 @@ body {
   font: 15px/1.45 system-ui;
 }
 main {
-  max-width: 1360px;
+  max-width: 1500px;
   margin: auto;
   padding: 16px 3vw;
 }
@@ -117,6 +117,45 @@ button.active,
   margin-left: 8px;
   font-size: 13px;
 }
+#types fieldset {
+  min-width: 0;
+  margin: 0 0 14px;
+  border: 1px solid #bdcdd9;
+  border-radius: 9px;
+}
+#types legend {
+  font-weight: 600;
+  color: #087364;
+}
+#groups > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+#groups span {
+  flex: 1 1 220px;
+  overflow-wrap: anywhere;
+}
+.row select {
+  max-width: 45%;
+}
+#weightSwitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 10px;
+  cursor: pointer;
+}
+#weightsEnabled {
+  width: auto;
+  margin: 0;
+  accent-color: #106c62;
+}
+#weightHint {
+  font-size: 13px;
+}
 #list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 370px), 1fr));
@@ -155,6 +194,10 @@ article {
 .row:focus-within {
   box-shadow: inset 3px 0 #106c62;
 }
+#list .row.exact {
+  color: #204e79;
+  background: #e5f2ff;
+}
 .fixed {
   color: #00685e;
   background: #e6f7f1;
@@ -170,6 +213,38 @@ a {
 .scroll {
   overflow: auto;
   max-height: 65vh;
+}
+#weekList {
+  max-height: 68vh;
+  overflow: auto;
+}
+#weekPath {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+#weekList table {
+  width: 100%;
+}
+#weekList th:first-child {
+  min-width: 64px;
+  text-align: center;
+}
+#weekList tbody th {
+  top: auto;
+}
+#weekList td:nth-child(2) {
+  text-align: left;
+}
+#weekList button {
+  white-space: nowrap;
+  padding: 4px 8px;
+  color: #00685e;
+}
+#weekList tbody tr:nth-child(even) {
+  background: #f5f8fc;
+}
+#weekList tbody tr:hover {
+  background: #e6f7f1;
 }
 table {
   border-spacing: 0;
@@ -229,6 +304,17 @@ summary {
   cursor: pointer;
   font-weight: 700;
   color: #106c62;
+}
+#pdf {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: 6px 20px;
+  border: 1px solid #bdcdd9;
+  border-radius: 8px;
+}
+#pdf input {
+  width: auto;
+  accent-color: #106c62;
 }
 #grades,
 .actions {

@@ -1464,9 +1464,9 @@ function createCalculatorTask(type, grade = 5, options = {}) {
 
   return {
     type,
-    textDisplay,
-    textPrint,
-    solution: s,
+    textDisplay: formatUtils.formatStandaloneMath(textDisplay),
+    textPrint: formatUtils.formatStandaloneMath(textPrint),
+    solution: formatUtils.formatStandaloneMath(s),
     answer,
   };
 }

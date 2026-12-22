@@ -75,3 +75,31 @@ for (const [n, k, baseline] of [
 for (let n = 0; n <= 15; n++)
   for (let k = 0; k <= n; k++) check(n, k, 18, n + k);
 console.log("Verteilung, Abstände, Paare und Reproduzierbarkeit geprüft.");
+
+const grouped = {
+  standard: ["fixed"], excluded: [], count: 6, size: 4, sheets: 60, seed: 42,
+  groups: [
+    { name: "Written", exact: true, types: ["a", "b"] },
+    { name: "Geometry", exact: false, types: ["c", "d", "e"] },
+  ],
+};
+const keys = ["fixed", "a", "b", "c", "d", "e", "x", "y", "z"];
+const plan = (changes = {}, available = keys) =>
+  scope.planYear({ ...grouped, ...changes }, available).pages;
+const pages = plan();
+assert.deepEqual(pages, plan());
+for (const page of pages) {
+  assert.equal(new Set(page).size, 4);
+  assert.equal(page.filter(k => ["a", "b"].includes(k)).length, 1);
+  assert.ok(page.filter(k => ["c", "d", "e"].includes(k)).length <= 1);
+}
+for (const k of ["a", "b", "x", "y", "z"])
+  assert.equal(pages.filter(p => p.includes(k)).length, 30);
+for (const k of ["c", "d", "e"])
+  assert.equal(pages.filter(p => p.includes(k)).length, 10);
+assert.throws(() => plan({ size: 1 }), /Pflichtgruppen/);
+assert.throws(() => plan({ size: 7, count: 7 }), /Gruppen/);
+assert.throws(() => plan({}, ["fixed", "x", "y", "z"]), /Written/);
+assert.throws(() => plan({ size: 2, weights: { fixed: 0 } }), /Zusatzaufgaben/);
+assert.ok(plan({ size: 2 }, ["fixed", "a"]).every(p => p.includes("a")));
+console.log("Gruppenregeln geprueft.");

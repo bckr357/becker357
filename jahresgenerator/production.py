@@ -8,7 +8,7 @@ from datetime import datetime
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
@@ -17,6 +17,8 @@ from playwright.async_api import async_playwright
 
 ROOT = Path(__file__).resolve().parent
 UI = (ROOT / "index.html").as_uri()
+PUBLIC_GENERATOR = "https://becker357.de/generator/"
+PUBLIC_QUIZ = "https://becker357.de/quiz-auto/"
 PROJECT_PATH_FILE = ROOT / "projektpfad.txt"
 CATALOG_FILES = ("generator/task-types.js", "js/modules/share-link.js")
 MAX_SHEET_ATTEMPTS = 5
@@ -68,14 +70,19 @@ def check(doc, job, index, removed=None):
         raise ValueError("JSON stimmt nicht mit der Planung überein.")
     if not fixed.issubset(actual):
         raise ValueError("Standardaufgaben fehlen. Gewichte oder Aufgabenanzahl anpassen.")
+    for group in c.get("groups", []):
+        hits = sum(actual[k] for k in group["types"])
+        if hits > 1 or (group["exact"] and group["types"] and hits != 1):
+            raise ValueError(f'Gruppenregel für „{group["name"]}“ verletzt.')
     return actual
 
 
 async def open_generator(page, job, index):
     url = job["urls"][index]
-    if url.split("?")[0] != job["generator_url"] or urlsplit(url).fragment:
+    if url.split("?")[0] != PUBLIC_GENERATOR or urlsplit(url).fragment:
         raise ValueError("Ungültiger Generator-Link.")
-    await page.goto(url, wait_until="domcontentloaded", timeout=45000)
+    local_url = job["generator_url"] + "?" + urlsplit(url).query
+    await page.goto(local_url, wait_until="domcontentloaded", timeout=45000)
     await page.wait_for_selector("#app[data-v-app]", state="attached")
 
 
@@ -103,60 +110,202 @@ async def export_page(page, job, index, removed):
     counts = check(doc, job, index, removed)
     if removed:
         doc["metadata"]["omittedForPrint"] = removed
-        doc["pageUrl"] = page.url
-        data = json.dumps(doc, ensure_ascii=False, indent=2).encode()
+    doc["pageUrl"] = public_generator_url(page.url if removed else doc["pageUrl"])
+    data = json.dumps(doc, ensure_ascii=False, indent=2).encode()
     return data, counts
 
 
 def pdf_path(path):
-    return path.parent / "PDF" / path.with_suffix(".pdf").name
+    return path.with_suffix(".pdf")
 
 
-def save_pdf(path, data):
-    target = pdf_path(path)
-    target.parent.mkdir(exist_ok=True)
-    write_file(target, data)
+def solution_path(path):
+    return path.with_name(path.stem + "_Loesungen.pdf")
+
+
+def practice_path(path):
+    return path.with_stem(path.stem.removesuffix(OVERFLOW_SUFFIX) + "_Uebung")
+
+
+def week_folder(folder, config, number):
+    name = (config.get("foldername", "{Nr}").strip()
+            .replace("{Klasse}", f'{config["grade"]:02d}').replace("{Nr}", f"{number:02d}"))
+    if (not re.fullmatch(r"[\w .()-]+", name) or name.endswith((".", " "))
+            or re.fullmatch(r"CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]", name.split(".")[0], re.I)
+            or name.lower() in {"config.json", "urls.txt", "jahresplanung.xlsx", "links.txt"}):
+        raise ValueError("Ungültiger Unterordnername. Erlaubt sind Buchstaben, Ziffern, Leerzeichen, Punkt, Klammern und Bindestrich.")
+    directory = folder / name
+    if directory.resolve().parent != folder.resolve():
+        raise ValueError("Ungültiger Unterordner.")
+    return directory
+
+
+def public_generator_url(url):
+    query = urlsplit(url).query
+    return PUBLIC_GENERATOR + "?" + query if query else ""
+
+
+def quiz_url(url):
+    params = parse_qs(urlsplit(url).query)
+    # Wie Quiz-Auto nur die Stufe und den unveränderten Typencode übernehmen.
+    query = {}
+    mode = params.get("m", [""])[0]
+    if len(mode) >= 4:
+        query["m"] = mode[0] + "o22"
+    if "t" in params:
+        query["t"] = params["t"][0]
+    return PUBLIC_QUIZ + "?" + urlencode(query)
+
+
+def week_path(folder, config, number):
+    stem = (config["filename"].strip().replace("{Klasse}", f'{config["grade"]:02d}')
+            .replace("{Nr}", f"{number:02d}"))
+    if not re.fullmatch(r"[\w .()-]+", stem) or stem.lower() == "config":
+        raise ValueError("Ungültiger Dateiname.")
+    path = week_folder(folder, config, number) / (stem + ".json")
+    return marked_path(path) if not path.exists() and marked_path(path).exists() else path
+
+
+def sheet_url(path, planned):
+    if path.is_file() and not path.is_symlink():
+        try:
+            doc = json.loads(path.read_bytes())
+            if not planned or doc["metadata"].get("omittedForPrint"):
+                return public_generator_url(doc.get("pageUrl") or planned)
+        except (ValueError, KeyError, TypeError, AttributeError, OSError):
+            pass
+    return public_generator_url(planned)
+
+
+def class_folder(base, grade):
+    folder = base / f"Klasse {grade}"
+    if folder.resolve().parent != base.resolve():
+        raise ValueError("Ungültiger Klassenordner.")
+    return folder
+
+
+def read_generator_links(path):
+    content = path.read_text(encoding="utf-8-sig")
+    return [match[1] for match in re.finditer(r"^Nummer \d+\nGenerator: (\S+)\nQuiz-Auto: \S+$", content, re.M)]
+
+
+def weeks(base):
+    classes = []
+    if not base:
+        return classes
+    direct = (base / "config.json").is_file()
+    grades = [json.loads((base / "config.json").read_bytes())["grade"]] if direct else range(5, 11)
+    for grade in grades:
+        folder = base if direct else class_folder(base, grade)
+        if not (folder / "config.json").is_file():
+            continue
+        entry = {"grade": grade, "rows": []}
+        classes.append(entry)
+        try:
+            config = json.loads((folder / "config.json").read_bytes())
+            if config["grade"] != grade or not 1 <= config["sheets"] <= 300:
+                raise ValueError("Ungültige Klassenplanung.")
+            links = folder / "URLs.txt"
+            urls = read_generator_links(links) if links.is_file() else []
+            for i in range(config["sheets"]):
+                path = week_path(folder, config, i+1)
+                pdf = pdf_path(path)
+                solution = solution_path(path)
+                practice = practice_path(path)
+                if not practice.exists() and marked_path(practice).exists():
+                    practice = marked_path(practice)
+                exercise_pdf = pdf_path(practice)
+                url = sheet_url(path, urls[i] if i < len(urls) else "")
+                entry["rows"].append(dict(
+                    number=i+1, name=path.name,
+                    json=path.as_uri() if path.is_file() and not path.is_symlink() else None,
+                    pdf=pdf.as_uri() if pdf.is_file() and pdf.resolve().is_relative_to(folder.resolve()) else None,
+                    solution=solution.as_uri() if solution.is_file() and not solution.is_symlink() else None,
+                    practice=exercise_pdf.as_uri() if exercise_pdf.is_file() and not exercise_pdf.is_symlink() else None,
+                    generator=url or None,
+                    quiz=quiz_url(url) if url else None,
+                ))
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+            entry["error"] = str(exc)
+    return classes
+
+
+def save_links(folder, job):
+    urls = []
+    for number, planned in enumerate(job["urls"], 1):
+        path = week_path(folder, job["config"], number)
+        path.parent.mkdir(exist_ok=True)
+        generator = sheet_url(path, planned)
+        quiz = quiz_url(generator)
+        urls.append(f"Nummer {number:02d}\nGenerator: {generator}\nQuiz-Auto: {quiz}")
+        content = f"Generator\n{generator}\n\nQuiz-Auto\n{quiz}\n"
+        links = path.parent / "Links.txt"
+        if not links.exists() or links.read_bytes() != content.encode():
+            write_file(links, content.encode())
+    write_file(folder / "URLs.txt", ("\n\n".join(urls) + "\n").encode())
+
+
+def save_pdf(path, data, solution):
+    for target, content in ((pdf_path(path), data), (solution_path(path), solution)):
+        if content:
+            write_file(target, content)
+        elif target.exists():
+            backup = path.parent / "Sicherungen"
+            backup.mkdir(exist_ok=True)
+            target.rename(backup / (datetime.now().strftime("%Y%m%d-%H%M%S-%f-") + target.name))
 
 
 async def render_pdf(page, job, index, path, existing):
     c = job["config"]
     layout = c["format"] if c["pdfFormat"] == "auto" else c["pdfFormat"]
+    if job["practice"]:
+        layout = "1"
     if existing:
         await open_generator(page, job, index)
     await page.emulate_media(media="print")
     try:
         await page.add_style_tag(content="@media print { .cookie-notice { display:none !important } }")
-        await asyncio.wait_for(page.evaluate("""async ({raw, copies, solutions}) => {
+        await asyncio.wait_for(page.evaluate("""async ({raw, copies}) => {
             const app = document.querySelector('#app')._vnode.component.proxy;
             if (raw && !await app.importWorksheetJSON(new File([raw], 'blatt.json')))
                 throw Error('JSON-Import fehlgeschlagen');
             app.worksheetA5Pages = copies;
             await app.$nextTick();
-            async function ready() {
+            window.prepareWorksheetPrint = async () => {
                 await window.MathJax.startup.promise;
                 await window.MathJax.typesetPromise([document.querySelector('.worksheet-sheet')]);
                 await document.fonts.ready;
                 await Promise.all([...document.querySelectorAll('.worksheet-sheet img')].map(img=>img.decode()));
                 await new Promise(resolve=>requestAnimationFrame(resolve));
             }
-            await ready();
-            if (solutions) {
-                // Die Fragen vor dem Umschalten sichern, ohne Aufgaben neu zu erzeugen.
-                const questions = document.querySelector('.worksheet-sheet').cloneNode(true);
-                await app.toggleWorksheetSolutions();
-                await ready();
-                const answers = document.querySelector('.worksheet-sheet');
-                answers.style.breakBefore = 'page';
-                answers.before(questions);
-            }
+            await window.prepareWorksheetPrint();
         }""", {"raw": path.read_text(encoding="utf8") if existing else None,
-               "copies": int(layout), "solutions": c["pdf"] == "solutions"}), 45)
+               "copies": int(layout)}), 45)
         # @page im Generator bestimmt die Ränder. Keine weiteren Druckerränder.
-        data = await page.pdf(format="A4", landscape=layout == "2",
+        options = dict(format="A4", landscape=layout == "2",
                               prefer_css_page_size=True, print_background=True,
                               display_header_footer=False, scale=1,
                               margin=dict.fromkeys(("top","right","bottom","left"), "0mm"))
-        return data
+        if job["practice"]:
+            await asyncio.wait_for(page.evaluate("""async () => {
+                const app = document.querySelector('#app')._vnode.component.proxy;
+                const questions = document.querySelector('.worksheet-sheet').cloneNode(true);
+                await app.toggleWorksheetSolutions();
+                await window.prepareWorksheetPrint();
+                const answers = document.querySelector('.worksheet-sheet');
+                answers.style.breakBefore = 'page';
+                answers.before(questions);
+            }"""), 45)
+        data = await page.pdf(**options)
+        solution = None
+        if job["print_solution"]:
+            await asyncio.wait_for(page.evaluate("""async () => {
+                const app = document.querySelector('#app')._vnode.component.proxy;
+                await app.toggleWorksheetSolutions();
+                await window.prepareWorksheetPrint();
+            }"""), 45)
+            solution = await page.pdf(**options)
+        return data, solution
     finally:
         await page.emulate_media(media="screen")
 
@@ -182,23 +331,21 @@ def excel(folder, job, results):
             if i < 2 or (i >= 4 and cell.value):
                 repeat = i > 4 and row[i-1].value and not fixed
                 cell.fill = PatternFill("solid", fgColor="FFD391" if repeat else color)
-    overview.append(["Blatt", "Aufgaben", "Typen", "Datei", "Generator-URL", "Enthaltene Aufgaben", "Geplant, entfallen"])
+    overview.append(["Blatt", "Aufgaben", "Typen", "Datei", "Generator-URL", "Enthaltene Aufgaben", "Geplant, entfallen", "Quiz-Auto-URL"])
     for i, r in enumerate(results):
-        url = job["urls"][i]
-        if r and sum(r.values()) < c["count"]:
-            saved_url = json.loads((folder / names[i]).read_bytes()).get("pageUrl", "")
-            if saved_url.startswith(job["generator_url"] + "?"):
-                url = saved_url
+        path = week_folder(folder, c, i+1) / names[i]
+        url = sheet_url(path, job["urls"][i])
         labels = job["labels"]
         overview.append([i+1, sum(r.values()) if r else None, len(r) if r else None,
                          names[i] if r else "Offen", url,
                          ", ".join(f"{n} × {labels[k]}" for k, n in (r or {}).items()),
                          ", ".join(labels[k] for k in job["pages"][i] if r and k not in r)])
         if r:
-            overview.cell(i+2, 4).hyperlink = names[i]
+            overview.cell(i+2, 4).hyperlink = path.relative_to(folder).as_posix()
         overview.cell(i+2, 5).hyperlink = url
+        overview.cell(i+2, 8, quiz_url(url)).hyperlink = quiz_url(url)
     for sheet, widths, freeze in [(matrix, [55,20,10,10], "E2"),
-                                   (overview, [10,14,10,35,42,90,45], "B2")]:
+                                   (overview, [10,14,10,35,42,90,45,42], "B2")]:
         sheet.freeze_panes = freeze
         sheet.auto_filter.ref = sheet.dimensions
         for cell in sheet[1]:
@@ -212,15 +359,13 @@ def excel(folder, job, results):
 
 
 def plan_settings(config):
-    return {k:v for k,v in config.items() if k not in ("pdf","pdfFormat")}
+    return {k:v for k,v in config.items() if k not in ("pdf","pdfFormat")
+            and (k != "groups" or v)}
 
 
-def prepare(base, job):
+def prepare(folder, job):
     c = job["config"]
-    folder = base / f"Klasse {int(c['grade'])}"
     folder.mkdir(exist_ok=True)
-    if folder.resolve().parent != base.resolve():
-        raise ValueError("Ungültiger Klassenordner.")
     names = job["names"]
     for name in names:
         if (not re.fullmatch(r"[\w .()-]+\.json", name) or name.lower() == "config.json"
@@ -230,24 +375,50 @@ def prepare(base, job):
         raise ValueError("Der Dateiname braucht {Nr}.")
     config = folder / "config.json"
     links = folder / "URLs.txt"
-    urls = "\n".join(job["urls"])
+    directories = [week_folder(folder, c, i).name.casefold() for i in range(1, len(names)+1)]
+    if len(set(directories)) != len(directories):
+        raise ValueError("Der Unterordnername braucht {Nr}.")
     if config.exists():
-        if plan_settings(json.loads(config.read_bytes())) != plan_settings(c) or (links.exists() and links.read_text(encoding="utf8") != urls):
+        saved_urls = None
+        if links.exists():
+            saved_urls = read_generator_links(links)
+        expected_urls = [sheet_url(week_path(folder, c, i), url)
+                         for i, url in enumerate(job["urls"], 1)]
+        links_match = saved_urls is None or (
+            len(saved_urls) == len(expected_urls)
+            and all(saved in (planned, actual) for saved, planned, actual
+                    in zip(saved_urls, job["urls"], expected_urls))
+        )
+        if plan_settings(json.loads(config.read_bytes())) != plan_settings(c) or not links_match:
             raise ValueError(f"{folder} enthält eine andere Planung. Gespeicherte config.json laden oder neuen Ausgabeordner wählen.")
     elif any(folder.iterdir()):
         raise ValueError(f"{folder} ist nicht leer. Bitte einen anderen Ausgabeordner wählen.")
     write_file(config, json.dumps(c, ensure_ascii=False, indent=2).encode())
-    write_file(links, urls.encode())
+    save_links(folder, job)
     return folder
 
 
 async def create_sheet(page, job, i, path, action, report, done, total, stopped, failures):
     folder = path.parent
-    pdf = job["config"]["pdf"] != "off"
-    limit = MAX_SHEET_ATTEMPTS if pdf else 3
+    pdf = job["print_tasks"] or job["print_solution"]
+    limit = MAX_SHEET_ATTEMPTS if pdf and not job["practice"] else 3
     reason = ""
     target = path.with_stem(path.stem.removesuffix(OVERFLOW_SUFFIX))
-    rotating = [k for k in job["pages"][i] if k not in job["config"]["standard"]]
+    c = job["config"]
+    protected = set(c["standard"])
+    grouped = set()
+    for group in c.get("groups", []):
+        grouped.update(group["types"])
+        if group["exact"]:
+            protected.update(group["types"])
+    planned = job["pages"][i]
+    if grouped.intersection(planned) and c["count"] > len(planned):
+        # Ohne wiederholbaren Typ würde der Generator Gewicht 0 wiederholen.
+        weights = c["weights"] if c.get("weightsEnabled") else {}
+        repeatable = [k for k in planned if k not in grouped and weights.get(k, 1)]
+        if repeatable and not protected.intersection(repeatable):
+            protected.add(repeatable[0])
+    rotating = [k for k in planned if k not in protected]
     random.shuffle(rotating)
     removed = []
     overflows = 0
@@ -255,14 +426,15 @@ async def create_sheet(page, job, i, path, action, report, done, total, stopped,
         if overflows >= 2 and rotating and len(job["pages"][i]) > len(removed)+1:
             removed.append(rotating.pop())
         count = job["config"]["count"] - len(removed)
-        await report(done, total, f"{folder.name} · Blatt {i+1} · {reason}Versuch {attempt}/{limit} · {count} Aufgaben")
+        await report(done, total, f"{folder.parent.name} · {folder.name} · {job['label']} · {reason}Versuch {attempt}/{limit} · {count} Aufgaben")
         try:
             data, counts = await export_page(page, job, i, removed)
             # Beide Dateien erst nach Prüfung des vollständigen Drucklayouts freigeben.
             if pdf:
-                document = await render_pdf(page, job, i, path, False)
+                document, solution = await render_pdf(page, job, i, path, False)
                 try:
-                    check_pdf_length(document)
+                    if not job["practice"]:
+                        check_pdf_length(document)
                 except SheetTooLong as exc:
                     overflows += 1
                     if attempt < limit:
@@ -274,7 +446,7 @@ async def create_sheet(page, job, i, path, action, report, done, total, stopped,
         except Exception as exc:
             reason = ""
             if attempt == limit:
-                failures.append(f"{folder.name}, {path.name} – nach {limit} Versuchen verworfen: {str(exc)[:180]}")
+                failures.append(f"{folder.parent.name}/{folder.name}/{path.name} – nach {limit} Versuchen verworfen: {str(exc)[:180]}")
             if stopped():
                 break
             continue
@@ -288,19 +460,32 @@ async def create_sheet(page, job, i, path, action, report, done, total, stopped,
                 write_file(backup / (prefix+path.name), path.read_bytes())
             else:
                 path.rename(backup / (prefix+path.name))
-            previous = pdf_path(path)
-            if previous.exists():
-                previous.rename(backup / (prefix+previous.name))
+            for previous in (pdf_path(path), solution_path(path)):
+                if previous.exists():
+                    previous.rename(backup / (prefix+previous.name))
         write_file(target, data)
         if pdf:
-            save_pdf(target, document)
+            save_pdf(target, document if job["print_tasks"] else None, solution)
         job["names"][i] = target.name
         return counts
     return None
 
 
+def sheet_jobs(job, action):
+    selected = job["config"]["pdf"]
+    yield dict(job, label="Aufgaben", practice=False, print_tasks="tasks" in selected,
+               print_solution="solutions" in selected)
+    if action != "excel" and "practice" in selected:
+        names = [practice_path(Path(name)).name for name in job["names"]]
+        yield dict(job, names=names, label="Übung", practice=True, urls=job["practiceUrls"],
+                   print_tasks=True, print_solution=False)
+
+
 async def run(browser, base, jobs, action, number, report, stopped):
-    folders = [prepare(base, job) for job in jobs]
+    if len(jobs) > 1 and (base / "config.json").exists():
+        raise ValueError("Für mehrere Klassen bitte einen gemeinsamen Ausgabeordner wählen.")
+    folders = [prepare(base if len(jobs) == 1 else class_folder(base, job["config"]["grade"]), job)
+               for job in jobs]
     if action == "links":
         return "URLs und Konfigurationen gespeichert."
     page = await browser.new_page()
@@ -309,14 +494,16 @@ async def run(browser, base, jobs, action, number, report, stopped):
     failures = []
     marked = []
     done = 0
-    total = sum(len(j["pages"]) for j in jobs)
+    series = [(folder, variant) for folder, job in zip(folders, jobs)
+              for variant in sheet_jobs(job, action)]
+    total = sum(len(j["pages"]) for _, j in series)
     try:
-        for folder, job in zip(folders, jobs):
-            pdf = job["config"]["pdf"] != "off"
+        for folder, job in series:
+            pdf = job["print_tasks"] or job["print_solution"]
             results = [None] * len(job["pages"])
             todo = []
             for i, name in enumerate(job["names"]):
-                path = folder / name
+                path = week_folder(folder, job["config"], i+1) / name
                 variants = [path, marked_path(path)]
                 existing_paths = [p for p in variants if p.exists()]
                 if existing_paths:
@@ -346,22 +533,26 @@ async def run(browser, base, jobs, action, number, report, stopped):
                         continue
                     results[i] = counts
                 elif pdf:
-                    await report(done, total, f"{folder.name} · Blatt {i+1} · PDF")
+                    await report(done, total, f"{folder.name} · Blatt {i+1} · {job['label']} · PDF")
                     try:
-                        document = await render_pdf(page, job, i, path, True)
-                        check_pdf_length(document)
-                        save_pdf(path, document)
+                        document, solution = await render_pdf(page, job, i, path, True)
+                        if not job["practice"]:
+                            check_pdf_length(document)
+                        save_pdf(path, document if job["print_tasks"] else None, solution)
                     except SheetTooLong as exc:
                         failures.append(f"{folder.name}, {path.name} – {exc}. Original unverändert. „Einzelblatt neu erzeugen“ oder A4 wählen.")
                     except Exception as exc:
                         failures.append(f"{folder.name}, {path.name} – PDF: {str(exc)[:220]}")
                 done += 1
-            marked.extend(f"{folder.name}/{name}" for name in job["names"]
+            marked.extend(f"{folder.name}/{week_folder(folder, job['config'], number).name}/{name}"
+                          for number, name in enumerate(job["names"], 1)
                           if Path(name).stem.endswith(OVERFLOW_SUFFIX))
-            try:
-                excel(folder, job, results)
-            except PermissionError:
-                failures.append(f"{folder.name} – Jahresplanung.xlsx schließen und Excel aktualisieren.")
+            if not job["practice"]:
+                save_links(folder, job)
+                try:
+                    excel(folder, job, results)
+                except PermissionError:
+                    failures.append(f"{folder.name} – Jahresplanung.xlsx schließen und Excel aktualisieren.")
             if stopped():
                 return "Angehalten. Mit derselben Konfiguration fortsetzen."
         await report(done, total, "Abgeschlossen")
@@ -416,7 +607,7 @@ def choose_project():
     return None
 
 
-async def setup(ui, worker, base=None, project=None):
+async def setup(ui, worker, base=None, project=None, settings_dir=ROOT):
     project = ROOT.parent if project is None else project.resolve()
     generator_url = (project / "generator" / "index.html").as_uri()
     stop = asyncio.Event()
@@ -436,10 +627,36 @@ async def setup(ui, worker, base=None, project=None):
 
     def save(source, name, data):
         trusted(source)
-        if name in ("config.json", "URLs.txt"):
+        if name == "URLs.txt":
             path = dialog(name)
             if path:
                 write_file(Path(path), data.encode())
+
+    def profile_path(grade):
+        return settings_dir / f"{grade}-config.json"
+
+    def profiles(source):
+        trusted(source)
+        entries = []
+        for grade in range(5, 11):
+            path = profile_path(grade)
+            if not path.is_file():
+                continue
+            try:
+                entries.append(dict(grade=grade, modified=path.stat().st_mtime_ns,
+                                    data=path.read_text(encoding="utf-8-sig")))
+            except (OSError, UnicodeError) as exc:
+                entries.append(dict(grade=grade, modified=0, error=str(exc)))
+        return sorted(entries, key=lambda entry: entry["modified"], reverse=True)
+
+    def save_profile(source, config):
+        trusted(source)
+        grade = config["grade"]
+        if type(grade) is not int or grade not in range(5, 11):
+            raise ValueError("Ungültige Zielklasse.")
+        path = profile_path(grade)
+        write_file(path, json.dumps(config, ensure_ascii=False, indent=2).encode())
+        return path.name
 
     async def report(done, total, message):
         await ui.evaluate("""([done,total,message])=>{
@@ -459,17 +676,55 @@ async def setup(ui, worker, base=None, project=None):
             stop.clear()
             return await run(worker, base, jobs, action, number, report, stop.is_set)
 
+    def list_weeks(source):
+        trusted(source)
+        return weeks(base)
+
+    async def open_sheet(source, grade, number, solutions):
+        trusted(source)
+        if not base or grade not in range(5, 11) or number not in range(1, 301):
+            raise ValueError("Ungültige Auswahl.")
+        folder = base if (base / "config.json").is_file() else class_folder(base, grade)
+        config = json.loads((folder / "config.json").read_bytes())
+        if config["grade"] != grade:
+            raise ValueError("Bitte die Dateiübersicht aktualisieren.")
+        path = week_path(folder, config, number)
+        if path.is_symlink() or not path.is_file():
+            raise ValueError("Blatt fehlt. Bitte die Dateiübersicht aktualisieren.")
+        raw = path.read_text(encoding="utf8")
+        page = await ui.context.new_page()
+        try:
+            await page.goto(generator_url, wait_until="domcontentloaded")
+            await page.wait_for_selector("#app[data-v-app]", state="attached")
+            await page.evaluate("""async ([raw, solutions, grading]) => {
+                const app = document.querySelector('#app')._vnode.component.proxy;
+                if (!await app.importWorksheetJSON(new File([raw], 'blatt.json')))
+                    throw Error('JSON-Import fehlgeschlagen');
+                app.worksheetGrading = grading;
+                if (solutions) await app.toggleWorksheetSolutions();
+            }""", [raw, solutions, config.get("worksheetGrading", "header")])
+            await page.bring_to_front()
+        except Exception:
+            await page.close()
+            raise
+
+    await ui.expose_binding("localWeeks", list_weeks)
+    await ui.expose_binding("localSheet", open_sheet)
     await ui.expose_binding("localFolder", choose)
     await ui.expose_binding("localRun", start)
     await ui.expose_binding("localSave", save)
+    await ui.expose_binding("localProfiles", profiles)
+    await ui.expose_binding("localSaveProfile", save_profile)
     await ui.expose_binding("localStop", lambda source: stop.set())
     # Nur die lokale Oberfläche erhält den Katalog und den URL-Codec.
     scripts = "\n".join((project / name).read_text(encoding="utf-8") for name in CATALOG_FILES)
     await ui.add_init_script(
         f"if (window === window.top && location.href === {json.dumps(UI)}) {{\n"
-        f"{scripts}\nwindow.MTGGeneratorUrl = {json.dumps(generator_url)};\n}}"
+        f"{scripts}\nwindow.MTGGeneratorUrl = {json.dumps(PUBLIC_GENERATOR)};"
+        f"\nwindow.MTGQuizUrl = {json.dumps(PUBLIC_QUIZ)};\n}}"
     )
     await ui.goto(UI)
+    await ui.evaluate("() => window.profilesReady")
     if base:
         await ui.locator("#path").evaluate("(e,path)=>e.textContent=path", str(base))
 
@@ -480,10 +735,12 @@ async def main():
         return
     async with async_playwright() as pw:
         exe = pw.chromium.executable_path
-        browser = await pw.chromium.launch(headless=False, executable_path=exe)
+        browser = await pw.chromium.launch(headless=False, executable_path=exe,
+                                           args=["--window-size=1500,950"])
         worker = await pw.chromium.launch(executable_path=exe)
         try:
-            ui = await browser.new_page(no_viewport=True)
+            context = await browser.new_context(no_viewport=True)
+            ui = await context.new_page()
             await setup(ui, worker, project=project)
             await ui.wait_for_event("close", timeout=0)
         finally:

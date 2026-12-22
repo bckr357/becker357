@@ -17,12 +17,15 @@
     "sheets",
     "title",
     "format",
+    "numbering",
+    "worksheetGrading",
     "order",
     "filename",
-    "pdf",
+    "foldername",
     "pdfFormat",
   ];
   const numbers = ["grade", "size", "count", "sheets"];
+  const pdfOptions = Array.from(el("pdf").querySelectorAll("input"));
   const newSeed = () => Math.floor(Math.random() * 4294967296);
   let rules = {
     standard: [
@@ -34,6 +37,7 @@
       "natuerliche_zahlen_multiplizieren_dividieren",
     ],
     excluded: [],
+    groups: [],
     weights: {},
     seed: newSeed(),
   };
@@ -42,6 +46,8 @@
     urls = [];
   const config = () => ({
     ...rules,
+    pdf: pdfOptions.filter(box => box.checked).map(box => box.value),
+    weightsEnabled: el("weightsEnabled").checked,
     ...Object.fromEntries(
       fields.map((k) => [
         k,
@@ -50,14 +56,26 @@
     ),
   });
   function validate(c) {
+    const groups = c?.groups === undefined ? [] : c.groups;
+    if (!Array.isArray(groups) || groups.some(g =>
+      !g || typeof g.name !== "string" || !g.name.trim() ||
+      typeof g.exact !== "boolean" || !Array.isArray(g.types)) ||
+      new Set(groups.map(g => g.name)).size !== groups.length)
+      throw Error("Ungültige Aufgabengruppen.");
+    const grouped = groups.flatMap(g => g.types);
     if (
       !c ||
       !["standard", "calculator"].includes(c.mode) ||
       typeof c.title !== "string" ||
       typeof c.filename !== "string" ||
-      !["off", "tasks", "solutions"].includes(c.pdf) ||
+      typeof c.foldername !== "string" ||
+      !c.foldername.trim() ||
+      !Array.isArray(c.pdf) ||
+      c.pdf.some(value => !pdfOptions.some(box => box.value === value)) ||
       !["auto", "1", "2"].includes(c.pdfFormat) ||
       !["1", "2"].includes(c.format) ||
+      !["grouped", "single"].includes(c.numbering) ||
+      !["none", "header", "points", "both"].includes(c.worksheetGrading) ||
       !["ordered", "random", "random-ordered"].includes(c.order) ||
       numbers.some(
         (k) =>
@@ -66,10 +84,11 @@
           c[k] > Number(el(k).max || 10),
       ) ||
       !Number.isInteger(c.seed) ||
+      (c.weightsEnabled !== undefined && typeof c.weightsEnabled !== "boolean") ||
       !c.weights ||
       Array.isArray(c.weights) ||
       typeof c.weights !== "object" ||
-      ![c.standard, c.excluded].every(
+      ![c.standard, c.excluded, grouped].every(
         (a) =>
           Array.isArray(a) &&
           a.every(
@@ -77,6 +96,8 @@
               typeof k === "string" && Object.hasOwn(catalog.definitions, k),
           ),
       ) ||
+      new Set(grouped).size !== grouped.length ||
+      grouped.some(k => c.standard.includes(k) || c.excluded.includes(k)) ||
       c.standard.some((k) => c.excluded.includes(k)) ||
       Object.entries(c.weights).some(
         ([k, w]) =>
@@ -96,7 +117,45 @@
     parent.append(n);
     return n;
   }
+  el("addGroup").onclick = () => {
+    const input = el("groupName");
+    const name = input.value.trim();
+    if (!name || rules.groups.some(g => g.name === name)) {
+      input.setCustomValidity("Bitte einen eindeutigen Gruppennamen eingeben.");
+      input.reportValidity();
+      return;
+    }
+    rules.groups.push({ name, exact: el("groupRule").value === "exact", types: [] });
+    input.value = "";
+    refresh(true);
+  };
+  el("groupName").oninput = e => e.target.setCustomValidity("");
+  function drawGroups() {
+    const list = el("groups");
+    list.replaceChildren();
+    for (const group of rules.groups) {
+      const row = node(list, "div");
+      const rule = node(row, "select");
+      rule.setAttribute("aria-label", "Regel für " + group.name);
+      rule.add(new Option("Genau eine", "exact"));
+      rule.add(new Option("Höchstens eine", "max"));
+      rule.value = group.exact ? "exact" : "max";
+      rule.onchange = () => {
+        group.exact = rule.value === "exact";
+        refresh(true);
+      };
+      const label = node(row, "span");
+      node(label, "strong", group.name);
+      label.append(" · " + (group.types.map(k => catalog.label(k) +
+        (available.includes(k) ? "" : " (nicht verfügbar)")).join(", ") || "leer"));
+      node(row, "button", "Auflösen").onclick = () => {
+        rules.groups = rules.groups.filter(g => g !== group);
+        refresh(true);
+      };
+    }
+  }
   function drawList() {
+    el("weightHint").hidden = !el("weightsEnabled").checked;
     const list = el("list");
     list.replaceChildren();
     const query = el("search").value.toLowerCase();
@@ -113,12 +172,15 @@
         ["excluded", "Ausgeschlossen"],
       ])
         select.add(new Option(text, key));
-      select.value = rules.standard.includes(k)
+      rules.groups.forEach((g, i) => select.add(new Option("Gruppe · " + g.name, "g" + i)));
+      const index = rules.groups.findIndex(g => g.types.includes(k));
+      select.value = index >= 0 ? "g" + index : rules.standard.includes(k)
         ? "standard"
         : rules.excluded.includes(k)
           ? "excluded"
           : "";
       const w = node(row, "input");
+      w.hidden = !el("weightsEnabled").checked;
       Object.assign(w, {
         type: "number",
         min: 0,
@@ -130,13 +192,20 @@
       function style() {
         row.className =
           "row " + ({ standard: "fixed", excluded: "off" }[select.value] || "");
-        w.disabled = select.value === "excluded";
+        const grouped = select.value.startsWith("g");
+        row.classList.toggle("exact", grouped && rules.groups[Number(select.value.slice(1))].exact);
+        w.disabled = grouped || select.value === "excluded";
+        w.value = grouped ? 0 : rules.weights[k] ?? 1;
       }
       style();
       select.onchange = () => {
         for (const category of ["standard", "excluded"])
           rules[category] = rules[category].filter((id) => id !== k);
-        if (select.value) rules[select.value].push(k);
+        for (const group of rules.groups)
+          group.types = group.types.filter(id => id !== k);
+        if (select.value.startsWith("g"))
+          rules.groups[Number(select.value.slice(1))].types.push(k);
+        else if (select.value) rules[select.value].push(k);
         style();
         refresh();
       };
@@ -156,23 +225,31 @@
       .filter((k) => !k.endsWith("_baukasten") && k !== "koerperbaukasten");
   }
   function makeLinks(c, grade, pages) {
-    return pages.map(
-      (types, i) =>
-        codec.write(window.MTGGeneratorUrl, {
-          grade,
-          types,
-          taskCount: c.count,
-          pages: Number(c.format),
-          arrangement: c.order,
-          taskMode: c.mode,
-          weightsEnabled: true,
-          weights: c.weights,
-          worksheetTitle: c.title
-            .replaceAll("{Klasse}", String(c.grade))
-            .replaceAll("{Nr}", String(i + 1).padStart(2, "0")),
-          individualTaskTypeOrder: [],
-        }).href,
-    );
+    const weights = effectiveWeights(c);
+    return pages.map((types, i) => {
+      return codec.write(window.MTGGeneratorUrl, {
+        grade,
+        types,
+        taskCount: c.count,
+        pages: Number(c.format),
+        arrangement: c.order,
+        worksheetGroupByType: c.numbering === "grouped",
+        worksheetGrading: c.worksheetGrading,
+        taskMode: c.mode,
+        weightsEnabled: c.weightsEnabled || (c.count > c.size && types.some(k => weights[k] === 0)),
+        weights,
+        worksheetTitle: c.title
+          .replaceAll("{Klasse}", String(c.grade))
+          .replaceAll("{Nr}", String(i + 1)),
+        individualTaskTypeOrder: [],
+      }).href;
+    });
+  }
+  function effectiveWeights(c) {
+    const weights = c.weightsEnabled ? { ...c.weights } : {};
+    for (const group of c.groups)
+      for (const k of group.types) weights[k] = 0;
+    return weights;
   }
   function refresh(rebuild = false) {
     const c = config(),
@@ -180,6 +257,7 @@
     el("level").textContent = grade;
     available = getTypes(c, grade);
     if (rebuild) drawList();
+    drawGroups();
     const scroll = document.querySelector(".scroll");
     scroll.replaceChildren();
     el("rows").replaceChildren();
@@ -187,25 +265,31 @@
     el("links").disabled = true;
     const fixedCount = available.filter((k) => c.standard.includes(k)).length;
     const off = available.filter((k) => c.excluded.includes(k)).length;
-    el("info").textContent =
-      fixedCount +
-      " Standard · " +
-      (available.length - fixedCount - off) +
-      " wechselnd · " +
-      off +
-      " ausgeschlossen";
+    const required = c.groups.filter(g => g.exact && g.types.some(k => available.includes(k)));
+    const requiredTypes = new Set(required.flatMap(g => g.types.filter(k => available.includes(k))));
+    const rotating = available.length - fixedCount - off - requiredTypes.size;
+    const info = el("info");
+    info.textContent = fixedCount + " Standard · ";
+    if (required.length) {
+      const label = required.length === 1 ? "Gruppe" : "Gruppen";
+      info.append(required.length + " " + label + " „Genau eine“ · ");
+    }
+    info.append(rotating + " wechselnd · " + off + " ausgeschlossen");
     el("error").textContent = "";
+    if (tab === "weeks") return;
     try {
       validate(c);
       const { pages, fixed, pool, slots } = planYear(c, available);
-      const missing = Math.max(0, pool.length - slots * c.sheets);
+      const weights = effectiveWeights(c);
+      const used = new Set(pages.flat());
+      const missing = pool.filter(k => !used.has(k)).length;
       const notes = [];
       if (missing)
-        notes.push(missing + " wechselnde Typen finden keinen Platz.");
+        notes.push(missing + " Aufgabentypen finden keinen Platz.");
       if (
         pages.some(
           (page) =>
-            page.reduce((s, k) => s + Math.max(1, c.weights[k] ?? 1), 0) >
+            page.reduce((s, k) => s + Math.max(1, weights[k] ?? 1), 0) >
             c.count,
         )
       )
@@ -213,7 +297,7 @@
           "Gewichte übersteigen die Aufgabenanzahl. Beim Erzeugen können geplante Typen entfallen.",
         );
       el("error").textContent = notes.join(" ");
-      el("info").textContent += " · " + slots + " Wechselplätze je Blatt";
+      info.append(" · " + slots + (slots === 1 ? " Wechselplatz" : " Wechselplätze") + " je Blatt");
       if (tab === "types") return;
       urls = makeLinks(c, grade, pages);
       el("links").disabled = false;
@@ -265,26 +349,70 @@
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
-  el("links").onclick = () => download("URLs.txt", urls.join("\n"));
-  el("save").onclick = () => {
+  el("links").onclick = () => download("URLs.txt", urls.map((url, i) => {
+    const source = new URL(url);
+    const quiz = new URL(window.MTGQuizUrl);
+    const format = source.searchParams.get("m");
+    const types = source.searchParams.get("t");
+    if (format) quiz.searchParams.set("m", format[0] + "o22");
+    if (types) quiz.searchParams.set("t", types);
+    return "Nummer " + String(i + 1).padStart(2, "0") + "\nGenerator: " + url + "\nQuiz-Auto: " + quiz.href;
+  }).join("\n\n") + "\n");
+  const profiles = new Map();
+  const profileStatus = el("profileStatus");
+  el("save").onclick = async () => {
+    const c = config();
     try {
-      validate(config());
-      download("config.json", JSON.stringify(config(), null, 2));
+      validate(c);
+      el("save").disabled = true;
+      const data = JSON.stringify(c);
+      const name = await window.localSaveProfile(c);
+      profiles.set(c.grade, { data });
+      if (Number(el("grade").value) === c.grade)
+        profileStatus.textContent = name + " gespeichert";
     } catch (e) {
-      el("error").textContent = e.message;
+      profileStatus.textContent = "Speichern fehlgeschlagen. " + e.message;
+    } finally {
+      el("save").disabled = false;
     }
   };
+  function applyConfig(c) {
+    c.numbering ??= "grouped";
+    c.worksheetGrading ??= "header";
+    c.foldername ??= "{Nr}";
+    const previous = { off: [], tasks: ["tasks"], solutions: ["tasks", "solutions"] };
+    if (typeof c.pdf === "string") c.pdf = previous[c.pdf];
+    validate(c);
+    for (const box of pdfOptions) box.checked = c.pdf.includes(box.value);
+    const { standard, excluded, weights, seed } = c;
+    rules = { standard, excluded, weights, seed, groups: c.groups ?? [] };
+    el("weightsEnabled").checked = c.weightsEnabled ?? false;
+    fields.forEach((k) => (el(k).value = c[k]));
+    el("search").value = "";
+    refresh(true);
+  }
+  function loadProfile() {
+    const grade = Number(el("grade").value);
+    const profile = profiles.get(grade);
+    profileStatus.textContent = "";
+    if (!profile) return;
+    try {
+      if (profile.error) throw Error(profile.error);
+      const c = JSON.parse(profile.data);
+      if (c.grade !== grade) throw Error("Die Zielklasse passt nicht zum Dateinamen.");
+      applyConfig(c);
+      profileStatus.textContent = "Klasse " + grade + " geladen";
+    } catch (e) {
+      profileStatus.textContent = grade + "-config.json konnte nicht geladen werden. " + e.message;
+    }
+  }
   el("load").onclick = () => el("file").click();
   el("file").onchange = async () => {
     try {
       const c = JSON.parse(await el("file").files[0].text());
-      validate(c);
-      const { standard, excluded, weights, seed } = c;
-      rules = { standard, excluded, weights, seed };
-      fields.forEach((k) => (el(k).value = c[k]));
+      applyConfig(c);
+      profileStatus.textContent = el("file").files[0].name + " geladen";
       el("grade").dispatchEvent(new Event("change"));
-      el("search").value = "";
-      refresh(true);
     } catch (e) {
       el("error").textContent = "Laden fehlgeschlagen. " + e.message;
     }
@@ -295,6 +423,8 @@
     refresh();
   };
   el("search").oninput = drawList;
+  el("weightsEnabled").onchange = () => refresh(true);
+  el("grade").addEventListener("input", loadProfile);
   el("form").oninput = (e) => refresh(["grade", "mode"].includes(e.target.id));
   const buttons = document.querySelectorAll("[data-tab]");
   buttons.forEach(
@@ -306,8 +436,99 @@
           el(other.dataset.tab).hidden = other !== b;
         });
         refresh();
+        if (tab === "weeks") loadWeeks();
       }),
   );
+  let weekGrade;
+  async function loadWeeks() {
+    const grades = el("weekGrades");
+    const list = el("weekList");
+    const status = el("weekStatus");
+    el("weekPath").textContent = el("path").textContent;
+    grades.replaceChildren();
+    list.replaceChildren();
+    status.textContent = "Dateien werden gesucht …";
+    try {
+      const classes = await window.localWeeks();
+      if (!classes.length) {
+        status.textContent = "Wähle den Ausgabeordner der Klasse oder den gemeinsamen Ausgabeordner mehrerer Klassen.";
+        return;
+      }
+      for (const entry of classes) {
+        const button = node(grades, "button", "Klasse " + entry.grade);
+        button.onclick = () => {
+          weekGrade = entry.grade;
+          for (const b of grades.children) {
+            b.classList.toggle("active", b === button);
+            b.setAttribute("aria-pressed", String(b === button));
+          }
+          list.replaceChildren();
+          list.scrollTop = 0;
+          const rows = entry.rows;
+          status.textContent = entry.error || [
+            rows.length + " Nummern",
+            rows.filter(r => r.json).length + " JSON",
+            rows.reduce((n, r) => n + [r.pdf, r.solution, r.practice].filter(Boolean).length, 0) + " PDF",
+            "Quiz-Auto übernimmt nur verfügbare Typen ohne Gewichte.",
+          ].join(" · ");
+          if (entry.error) return;
+          const table = node(list, "table");
+          const header = node(node(table, "thead"), "tr");
+          for (const title of ["Nummer", "JSON-Datei", "Arbeitsblatt", "PDF", "Lösungen", "Übung mit Lösung", "Generator-URL", "Quiz-Auto-URL"])
+            node(header, "th", title);
+          const body = node(table, "tbody");
+          for (const row of rows) {
+            const tr = node(body, "tr");
+            node(tr, "th", String(row.number).padStart(2, "0"));
+            const link = (url, label) => {
+              const cell = node(tr, "td");
+              if (!url) cell.textContent = "–";
+              else Object.assign(node(cell, "a", label + " ↗"), {
+                href: url, target: "_blank", rel: "noopener", title: url,
+              });
+            };
+            const sheet = (solutions) => {
+              const cell = node(tr, "td");
+              if (!row.json) {
+                cell.textContent = "–";
+                return;
+              }
+              const open = node(cell, "button", solutions ? "Lösungen" : "Blatt öffnen");
+              open.onclick = async () => {
+                open.disabled = true;
+                try {
+                  await window.localSheet(entry.grade, row.number, solutions);
+                } catch (e) {
+                  status.textContent = "Nummer " + row.number + " · " + e.message;
+                } finally {
+                  open.disabled = false;
+                }
+              };
+            };
+            link(row.json, row.name);
+            sheet(false);
+            link(row.pdf, "PDF");
+            sheet(true);
+            if (row.solution) {
+              const pdf = node(tr.lastElementChild, "a", "PDF ↗");
+              Object.assign(pdf, { href: row.solution, target: "_blank", rel: "noopener",
+                title: "Lösungs-PDF öffnen" });
+              pdf.style.marginLeft = "8px";
+            }
+            link(row.practice, "PDF");
+            link(row.generator, "Generator");
+            link(row.quiz, "Quiz-Auto");
+          }
+        };
+      }
+      const index = classes.findIndex(c => c.grade === (weekGrade ?? Number(el("grade").value)));
+      grades.children[Math.max(0, index)].click();
+    } catch (e) {
+      status.textContent = e.message;
+    }
+  }
+  el("weekReload").onclick = loadWeeks;
+  el("weekFolder").onclick = () => el("folder").click();
   function makeJob(grade) {
     const c = { ...config(), grade };
     validate(c);
@@ -327,6 +548,7 @@
       names,
       pages,
       urls: makeLinks(c, level, pages),
+      practiceUrls: c.pdf.includes("practice") ? makeLinks({ ...c, format: "1" }, level, pages) : [],
       labels: Object.fromEntries(keys.map((k) => [k, catalog.label(k)])),
     };
   }
@@ -350,6 +572,7 @@
     el("grade").addEventListener("change", syncGrades);
     el("folder").onclick = async () => {
       el("path").textContent = await window.localFolder();
+      if (tab === "weeks") await loadWeeks();
     };
     el("stop").onclick = async () => {
       await window.localStop();
@@ -397,10 +620,22 @@
         } finally {
           controls.forEach((n) => (n.disabled = false));
           el("stop").disabled = true;
+          if (tab === "weeks") await loadWeeks();
         }
       };
     }
   }
   refresh(true);
   buttons[0].click();
+  window.profilesReady = window.localProfiles().then(entries => {
+    for (const entry of entries) profiles.set(entry.grade, entry);
+    if (entries.length) {
+      el("grade").value = entries[0].grade;
+      refresh(true);
+      loadProfile();
+      el("grade").dispatchEvent(new Event("change"));
+    }
+  }).catch(e => {
+    profileStatus.textContent = "Laden der Klassen fehlgeschlagen. " + e.message;
+  });
 })();

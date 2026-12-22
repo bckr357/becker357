@@ -28,8 +28,9 @@ jobs:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Prepare site without the local annual planner
-        run: rsync -a --exclude='/.git/' --exclude='/jahresgenerator/' ./ "$RUNNER_TEMP/pages/"
+      - name: Prepare public site
+        run: |
+          rsync -a --exclude='*.md' index.html CNAME LICENSE css img js generator quiz quiz-auto visualisierung "$RUNNER_TEMP/pages/"
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

@@ -6,6 +6,8 @@ const context = vm.createContext({ performance });
 context.window = context;
 for (const path of [
   "js/utils.js",
+  "js/solver/probability-solver.js",
+  "js/renderer/tree-renderer.js",
   "generator/tasks.js",
   "js/modules/worksheet-quality.js",
   "js/modules/task-generation.js",
@@ -15,6 +17,48 @@ for (const path of [
     context,
     { filename: path },
   );
+}
+
+const { formatStandaloneMath } = context.formatUtils;
+{
+  const random = vm.runInContext("Math.random", context);
+  const values = [0.99, 0, 0.99, 0.99, 0, 0.2, 0.4];
+  context.nextRandom = () => values.shift() ?? 0.99;
+  vm.runInContext("Math.random = nextRandom", context);
+  const tree = context.createTask("wahrscheinlichkeiten", 7);
+  const quiz = context.createTask("wahrscheinlichkeiten", 7, { mode: "quiz" });
+  context.nextRandom = random;
+  vm.runInContext("Math.random = nextRandom", context);
+  delete context.nextRandom;
+  assert.match(tree.textPrint, /3 gelbe, 4 blaue und 5 grüne Kugeln/);
+  assert.match(tree.textDisplay, /ohne Zurücklegen/);
+  assert.equal(tree.solution.match(/data-pfad=/g).length, 9);
+  assert.equal(tree.solution.match(/paint-order="stroke"/g).length, 12);
+  assert.equal(tree.solution.match(/P\(/g).length, 9);
+  assert.ok(tree.solution.includes("P(Ge, Ge) = 3/12 · 2/11 = 6/132 = 1/22"));
+  assert.ok(tree.solution.includes("P(Ge, Gr) = 3/12 · 5/11 = 15/132 = 5/44"));
+  assert.ok(quiz.answer);
+  assert.doesNotMatch(quiz.solution, /mtg-tree/);
+}
+assert.equal(formatStandaloneMath("\\( x = 2 \\)"), "\\[ x = 2 \\]");
+for (const mixed of [
+  "Berechne \\( 3 + 4 \\)",
+  "\\( a \\) und \\( b \\)",
+  "<td>\\( a \\)</td>",
+]) {
+  assert.equal(formatStandaloneMath(mixed), mixed);
+}
+for (const mode of ["default", "quiz"]) {
+  for (const gap of [true, false]) {
+    const power = context.createTask("potenzen", 9, {
+      mode,
+      worksheetColumn: { gap },
+    });
+    for (const field of [power.textDisplay, power.textPrint, power.solution]) {
+      assert.match(field, /^\\\[.*\\\]$/);
+      assert.equal(field.includes("\\quad x ="), gap);
+    }
+  }
 }
 
 for (const type of [
@@ -28,9 +72,12 @@ for (const type of [
 ]) {
   for (const gap of [true, false]) {
     for (const isLeft of [true, false]) {
-      const { solution } = context.createTask(type, 7, {
+      const { solution, textDisplay, textPrint } = context.createTask(type, 7, {
         worksheetColumn: { gap, isLeft },
       });
+      if (type.startsWith("brueche_")) {
+        assert.doesNotMatch(textDisplay + textPrint, /Berechne:/);
+      }
       assert.equal(solution.split("\\boldsymbol").length, 2, solution);
       if (!gap) assert.match(solution, /\\boldsymbol\{[^=]+\}\s*\\[\])]/, solution);
     }
@@ -143,6 +190,10 @@ for (let i = 0; i < 200; i++) {
   assert.equal(state.tasks.value.length, 20);
   for (const entry of state.tasks.value) {
     assert.match(entry.textDisplay, / \+ .*<\/td><td.* - /);
+    for (const field of [entry.textDisplay, entry.textPrint, entry.solution]) {
+      assert.equal(field.split("\\(").length, 3);
+      assert.ok(!field.includes("\\["));
+    }
     if (entry.textDisplay.match(/\\underline/g)?.length === 2) bothGaps++;
   }
 }

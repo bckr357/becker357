@@ -16,23 +16,45 @@ Die Suche filtert die Liste. Rechts neben jedem Namen stehen Kategorie und Gewic
 | Standard | Auf jedem Blatt der Klasse. |
 | Wechselnd | Möglichst gleich häufig, mit Abstand und in wechselnden Kombinationen. Das gilt automatisch auch für neue Typen. |
 | Ausgeschlossen | Nie. |
+| Gruppe mit „Genau eine“ | Auf jedem Blatt genau eine Aufgabe aus dieser Gruppe. |
+| Gruppe mit „Höchstens eine“ | Auf jedem Blatt keine oder eine Aufgabe aus dieser Gruppe. |
+
+Unter **Aufgabengruppen je Blatt** einen Namen eingeben, die Regel wählen und **Gruppe anlegen** anklicken. Beispielsweise „Schriftliches Rechnen“ mit „Genau eine“ anlegen und bei schriftlicher Addition/Subtraktion und schriftlicher Multiplikation/Division als Kategorie auswählen. Für „Geometrie“ die Regel „Höchstens eine“ wählen und alle gewünschten Geometrietypen zuordnen, auch bisherige Standardtypen.
+
+Jeder Typ hat eine Kategorie. Eine optionale Gruppe zählt bei der Verteilung wie ein wechselnder Typ. Innerhalb jeder Gruppe wechseln sich die verfügbaren Typen ab. Leere Gruppen sind inaktiv. Hat eine befüllte Pflichtgruppe in einer Klasse keinen verfügbaren Typ, meldet der Planer einen Fehler. **Auflösen** setzt die Mitglieder auf Wechselnd zurück. Das bisherige Gewicht gilt dann wieder.
 
 Das **Gewicht** steuert die Häufigkeit auf dem einzelnen Blatt. 1 ist der Normalwert, 2 zählt bei der Verteilung doppelt. 0 reserviert einen Platz für eine einmalige Aufgabe. Haben alle ausgewählten Typen Gewicht 0, füllt der Generator freie Plätze durch Wiederholungen auf. Bei zu hoher Gewichtssumme können einzelne Typen entfallen. Beachte die Hinweise über der Liste.
 
 **Jahresmatrix** zeigt die geplanten Einsätze je Typ. **Jahresübersicht** öffnet über die Blattnummer den Generator mit der jeweiligen Auswahl. Dort kannst du ein Arbeitsblatt erzeugen, die Lösungen einblenden, drucken oder als JSON speichern. **URLs herunterladen** speichert alle Planungslinks der Zielklasse. Ein Link erzeugt beim Würfeln neue Zahlenwerte. Zum Wiederöffnen derselben Aufgaben im Generator die JSON-Datei des Blatts laden.
 
-**Neu mischen** ändert die Verteilung. **Einstellungen speichern** sichert den Plan als JSON. **JSON laden** erwartet die Konfiguration, etwa `config.json` aus einem Klassenordner.
+**Neu mischen** ändert die Verteilung. **Einstellungen speichern** schreibt den Plan direkt in den Jahresgenerator-Ordner, beispielsweise als `8-config.json`. Erneutes Speichern ersetzt die Datei dieser Klasse. Beim Start öffnet der Planer die zuletzt gespeicherte Klasse. Beim Wechsel der Zielklasse lädt er deren gespeicherte Einstellungen, sofern vorhanden. **JSON laden** öffnet eine andere Konfiguration, etwa `config.json` aus einem Klassenordner.
 
 ## Gestaltung und Ausgabe
 
 - **Format** bestimmt das Layout des Arbeitsblatts. A4 ergibt ein Exemplar im Hochformat, A5 zwei Exemplare nebeneinander auf A4 quer. **Reihenfolge** ordnet die Aufgaben auf dem Blatt.
-- **Titel und Dateiname** können `{Klasse}` und `{Nr}` enthalten. Für Serien im Dateinamen `{Nr}` verwenden und keine Endung eintragen.
+- **Titel und Dateiname** können `{Klasse}` und `{Nr}` enthalten. Im Titel steht die Blattnummer ohne führende Null, im Dateinamen steht sie mindestens zweistellig. Für Serien im Dateinamen `{Nr}` verwenden und keine Endung eintragen.
 - **Weitere Klassen** übernehmen dieselben Einstellungen mit jeweils eigener Aufgabenstufe. Bei zu wenigen verfügbaren Typen die Typenzahl reduzieren oder die Klasse separat planen.
-- **Einzel-PDFs** bietet keine PDF, nur Aufgaben oder Aufgaben mit Lösungen. Lösungen beginnen auf einer neuen Seite derselben Datei. **PDF-Format** übernimmt das Blattformat oder wählt A4 bzw. A5 unabhängig davon. Die Seitenränder stammen aus dem Druck-CSS.
+- **Nummerierung** bietet „Bündel“ und „Einzeln“. Unter **Bewertung** stehen „Keine“, „Bewertung“, „Punkteanzeige“ und „Beides“ zur Auswahl. Generator-Links übernehmen beide Einstellungen.
+- **Einzel-PDFs** bietet drei unabhängige Häkchen für Aufgaben, Lösung und Übung. Ohne Häkchen entstehen nur die regulären JSON-Blätter und Planungsdateien. **PDF-Format** gilt für Aufgaben und Lösung.
+- **Übung** erzeugt ein zweites Blatt mit derselben geplanten Auswahl und neuen Aufgaben. Die A4-Datei `GU_08_01_Uebung.pdf` enthält zuerst die Übung und ab der nächsten Seite die zugehörigen Lösungen. Die Datei `GU_08_01_Uebung.json` speichert dieses Blatt für spätere Exporte.
 
-Für jede Klasse entsteht ein Unterordner mit den fertigen **JSON-Blättern**, optionalen **PDFs** im Ordner `PDF`, `config.json`, `URLs.txt` und `Jahresplanung.xlsx`. In Excel siehst du die tatsächlichen Häufigkeiten, Dateilinks und entfallenen Typen. Orange markiert wechselnde Typen auf direkt aufeinanderfolgenden Blättern.
+Bei einer ausgewählten Klasse entstehen die nummerierten Unterordner direkt im Ausgabeordner. Bei mehreren Klassen liegt je ein Klassenordner dazwischen. Die Vorlage für Unterordner unterstützt `{Klasse}` und `{Nr}`. Standardmäßig entstehen `01`, `02` usw. Jeder Unterordner enthält das JSON-Blatt, die gewählten PDFs und eine `Links.txt` mit Generator- und Quiz-Auto-Link. **Nur URLs und Konfiguration** legt die Unterordner mit den Linkdateien an.
 
-### Wenn ein PDF mehr als zwei Seiten hat
+Die Konfiguration, `URLs.txt` und `Jahresplanung.xlsx` liegen direkt im Klassenordner. `URLs.txt` enthält pro Nummer den Generator- und den Quiz-Auto-Link. In Excel siehst du die tatsächlichen Häufigkeiten, Dateilinks und entfallenen Typen. Orange markiert wechselnde Typen auf direkt aufeinanderfolgenden Blättern.
+
+## Dateiübersicht
+
+Im Tab **Dateiübersicht** den Ausgabeordner wählen. Für jede Klasse mit gespeicherter Planung erscheint ein eigener Tab. Die Dateien stehen in Nummernfolge. Fehlende Dateien sind mit einem Strich gekennzeichnet. **Aktualisieren** liest den Ordner erneut ein.
+
+- Der Dateiname öffnet die JSON-Datei. **Blatt öffnen** und **Lösungen** laden die gespeicherten Aufgaben im Generator. Dafür ist kein PDF erforderlich.
+- **PDF** öffnet die vorhandene Druckdatei. **Generator** öffnet die Einstellungen für ein neues Blatt.
+- **Quiz-Auto** öffnet das öffentliche Quiz mit derselben Aufgabenstufe und Typenkodierung. Das Quiz filtert nicht verfügbare Typen selbst und übernimmt keine Gewichte. Über das Kontextmenü kannst du die Linkadresse kopieren.
+
+Die Excel-Jahresübersicht enthält ebenfalls beide Links.
+
+### Wenn die Aufgaben mehr als zwei Seiten haben
+
+Der Planer prüft nur die Seitenzahl des regulären Aufgabenblatts. Für die Lösung und die Übung mit angehängten Lösungen gibt es keine Seitenbegrenzung.
 
 Die ersten zwei Versuche nutzen den vollen Plan. Danach entfällt je Versuch ein weiterer zufälliger Wechseltyp und die Aufgabenanzahl sinkt um eins. Standardtypen und mindestens ein Typ bleiben erhalten. Ist Versuch 5 noch zu lang, erhalten JSON und PDF den Zusatz **`__WARNUNG__`**. Prüfe diese Blätter vor dem Druck. Die übrige Serie läuft weiter.
 
@@ -41,11 +63,11 @@ Die ersten zwei Versuche nutzen den vollen Plan. Danach entfällt je Versuch ein
 | Aktion | Wirkung |
 | --- | --- |
 | **Anhalten** | Stoppt nach dem laufenden Blatt. |
-| **Produzieren / fortsetzen** | Lädt keine Konfiguration automatisch. Zum Fortsetzen zuerst `config.json` laden, weitere Klassen erneut anhaken und denselben übergeordneten Ausgabeordner wählen. Fehlende Blätter werden ergänzt. Für einen geänderten Plan einen neuen Ordner wählen. |
+| **Produzieren / fortsetzen** | Zum Fortsetzen zuerst `config.json` laden. Bei einer Klasse den Ordner mit dieser Datei wählen, bei mehreren Klassen den gemeinsamen übergeordneten Ordner. Fehlende Blätter werden ergänzt. Für einen geänderten Plan einen neuen Ordner wählen. |
 | **PDFs nachträglich erstellen** | Beim Fortsetzen nur die PDF-Optionen ändern. Aktiver PDF-Export ersetzt vorhandene PDFs aus den gespeicherten Aufgaben. Bei Überlänge bleibt das Original erhalten und du erhältst einen Hinweis. |
 | **Einzelblatt neu erzeugen** | Ersetzt die angegebene Nummer in **allen ausgewählten Klassen**. Bisherige Dateien landen unter `Sicherungen`. Der Versuch startet mit dem vollen Plan. Bei Erfolg entfällt die Warnmarkierung. |
 | **Nur URLs und Konfiguration** | Speichert die Planung ohne Arbeitsblätter. |
-| **Excel aktualisieren** | Liest die vorhandenen JSON-Blätter neu ein. Schließe die Excel-Datei vor dem Schreiben. |
+| **Excel aktualisieren** | Liest die vorhandenen JSON-Blätter neu ein und erstellt Jahresmatrix und Jahresübersicht in `Jahresplanung.xlsx` neu. Dabei werden auch die Konfiguration und Links aktualisiert. Schließe die Excel-Datei vor dem Schreiben. |
 
 ## Ordner verschieben
 

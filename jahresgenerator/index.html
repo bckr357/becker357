@@ -16,7 +16,8 @@
           ><h1>Grundlagen · Jahresplaner</h1></div
         >
         <div
-          ><button id="load">JSON laden</button>
+          ><span id="profileStatus" role="status"></span>
+          <button id="load">JSON laden</button>
           <input type="file" id="file" accept=".json" hidden /><button id="save"
             >Einstellungen speichern</button
           ></div
@@ -68,7 +69,7 @@
             required
         /></label>
         <label
-          >Titel mit {Nr}<input id="title" value="Grundlagenübung Nr. {Nr}"
+          >Titel mit {Klasse} und {Nr}<input id="title" value="Grundlagenübung Nr. {Nr}"
         /></label>
         <label
           >Format<select id="format"
@@ -76,6 +77,18 @@
             ><option value="1">A4</option></select
           ></label
         >
+        <label
+          >Nummerierung<select id="numbering">
+            <option value="grouped">Bündel</option>
+            <option value="single">Einzeln</option>
+          </select></label>
+        <label
+          >Bewertung<select id="worksheetGrading">
+            <option value="none">Keine</option>
+            <option value="header" selected>Bewertung</option>
+            <option value="points">Punkteanzeige</option>
+            <option value="both">Beides</option>
+          </select></label>
         <label
           >Reihenfolge<select id="order"
             ><option value="ordered">Geordnet</option
@@ -86,6 +99,7 @@
         <label
           >Dateiname ohne Endung<input id="filename" value="GU_{Klasse}_{Nr}"
         /></label>
+        <label>Unterordner mit {Klasse} und {Nr}<input id="foldername" value="{Nr}" /></label>
       </section>
       <details id="production"
         ><summary>Serienproduktion · JSON, Excel und PDF</summary>
@@ -96,18 +110,19 @@
         <div id="desktop" hidden>
           <p
             >Die Zielklasse ist dabei. Weitere Klassen nutzen dieselben
-            Einstellungen und jeweils ihre eigene Vorstufe. Für jede Klasse
-            entsteht ein Unterordner.</p
+            Aufgabeneinstellungen und jeweils ihre eigene Vorstufe. Für eigene
+            Einstellungen pro Klasse nur die gewünschte Zielklasse produzieren.
+            Bei einer Klasse liegen die nummerierten Unterordner direkt im Ausgabeordner.
+            Bei mehreren Klassen erhält jede Klasse einen Unterordner.</p
           >
           <div id="grades"></div>
           <div class="actions">
-            <label
-              >Einzel-PDFs<select id="pdf">
-                <option value="off">Keine</option>
-                <option value="tasks">Nur Aufgaben</option>
-                <option value="solutions">Aufgaben mit Lösungen</option>
-              </select></label
-            >
+            <fieldset id="pdf">
+              <legend>Einzel-PDFs</legend>
+              <label><input type="checkbox" value="tasks">Aufgaben</label>
+              <label><input type="checkbox" value="solutions">Lösung</label>
+              <label><input type="checkbox" value="practice">Übung</label>
+            </fieldset>
             <label
               >PDF-Format<select id="pdfFormat">
                 <option value="auto">Wie Arbeitsblatt</option>
@@ -118,8 +133,9 @@
           </div>
           <p
             >Bei aktivem PDF-Export erstellt „Produzieren / fortsetzen“ auch für
-            vorhandene JSON-Dateien die PDFs im Unterordner PDF neu. Lösungen
-            beginnen auf einer neuen Seite derselben Datei. Nach zweimaliger
+            vorhandene JSON-Dateien die gewählten PDFs neu. Die Übung enthält
+            neue Aufgaben und die zugehörigen Lösungen in einer A4-Datei.
+            Die Grenze von zwei Seiten gilt nur für das Aufgabenblatt. Nach zweimaliger
             Überlänge entfällt je Versuch ein weiterer zufälliger Wechseltyp und
             die Aufgabenanzahl sinkt um eins. Ist Versuch 5 noch zu lang,
             erhalten JSON und PDF die Markierung <code>__WARNUNG__</code>.
@@ -140,8 +156,8 @@
             <button id="stop" disabled>Anhalten</button></div
           >
           <p
-            >Zum Fortsetzen die config.json des Klassenordners laden und
-            denselben übergeordneten Ausgabeordner wählen. Einzelblätter werden
+            >Zum Fortsetzen die config.json laden und bei einer Klasse deren Ordner,
+            bei mehreren Klassen den gemeinsamen Ausgabeordner wählen. Einzelblätter werden
             vor dem Ersetzen gesichert.</p
           >
           <progress id="progress" value="0" max="1"></progress
@@ -151,17 +167,30 @@
         ><button data-tab="types">Aufgabentypen</button
         ><button data-tab="matrix">Jahresmatrix</button
         ><button data-tab="overview">Jahresübersicht</button
+        ><button data-tab="weeks">Dateiübersicht</button
         ><button id="roll">Neu mischen</button></nav
       >
       <p id="info" role="status"></p><p id="error" role="alert"></p>
-      <section id="types"
-        ><input
+      <section id="types">
+        <fieldset>
+          <legend>Aufgabengruppen je Blatt</legend>
+          <input id="groupName" placeholder="Gruppenname" aria-label="Gruppenname" maxlength="40">
+          <select id="groupRule" aria-label="Gruppenregel">
+            <option value="exact">Genau eine</option>
+            <option value="max">Höchstens eine</option>
+          </select>
+          <button id="addGroup">Gruppe anlegen</button>
+          <p>Wähle die Gruppe unten als Kategorie der gewünschten Typen. Jede Gruppe belegt maximal einen Platz. Leere Gruppen sind inaktiv.</p>
+          <div id="groups"></div>
+        </fieldset>
+        <input
           type="search"
           id="search"
           placeholder="Aufgabentyp suchen"
           aria-label="Aufgabentyp suchen" />
-        <p>Kategorie und Gewicht (0–9) · 0 für einmalige Verwendung</p
-        ><div id="list"></div
+        <label id="weightSwitch"><input type="checkbox" id="weightsEnabled"> Gewichte verwenden</label>
+        <span id="weightHint" hidden>0–9 · 0 für einmalige Verwendung</span>
+        <div id="list"></div
       ></section>
       <section id="matrix" hidden
         ><p
@@ -175,7 +204,17 @@
           >Der Link öffnet die Einstellungen im Generator. Dort „Arbeitsblatt“
           wählen und als JSON speichern.</p
         ><div id="rows"></div
-      ></section> </main
+      ></section>
+      <section id="weeks" hidden>
+        <div class="actions">
+          <button id="weekFolder">Ausgabeordner wählen</button>
+          <button id="weekReload">Aktualisieren</button>
+          <span id="weekPath"></span>
+        </div>
+        <nav id="weekGrades" aria-label="Erzeugte Klassen"></nav>
+        <p id="weekStatus" role="status"></p>
+        <div id="weekList" tabindex="0" aria-label="Nummern und Dateien"></div>
+      </section> </main
     ><script src="planner.js"></script
     ><script src="app.js"></script></body
 ></html>
