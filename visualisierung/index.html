@@ -12,19 +12,21 @@
     <script defer src="../js/modules/site-shell.js"></script>
   </head>
   <body>
-    <header class="site-header">
-      <a
-        href="../index.html"
-        class="site-header-brand"
-        aria-label="becker357 - Startseite"
-        >becker357</a
-      >
-      <span class="site-header-sep" aria-hidden="true">-</span>
-      <a href="#alle" class="site-header-page">Visualisierung</a>
-    </header>
     <main>
       <section id="catalog">
-        <h1>Werkzeuge</h1>
+        <div class="catalog-heading">
+          <h1>Werkzeuge</h1>
+          <a
+            class="site-home-button"
+            href="../index.html"
+            aria-label="Zur Startseite"
+            title="Zur Startseite"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M3 10.5 12 3l9 7.5M5 9v12h5v-6h4v6h5V9" />
+            </svg>
+          </a>
+        </div>
         <div class="groups">
           <section>
             <h2>Geometrie</h2>
@@ -87,24 +89,7 @@
           </section>
         </div>
       </section>
-      <section id="workspace" hidden>
-        <div class="toolbar">
-          <a href="#alle" aria-label="Alle Werkzeuge">← Alle</a>
-          <select aria-label="Werkzeug wechseln"></select>
-          <a
-            id="open"
-            target="_blank"
-            rel="noopener"
-            title="Separat neu öffnen"
-            aria-label="Separat neu öffnen"
-            >↗</a
-          >
-          <button type="button" title="Vollbild" aria-label="Vollbild"
-            >⛶</button
-          >
-        </div>
-        <div id="viewer"></div>
-      </section>
+      <section id="workspace" hidden></section>
     </main>
   </body>
 </html>

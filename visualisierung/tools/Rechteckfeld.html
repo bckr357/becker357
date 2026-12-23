@@ -64,7 +64,7 @@
         display: flex;
         flex-direction: column;
         gap: 8px;
-        max-width: calc(100% - 24px);
+        max-width: calc(100% - 76px);
       }
       #tb {
         touch-action: pan-x;
@@ -366,11 +366,13 @@
         color: #ffb8ae;
       }
     </style>
+    <link rel="stylesheet" href="../../css/shell.css" />
+    <script defer src="../tool-home.js"></script>
   </head>
   <body>
     <canvas id="cv"></canvas>
     <div id="ui">
-      <div id="tb"
+      <div id="tb" data-tool-home="fixed"
         ><div class="seg" role="group" aria-label="Darstellung"
           ><button id="bDot" class="on">● Punkte</button
           ><button id="bSq">■ Quadrate</button></div

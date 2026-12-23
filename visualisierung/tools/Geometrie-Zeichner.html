@@ -181,6 +181,15 @@
         overflow-y: auto;
         flex: 0 0 auto;
       }
+      #opts:has(> .visualization-tool-home) {
+        position: relative;
+        padding-inline-end: 62px;
+      }
+      #opts > .visualization-tool-home {
+        position: absolute;
+        inset-block-start: 8px;
+        inset-inline-end: 10px;
+      }
       .grp {
         display: flex;
         flex-direction: column;
@@ -729,7 +738,10 @@
     <script
       async
       src="https://cdn.jsdelivr.net/npm/mathjax@4.1.3/tex-svg.js"
-    ></script> </head
+    ></script>
+    <link rel="stylesheet" href="../../css/shell.css" />
+    <script defer src="../tool-home.js"></script>
+  </head
   ><body>
     <div id="app">
       <nav id="side" aria-label="Werkzeuge">
@@ -760,10 +772,10 @@
             ><span class="ic">⤢</span><span class="lb">Einpassen</span></button
           >
           <button
-            id="protoBtn"
+            id="docLoad"
             class="cat-act"
-            title="Konstruktionsprotokoll ein-/ausblenden"
-            ><span class="ic">📋</span><span class="lb">Protokoll</span></button
+            title="Konstruktion aus Datei öffnen"
+            ><span class="ic">📂</span><span class="lb">Öffnen</span></button
           >
           <button
             id="docSave"
@@ -772,10 +784,12 @@
             ><span class="ic">💾</span><span class="lb">Speichern</span></button
           >
           <button
-            id="docLoad"
+            id="protoBtn"
             class="cat-act"
-            title="Konstruktion aus Datei öffnen"
-            ><span class="ic">📂</span><span class="lb">Öffnen</span></button
+            title="Konstruktionsprotokoll ein-/ausblenden"
+            aria-controls="proto"
+            aria-expanded="false"
+            ><span class="ic">📋</span><span class="lb">Protokoll</span></button
           >
           <input
             type="file"
@@ -801,7 +815,7 @@
         </div>
       </nav>
       <div id="main">
-        <div id="opts">
+        <div id="opts" data-tool-home="toolbar">
           <div class="grp"
             ><b>Raster</b><div class="g" id="grids"></div
             ><label
@@ -826,7 +840,7 @@
           >
           <div class="grp"
             ><b>Zeichnen</b>
-            <label
+            <label title="Umschalttaste kehrt das Rasterfangen vorübergehend um"
               ><input type="checkbox" id="ras" checked /> am Raster
               fangen</label
             >
@@ -1185,12 +1199,12 @@
       };
       const HINTS = {
         select:
-          "Objekt anklicken und ziehen zum Verschieben (Shift: ohne Raster). Strg+Klick wählt mehrere Objekte für gemeinsames Verschieben oder Formatieren per Rechtsklick.",
-        line: "Punkt anklicken/antippen, Maus bewegen und erneut klicken (Shift: ohne Raster). Rechtsklick ziehen: Zeichenfläche verschieben.",
-        infline: "Zwei Punkte auf der Geraden festlegen (Shift: ohne Raster).",
-        ray: "Anfangspunkt des Strahls, dann einen zweiten Punkt auf dem Strahl festlegen (Shift: ohne Raster).",
+          "Objekt anklicken und ziehen zum Verschieben (Shift kehrt das Rasterfangen um). Strg+Klick wählt mehrere Objekte für gemeinsames Verschieben oder Formatieren per Rechtsklick.",
+        line: "Punkt anklicken/antippen, Maus bewegen und erneut klicken (Shift kehrt das Rasterfangen um). Rechtsklick ziehen: Zeichenfläche verschieben.",
+        infline: "Zwei Punkte auf der Geraden festlegen (Shift kehrt das Rasterfangen um).",
+        ray: "Anfangspunkt des Strahls, dann einen zweiten Punkt auf dem Strahl festlegen (Shift kehrt das Rasterfangen um).",
         point:
-          "Klick oder Tippen setzt einen Punkt (Shift: ohne Raster, rastet an Schnittpunkten ein).",
+          "Klick oder Tippen setzt einen Punkt. Punkte rasten an Schnittpunkten ein. Shift kehrt das Rasterfangen um.",
         arc: "Zirkel: Mittelpunkt anklicken/antippen, Radius aufziehen/klicken zum Sperren, dann um den Mittelpunkt kreisen.",
         label:
           "Punkt, Strecke, Gerade, Kreis, Winkelbogen oder Fläche anklicken/antippen, Namen eingeben (tiefgestellt: F_1 oder α_1), Enter.",
@@ -1209,7 +1223,7 @@
       };
       const NOSEL =
         "Zuerst im Zeiger-Modus Punkte, Strecken oder Flächen wählen (Strg+Klick für mehrere), dann dieses Werkzeug wählen.";
-      const isSnapActive = () => $("ras").checked && !shiftDown;
+      const isSnapActive = () => $("ras").checked !== shiftDown;
       const sp = () =>
         start === null
           ? null
@@ -1219,7 +1233,10 @@
       const fmt = (n, d = 2) => (+n.toFixed(d)).toString().replace(".", ","),
         fmt1 = (n) => fmt(n, 1);
       function lenTxt(v) {
-        return fmt1(v) + ($("unitsDraw").checked ? " " + $("unit").value : "");
+        const nearestQuarter = Math.round(v * 4) / 4;
+        const length =
+          Math.abs(v - nearestQuarter) < 1e-9 ? fmt(nearestQuarter) : fmt1(v);
+        return length + ($("unitsDraw").checked ? " " + $("unit").value : "");
       }
       const X = (x) => ox + x * k,
         Y = (y) => oy + y * k,
@@ -3079,6 +3096,7 @@ $('docPng').onclick=e=>{
         protoOpen = !!open;
         $("proto").classList.toggle("open", protoOpen);
         $("protoBtn").classList.toggle("on", protoOpen);
+        $("protoBtn").setAttribute("aria-expanded", String(protoOpen));
         protoHtml = "";
         if (!nodraw) {
           renderProto();
@@ -7282,8 +7300,10 @@ $('docPng').onclick=e=>{
         if (e.key == " ") space = false;
       });
       window.addEventListener("blur", () => {
+        const updateSnap = shiftDown;
         shiftDown = false;
         space = false;
+        if (updateSnap) draw();
       });
 
       /* Text mit LaTeX-artigem Tiefstellen + runden Ecken */
@@ -8457,7 +8477,6 @@ $('docPng').onclick=e=>{
       setMode("line");
       setOpts(innerWidth >= 900 && innerHeight >= 620);
       resize();
-      setProto(innerWidth >= 1100);
       startSession();
       Promise.all([
         document.fonts.load("400 14px " + canvasFont),

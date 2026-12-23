@@ -10,6 +10,70 @@
   --shell-shadow: 0 1px 20px rgba(15, 23, 42, 0.06);
 }
 
+.site-home-button {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--qa-border, var(--slate-300));
+  border-radius: 12px;
+  color: var(--qa-text, var(--slate-800));
+  background: var(--qa-surface, #fff);
+}
+
+.site-home-button:hover {
+  background: var(--qa-surface-soft, var(--slate-100));
+}
+
+.site-home-button:focus-visible {
+  outline: 2px solid var(--qa-primary, var(--primary));
+  outline-offset: 2px;
+}
+
+.site-home-button svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.visualization-tool-home {
+  --slate-300: #cbd5e1;
+  --slate-800: #1e293b;
+  --slate-100: #f1f5f9;
+  --primary: #2563eb;
+  box-sizing: border-box;
+  margin-inline-start: auto;
+  align-self: center;
+}
+
+.visualization-tool-home-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.visualization-tool-home-row > :first-child {
+  min-width: 0;
+}
+
+.visualization-tool-home--fixed {
+  position: fixed;
+  inset-block-start: max(12px, env(safe-area-inset-top));
+  inset-inline-end: max(12px, env(safe-area-inset-right));
+  z-index: 1001;
+}
+
+@media print {
+  .visualization-tool-home {
+    display: none;
+  }
+}
+
 /* ---- Site Header ---- */
 .site-header {
   position: fixed;

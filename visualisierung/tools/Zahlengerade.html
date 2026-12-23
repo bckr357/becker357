@@ -197,10 +197,9 @@
       .svgw {
         overflow-x: auto;
       }
-      svg {
+      #svg {
         width: 100%;
         height: auto;
-        min-width: 640px;
         display: block;
         touch-action: pan-y;
         user-select: none;
@@ -215,11 +214,7 @@
         font-weight: 600;
         text-anchor: middle;
       }
-      body.pres h1,
-      body.pres main > div:nth-of-type(1),
-      body.pres main > div:nth-of-type(4) {
-        display: none;
-      }
+      body.pres h1 { display: none; }
       body.pres main {
         max-width: none;
       }
@@ -227,7 +222,11 @@
       #explain {
         text-align: center;
       }
-      body.free main > div:nth-of-type(2) {
+      body.free .exercise,
+      body.pres #configuration,
+      body.pres .task,
+      body.pres #options,
+      body.pres #activity {
         display: none;
       }
       :root[data-theme="dark"] {
@@ -274,23 +273,67 @@
         font-size: 0.9rem;
         width: fit-content;
       }
-    </style></head
+      #toolbar { align-items: center; gap: 8px; margin-bottom: 10px; }
+      #toolbar select, #axis { min-width: 0; font-size: 0.94rem; }
+      #toolbar h1 { margin: 0 auto 0 0; }
+      #configuration { align-items: center; gap: 8px 14px; }
+      #configuration label, #op { min-width: 0; max-width: 100%; }
+      #configuration input[type=text] { width: 76px; }
+      #options { margin-top: 10px; }
+      #options .row { align-items: center; margin-top: 10px; }
+      .exerciseInputs, #steps, #answer { align-items: center; gap: 8px; }
+      .exerciseInputs { margin-top: 10px; }
+      #steps, #answer { justify-content: center; margin-top: 10px; }
+      #guess { width: 138px; text-align: left; }
+      #fb:not(:empty) { flex-basis: 100%; text-align: center; }
+      #eq, #explain { overflow-wrap: anywhere; }
+      #warn { position: static; margin-bottom: 6px; }
+      #taskOptions[hidden], #freeAxis:empty, #primaryControls:empty { display: none; }
+      body.pres .exerciseInputs, body.pres #primaryControls .row { margin-top: 0; }
+      body.pres #setup { padding: 0; background: none; border: 0; }
+      body.pres #svg { max-width: 150vh; margin-inline: auto; }
+      @media (max-width: 640px) {
+        main { padding: 8px; }
+        .card { padding: 10px; margin-bottom: 8px; }
+        #toolbar h1 { font-size: 1.05rem; }
+        #activity { order: 2; }
+        #pres { order: 3; }
+        #toolbar { gap: 6px; }
+        #toolbar select, #configuration select, button, .chk { font-size: 14px; }
+        #configuration { gap: 6px 10px; }
+        #operation { flex: 1 1 170px; }
+        button, select, input[type=text] { min-height: 36px; padding: 5px 8px; }
+        .task input[type=text] { width: 62px; }
+        #stepinfo { font-size: 13px; }
+        #steps { gap: 5px; }
+        #answer .chk { min-height: 36px; }
+      }
+    </style>
+    <link rel="stylesheet" href="../../css/shell.css" />
+    <script defer src="../tool-home.js"></script>
+  </head
   ><body
     ><main>
-      <h1>Grundrechenarten am Zahlenstrahl und an der Zahlengeraden</h1>
-
-      <div class="card"
-        ><div class="row">
-          <label
-            >Betriebsart<div class="seg"
-              ><button id="mA" class="on">Aufgaben</button
-              ><button id="mF">Frei zoomen</button></div
-            ></label
-          >
-          <label
-            >Darstellung<div class="seg"
-              ><button id="mS" class="on">Zahlenstrahl</button
-              ><button id="mG">Zahlengerade</button></div
+      <div class="row" id="toolbar" data-tool-home="toolbar">
+        <h1>Zahlenstrahl und Zahlengerade</h1>
+        <select id="activity" aria-label="Betriebsart">
+          <option value="tasks">Aufgaben</option>
+          <option value="free">Frei zoomen</option>
+        </select>
+        <button id="pres">Präsentieren</button>
+      </div>
+      <div class="card" id="setup">
+        <div class="row" id="configuration">
+          <label id="operation"
+            >Rechenart<select id="op"
+              ><option value="add">Addition (+)</option
+              ><option value="sub">Subtraktion (−)</option
+              ><option value="mul">Multiplikation (·)</option
+              ><option value="div">Division (:)</option
+              ><option value="mixAS">Addition und Subtraktion gemischt</option
+              ><option value="mixMD"
+                >Multiplikation und Division gemischt</option
+              ><option value="mixAll">Alle Rechenarten gemischt</option></select
             ></label
           >
           <label id="lmn"
@@ -307,32 +350,41 @@
               inputmode="decimal"
               value="10"
           /></label>
-          <label
-            >Rechenart<select id="op"
-              ><option value="add">Addition (+)</option
-              ><option value="sub">Subtraktion (−)</option
-              ><option value="mul">Multiplikation (·)</option
-              ><option value="div">Division (:)</option
-              ><option value="mixAS">Addition und Subtraktion gemischt</option
-              ><option value="mixMD"
-                >Multiplikation und Division gemischt</option
-              ><option value="mixAll">Alle Rechenarten gemischt</option></select
-            ></label
-          >
           <label id="lfmt" style="display: none"
             >Beschriftung<div class="seg"
               ><button id="fD" class="on">Dezimal</button
               ><button id="fB">Brüche</button></div
             ></label
           >
-          <label class="chk"
-            ><input type="checkbox" id="dec" /> Dezimalzahlen</label
-          > </div
-        ><div id="primaryControls"></div>
-        <details
-          ><summary>Skala und Darstellung</summary
-          ><div class="row" id="extraControls"
-            ><div class="row" id="navigation">
+          <div id="freeAxis"></div>
+        </div>
+        <div id="primaryControls"></div>
+        <div class="row exercise exerciseInputs">
+          <div class="task"
+            ><input type="text" id="a" aria-label="Erste Zahl" inputmode="decimal" value="3" /><span
+              id="sym"
+              >+</span
+            ><input type="text" id="b" aria-label="Zweite Zahl" inputmode="decimal" value="4"
+          /></div>
+          <button id="rnd" class="hl" title="Zufällige Aufgabe (Leertaste)">Neue Aufgabe</button>
+        </div>
+        <details id="options">
+          <summary id="summary">Aufgabeneinstellungen und Skala</summary>
+          <div class="row" id="taskOptions">
+            <select id="axis" aria-label="Darstellung">
+              <option value="strahl">Zahlenstrahl</option>
+              <option value="gerade">Zahlengerade</option>
+            </select>
+            <label class="chk"><input type="checkbox" id="dec" /> Dezimalzahlen</label>
+            <label class="chk" id="lsplit">
+              <input type="checkbox" id="split" /> Über die Null zerlegen
+            </label>
+            <label class="chk" id="lsingle" style="display: none">
+              <input type="checkbox" id="single" /> Einzelschritt
+            </label>
+          </div>
+          <div class="row" id="extraControls">
+            <div class="row" id="navigation">
               <label
                 >Zoom (5 %, auch Strg + Mausrad)<span class="seg"
                   ><button id="zo">−</button><button id="zi">+</button></span
@@ -377,45 +429,8 @@
                 value="40"
             /></label>
             <button id="rst">Standardeinstellungen</button>
-          </div></details
-        ></div
-      >
-
-      <div class="card">
-        <div class="row">
-          <div class="task"
-            ><input type="text" id="a" inputmode="decimal" value="3" /><span
-              id="sym"
-              >+</span
-            ><input type="text" id="b" inputmode="decimal" value="4"
-          /></div>
-          <button id="rnd" class="hl">Zufällige Aufgabe (Leertaste)</button>
-          <button id="pres">Präsentationsmodus</button>
-          <span style="display: flex; gap: 6px; align-items: center"
-            ><input
-              type="text"
-              id="guess"
-              placeholder="Dein Ergebnis"
-              style="width: 130px; text-align: left" /><button id="chk"
-              >Prüfen</button
-            ><span id="fb" style="font-weight: 600"></span
-          ></span>
-          <label class="chk"
-            ><input type="checkbox" id="solve" /> Lösung anzeigen</label
-          >
-
-          <label class="chk" id="lsplit"
-            ><input type="checkbox" id="split" /> Über die Null zerlegen</label
-          >
-          <label class="chk" id="lsingle" style="display: none"
-            ><input type="checkbox" id="single" /> Einzelschritt</label
-          >
-        </div>
-        <div class="row" style="margin-top: 10px">
-          <button id="prev">◀ Schritt zurück</button
-          ><button id="next">Nächster Schritt ▶</button
-          ><span class="mute" id="stepinfo"></span>
-        </div>
+          </div>
+        </details>
       </div>
 
       <div class="card">
@@ -429,18 +444,21 @@
           ></svg
         ></div>
         <div id="eq"></div>
+        <div class="exercise">
+          <div class="row" id="steps">
+            <button id="prev">◀ Zurück</button>
+            <span class="mute" id="stepinfo" aria-live="polite"></span>
+            <button id="next">Weiter ▶</button>
+          </div>
+          <div class="row" id="answer">
+            <input type="text" id="guess" aria-label="Dein Ergebnis" placeholder="Dein Ergebnis" />
+            <button id="chk">Prüfen</button>
+            <label class="chk"><input type="checkbox" id="solve" /> Lösung anzeigen</label>
+            <strong id="fb" role="status"></strong>
+          </div>
+        </div>
         <div class="mute" id="terms"></div>
         <div id="explain" style="margin-top: 6px"></div>
-      </div>
-
-      <div class="card mute" style="font-size: 0.85rem">
-        Didaktische Grundlage: Addition und Subtraktion als Pfeile nach rechts
-        bzw. links (Zustandsänderung), Multiplikation als wiederholte Addition
-        (Sprünge gleicher Länge ab 0), Division als Messen bzw. Umkehrung der
-        Multiplikation, Subtraktion als Umkehrung der Addition. Negative Zahlen
-        gibt es nur an der Zahlengeraden. Tastenkürzel: Leertaste oder N neue
-        Aufgabe, → nächster Schritt, ← zurück, L Lösung, P Präsentationsmodus,
-        Esc beenden.
       </div>
 
       <script>
@@ -671,7 +689,16 @@
           );
         }
 
+        function scaleFont() {
+          const width = $("svg").getBoundingClientRect().width;
+          const factor = Math.min(1.65, 1000 / width);
+          return Math.min(72, Math.round(+$("tf").value * Math.max(1, factor)));
+        }
         function render() {
+          $("lpan").style.display = mode === "strahl" ? "none" : "flex";
+          $("summary").textContent = FREE ? "Skala und Darstellung" :
+            "Einstellungen · " + $("axis").selectedOptions[0].textContent +
+            ($("dec").checked ? " · Dezimalzahlen" : "");
           if (FREE) {
             renderFree();
             return;
@@ -680,15 +707,15 @@
             sv = $("svg"),
             warn = $("warn");
           $("sym").textContent = SYM[curOp()];
-          $("lpan").style.display = mode === "strahl" ? "none" : "flex";
-          $("lsplit").style.display = /add|sub/.test(curOp()) ? "flex" : "none";
+          $("lsplit").style.display =
+            mode === "gerade" && /add|sub/.test(curOp()) ? "flex" : "none";
           $("lsingle").style.display = /mul|div/.test(curOp())
             ? "flex"
             : "none";
           const S = mode === "strahl",
             lo = V[0],
             hi = V[1],
-            tf = +$("tf").value;
+            tf = scaleFont();
           K = Math.max(0.8, tf / 24);
           document.documentElement.dataset.theme = $("dk").checked
             ? "dark"
@@ -756,7 +783,7 @@
               }
             }
           const minor = step,
-            lk = Math.max(1, Math.ceil(+$("lb").value / ((880 * step) / R)));
+            lk = Math.max(1, Math.ceil((+$("lb").value * tf / +$("tf").value) / ((880 * step) / R)));
           sv.setAttribute(
             "viewBox",
             "0 0 1000 " + Math.ceil(AY + tf * 1.3 + 34),
@@ -868,7 +895,7 @@
             parts.join(" ") +
             " = " +
             (solved ? `<span class="q">${rt || fmt(res)}</span>` : "?");
-          $("eq").style.fontSize = Math.max(22, tf) + "px";
+          $("eq").style.fontSize = Math.max(22, +$("tf").value) + "px";
           $("terms").textContent = "Fachbegriffe: " + TERMS[op];
           let ex = "";
           if (op === "add")
@@ -949,7 +976,7 @@
             lo = V[0],
             hi = V[1],
             R = hi - lo,
-            tf = +$("tf").value,
+            tf = scaleFont(),
             fr = FMT === "frac",
             AY = 140,
             X = (v) => 60 + ((v - lo) / R) * 880,
@@ -1168,7 +1195,7 @@
           const on = document.body.classList.toggle("pres");
           $("pres").textContent = on
             ? "Präsentation beenden"
-            : "Präsentationsmodus";
+            : "Präsentieren";
           try {
             if (on)
               document.documentElement.requestFullscreen &&
@@ -1181,21 +1208,28 @@
           FREE = f;
           document.body.classList.toggle("free", f);
           $(f ? "primaryControls" : "extraControls").prepend($("navigation"));
-          $("mA").classList.toggle("on", !f);
-          $("mF").classList.toggle("on", f);
+          $(f ? "freeAxis" : "taskOptions").prepend($("axis"));
+          $("taskOptions").hidden = f;
+          $("options").open = false;
           $("lfmt").style.display = f ? "flex" : "none";
           [$("op").parentNode, $("dec").parentNode].forEach((e) => {
             e.style.display = f ? "none" : "";
           });
           $("fit2").style.display = f ? "none" : "";
           if (f) {
-            V = clampV(V[0], V[1]);
-            syncF();
-            chg();
-          } else adapt();
+            taskView = { mode, range: V.slice(), ranges: structuredClone(store) };
+          } else {
+            mode = taskView.mode;
+            V = taskView.range;
+            Object.assign(store, taskView.ranges);
+            $("axis").value = mode;
+            $("lmn").style.display = mode === "strahl" ? "none" : "flex";
+          }
+          syncF();
+          render();
         }
-        $("mA").onclick = () => setFree(false);
-        $("mF").onclick = () => setFree(true);
+        let taskView;
+        $("activity").onchange = () => setFree($("activity").value === "free");
         const setF = (m) => {
           FMT = m;
           $("fD").classList.toggle("on", m === "dec");
@@ -1225,6 +1259,7 @@
           )
             return;
           const k = e.key.toLowerCase();
+          if (FREE && k !== "p" && k !== "escape") return;
           let h = true;
           if (k === "arrowright") $("next").click();
           else if (k === " " || k === "n") rnd();
@@ -1248,7 +1283,7 @@
         $("rst").onclick = () => {
           store.strahl = [0, 10];
           store.gerade = [-10, 10];
-          $("dec").checked = false;
+          if (!FREE) $("dec").checked = false;
           $("tf").value = 24;
           $("tk").value = 24;
           $("lb").value = 40;
@@ -1343,15 +1378,13 @@
         function setMode(m) {
           store[mode] = V.slice();
           mode = m;
-          $("mS").classList.toggle("on", m === "strahl");
-          $("mG").classList.toggle("on", m === "gerade");
           $("lmn").style.display = m === "strahl" ? "none" : "flex";
           V = store[m].slice();
           syncF();
           adapt();
         }
-        $("mS").onclick = () => setMode("strahl");
-        $("mG").onclick = () => setMode("gerade");
+        $("axis").onchange = () => setMode($("axis").value);
+        window.addEventListener("resize", render);
         $("dk").checked = matchMedia("(prefers-color-scheme:dark)").matches;
         loadS();
         $("lmn").style.display = "none";

@@ -247,7 +247,7 @@ def weeks(base, labels=None):
     return classes
 
 
-def write_overview(path, title, classes, columns):
+def write_overview(path, title, classes, columns, *, compact=False):
     root = path.parent.as_uri().rstrip("/") + "/"
 
     def cell(url, label):
@@ -276,17 +276,20 @@ def write_overview(path, title, classes, columns):
             sections.append(f'<tr><th scope="row">{row["number"]:02d}</th>{"".join(cells)}</tr>')
         sections.append("</tbody></table></section>")
 
+    max_width = "36rem" if compact else "90rem"
+    compact_style = "table { table-layout: fixed; }\nth, td { overflow-wrap: anywhere; }" if compact else ""
     content = f"""<!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{escape(title)}</title>
 <style>
-body {{ font: 16px system-ui, sans-serif; margin: 2rem auto; padding: 0 1rem; max-width: 90rem; }}
+body {{ font: 16px system-ui, sans-serif; margin: 2rem auto; padding: 0 1rem; max-width: {max_width}; }}
 section {{ overflow-x: auto; margin-bottom: 2rem; }}
 table {{ border-collapse: collapse; width: 100%; }}
 th, td {{ text-align: left; padding: .65rem; border-bottom: 1px solid #d6e0e9; }}
 thead {{ background: #edf3fa; }}
 a {{ color: #00685e; }}
+{compact_style}
 </style></head><body><main><h1>{escape(title)}</h1>
 {''.join(sections)}
 </main></body></html>
@@ -327,7 +330,7 @@ def save_overviews(base, practice_grades, labels):
                                  quiz=quiz_url(generator) if generator else None))
             exercises.append(dict(grade=grade, rows=rows))
         write_overview(collection / PRACTICE_INDEX, "Übungssammlung", exercises,
-                       [("generator", "Generator"), ("quiz", "Quiz-Auto")])
+                       [("generator", "Arbeitsblatt mit Lösung"), ("quiz", "Quiz")], compact=True)
 
 
 def save_links(folder, job):
@@ -410,69 +413,46 @@ async def render_pdf(page, job, index, path, existing):
         await page.emulate_media(media="screen")
 
 
-MATRIX_COLORS = {
-    "Standard": ("DCF4E9", "C2EEE2"),
-    "Genau einmal": ("E5F2FF", "CFE6FB"),
-    "Höchstens eine": ("FFF6D8", "FFEDB5"),
-    "Wechselnd": ("F3F4F6", "E5E7EB"),
-    "Ausgeschlossen": ("F3F4F6", "E5E7EB"),
-}
-MATRIX_HEADINGS = ["Aufgabentyp", "Kategorie", "Σ", "Blätter"]
-
-
 def matrix_rows(job, results):
-    c = job["config"]
-    current = set(job["currentTypes"])
-    standard = set(c["standard"]) - current
-    excluded = (set(c["excluded"]) - current) | {
-        key for key in current if not 1 <= c.get("startNumbers", {}).get(key, 0) <= c["sheets"]
-    }
-    required = {key for group in c.get("groups", []) if group["exact"] for key in group["types"]} - current
-    optional = {key for group in c.get("groups", []) if not group["exact"] for key in group["types"]} - current
-    categories = {
-        "Standard": standard,
-        "Genau einmal": required,
-        "Höchstens eine": optional,
-        "Wechselnd": set(job["labels"]) - standard - required - optional - excluded,
-        "Ausgeschlossen": excluded,
-    }
-    for category, keys in categories.items():
-        for key, label in job["labels"].items():
-            if key in keys:
-                counts = [result.get(key, 0) if result is not None else 0 for result in results]
-                yield [label, category, sum(counts), sum(bool(count) for count in counts),
-                       *(count or None for count in counts)]
+    results = [result or ({}, ()) for result in results]
+    for category, keys in job["matrixGroups"]:
+        for key in keys:
+            cells = [(counts.get(key, 0), key in omitted) for counts, omitted in results]
+            yield job["labels"][key], category, cells
 
 
 def save_matrix(path, classes):
     sections = []
-    for grade, results, rows in classes:
+    for grade, totals, rows in classes:
+        sheets = len(totals)
         headings = "".join(f'<th scope="col">{escape(str(label))}</th>'
-                           for label in [*MATRIX_HEADINGS, *range(1, len(results)+1)])
-        sections.append(f'<section><h2>Klasse {grade}</h2><table><thead><tr>{headings}</tr></thead><tbody>')
-        for label, category, total, sheets, *counts in rows:
-            color, hit = MATRIX_COLORS[category]
-            row_style = ' class="excluded"' if category == "Ausgeschlossen" else ""
-            sections.append(f'<tr{row_style}><th scope="row" style="background:#{color}">{escape(label)}</th>'
-                            f'<td style="background:#{color}">{category}</td><td>{total}</td><td>{sheets}</td>')
-            sections.extend(f'<td style="background:#{hit}">{count}</td>' if count else "<td></td>"
-                            for count in counts)
+                           for label in ["Aufgabentyp", "Σ", *range(1, sheets+1)])
+        sections.append(f'<section><h2>Klasse {grade}</h2><div class="scroll"><table style="--sheets:{sheets}">'
+                        f'<thead><tr>{headings}</tr></thead><tbody>')
+        for label, category, cells in rows:
+            total = sum(bool(count) for count, _ in cells)
+            sections.append(f'<tr class="{escape(category)}"><th scope="row">{escape(label)}</th><td>{total}</td>')
+            for count, omitted in cells:
+                if omitted:
+                    sections.append('<td class="omitted" title="Bei der Druckanpassung entfallen">○</td>')
+                elif count:
+                    sections.append(f'<td class="hit" title="Anzahl Aufgaben: {count}">●</td>')
+                else:
+                    sections.append("<td></td>")
             sections.append("</tr>")
-        sections.append("</tbody></table></section>")
+        totals_html = "".join(f"<td>{total if total is not None else '–'}</td>" for total in totals)
+        sections.append('</tbody><tfoot><tr><th scope="row">Aufgaben insgesamt</th><td></td>'
+                        f'{totals_html}</tr></tfoot></table></div></section>')
+    matrix_css = (ROOT / "matrix.css").read_text(encoding="utf-8")
     content = """<!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jahresmatrix</title>
 <style>
 body { font: 16px system-ui, sans-serif; margin: 2rem auto; padding: 0 1rem; max-width: 90rem; }
-section { overflow-x: auto; margin-bottom: 2rem; }
-table { border-collapse: collapse; }
-th, td { padding: .5rem; border-bottom: 1px solid #d6e0e9; text-align: center; }
-thead { background: #edf3fa; }
-.excluded { color: #697889; }
-th:first-child, td:nth-child(2) { white-space: nowrap; text-align: left; }
-</style></head><body><main>
-<h1>Jahresmatrix</h1><p>Aufgabenhäufigkeiten aus den erzeugten Arbeitsblättern.</p>
+section { margin-bottom: 2rem; }
+""" + matrix_css + """</style></head><body><main class="year-matrix">
+<h1>Jahresmatrix</h1><p>● Im erzeugten Blatt enthalten · ○ Bei der Druckanpassung entfallen · Σ Anzahl der ausgefüllten Punkte.</p>
 """ + "".join(sections) + "</main></body></html>"
     write_file(path, content.encode())
 
@@ -588,7 +568,7 @@ async def create_sheet(page, job, i, path, action, report, done, total, stopped,
         if pdf:
             save_pdf(target, document if job["print_tasks"] else None, solution)
         job["names"][i] = target.name
-        return counts
+        return counts, removed
     return None
 
 
@@ -635,7 +615,8 @@ async def run(browser, base, jobs, action, number, report, stopped):
                     job["names"][i] = path.name
                 if path.exists():
                     try:
-                        results[i] = check(json.loads(path.read_bytes()), job, i)
+                        doc = json.loads(path.read_bytes())
+                        results[i] = check(doc, job, i), doc["metadata"].get("omittedForPrint", [])
                     except (ValueError, KeyError, TypeError) as exc:
                         if action != "single" or i+1 != number:
                             failures.append(f"{folder.name}, {name} – vorhandene Datei prüfen oder einzeln neu erzeugen ({exc})")
@@ -649,11 +630,11 @@ async def run(browser, base, jobs, action, number, report, stopped):
                 if stopped():
                     break
                 if not existing:
-                    counts = await create_sheet(page, job, i, path, action, report, done, total, stopped, failures)
-                    if counts is None:
+                    result = await create_sheet(page, job, i, path, action, report, done, total, stopped, failures)
+                    if result is None:
                         done += 1
                         continue
-                    results[i] = counts
+                    results[i] = result
                 elif pdf:
                     await report(done, total, f"{folder.name} · Blatt {i+1} · {job['label']} · PDF")
                     try:
@@ -672,7 +653,8 @@ async def run(browser, base, jobs, action, number, report, stopped):
             if not job["practice"]:
                 save_links(folder, job)
                 rows = list(matrix_rows(job, results))
-                matrices.append((job["config"]["grade"], results, rows))
+                totals = [sum(result[0].values()) if result is not None else None for result in results]
+                matrices.append((job["config"]["grade"], totals, rows))
             if stopped():
                 break
         practice_grades = {job["config"]["grade"] for job in jobs if "practice" in job["config"]["pdf"]}
@@ -815,6 +797,32 @@ async def setup(ui, worker, base=None, project=None, settings_dir=ROOT):
                     matrix=matrix.as_uri() if matrix and matrix.is_file() else None,
                     collection=collection.as_uri() if collection and collection.is_file() else None)
 
+    def matrix_results(source, job):
+        trusted(source)
+        if not base:
+            return []
+        config = job["config"]
+        folder = base if (base / "config.json").is_file() else class_folder(base, config["grade"])
+        try:
+            saved = json.loads((folder / "config.json").read_bytes())
+        except (OSError, ValueError):
+            return []
+        if plan_settings(saved) != plan_settings(config):
+            return []
+        results = []
+        for i in range(len(job["pages"])):
+            result = None
+            try:
+                path = week_path(folder, config, i + 1)
+                if path.is_file() and not path.is_symlink():
+                    doc = json.loads(path.read_bytes())
+                    counts = check(doc, job, i)
+                    result = dict(count=sum(counts.values()), omitted=doc["metadata"].get("omittedForPrint", []))
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
+            results.append(result)
+        return results
+
     async def open_sheet(source, grade, number, solutions):
         trusted(source)
         if not base or grade not in range(5, 11) or number not in range(1, 301):
@@ -844,6 +852,7 @@ async def setup(ui, worker, base=None, project=None, settings_dir=ROOT):
             raise
 
     await ui.expose_binding("localWeeks", list_weeks)
+    await ui.expose_binding("localMatrixResults", matrix_results)
     await ui.expose_binding("localSheet", open_sheet)
     await ui.expose_binding("localFolder", choose)
     await ui.expose_binding("localRun", start)

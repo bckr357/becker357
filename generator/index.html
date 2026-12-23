@@ -47,26 +47,6 @@
         </label>
       </div>
     </template>
-    <header class="site-header">
-      <!--
-    <button class="site-hamburger" aria-label="Hauptmenü öffnen" title="Module" type="button">
-        <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-            <line x1="2.5" y1="4" x2="17.5" y2="4"></line>
-            <line x1="2.5" y1="10" x2="17.5" y2="10"></line>
-            <line x1="2.5" y1="16" x2="17.5" y2="16"></line>
-        </svg>
-    </button>
-    -->
-      <a
-        href="../index.html"
-        class="site-header-brand"
-        aria-label="becker357 - Startseite"
-        >becker357</a
-      >
-      <span class="site-header-sep" aria-hidden="true">-</span>
-      <span class="site-header-page">Aufgabengenerator</span>
-    </header>
-
     <div id="app">
       <div
         v-if="currentView !== 'home' && currentView !== 'worksheet-builder'"
@@ -546,7 +526,19 @@
 
       <div v-if="currentView === 'home'" class="home-view">
         <div class="home-hero">
-          <div class="home-eyebrow">Mathe-Aufgaben-Generator</div>
+          <div class="home-heading">
+            <div class="home-eyebrow">Mathe-Aufgaben-Generator</div>
+            <a
+              class="site-home-button"
+              href="../index.html"
+              aria-label="Zur Startseite"
+              title="Zur Startseite"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M3 10.5 12 3l9 7.5M5 9v12h5v-6h4v6h5V9" />
+              </svg>
+            </a>
+          </div>
           <h1 class="home-title">Modus wählen</h1>
           <p class="home-copy"
             >Wähle zuerst den Arbeitsmodus. Die eigentliche Aufgabenauswahl
@@ -709,7 +701,7 @@
             >
             <button
               @click="openWorksheetImportDialog"
-              class="btn btn--export"
+              class="btn btn--export worksheet-file-action"
               type="button"
               aria-label="Öffnen"
               title="Öffnen"
@@ -717,18 +709,30 @@
             >
             <button
               @click="exportWorksheetJSON"
-              class="btn btn--export"
+              class="btn btn--export worksheet-file-action"
               title="Speichern"
               >💾</button
             >
-            <button
-              @click="printWorksheet"
-              class="btn btn--export"
-              type="button"
-              aria-label="Drucken"
-              title="Drucken"
-              >🖨️</button
-            >
+            <div class="worksheet-print-actions">
+              <button
+                @click="printWorksheet"
+                class="btn btn--export worksheet-file-action"
+                type="button"
+                aria-label="Drucken"
+                title="Drucken"
+                >🖨️</button
+              >
+              <a
+                class="site-home-button"
+                href="../index.html"
+                aria-label="Zur Startseite"
+                title="Zur Startseite"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M3 10.5 12 3l9 7.5M5 9v12h5v-6h4v6h5V9" />
+                </svg>
+              </a>
+            </div>
             <!-- <button @click="switchView('worksheet-builder')" class="btn btn--primary">Anpassen</button> -->
             <input
               type="file"
@@ -1154,6 +1158,16 @@
                 accept=".json"
                 class="u-hidden-file-input"
               />
+              <a
+                class="site-home-button"
+                href="../index.html"
+                aria-label="Zur Startseite"
+                title="Zur Startseite"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M3 10.5 12 3l9 7.5M5 9v12h5v-6h4v6h5V9" />
+                </svg>
+              </a>
             </div>
           </div>
 
@@ -1563,6 +1577,16 @@
               accept=".json"
               class="u-hidden-file-input"
             />
+            <a
+              class="site-home-button"
+              href="../index.html"
+              aria-label="Zur Startseite"
+              title="Zur Startseite"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M3 10.5 12 3l9 7.5M5 9v12h5v-6h4v6h5V9" />
+              </svg>
+            </a>
           </div>
         </div>
 
@@ -1756,6 +1780,16 @@
             >
               {{ presentationFullWindow ? '✕' : '⛶' }}
             </button>
+            <a
+              class="site-home-button"
+              href="../index.html"
+              aria-label="Zur Startseite"
+              title="Zur Startseite"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M3 10.5 12 3l9 7.5M5 9v12h5v-6h4v6h5V9" />
+              </svg>
+            </a>
             <!-- <button @click="exportHTML" class="btn btn--export">Speichern 💾</button> -->
           </div>
         </div>

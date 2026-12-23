@@ -71,7 +71,7 @@
       .row {
         display: flex;
         flex-wrap: wrap;
-        gap: 14px 24px;
+        gap: 8px 14px;
         align-items: center;
         margin-bottom: 10px;
       }
@@ -101,19 +101,49 @@
       }
       .col {
         display: flex;
+        flex: 1 1 250px;
+        min-width: 0;
         align-items: center;
-        gap: 8px;
-        padding: 6px 10px;
+        gap: 5px;
+        padding: 5px;
         border: 1px solid var(--bd);
         border-radius: 8px;
       }
-      .seg label {
-        font-weight: 400;
-        margin-right: 12px;
+      .col input[type=text] { flex: 1; min-width: 0; width: 0; }
+      .col input[type=number] {
+        width: 3em;
+        text-align: center;
+        appearance: textfield;
+        padding-inline: 2px;
       }
-      .seg label.h {
-        font-weight: 600;
-        margin-right: 10px;
+      .col input::-webkit-inner-spin-button { appearance: none; }
+      .col input[type=color] { width: 32px; cursor: pointer; }
+      .seg label { font-weight: 400; }
+      #out.fit > svg { max-width: 100%; height: auto; }
+      #fit { margin-left: auto; order: 1; }
+      #fit[aria-pressed=true] { background: var(--fg); color: var(--bg); }
+      #cols { gap: 6px; }
+      #cols button { padding: 4px 8px; min-width: 34px; }
+      .col[hidden] { display: none; }
+      #info { font-size: 0.9rem; }
+      [popover], button {
+        border: 1px solid var(--bd);
+        border-radius: 8px;
+        background: var(--card);
+        color: var(--fg);
+      }
+      [popover] { width: min(320px, 85vw); padding: 16px; }
+      [popover]::backdrop { background: #0005; }
+      [popover] label { display: block; margin-block: 12px; font-weight: 400; }
+      [popover] button:first-child { float: right; }
+      button:hover { background: var(--bg); }
+      @media (max-width: 600px) {
+        main { padding: 8px; }
+        .card { padding: 10px; margin-bottom: 8px; }
+        h1 { font-size: 1.15rem; }
+        .row { font-size: 14px; gap: 6px; }
+        button, select, .col input { min-height: 36px; }
+        .col { padding: 2px; }
       }
       .scroll {
         overflow-x: auto;
@@ -125,9 +155,6 @@
       }
       [data-pfad] {
         cursor: pointer;
-      }
-      .col {
-        flex-wrap: wrap;
       }
       #sum {
         overflow: auto;
@@ -164,25 +191,31 @@
       async
       src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"
     ></script>
+    <link rel="stylesheet" href="../../css/shell.css" />
+    <script defer src="../tool-home.js"></script>
   </head>
   <body>
     <main>
-      <h1 id="ttl"></h1>
-      <p class="sub" id="sub"></p>
-
+      <div class="row" data-tool-home="toolbar">
+        <h1>Baumdiagramm</h1>
+        <select id="mode" aria-label="Modus">
+          <option value="urne">Urnenmodell</option>
+          <option value="frei">Freier Modus</option>
+        </select>
+        <button popovertarget="more" aria-label="Hilfe und Export">⋯</button>
+      </div>
+      <div id="more" popover>
+        <button popovertarget="more" aria-label="Schließen">×</button>
+        <strong>Bedienung</strong>
+        <p id="sub"></p>
+        <p>Wähle Endknoten direkt im Baum aus, um Pfade zu kombinieren.</p>
+        <button id="export" type="button">SVG speichern</button>
+      </div>
       <div class="card">
-        <div class="row seg"
-          ><label class="h">Modus:</label
-          ><label
-            ><input type="radio" name="mode" value="urne" checked /> Urne</label
-          ><label
-            ><input type="radio" name="mode" value="frei" /> Freier Modus</label
-          ></div
-        >
         <div class="row" id="cols"></div>
         <div class="row">
           <div
-            ><label for="nd">Anzahl der Züge</label>
+            ><label for="nd">Züge</label>
             <select id="nd"
               ><option>1</option
               ><option selected>2</option
@@ -191,36 +224,18 @@
               ><option>5</option></select
             ></div
           >
-          <div class="seg"
-            ><label
-              ><input type="radio" name="rep" value="1" checked /> mit
-              Zurücklegen</label
-            ><label
-              ><input type="radio" name="rep" value="0" /> ohne
-              Zurücklegen</label
-            ></div
-          >
-        </div>
-        <div class="row">
-          <div
-            ><label for="sp">Abstand der Endknoten</label>
-            <input
-              type="range"
-              id="sp"
-              min="30"
-              max="140"
-              step="2"
-              value="44"
-              style="vertical-align: middle"
-          /></div>
-          <div class="seg"
-            ><label
-              ><input type="checkbox" id="red" /> gekürzte Endergebnisse
-              anzeigen</label
-            ></div
-          >
-        </div>
-        <div class="row">
+          <select id="rep" aria-label="Zurücklegen">
+            <option value="1">mit Zurücklegen</option>
+            <option value="0">ohne Zurücklegen</option>
+          </select>
+          <div id="display" popover>
+            <button popovertarget="display" aria-label="Schließen">×</button>
+            <strong>Anzeige</strong>
+            <label><input id="percent" type="checkbox" /> Prozentwerte</label>
+            <label><input type="checkbox" id="red" /> Gekürzte Endergebnisse anzeigen</label>
+            <label for="sp">Abstand der Endknoten</label>
+            <input type="range" id="sp" min="30" max="140" step="2" value="44" />
+          </div>
           <label
             >Ereignis
             <select id="event">
@@ -239,7 +254,12 @@
           >
           <select id="item" aria-label="Ergebnis" hidden></select>
         </div>
+        <div id="msg" role="alert" class="err"></div>
+      </div>
+      <div class="card">
         <div class="row seg">
+          <button popovertarget="display">Anzeige ▾</button>
+          <button id="fit" aria-pressed="false">Einpassen</button>
           <label
             ><input id="edges" type="checkbox" checked />
             Astwahrscheinlichkeiten</label
@@ -247,13 +267,7 @@
           <label
             ><input id="paths" type="checkbox" checked /> Pfadrechnungen</label
           >
-          <label><input id="percent" type="checkbox" /> Prozentwerte</label>
-          <button id="export" type="button">SVG speichern</button>
         </div>
-        <div id="msg" class="err"></div>
-      </div>
-
-      <div class="card">
         <div id="info" style="margin-bottom: 8px; color: var(--mut)"></div>
         <div id="sum"></div>
         <div class="scroll" id="out"></div>
@@ -286,22 +300,42 @@
               d[0] +
               '" aria-label="Farbe"><input type="text" id="n' +
               i +
-              '" aria-label="Bezeichnung"><label id="l' +
-              i +
-              '" for="k' +
-              i +
-              '" style="font-weight:400"></label><input type="number" id="k' +
-              i +
-              '" min="0" max="9" value="' +
+              `" aria-label="Bezeichnung ${i+1}">
+              <button data-step="-1" aria-label="Anzahl ${i+1} verringern">−</button>
+              <input type="number" id="k${i}" min="0" max="9" value="` +
               CNT[i] +
-              '"></div>';
+              `" aria-label="Anzahl ${i+1}">
+              <button data-step="1" aria-label="Anzahl ${i+1} erhöhen">+</button></div>`;
           });
-          $("cols").innerHTML = h;
+          $("cols").innerHTML = h + '<button id="add"></button>';
+          $("cols").onclick = (event) => {
+            const step = event.target.dataset.step;
+            if (event.target.id === "add") {
+              const row = $("cols").querySelector(".col[hidden]");
+              row.hidden = false;
+              row.querySelector("input[type=number]").value = 1;
+              row.querySelector("input[type=text]").select();
+            } else if (step) {
+              const input = event.target.parentElement.querySelector("input[type=number]");
+              input.stepUp(Number(step));
+            } else return;
+            updateRows();
+            render();
+          };
+          $("cols").addEventListener("change", updateRows);
           $("cols")
             .querySelectorAll("input")
             .forEach(function (e) {
               e.addEventListener("input", render);
             });
+        }
+        function updateRows() {
+          DEF.forEach((_, i) => {
+            const field = $("k" + i);
+            field.parentElement.hidden = field.value === "0";
+          });
+          $("add").hidden = !$("cols").querySelector(".col[hidden]");
+          $("add").textContent = cur === "urne" ? "+ Farbe" : "+ Ergebnis";
         }
         function applyMode(m) {
           var i,
@@ -311,13 +345,9 @@
           for (i = 0; i < 4; i++) {
             $("n" + i).value = saved[m][i];
             $("c" + i).style.display = u ? "" : "none";
-            $("n" + i).style.width = u ? "7em" : "11em";
             $("n" + i).maxLength = u ? 10 : 16;
-            $("l" + i).textContent = u ? "Kugeln:" : "Anzahl:";
           }
-          $("ttl").textContent = u
-            ? "Baumdiagramm zum Urnenmodell"
-            : "Baumdiagramm - freier Modus";
+          updateRows();
           $("sub").textContent = u
             ? "Kugeln je Farbe festlegen (0 = Farbe nicht in der Urne), Anzahl der Züge wählen – das Baumdiagramm samt Lösungsweg entsteht automatisch."
             : "Eigene Texte für die Ergebnisse eintragen; die Anzahl legt das Gewicht fest (0 = kommt nicht vor) – das Baumdiagramm samt Lösungsweg entsteht automatisch.";
@@ -339,7 +369,7 @@
             const eingabe = {
               zuege,
               zuruecklegen:
-                document.querySelector("input[name=rep]:checked").value === "1",
+                $("rep").value === "1",
               ergebnisse: DEF.map((_, i) => {
                 if (!$("k" + i).validity.valid)
                   throw new Error("Bitte ganze Anzahlen von 0 bis 9 eingeben.");
@@ -438,6 +468,10 @@
           else selected.add(id);
           render();
         });
+        $("fit").onclick = () => {
+          const fit = $("out").classList.toggle("fit");
+          $("fit").setAttribute("aria-pressed", String(fit));
+        };
         $("export").onclick = () => {
           const svg = renderer.zeichneAlsSvg(daten, optionen);
           const a = document.createElement("a");
@@ -464,16 +498,11 @@
           "count",
         ])
           $(id).onchange = render;
-        document
-          .querySelectorAll("input[name=rep]")
-          .forEach((e) => (e.onchange = render));
-        document.querySelectorAll("input[name=mode]").forEach(
-          (e) =>
-            (e.onchange = () => {
-              applyMode(e.value);
-              render();
-            }),
-        );
+        $("rep").onchange = render;
+        $("mode").onchange = () => {
+          applyMode($("mode").value);
+          render();
+        };
         window.__ts = render;
         buildCols();
         applyMode("urne");

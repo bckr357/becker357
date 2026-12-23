@@ -219,10 +219,6 @@ a {
   white-space: nowrap;
   font-weight: bold;
 }
-.scroll {
-  overflow: auto;
-  max-height: 65vh;
-}
 #weekList {
   max-height: 68vh;
   overflow: auto;
@@ -282,31 +278,6 @@ thead th:first-child {
 }
 tbody th {
   z-index: 0;
-}
-#matrix tbody tr {
-  --label-bg: #f3f4f6;
-  --hit-bg: #e5e7eb;
-}
-#matrix .standard {
-  --label-bg: #dcf4e9;
-  --hit-bg: #c2eee2;
-}
-#matrix .exact {
-  --label-bg: #e5f2ff;
-  --hit-bg: #cfe6fb;
-}
-#matrix .at-most-one {
-  --label-bg: #fff6d8;
-  --hit-bg: #ffedb5;
-}
-#matrix .excluded {
-  color: #697889;
-}
-#matrix tbody th {
-  background: var(--label-bg);
-}
-#matrix .hit {
-  background: var(--hit-bg);
 }
 @media (max-width: 550px) {
   #types p {

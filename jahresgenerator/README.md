@@ -52,7 +52,7 @@ Im Tab **Dateiübersicht** den Ausgabeordner wählen. Für jede Klasse mit gespe
 
 Nach der Serienproduktion liegt `Detailansicht.html` direkt im gewählten Ausgabeordner. Die Datei enthält die Übersicht aller Klassen und Nummern mit Dateilinks und öffentlichen Links. Pro Nummer zeigt sie die Anzahl der Aufgaben und Typen, die tatsächlich enthaltenen Aufgaben je Typ und die geplanten Typen, die entfallen sind.
 
-Im selben Ordner zeigt `Jahresmatrix.html` die tatsächlichen Aufgabenhäufigkeiten je Klasse und Blatt.
+Im selben Ordner zeigt `Jahresmatrix.html` mit ● die enthaltenen Aufgabentypen je Klasse und Blatt. Die Anzahl der Aufgaben eines Typs steht im Tooltip des Punkts. Ein ○ markiert einen bei der Druckanpassung entfallenen Typ. Mit passendem Ausgabeordner erscheint diese Markierung auch in der Jahresmatrix des Jahresgenerators. Die Zeile **Aufgaben insgesamt** zeigt in beiden Ansichten die tatsächliche Aufgabenanzahl der erzeugten Blätter. Ein Strich steht für eine noch nicht verfügbare Anzahl.
 
 Ist **Übung** ausgewählt, kopiert der Planer die vorhandenen Übungs-PDFs samt angehängten Lösungen zusätzlich in die **Übungssammlung** und erstellt dort `Links.html`. Bei mehreren Klassen liegen die PDF-Kopien in Klassenunterordnern der Sammlung. Die **Dateiübersicht** im Jahresgenerator verlinkt beide HTML-Dateien.
 

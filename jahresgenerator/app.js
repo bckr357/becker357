@@ -300,6 +300,46 @@
       for (const k of group.types) weights[k] = 0;
     return weights;
   }
+  function matrixGroups(c, earlier, current, releases, planning) {
+    const required = new Set(planning.groups.filter(g => g.exact).flatMap(g => g.types));
+    const optional = new Set(planning.groups.filter(g => !g.exact).flatMap(g => g.types));
+    const locked = k => releases[k] === 0 || releases[k] > c.sheets;
+    const categories = [
+      ["standard", k => earlier.includes(k) && c.standard.includes(k)],
+      ["exact", k => required.has(k)],
+      ["at-most-one", k => optional.has(k)],
+      ["rotating", k => Object.hasOwn(releases, k) ? !locked(k) :
+        !c.standard.includes(k) && !required.has(k) && !optional.has(k) && !c.excluded.includes(k)],
+      ["excluded", k => Object.hasOwn(releases, k) ? locked(k) : c.excluded.includes(k)],
+    ];
+    return categories.map(([category, matches]) => [category, earlier.concat(current).filter(matches)]);
+  }
+  async function loadMatrixResults(table, job) {
+    if (!window.localMatrixResults) return;
+    try {
+      const results = await window.localMatrixResults(job);
+      if (!table.isConnected) return;
+      const totals = table.tFoot.rows[0].cells;
+      const bySheet = results.map((result, i) => {
+        totals[i + 2].textContent = result?.count ?? "–";
+        return new Set(result?.omitted);
+      });
+      for (const row of table.tBodies[0].rows) {
+        let total = Number(row.cells[1].textContent);
+        bySheet.forEach((omitted, i) => {
+          const cell = row.cells[i + 2];
+          if (!omitted.has(row.dataset.type) || !cell.classList.contains("hit")) return;
+          cell.className = "omitted";
+          cell.title = "Bei der Druckanpassung entfallen";
+          cell.textContent = "○";
+          total--;
+        });
+        row.cells[1].textContent = total;
+      }
+    } catch (e) {
+      if (table.isConnected) el("error").textContent = e.message;
+    }
+  }
   function refresh(rebuild = false) {
     const c = config();
     const { earlier, current, releases } = getYearTypes(c);
@@ -373,22 +413,16 @@
       }
       const table = node(scroll, "table"),
         head = node(node(table, "thead"), "tr");
+      table.style.setProperty("--sheets", pages.length);
       for (const label of ["Aufgabentyp", "Σ", ...pages.map((_, i) => i + 1)])
         node(head, "th", label);
       const body = node(table, "tbody"),
         sets = pages.map((p) => new Set(p));
-      const categories = [
-        ["standard", k => earlier.includes(k) && c.standard.includes(k)],
-        ["exact", k => requiredTypes.has(k)],
-        ["at-most-one", k => optionalTypes.has(k)],
-        ["rotating", k => Object.hasOwn(releases, k) ? !locked(k) :
-          !c.standard.includes(k) && !requiredTypes.has(k) && !optionalTypes.has(k) && !c.excluded.includes(k)],
-        ["excluded", k => Object.hasOwn(releases, k) ? locked(k) : c.excluded.includes(k)],
-      ];
-      for (const [category, matches] of categories) {
-        for (const k of earlier.concat(current).filter(matches)) {
+      for (const [category, keys] of matrixGroups(c, earlier, current, releases, planning)) {
+        for (const k of keys) {
           const row = node(body, "tr");
           row.className = category;
+          row.dataset.type = k;
           node(row, "th", catalog.label(k));
           node(row, "td", sets.filter((p) => p.has(k)).length);
           for (const p of sets)
@@ -396,6 +430,11 @@
             else node(row, "td");
         }
       }
+      const totals = node(node(table, "tfoot"), "tr");
+      node(totals, "th", "Aufgaben insgesamt").scope = "row";
+      node(totals, "td");
+      pages.forEach(() => node(totals, "td", "–"));
+      loadMatrixResults(table, { config: c, pages, currentTypes: current });
     } catch (e) {
       el("error").textContent = e.message;
     }
@@ -623,6 +662,7 @@
       urls: makeLinks(planning, pages),
       practiceUrls: c.pdf.includes("practice") ? makeLinks({ ...planning, format: "1" }, pages) : [],
       labels: Object.fromEntries(earlier.concat(current).map((k) => [k, catalog.label(k)])),
+      matrixGroups: matrixGroups(c, earlier, current, releases, planning),
     };
   }
   if (window.localRun) {
@@ -646,6 +686,7 @@
     el("folder").onclick = async () => {
       el("path").textContent = await window.localFolder();
       if (tab === "weeks") await loadWeeks();
+      if (tab === "matrix") refresh();
     };
     el("stop").onclick = async () => {
       await window.localStop();
@@ -694,6 +735,7 @@
           controls.forEach((n) => (n.disabled = false));
           el("stop").disabled = true;
           if (tab === "weeks") await loadWeeks();
+          if (tab === "matrix") refresh();
         }
       };
     }

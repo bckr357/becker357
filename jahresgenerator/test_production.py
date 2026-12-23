@@ -146,6 +146,7 @@ async def check_series(base):
         collection = folder / "Übungssammlung"
         assert (collection / practice.with_suffix(".pdf").name).read_bytes() == practice.with_suffix(".pdf").read_bytes()
         practice_links = (collection / "Links.html").read_text(encoding="utf8")
+        assert ">Arbeitsblatt mit Lösung</a>" in practice_links and ">Quiz</a>" in practice_links
         assert 'scope="row">01<' in practice_links and 'scope="row">02<' in practice_links
         links = re.findall(r'href="([^"]+)"', practice_links)
         assert len(links) == 4
@@ -251,6 +252,18 @@ async def check_series(base):
             doc = json.loads((new / "01" / "GU_07_01__WARNUNG__.json").read_bytes())
             assert len(doc["tasks"]) == doc["metadata"]["taskCount"] == 6
             assert len(set(doc["metadata"]["omittedForPrint"])) == 3
+            await ui.click('[data-tab="matrix"]')
+            await ui.wait_for_function("document.querySelectorAll('#matrix td.omitted').length === 3")
+            matrix_page = await context.new_page()
+            await matrix_page.goto((new / "Jahresmatrix.html").as_uri())
+            assert await matrix_page.locator("td.omitted").all_text_contents() == ["○"] * 3
+            assert "●" in await matrix_page.locator("td.hit").all_text_contents()
+            measure = "cells => cells.map(cell => cell.getBoundingClientRect().width)"
+            assert await matrix_page.locator("thead th").evaluate_all(measure) == [220, 48, 32, 32]
+            assert await ui.locator("#matrix thead th").evaluate_all(measure) == [220, 48, 32, 32]
+            assert await matrix_page.locator("tfoot td").all_text_contents() == ["", "6", "9"]
+            assert await ui.locator("#matrix tfoot td").all_text_contents() == ["", "6", "9"]
+            await matrix_page.close()
             assert len(json.loads((new / "02" / "GU_07_02.json").read_bytes())["tasks"]) == 9
             assert not (new / "01" / "GU_07_01.json").exists()
             assert not (new / "01" / "GU_07_01.pdf").exists()
@@ -268,6 +281,8 @@ async def check_series(base):
             calls.clear()
             await click("single")
             assert len(calls) == 3
+            await ui.wait_for_function("document.querySelectorAll('#matrix td.omitted').length === 1")
+            assert await ui.locator("#matrix tfoot td").all_text_contents() == ["", "8", "9"]
             reduced = new / "01" / "GU_07_01.json"
             saved = reduced.read_bytes()
             assert len(json.loads(saved)["tasks"]) == 8

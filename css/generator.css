@@ -8,7 +8,7 @@ textarea {
 
 .home-view {
   min-height: 100vh;
-  padding: calc(var(--shell-header-h) + 28px) 28px 56px;
+  padding: 28px 28px 56px;
   background: #ffffff;
   color: var(--slate-800);
 }
@@ -16,6 +16,13 @@ textarea {
 .home-hero {
   max-width: 780px;
   margin: 0 auto 32px;
+}
+
+.home-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .home-eyebrow {
@@ -384,12 +391,17 @@ textarea {
   row-gap: 10px;
 }
 
+.settings-drawer .settings-type-grid {
+  padding-block: 9px;
+  row-gap: 7px;
+}
+
 .settings-type-grid .type-option {
   align-items: center;
   flex-wrap: wrap;
   min-width: 0;
   align-content: center;
-  row-gap: 4px;
+  row-gap: 3px;
 }
 
 .settings-type-grid .type-option--with-variants {
@@ -399,6 +411,8 @@ textarea {
 }
 
 .type-option--with-variants .variant-toggle {
+  grid-column: 2;
+  grid-row: 1;
   justify-self: end;
 }
 
@@ -424,6 +438,7 @@ textarea {
   color: inherit;
   cursor: pointer;
   padding: 0 3px;
+  block-size: 1rem;
   font-size: 0.875rem;
   line-height: 1rem;
   white-space: nowrap;
@@ -447,7 +462,7 @@ textarea {
 .settings-type-heading {
   grid-column: 1 / -1;
   margin: 0;
-  padding-top: 5px;
+  padding-top: 7px;
   border-top: 1px solid var(--slate-200, #e2e8f0);
   color: var(--slate-800);
   font-size: 0.83rem;
@@ -517,8 +532,8 @@ textarea {
 
 .builder-sidebar {
   position: sticky;
-  top: calc(var(--shell-header-h) + 28px);
-  max-height: calc(100vh - var(--shell-header-h) - 56px);
+  top: 28px;
+  max-height: calc(100vh - 56px);
   min-width: 500px;
   overflow-y: auto;
   padding: 16px;
@@ -583,7 +598,7 @@ textarea {
   margin-bottom: 16px;
   position: sticky;
   padding: 5px;
-  top: var(--shell-header-h);
+  top: 0;
   z-index: 3;
   background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(8px);
@@ -592,7 +607,7 @@ textarea {
 
 .worksheet-builder-view {
   min-height: 90vh;
-  padding: calc(var(--shell-header-h) + 12px) 0 0;
+  padding: 12px 0 0;
   background: #ffffff;
   color: var(--slate-800);
   display: grid;
@@ -1020,7 +1035,7 @@ ol.task-letter-list {
   .worksheet-builder-view {
     grid-template-columns: 1fr;
     padding: 14px;
-    padding-top: calc(var(--shell-header-h) + 12px);
+    padding-top: 12px;
   }
 
   .builder-inline-edit-grid {
@@ -1078,7 +1093,7 @@ ol.task-letter-list {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  padding: calc(var(--shell-header-h) + 12px) 10px 10px;
+  padding: 12px 10px 10px;
   background: #ffffff;
   color: var(--slate-800);
   transition:
@@ -1268,10 +1283,6 @@ ol.task-letter-list {
 
 .presentation-view .kongruenz-loesung .figur-loesung {
   width: 100%;
-}
-
-body.presentation-full-window .site-header {
-  display: none !important;
 }
 
 .presentation-floating-group {
@@ -1931,6 +1942,7 @@ body.presentation-full-window .site-header {
   color: #e2e8f0;
 }
 
+.presentation-view.dark-mode .site-home-button,
 .presentation-view.dark-mode .btn--export {
   background: #334155;
   color: #e2e8f0;
@@ -2086,7 +2098,7 @@ body.presentation-full-window .site-header {
 /* --- ARBEITSBLATT --- */
 .worksheet-view {
   min-height: 90vh;
-  padding: calc(var(--shell-header-h) + 12px) 10px 10px;
+  padding: 12px 10px 10px;
   background: #ffffff;
   color: var(--slate-800);
   --worksheet-task-font-size: 11pt;
@@ -2156,6 +2168,19 @@ body.presentation-full-window .site-header {
   display: flex;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+.worksheet-file-action {
+  flex: 0 0 auto;
+  inline-size: 46px;
+  block-size: 44px;
+  padding: 0;
+}
+
+.worksheet-print-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .task-order-dialog {
@@ -2686,7 +2711,7 @@ body.presentation-full-window .site-header {
 /* --- QUIZ GENERIEREN --- */
 .quiz-view {
   min-height: 100vh;
-  padding: calc(var(--shell-header-h) + 12px) 10px 10px;
+  padding: 12px 10px 10px;
   background: #ffffff;
   color: var(--slate-800);
 }
@@ -2909,7 +2934,6 @@ body.presentation-full-window .site-header {
 
   .home-view,
   .presentation-view,
-  .site-header,
   .site-nav-drawer,
   .site-nav-overlay,
   .settings-drawer,

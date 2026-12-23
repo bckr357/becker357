@@ -87,9 +87,48 @@
         max-width: 1300px;
         margin: 0 auto 10px;
       }
-      h1 {
-        font-size: 18px;
-        margin: 0 8px 0 0;
+      #mode {
+        width: auto;
+        max-width: 100%;
+        margin: 0;
+        padding: 8px;
+        font-size: 15px;
+        font-weight: 600;
+      }
+      #settings {
+        max-width: min(94vw, 360px);
+        padding: 16px;
+        border: 1px solid var(--bd);
+        border-radius: 12px;
+        background: var(--card);
+        color: var(--tx);
+      }
+      #terms { width: 100%; text-align: center; font-size: 14px; }
+      #terms td, #terms th { padding: 5px; }
+      #terms input { width: 18px; height: 18px; cursor: pointer; }
+      #settings::backdrop { background: #0005; }
+      #settings label:not([hidden]) { margin: 12px 0; display: block; }
+      #ctl summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+      #ctl button {
+        cursor: pointer;
+        color: var(--tx);
+        background: var(--card);
+        border: 1px solid var(--bd);
+        border-radius: 8px;
+        font: inherit;
+        padding: 5px 10px;
+      }
+      #ctl .remove { float: right; margin-left: 6px; }
+      #ctl #addFunction { width: 100%; margin-bottom: 10px; padding: 8px; }
+      #ctl .card { display: flow-root; }
+      #ctl .card[hidden], #snapLabel[hidden] { display: none; }
+      @media (max-width: 540px) {
+        .top { gap: 6px; }
+        .top #mode { flex: 1; min-width: 0; }
+        .top #rb { order: 2; }
+        .top #mb { order: 3; }
+        .top #preferences { order: 4; }
+        .top::before { content: ""; order: 1; flex-basis: 100%; }
       }
       .top button {
         padding: 7px 12px;
@@ -104,9 +143,6 @@
         background: var(--ac);
         border-color: var(--ac);
         color: #fff;
-      }
-      #rb {
-        margin-left: auto;
       }
       .fr {
         display: inline-block;
@@ -397,17 +433,28 @@
       .res {
         font-weight: 700;
       }
-    </style></head
+    </style>
+    <link rel="stylesheet" href="../../css/shell.css" />
+    <script defer src="../tool-home.js"></script>
+  </head
   ><body>
-    <div class="top"
-      ><h1 id="ttl"></h1><button data-mode="l">Lineare Funktionen</button
-      ><button data-mode="q">Quadratische Funktionen</button
-      ><button data-mode="p">Potenzfunktionen</button
-      ><button data-mode="e">Exponentialfunktionen</button
-      ><button data-mode="s">Sinusfunktion</button
-      ><button data-mode="z">Zuordnungen</button
-      ><button id="rb">🎲 Zufallsaufgabe</button
-      ><label class="chk" style="margin: 0 0 0 6px"
+    <div class="top" data-tool-home="toolbar">
+      <select id="mode" aria-label="Funktionsart">
+        <option value="l">Lineare Funktionen</option>
+        <option value="q">Quadratische Funktionen</option>
+        <option value="p">Potenzfunktionen</option>
+        <option value="e">Exponentialfunktionen</option>
+        <option value="s">Sinusfunktion</option>
+        <option value="z">Zuordnungen</option>
+      </select>
+      <button id="rb">🎲 Zufallsaufgabe</button>
+      <button id="mb">Fokus</button>
+      <button id="preferences" popovertarget="settings" aria-label="Einstellungen" title="Einstellungen">⚙</button>
+      <div id="settings" popover>
+        <div class="hd"><strong>Einstellungen</strong>
+          <button popovertarget="settings" aria-label="Schließen">×</button>
+        </div>
+        <label class="chk" style="margin: 0 0 0 6px"
         ><input type="checkbox" data-act="dec" checked /> Dezimalbrüche (2
         Stellen)</label
       ><label
@@ -418,12 +465,18 @@
             >Exakt rechnen, Anzeige auf 2 Stellen</option
           ></select
         ></label
-      ><button id="mb">Menü ausblenden</button></div
-    >
+      >
+        <table id="terms">
+          <thead><tr><th>Funktion</th><th>Aktiv</th><th>Term am Graphen</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
     <div class="app">
       <div id="ctl"
         ><div id="ctl-l"></div><div id="ctl-q"></div><div id="ctl-p"></div
         ><div id="ctl-e"></div><div id="ctl-s"></div><div id="ctl-z"></div>
+        <button id="addFunction">+ Funktion hinzufügen</button>
         <div class="opts"
           ><label class="chk" id="trw"
             ><input type="checkbox" data-act="tri" /> Steigungsdreieck
@@ -481,7 +534,7 @@
           ><span id="ptw" hidden
             >auf
             <select id="ptsel"></select></span
-          ><label class="chk" style="margin: 0"
+          ><label id="snapLabel" class="chk" style="margin: 0"
             >Fangen:
             <select id="snap"
               ><option value="0">frei</option
@@ -954,10 +1007,47 @@
           ($("#ctl-" + m).innerHTML = S[m]
             .map(
               (f, i) =>
-                `<div class="card" style="--c:${COL[i]}"><div class="hd">${i ? `<label class="chk" style="margin:0"><input type="checkbox" data-act="on" data-m="${m}" data-i="${i}"> ${NM[i]} hinzufügen</label>` : `<span>Funktion ${NM[i]}</span>`}<span class="term" id="${m}${i}t"></span></div><div id="${m}${i}b"${i ? " hidden" : ""}>${(SEL[m] || "").replace("@", i)}${i ? `<div class="two">${PS[m].map((p) => colN(m, i, p)).join("")}</div>` : PS[m].map((p) => rowS(m, i, p)).join("")}<label class="chk"><input type="checkbox" data-act="show" data-m="${m}" data-i="${i}"> Funktionsterm am Graphen anzeigen</label></div></div>`,
+                `<div id="${m}${i}card" class="card" style="--c:${COL[i]}">
+                  ${i ? `<button class="remove" data-remove="${i}" aria-label="Funktion ${NM[i]} entfernen" title="Funktion entfernen">×</button>` : ""}
+                  <details open>
+                    <summary><span class="term" id="${m}${i}t"></span></summary>
+                    <div id="${m}${i}b">
+                      ${(SEL[m] || "").replace("@", i)}
+                      ${i ? `<div class="two">${PS[m].map((p) => colN(m, i, p)).join("")}</div>` : PS[m].map((p) => rowS(m, i, p)).join("")}
+                    </div>
+                  </details>
+                </div>`,
             )
             .join("")),
       );
+      for (const [m, functions] of Object.entries(S)) {
+        functions.forEach((f, i) => {
+          const checkbox = (action, label) =>
+            `<input type="checkbox" aria-label="${NM[i]} ${label}" data-act="${action}" data-m="${m}" data-i="${i}">`;
+          $("#terms tbody").insertAdjacentHTML("beforeend",
+            `<tr id="${m}${i}show">
+              <th scope="row">${NM[i]}(x)</th>
+              <td>${i ? checkbox("on", "aktiv") : "✓"}</td>
+              <td>${checkbox("show", "am Graphen anzeigen")}</td>
+            </tr>`);
+        });
+      }
+      $("#addFunction").onclick = () => {
+        const i = S[md].findIndex((f) => !f.on);
+        if (i < 0) return;
+        S[md][i].on = 1;
+        const card = $(`#${md}${i}card details`);
+        card.open = true;
+        refresh();
+        card.querySelector("summary").focus();
+      };
+      $("#ctl").addEventListener("click", (event) => {
+        const i = event.target.dataset.remove;
+        if (!i) return;
+        S[md][i].on = 0;
+        refresh();
+        $("#addFunction").focus();
+      });
       function sync(m, i) {
         const f = S[m][i];
         PS[m].forEach((p) => {
@@ -998,7 +1088,7 @@
           d = t.dataset;
         if (!d.act) return;
         const f = S[d.m] && S[d.m][+d.i];
-        if (d.act === "on") f.on = t.checked ? 1 : 0;
+        if (d.act === "on") f.on = Number(t.checked);
         if (d.act === "show") f.show = t.checked;
         if (d.act === "tri") tri = t.checked;
         if (d.act === "zero") zero = t.checked;
@@ -1020,28 +1110,25 @@
         }
         refresh();
       });
-      document.querySelectorAll("[data-mode]").forEach(
-        (b) =>
-          (b.onclick = () => {
-            const was = md;
-            md = b.dataset.mode;
-            if (md === "z") {
-              sc = 32;
-              ox = 58;
-              oy = H - 46;
-            } else if (was === "z") {
-              sc = 40;
-              ox = W / 2;
-              oy = H / 2;
-            }
-            endTask();
-            tr.on = false;
-            tr.run = false;
-            $("#trc").checked = false;
-            pts.length = 0;
-            refresh();
-          }),
-      );
+      $("#mode").onchange = () => {
+        const was = md;
+        md = $("#mode").value;
+        if (md === "z") {
+          sc = 32;
+          ox = 58;
+          oy = H - 46;
+        } else if (was === "z") {
+          sc = 40;
+          ox = W / 2;
+          oy = H / 2;
+        }
+        endTask();
+        tr.on = false;
+        tr.run = false;
+        $("#trc").checked = false;
+        pts.length = 0;
+        refresh();
+      };
       const tb = {
         l: { lo: -3, hi: 3, st: 1 },
         q: { lo: -3, hi: 3, st: 1 },
@@ -1200,8 +1287,8 @@
         document.body.classList.toggle("nomenu");
         refresh();
         $("#mb").textContent = document.body.classList.contains("nomenu")
-          ? "Menü einblenden"
-          : "Menü ausblenden";
+          ? "Fokus beenden"
+          : "Fokus";
       };
       // Rechenwege (TeX)
       const gcd = (a, b) => (b ? gcd(b, a % b) : Math.abs(a));
@@ -2866,7 +2953,11 @@
             $(`#${m}${i}t`).innerHTML = f.on
               ? `${NM[i]}(x) ${m === "q" && quadraticTermIsRounded(f) ? "≈" : "="} ${thtml(termOf(m, f))}`
               : "";
-            if (i) $(`#${m}${i}b`).hidden = !f.on;
+            $(`#${m}${i}card`).hidden = !f.on;
+            const row = $(`#${m}${i}show`);
+            row.hidden = m !== md;
+            if (i) row.querySelector("[data-act=on]").checked = !!f.on;
+            row.querySelector("[data-act=show]").disabled = !f.on;
             if (m === "q") {
               const [a] = co(f),
                 select = $(`#q${i}b select`);
@@ -2931,17 +3022,9 @@
           s: "Nullstellen, Periode und Extremstellen berechnen (mit Lösungsweg)",
           z: "Quotienten- bzw. Produktgleichheit berechnen (mit Lösungsweg)",
         }[md];
-        $("#ttl").textContent = {
-          l: "f(x) = m·x + n",
-          q: "quadratische Funktionen",
-          p: "f(x) = a·xⁿ",
-          e: "f(x) = c·aˣ",
-          s: "f(x) = a·sin(b·x)",
-          z: "Zuordnungen: y = k·x (direkt) - y = k/x (indirekt)",
-        }[md];
-        document
-          .querySelectorAll("[data-mode]")
-          .forEach((b) => b.classList.toggle("on", b.dataset.mode === md));
+        $("#mode").value = md;
+        $("#terms").hidden = !!task.target;
+        $("#addFunction").hidden = S[md].every((f) => f.on);
         tableUpd();
         updPts();
         trUpd();
@@ -3043,6 +3126,7 @@
         document
           .querySelectorAll("[data-tool]")
           .forEach((b) => b.classList.toggle("on", b.dataset.tool === tool));
+        $("#snapLabel").hidden = tool === "pan";
         $("#ptw").hidden = tool !== "pt";
         $("#trow").hidden = md !== "q" || !showDetails();
         cv.style.cursor = tool === "pan" ? "grab" : "crosshair";

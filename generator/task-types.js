@@ -38,10 +38,10 @@ const TASK_TOPICS = Object.freeze({
   rechnen: "Arithmetik",
   zahlen_groessen: "Zahlen und Größen",
   brueche: "Brüche",
-  geometrie: "Geometrie",
   terme: "Terme",
   gleichungen_funktionen: "Gleichungen und Funktionen",
   stochastik: "Wahrscheinlichkeitsrechnung und Statistik",
+  geometrie: "Geometrie",
 });
 
 const taskTypeDefinitions = {
@@ -461,6 +461,14 @@ const taskTypeDefinitions = {
     from: "klasse6",
     modes: ["default", "quiz"],
   },
+  brueche_ordnen: {
+    hasHelp: true,
+    shareLinkId: 56,
+    topic: "brueche",
+    label: "Brüche ordnen",
+    from: "klasse6",
+    modes: ["default", "quiz"],
+  },
   brueche_umwandeln: {
     hasHelp: true,
     shareLinkId: 53,
@@ -497,14 +505,6 @@ const taskTypeDefinitions = {
     shareLinkId: 119,
     topic: "brueche",
     label: "Bruchterme berechnen",
-    from: "klasse6",
-    modes: ["default", "quiz"],
-  },
-  brueche_ordnen: {
-    hasHelp: true,
-    shareLinkId: 56,
-    topic: "brueche",
-    label: "Brüche ordnen",
     from: "klasse6",
     modes: ["default", "quiz"],
   },
@@ -634,6 +634,20 @@ const taskTypeDefinitions = {
     from: "klasse5",
     modes: ["calculator"],
   },
+  statistik: {
+    shareLinkId: 79,
+    topic: "stochastik",
+    label: "Statistik",
+    from: "klasse9",
+    modes: ["default", "calculator", "quiz"],
+  },
+  wahrscheinlichkeiten: {
+    shareLinkId: 80,
+    topic: "stochastik",
+    label: "Wahrscheinlichkeiten",
+    from: "klasse7",
+    modes: ["default", "calculator", "quiz"],
+  },
   winkel: {
     shareLinkId: 76,
     topic: "geometrie",
@@ -663,20 +677,6 @@ const taskTypeDefinitions = {
     from: "klasse5",
     modes: ["default"],
     punkte: 3,
-  },
-  statistik: {
-    shareLinkId: 79,
-    topic: "stochastik",
-    label: "Statistik",
-    from: "klasse9",
-    modes: ["default", "calculator", "quiz"],
-  },
-  wahrscheinlichkeiten: {
-    shareLinkId: 80,
-    topic: "stochastik",
-    label: "Wahrscheinlichkeiten",
-    from: "klasse7",
-    modes: ["default", "calculator", "quiz"],
   },
   lineare_funktionen_zeichnen: {
     shareLinkId: 81,
