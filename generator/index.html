@@ -33,6 +33,20 @@
     <link rel="stylesheet" href="../css/generator.css" />
   </head>
   <body>
+    <template id="variant-picker">
+      <button type="button" class="variant-toggle" :aria-expanded="expanded"
+        :aria-label="'Varianten für ' + label" @click="expanded = !expanded">
+        <small v-if="selected.length < Object.keys(choices).length">{{ selected.length }}/{{ Object.keys(choices).length }}</small>
+        {{ expanded ? '▾' : '▸' }}
+      </button>
+      <div v-if="expanded" class="variant-list" role="group" :aria-label="label">
+        <label v-for="(name, id) in choices" :key="id">
+          <input type="checkbox" v-model="selected" :value="id"
+            :disabled="selected.length === 1 && selected.includes(id)" />
+          {{ name }}
+        </label>
+      </div>
+    </template>
     <header class="site-header">
       <!--
     <button class="site-hamburger" aria-label="Hauptmenü öffnen" title="Module" type="button">
@@ -169,6 +183,7 @@
                 v-for="([key, label]) in group.entries"
                 :key="key"
                 class="type-option"
+                :class="{ 'type-option--with-variants': currentView !== 'quiz' && taskMode !== 'calculator' && variantChoices[key] }"
               >
                 <label class="checkbox-label type-label">
                   <input
@@ -190,6 +205,12 @@
                   />
                   <span>{{ label }}</span>
                 </label>
+                <variant-picker
+                  v-if="currentView !== 'quiz' && activeSelectedTypes.includes(key) && taskMode !== 'calculator' && variantChoices[key]"
+                  v-model="taskVariants[key]"
+                  :choices="variantChoices[key]"
+                  :label="label"
+                ></variant-picker>
               </div>
             </template>
           </div>
@@ -994,15 +1015,26 @@
           <div class="type-grid settings-type-grid builder-type-grid">
             <template v-for="group in activeVisibleTypeGroups" :key="group.id">
               <h3 class="settings-type-heading">{{ group.label }}</h3>
-              <button
+              <div
                 v-for="([key, label]) in group.entries"
                 :key="key"
-                @click="builderGenerateTaskPreview(key)"
-                class="builder-type-btn"
-                type="button"
+                class="builder-type-choice"
               >
-                {{ label }}
-              </button>
+                <button
+                  @click="builderGenerateTaskPreview(key)"
+                  class="builder-type-btn"
+                  type="button"
+                >
+                  {{ label }}
+                </button>
+                <variant-picker
+                  v-if="builderDraftType === key && !builderQuizMode && taskMode !== 'calculator' && variantChoices[key]"
+                  :model-value="taskVariants[key]"
+                  :choices="variantChoices[key]"
+                  :label="label"
+                  @update:model-value="taskVariants[key] = $event; builderGenerateTaskPreview(key)"
+                ></variant-picker>
+              </div>
             </template>
           </div>
 
@@ -1891,7 +1923,7 @@
     <script src="../js/renderer/triangle-renderer.js"></script>
     <script src="../js/renderer/quadrilateral-renderer.js"></script>
     <script src="../js/renderer/solid-renderer.js"></script>
-    <script src="./task-types.js"></script>
+    <script src="./task-types.js?v=variants"></script>
     <script src="../js/solver/probability-solver.js"></script>
     <script src="../js/renderer/tree-renderer.js"></script>
     <script src="./tasks.js"></script>

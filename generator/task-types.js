@@ -826,7 +826,43 @@ for (const definition of Object.values(taskTypeDefinitions)) {
 }
 Object.freeze(taskTypeDefinitions);
 
+const TASK_VARIANT_CHOICES = {
+  brueche_multiplizieren_dividieren: {
+    multiply: "Multiplizieren",
+    divide: "Dividieren",
+    scale: "Vervielfachen",
+    share: "Teilen",
+  },
+  brueche_umwandeln: {
+    frac_to_dec: "Bruch → Dezimalzahl",
+    dec_to_frac: "Dezimalzahl → Bruch",
+    frac_to_perc: "Bruch → Prozent",
+    perc_to_frac: "Prozent → Bruch",
+    frac_to_mixed: "Bruch → gemischte Zahl",
+    mixed_to_frac: "Gemischte Zahl → Bruch",
+    dec_to_perc: "Dezimalzahl → Prozent",
+    perc_to_dec: "Prozent → Dezimalzahl",
+  },
+  schriftliche_multiplikation_division: {
+    multiply: "Multiplikation",
+    divide: "Division",
+  },
+  ganze_zahlen_addieren_subtrahieren: {
+    add: "Addition",
+    subtract: "Subtraktion",
+  },
+};
+
 const MTGTaskTypes = {
+  variantChoices: TASK_VARIANT_CHOICES,
+  quizVariantChoices: Object.fromEntries(
+    Object.entries(TASK_VARIANT_CHOICES)
+      .filter(([type]) => taskTypeDefinitions[type].modes.includes("quiz"))
+      .map(([type, choices]) => [
+        type,
+        Object.fromEntries(Object.entries(choices).filter(([id]) => id !== "frac_to_mixed")),
+      ]),
+  ),
   GRADES: TASK_GRADES,
   MODES: TASK_MODES,
   TOPICS: TASK_TOPICS,

@@ -19,11 +19,11 @@
             : "light";
     </script>
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
-    <script src="../generator/task-types.js"></script>
+    <script src="../generator/task-types.js?v=assignment-variants"></script>
     <link rel="stylesheet" href="../css/base.css" />
     <link
       rel="stylesheet"
-      href="./teacher-dashboard.css?v=practice-participation"
+      href="./teacher-dashboard.css?v=assignment-variants"
     />
   </head>
   <body>
@@ -608,10 +608,20 @@
               <input type="datetime-local" v-model="classTask.dueLocal" />
             </label>
           </div>
-          <p
-            v-if="classTask.savedTargetMode && classTask.targetMode !== classTask.savedTargetMode"
-            >Mit der neuen Zielart beginnt der Fortschritt wieder bei null.</p
-          >
+          <details v-if="assignmentVariantChoices" :key="classTask.taskType" class="assignment-variants">
+            <summary>
+              Untertypen · {{ classTask.variants.length === Object.keys(assignmentVariantChoices).length
+                ? 'Alle' : classTask.variants.length + '/' + Object.keys(assignmentVariantChoices).length }}
+            </summary>
+            <div class="assignment-variant-list">
+              <label v-for="(label, id) in assignmentVariantChoices" :key="id" class="checkbox-label">
+                <input type="checkbox" v-model="classTask.variants" :value="id"
+                  :disabled="classTask.variants.length === 1 && classTask.variants.includes(id)" />
+                {{ label }}
+              </label>
+            </div>
+          </details>
+          <p v-if="assignmentGoalChanged">Mit dieser Änderung beginnt der Fortschritt wieder bei null.</p>
           <div class="task-options">
             <details class="student-picker">
               <summary>{{ taskRecipientLabel }}</summary>
@@ -676,7 +686,10 @@
                   >
                 </tr>
                 <tr v-for="task in assignedClassTasks" :key="task.taskType">
-                  <td>{{ task.label }}</td>
+                  <td>
+                    {{ task.label }}
+                    <small v-if="task.variantLabel" class="assignment-variant-label">{{ task.variantLabel }}</small>
+                  </td>
                   <td :class="task.enabled ? 'online' : 'offline'"
                     >{{ task.enabled ? 'Aktiv' : 'Inaktiv' }}</td
                   >
@@ -869,7 +882,7 @@
         </div>
       </div>
     </div>
-    <script type="module" src="./presence.js?v=practice-details"></script>
+    <script type="module" src="./presence.js?v=assignment-variants"></script>
     <script type="module">
       const { createApp, ref, computed, watch, onMounted, onBeforeUnmount } =
         Vue;
@@ -920,7 +933,21 @@
             target: 10,
             targetMode: "correct",
             savedTargetMode: null,
+            variants: [],
+            savedVariants: [],
             dueLocal: "",
+          });
+          const quizVariantChoices = window.MTGTaskTypes.quizVariantChoices;
+          const assignmentVariantChoices = computed(
+            () => quizVariantChoices[classTask.value.taskType],
+          );
+          const assignmentGoalChanged = computed(() => {
+            const { savedTargetMode, targetMode, savedVariants, variants } = classTask.value;
+            return !!savedTargetMode && (
+              targetMode !== savedTargetMode ||
+              variants.length !== savedVariants.length ||
+              variants.some((id) => !savedVariants.includes(id))
+            );
           });
           const taskRecipients = ref([]);
           const taskRecipientLabel = computed(() => {
@@ -1299,6 +1326,9 @@
                       (type) => type.key === taskType,
                     )?.label || taskType,
                   enabled: !!setting.enabled,
+                  variantLabel: (setting.variants ?? [])
+                    .map((id) => quizVariantChoices[taskType]?.[id] ?? id)
+                    .join(", "),
                   target,
                   targetMode,
                   dueAt: setting.dueAt || null,
@@ -1540,6 +1570,10 @@
               : null;
             classTask.value.targetMode =
               classTask.value.savedTargetMode || "correct";
+            classTask.value.variants = [
+              ...(setting?.variants ?? Object.keys(assignmentVariantChoices.value ?? {})),
+            ];
+            classTask.value.savedVariants = [...classTask.value.variants];
             if (setting) {
               classTask.value.enabled = !!setting.enabled;
               classTask.value.target = setting.target || 10;
@@ -1596,6 +1630,7 @@
                   enabled: classTask.value.enabled,
                   target: classTask.value.target,
                   targetMode: classTask.value.targetMode,
+                  variants: classTask.value.variants,
                   dueAt: fromLocalInput(classTask.value.dueLocal),
                   studentIds: taskRecipients.value,
                 },
@@ -1893,6 +1928,8 @@
             settingsMessage,
             availableTaskTypes,
             classTask,
+            assignmentVariantChoices,
+            assignmentGoalChanged,
             settingsMessageError,
             progressTask,
             assignedClassTasks,

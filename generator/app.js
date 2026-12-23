@@ -127,6 +127,20 @@ if (missingModules.length > 0) {
 }
 
 createApp({
+  components: {
+    VariantPicker: {
+      template: "#variant-picker",
+      props: ["label", "choices", "modelValue"],
+      emits: ["update:modelValue"],
+      data: () => ({ expanded: false }),
+      computed: {
+        selected: {
+          get() { return this.modelValue; },
+          set(value) { this.$emit("update:modelValue", value); },
+        },
+      },
+    },
+  },
   setup() {
     const taskCatalog = window.MTGTaskTypes;
     const typeLabels = taskCatalog
@@ -138,6 +152,25 @@ createApp({
         )
       : {};
     const state = window.MTGStateModule.createState(Vue, typeLabels);
+    const variantChoices = taskCatalog?.variantChoices ?? {};
+    const taskVariants = reactive(
+      Object.fromEntries(
+        Object.entries(variantChoices).map(([key, choices]) => [key, Object.keys(choices)]),
+      ),
+    );
+    const resetDeselectedVariants = (nextTypes) => {
+      for (const [type, choices] of Object.entries(variantChoices)) {
+        if (state.selectedTypes.value.includes(type) && !nextTypes.includes(type)) {
+          taskVariants[type] = Object.keys(choices);
+        }
+      }
+    };
+    // Bei vollständiger Auswahl bleibt die ursprüngliche Zufallsverteilung aktiv.
+    state.variantFilter = (type) => {
+      const selected = taskVariants[type];
+      if (selected && selected.length < Object.keys(variantChoices[type]).length)
+        return selected;
+    };
     const shareLink = window.MTGShareLinkModule.createCodec(
       window.MTGShareLinkTypeRegistry,
     );
@@ -828,6 +861,7 @@ createApp({
           return;
         }
 
+        resetDeselectedVariants(value);
         state.selectedTypes.value = value;
       },
     });
@@ -1900,6 +1934,7 @@ createApp({
         );
 
       if (allSelected) {
+        if (selectedTypesRef === state.selectedTypes) resetDeselectedVariants([]);
         selectedTypesRef.value = [];
       } else {
         selectedTypesRef.value = [...activeVisibleTypeKeys.value];
@@ -2269,6 +2304,8 @@ createApp({
       visibleTypeEntries,
       activeVisibleTypeKeys,
       activeVisibleTypeGroups,
+      variantChoices,
+      taskVariants,
       activeSelectedTypes,
       activeTaskWeights,
       activeSelectedTypesCount,

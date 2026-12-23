@@ -373,6 +373,8 @@ export async function recordResult(
   eventId = null,
   mode = "free",
   workedGrade = null,
+  hasVariantFilter = false,
+  startedAssignmentId = null,
 ) {
   const session = getCurrentSession();
   if (!session.claims?.studentId)
@@ -422,7 +424,12 @@ export async function recordResult(
       : numericWorkedGrade >= numericMinimumGrade);
   const assignedAt = effective.assignedAt || now;
   const effectiveUntil = effective.effectiveUntil || effective.dueAt || null;
-  const insideAssignmentWindow =
+  const restrictedAssignment = classSettings.variants?.length > 0;
+  const matchesPracticeMode = restrictedAssignment
+    ? hasVariantFilter && startedAssignmentId === effective.assignmentId
+    : !hasVariantFilter && (!startedAssignmentId || startedAssignmentId === effective.assignmentId);
+  const countsForAssignment =
+    matchesPracticeMode &&
     effective.enabled &&
     gradeMatchesAssignment &&
     now >= assignedAt &&
@@ -444,7 +451,7 @@ export async function recordResult(
       mode,
       workedGrade: workedGrade ?? null,
       minimumGrade: minimumGrade ?? null,
-      countedForAssignment: insideAssignmentWindow,
+      countedForAssignment: countsForAssignment,
     };
   });
   if (!eventResult.committed) return null;
@@ -474,7 +481,7 @@ export async function recordResult(
     return value;
   });
 
-  if (insideAssignmentWindow) {
+  if (countsForAssignment) {
     const progressRef = ref(
       db,
       `institutions/${SCHOOL_ID}/students/${studentId}/assignmentProgress/${effective.assignmentId}/${taskType}`,
@@ -577,6 +584,8 @@ export async function getStudentDashboard() {
       }
       return {
         taskType,
+        assignmentId: setting.assignmentId,
+        variants: classSetting.variants ?? [],
         target,
         targetMode: setting.targetMode,
         goalProgress,
@@ -938,15 +947,26 @@ export async function setClassTaskSetting(classId, taskType, setting) {
   );
   const modeChanged =
     oldSettingSnap.exists() && targetMode !== assignmentTargetMode(oldSetting);
+  const choices = Object.keys(window.MTGTaskTypes?.quizVariantChoices?.[taskType] ?? {});
+  const selectedVariants = setting.variants;
+  let variants = oldSetting.variants ?? null;
+  if (selectedVariants != null && choices.length) {
+    const selected = choices.filter((id) => selectedVariants.includes(id));
+    if (!selected.length) throw new Error("Bitte mindestens einen Untertyp auswählen.");
+    variants = selected.length < choices.length ? selected : null;
+  }
+  const variantsChanged =
+    JSON.stringify([...(oldSetting.variants ?? [])].sort()) !==
+    JSON.stringify([...(variants ?? [])].sort());
   const isActivation = !!setting.enabled && oldSetting.enabled === false;
   const isNewInactiveTask =
     !!setting.enabled === false && !oldSetting.assignmentId;
   const assignmentId =
-    isActivation || isNewInactiveTask || modeChanged
+    isActivation || isNewInactiveTask || modeChanged || variantsChanged
       ? crypto.randomUUID()
       : oldSetting.assignmentId || crypto.randomUUID();
   const assignedAt = setting.enabled
-    ? isActivation || modeChanged
+    ? isActivation || modeChanged || variantsChanged
       ? now
       : oldSetting.assignedAt || now
     : null;
@@ -999,6 +1019,7 @@ export async function setClassTaskSetting(classId, taskType, setting) {
       assignmentId,
       minimumGrade,
       assignedStudentIds: recipientIds,
+      variants,
     },
   );
   const savedSnap = await get(
@@ -1013,7 +1034,8 @@ export async function setClassTaskSetting(classId, taskType, setting) {
     saved.target !== Math.max(0, Number(setting.target) || 0) ||
     saved.targetMode !== targetMode ||
     saved.enabled !== !!setting.enabled ||
-    saved.minimumGrade !== minimumGrade
+    saved.minimumGrade !== minimumGrade ||
+    JSON.stringify(saved.variants ?? null) !== JSON.stringify(variants)
   ) {
     throw new Error("Der Klassenauftrag wurde nicht vollständig gespeichert.");
   }

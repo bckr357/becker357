@@ -386,6 +386,62 @@ textarea {
 
 .settings-type-grid .type-option {
   align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+  align-content: center;
+  row-gap: 4px;
+}
+
+.settings-type-grid .type-option--with-variants {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 2.5rem;
+  column-gap: 4px;
+}
+
+.type-option--with-variants .variant-toggle {
+  justify-self: end;
+}
+
+.type-option--with-variants .variant-list {
+  grid-column: 1 / -1;
+}
+
+.builder-type-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.builder-type-choice .builder-type-btn {
+  flex: 1;
+}
+
+.settings-type-grid .variant-toggle {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 0 3px;
+  font-size: 0.875rem;
+  line-height: 1rem;
+  white-space: nowrap;
+}
+
+.variant-list {
+  flex: 0 0 100%;
+  display: grid;
+  gap: 5px;
+  font-size: 0.85rem;
+  padding-inline-start: 1.25rem;
+}
+
+.variant-list label {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  cursor: pointer;
 }
 
 .settings-type-heading {

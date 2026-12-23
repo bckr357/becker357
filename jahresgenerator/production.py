@@ -58,22 +58,24 @@ def check(doc, job, index, removed=None):
     tasks = doc["tasks"]
     actual = Counter(t["aufgabentyp"] for t in tasks)
     planned = set(job["pages"][index])
-    fixed = planned.intersection(c["standard"])
+    current = set(job["currentTypes"])
+    fixed = planned.intersection(c["standard"]) - current
     selected = set(meta["types"])
     omitted = planned - selected
     expected = removed if removed is not None else meta.get("omittedForPrint", [])
     if (omitted != set(expected) or len(omitted) > MAX_SHEET_ATTEMPTS - 2
             or selected - planned or not selected or omitted & fixed
             or len(tasks) != c["count"] - len(omitted)
-            or set(actual) - selected or meta["grade"] != job["level"]
+            or set(actual) - selected or meta["grade"] != c["grade"]
             or meta["taskMode"] != c["mode"]
             or any(not t.get("aufgabe") or "loesung" not in t for t in tasks)):
         raise ValueError("JSON stimmt nicht mit der Planung überein.")
     if not fixed.issubset(actual):
         raise ValueError("Standardaufgaben fehlen. Gewichte oder Aufgabenanzahl anpassen.")
     for group in c.get("groups", []):
-        hits = sum(actual[k] for k in group["types"])
-        if hits > 1 or (group["exact"] and group["types"] and hits != 1):
+        types = set(group["types"]) - current
+        hits = sum(actual[k] for k in types)
+        if hits > 1 or (group["exact"] and types and hits != 1):
             raise ValueError(f'Gruppenregel für „{group["name"]}“ verletzt.')
     return actual
 
@@ -411,6 +413,7 @@ async def render_pdf(page, job, index, path, existing):
 MATRIX_COLORS = {
     "Standard": ("DCF4E9", "C2EEE2"),
     "Genau einmal": ("E5F2FF", "CFE6FB"),
+    "Höchstens eine": ("FFF6D8", "FFEDB5"),
     "Wechselnd": ("F3F4F6", "E5E7EB"),
     "Ausgeschlossen": ("F3F4F6", "E5E7EB"),
 }
@@ -419,12 +422,19 @@ MATRIX_HEADINGS = ["Aufgabentyp", "Kategorie", "Σ", "Blätter"]
 
 def matrix_rows(job, results):
     c = job["config"]
-    required = {key for group in c.get("groups", []) if group["exact"] for key in group["types"]}
+    current = set(job["currentTypes"])
+    standard = set(c["standard"]) - current
+    excluded = (set(c["excluded"]) - current) | {
+        key for key in current if not 1 <= c.get("startNumbers", {}).get(key, 0) <= c["sheets"]
+    }
+    required = {key for group in c.get("groups", []) if group["exact"] for key in group["types"]} - current
+    optional = {key for group in c.get("groups", []) if not group["exact"] for key in group["types"]} - current
     categories = {
-        "Standard": set(c["standard"]),
+        "Standard": standard,
         "Genau einmal": required,
-        "Wechselnd": set(job["labels"]) - set(c["standard"]) - required - set(c["excluded"]),
-        "Ausgeschlossen": set(c["excluded"]),
+        "Höchstens eine": optional,
+        "Wechselnd": set(job["labels"]) - standard - required - optional - excluded,
+        "Ausgeschlossen": excluded,
     }
     for category, keys in categories.items():
         for key, label in job["labels"].items():
@@ -469,7 +479,7 @@ th:first-child, td:nth-child(2) { white-space: nowrap; text-align: left; }
 
 def plan_settings(config):
     return {k:v for k,v in config.items() if k not in ("pdf","pdfFormat")
-            and (k != "groups" or v)}
+            and (k not in ("groups", "startNumbers") or v)}
 
 
 def prepare(folder, job):
@@ -514,17 +524,19 @@ async def create_sheet(page, job, i, path, action, report, done, total, stopped,
     reason = ""
     target = path.with_stem(path.stem.removesuffix(OVERFLOW_SUFFIX))
     c = job["config"]
-    protected = set(c["standard"])
+    current = set(job["currentTypes"])
+    protected = set(c["standard"]) - current
     grouped = set()
     for group in c.get("groups", []):
-        grouped.update(group["types"])
+        types = set(group["types"]) - current
+        grouped.update(types)
         if group["exact"]:
-            protected.update(group["types"])
+            protected.update(types)
     planned = job["pages"][i]
     if grouped.intersection(planned) and c["count"] > len(planned):
         # Ohne wiederholbaren Typ würde der Generator Gewicht 0 wiederholen.
         weights = c["weights"] if c.get("weightsEnabled") else {}
-        repeatable = [k for k in planned if k not in grouped and weights.get(k, 1)]
+        repeatable = [k for k in planned if k not in grouped and (k in current or weights.get(k, 1))]
         if repeatable and not protected.intersection(repeatable):
             protected.add(repeatable[0])
     rotating = [k for k in planned if k not in protected]

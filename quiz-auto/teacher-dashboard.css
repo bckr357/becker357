@@ -382,6 +382,22 @@ th:focus-visible {
   position: relative;
   width: min(100%, 20rem);
 }
+.assignment-variants {
+  margin-block: 0.75rem;
+}
+.assignment-variants summary {
+  cursor: pointer;
+  width: fit-content;
+}
+.assignment-variant-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 0 0 1.25rem;
+}
+.assignment-variant-label {
+  display: block;
+}
 .student-picker summary {
   display: flex;
   align-items: center;

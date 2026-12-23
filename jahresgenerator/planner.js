@@ -1,24 +1,28 @@
 // Die zyklische Ausgangsverteilung garantiert ausgeglichene Häufigkeiten.
-function planYear(config, available) {
+function planYear(config, available, releases = {}) {
   const { standard, excluded, size, count, sheets, seed } = config;
   const fixed = available.filter((k) => standard.includes(k));
   const pool = available.filter(
     (k) => !standard.includes(k) && !excluded.includes(k),
   );
+  const earlierCount = pool.length;
+  for (const [key, number] of Object.entries(releases))
+    if (number >= 1 && number <= sheets) pool.push(key);
   const slots = size - fixed.length;
   if (size > count)
     throw Error("Mehr Typen als Aufgaben. Bitte die Typenzahl reduzieren.");
   if (slots < 0)
     throw Error("Mehr Standardtypen als Plätze. Bitte die Typenzahl erhöhen.");
-  if (!available.length)
+  if (!available.length && !Object.keys(releases).length)
     throw Error(
       "Für diese Aufgabenstufe sind in diesem Modus keine regulären Typen verfügbar.",
     );
-  if (slots > pool.length)
+  const firstPoolSize = earlierCount + Object.values(releases).filter(number => number === 1).length;
+  if (slots > firstPoolSize)
     throw Error(
       "Nur " +
-        (pool.length + fixed.length) +
-        " Typen verfügbar. Bitte die Typenzahl reduzieren oder Ausschlüsse ändern.",
+        (firstPoolSize + fixed.length) +
+        " Typen ab Nummer 1 verfügbar. Bitte die Typenzahl reduzieren oder mehr Typen freigeben.",
     );
   // Reproduzierbare Mischung beim erneuten Laden der Konfiguration.
   let state = seed;
@@ -50,13 +54,15 @@ function planYear(config, available) {
   if (free < 0)
     throw Error("Standardtypen und Pflichtgruppen brauchen mindestens " +
       (fixed.length + required.length) + " Typen je Blatt.");
-  if (free > units.length)
+  const firstUnits = units.filter(unit => typeof unit !== "string" || (releases[unit] ?? 1) === 1);
+  if (free > firstUnits.length)
     throw Error("Mit diesen Gruppen sind höchstens " +
-      (size - free + units.length) + " Typen je Blatt möglich.");
-  const rows = Array.from({ length: sheets }, (_, i) =>
+      (size - free + firstUnits.length) + " Typen ab Nummer 1 möglich.");
+  const staggered = firstUnits.length !== units.length;
+  const rows = staggered ? releaseRows(units, releases, free, sheets) : Array.from({ length: sheets }, (_, i) =>
     Array.from({ length: free }, (_, j) => (i * free + j) % units.length),
   );
-  if (free > 1 && free < units.length && sheets > 1)
+  if (!staggered && free > 1 && free < units.length && sheets > 1)
     diversify(rows, units.length, state);
   const pages = rows.map(row => {
     const picks = required.concat(row.map(i => units[i]));
@@ -69,6 +75,21 @@ function planYear(config, available) {
     return page;
   });
   return { pages, fixed, pool, slots: free };
+}
+
+function releaseRows(units, releases, slots, sheets) {
+  const queue = units.map((unit, index) => ({
+    index, start: typeof unit === "string" ? releases[unit] ?? 1 : 1, credit: 0,
+  }));
+  return Array.from({ length: sheets }, (_, i) => {
+    const active = queue.filter(unit => unit.start <= i + 1);
+    if (!slots) return [];
+    for (const unit of active) unit.credit += slots / active.length;
+    active.sort((a, b) => b.credit - a.credit || b.start - a.start || a.index - b.index);
+    const selected = active.slice(0, slots);
+    for (const unit of selected) unit.credit--;
+    return selected.map(unit => unit.index);
+  });
 }
 
 // Tausche einzelne Einsätze zwischen Nachbarblättern. Dadurch bleiben

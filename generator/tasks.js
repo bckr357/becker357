@@ -537,7 +537,10 @@ function createTask(type, grade = 5, options = {}) {
     }
     case "ganze_zahlen_addieren_subtrahieren": {
       const isGapTask = chooseGap(0.3);
-      if (useFirstOperation ?? Math.random() > 0.5) {
+      const isAddition = options.variant
+        ? options.variant === "add"
+        : useFirstOperation ?? Math.random() > 0.5;
+      if (isAddition) {
         let first, second;
         do {
           first = rnd(-20, 20);
@@ -1060,11 +1063,16 @@ function createTask(type, grade = 5, options = {}) {
     case "brueche_multiplizieren_dividieren": {
       let Z1, N1, Z2, N2, z1_base, n1_base, z2_base, n2_base, isMult;
       const getGcd = mathUtils.getGcd;
-      const useNaturalNumberVariant = chance(0.3);
+      const useNaturalNumberVariant = options.variant
+        ? ["scale", "share"].includes(options.variant)
+        : chance(0.3);
+      const fixedProduct = options.variant
+        ? ["multiply", "scale"].includes(options.variant)
+        : undefined;
 
       if (useNaturalNumberVariant) {
         let n, resultZ, resultN;
-        isMult = Math.random() > 0.5;
+        isMult = fixedProduct ?? Math.random() > 0.5;
         const maxFractionValue = isQuizMode ? 9 : 12;
         const maxNaturalValue = isQuizMode ? 9 : 10;
 
@@ -1105,7 +1113,7 @@ function createTask(type, grade = 5, options = {}) {
           answer = fractionAnswer(resultZ, resultN, false);
         }
       } else if (isQuizMode) {
-        isMult = Math.random() > 0.5;
+        isMult = fixedProduct ?? Math.random() > 0.5;
         let finalZ;
         let finalN;
 
@@ -1146,7 +1154,7 @@ function createTask(type, grade = 5, options = {}) {
         answer = fractionAnswer(finalZ, finalN, false);
       } else {
         do {
-          isMult = Math.random() > 0.5;
+          isMult = fixedProduct ?? Math.random() > 0.5;
 
           // 1. Erzeuge zwei Brüche, die in sich NICHT kürzbar sind
           let ta1 = rnd(6, 27),
@@ -1424,7 +1432,7 @@ function createTask(type, grade = 5, options = {}) {
       }
 
       // Zufälligen Pfad auswählen
-      const path = pick(paths);
+      const path = paths.includes(options.variant) ? options.variant : pick(paths);
       const maxZFactor = isQuizMode ? 2 : 3;
 
       switch (path) {
@@ -2209,7 +2217,9 @@ function createTask(type, grade = 5, options = {}) {
     }
 
     case "schriftliche_multiplikation_division": {
-      const isMultiplication = chance(0.5);
+      const isMultiplication = options.variant
+        ? options.variant === "multiply"
+        : chance(0.5);
       let task, tableHtml, rows;
       const digitCount = (value) =>
         printNumber(value).replace(/[^0-9]/g, "").length;

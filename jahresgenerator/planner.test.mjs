@@ -103,3 +103,18 @@ assert.throws(() => plan({}, ["fixed", "x", "y", "z"]), /Written/);
 assert.throws(() => plan({ size: 2, weights: { fixed: 0 } }), /Zusatzaufgaben/);
 assert.ok(plan({ size: 2 }, ["fixed", "a"]).every(p => p.includes("a")));
 console.log("Gruppenregeln geprueft.");
+
+const releaseConfig = { ...grouped, sheets: 20 };
+const releases = { later: 8, latest: 15, excludedNew: 0 };
+const released = scope.planYear(releaseConfig, keys, releases).pages;
+assert.deepEqual(released, scope.planYear(releaseConfig, keys, releases).pages);
+for (const [i, page] of released.entries()) {
+  assert.equal(new Set(page).size, 4);
+  assert.equal(page.filter(k => ["a", "b"].includes(k)).length, 1);
+  assert.ok(page.filter(k => ["c", "d", "e"].includes(k)).length <= 1);
+  for (const [key, start] of Object.entries(releases)) {
+    if (!start || i + 1 < start) assert.ok(!page.includes(key));
+  }
+}
+assert.ok(released.some(page => page.includes("later")));
+assert.ok(released.some(page => page.includes("latest")));

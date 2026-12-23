@@ -70,7 +70,8 @@ async def check_series(base):
                 assert text.splitlines() == ["Generator", links[1], "", "Quiz-Auto", links[2]]
                 generator, quiz = [parse_qs(urlsplit(url).query) for url in links[1:]]
                 assert generator["m"][0].endswith("gh")
-                assert quiz == {"t": generator["t"], "m": [f"{grade-1}o22"]}
+                assert generator["m"][0].startswith(str(grade))
+                assert quiz == {"t": generator["t"], "m": [f"{grade}o22"]}
         for i in (0, 1):
             async with context.expect_page() as opened:
                 await rows.first.locator("button").nth(i).click()
@@ -291,12 +292,49 @@ async def check_series(base):
             await ui.fill("#sheets", "1")
             await ui.select_option("#format", "1")
             await ui.select_option("#order", "random")
+            if grade == "5":
+                assert await ui.locator("#list .row").count() == 0
+                assert await ui.locator("#newHeading").inner_text() == "Ab Klasse 5"
+                release_controls = ui.locator("#newTypes select")
+                assert set(await release_controls.evaluate_all("items => items.map(item => item.value)")) == {"0"}
+                assert "Nummer 1" in await ui.locator("#error").inner_text()
+                for control in await release_controls.all():
+                    await control.select_option("1")
             output = base / ("Serie " + grade)
             await choose_folder(output)
             await click("all")
             assert list((output / f"Blatt {int(grade):02d}-01").glob("GU*.json"))
             assert list((output / f"Blatt {int(grade):02d}-01").glob("GU*.pdf"))
             assert parse_qs(urlsplit(read_generator_links(output / "URLs.txt")[0]).query)["m"][0].endswith("gp")
+            if grade == "5":
+                sheet = next((output / "Blatt 05-01").glob("GU*.json"))
+                assert json.loads(sheet.read_bytes())["metadata"]["grade"] == 5
+
+        await ui.select_option("#grade", "8")
+        await ui.select_option("#mode", "standard")
+        await ui.fill("#sheets", "8")
+        await ui.fill("#size", "13")
+        await ui.fill("#count", "13")
+        await ui.uncheck('#pdf input[value="tasks"]')
+        new_type = ui.locator("#newTypes select").first
+        assert await new_type.input_value() == "0"
+        assert await new_type.locator("option").count() == 9
+        await new_type.select_option("3")
+        released = base / "Mit Aufgaben aus Klasse 8"
+        await choose_folder(released)
+        await click("all")
+        config = json.loads((released / "config.json").read_bytes())
+        [key] = [key for key, start in config["startNumbers"].items() if start == 3]
+        found = False
+        for i in range(1, 9):
+            doc = json.loads((released / f"Blatt 08-{i:02d}" / f"GU_08_{i:02d}.json").read_bytes())
+            types = {task["aufgabentyp"] for task in doc["tasks"]}
+            assert len(types) == 13
+            assert doc["metadata"]["grade"] == 8
+            if key in types:
+                assert i >= 3
+                found = True
+        assert found
         await browser.close()
 
 

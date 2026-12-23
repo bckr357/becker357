@@ -38,11 +38,13 @@
     ],
     excluded: [],
     groups: [],
+    startNumbers: {},
     weights: {},
     seed: newSeed(),
   };
   let tab = "types",
     available = [],
+    newTypes = [],
     urls = [];
   const config = () => ({
     ...rules,
@@ -88,6 +90,11 @@
       !c.weights ||
       Array.isArray(c.weights) ||
       typeof c.weights !== "object" ||
+      !c.startNumbers ||
+      Array.isArray(c.startNumbers) ||
+      typeof c.startNumbers !== "object" ||
+      Object.entries(c.startNumbers).some(([k, number]) =>
+        !Object.hasOwn(catalog.definitions, k) || !Number.isInteger(number) || number < 1 || number > 300) ||
       ![c.standard, c.excluded, grouped].every(
         (a) =>
           Array.isArray(a) &&
@@ -158,6 +165,13 @@
     el("weightHint").hidden = !el("weightsEnabled").checked;
     const list = el("list");
     list.replaceChildren();
+    const later = el("newTypes");
+    later.replaceChildren();
+    el("newSection").hidden = !newTypes.length;
+    const grade = Number(el("grade").value);
+    el("oldHeading").hidden = !available.length;
+    el("oldHeading").textContent = "Bis Klasse " + (grade - 1);
+    el("newHeading").textContent = "Ab Klasse " + grade;
     const query = el("search").value.toLowerCase();
     for (const k of available) {
       const name = catalog.label(k);
@@ -193,7 +207,10 @@
         row.className =
           "row " + ({ standard: "fixed", excluded: "off" }[select.value] || "");
         const grouped = select.value.startsWith("g");
-        row.classList.toggle("exact", grouped && rules.groups[Number(select.value.slice(1))].exact);
+        if (grouped) {
+          const group = rules.groups[Number(select.value.slice(1))];
+          row.classList.add(group.exact ? "exact" : "at-most-one");
+        }
         w.disabled = grouped || select.value === "excluded";
         w.value = grouped ? 0 : rules.weights[k] ?? 1;
       }
@@ -215,20 +232,52 @@
         refresh();
       };
     }
+    for (const k of newTypes) {
+      const name = catalog.label(k);
+      if (!name.toLowerCase().includes(query)) continue;
+      const row = node(later, "div");
+      const start = rules.startNumbers[k] ?? 0;
+      row.className = start > 0 && start <= Number(el("sheets").value) ? "row" : "row off";
+      node(row, "span", name);
+      const select = node(row, "select");
+      select.setAttribute("aria-label", name + " · ab Nummer");
+      select.add(new Option("Ausgeschlossen", "0"));
+      for (let i = 1; i <= Math.min(300, Number(el("sheets").value)); i++)
+        select.add(new Option("Ab Nummer " + i, String(i)));
+      if (start >= select.options.length)
+        select.add(new Option("Ab Nummer " + start + " (außerhalb der Serie)", String(start)));
+      select.value = String(start);
+      select.onchange = () => {
+        if (select.value === "0") delete rules.startNumbers[k];
+        else rules.startNumbers[k] = Number(select.value);
+        refresh(true);
+      };
+    }
   }
   function getTypes(c, grade) {
     return catalog
       .forGrade(
         c.mode === "standard" ? "default" : "calculator",
-        grade === "GS" ? "grundschule" : "klasse" + grade,
+        "klasse" + grade,
       )
       .filter((k) => !k.endsWith("_baukasten") && k !== "koerperbaukasten");
   }
-  function makeLinks(c, grade, pages) {
+  function getYearTypes(c) {
+    const earlier = getTypes(c, c.grade - 1);
+    const current = getTypes(c, c.grade).filter(k => !earlier.includes(k));
+    const releases = Object.fromEntries(current.map(k => [k, c.startNumbers[k] ?? 0]));
+    return { earlier, current, releases };
+  }
+  function planConfig(c, current) {
+    const weights = Object.fromEntries(Object.entries(c.weights).filter(([k]) => !current.includes(k)));
+    const groups = c.groups.map(g => ({ ...g, types: g.types.filter(k => !current.includes(k)) }));
+    return { ...c, groups, weights };
+  }
+  function makeLinks(c, pages) {
     const weights = effectiveWeights(c);
     return pages.map((types, i) => {
       return codec.write(window.MTGGeneratorUrl, {
-        grade,
+        grade: c.grade,
         types,
         taskCount: c.count,
         pages: Number(c.format),
@@ -252,10 +301,12 @@
     return weights;
   }
   function refresh(rebuild = false) {
-    const c = config(),
-      grade = c.grade === 5 ? "GS" : c.grade - 1;
-    el("level").textContent = grade;
-    available = getTypes(c, grade);
+    const c = config();
+    const { earlier, current, releases } = getYearTypes(c);
+    const planning = planConfig(c, current);
+    available = earlier;
+    newTypes = current;
+    el("level").textContent = c.grade;
     if (rebuild) drawList();
     drawGroups();
     const scroll = document.querySelector(".scroll");
@@ -263,11 +314,13 @@
     el("rows").replaceChildren();
     urls = [];
     el("links").disabled = true;
-    const fixedCount = available.filter((k) => c.standard.includes(k)).length;
-    const off = available.filter((k) => c.excluded.includes(k)).length;
-    const required = c.groups.filter(g => g.exact && g.types.some(k => available.includes(k)));
+    const locked = k => releases[k] === 0 || releases[k] > c.sheets;
+    const fixedCount = earlier.filter(k => c.standard.includes(k)).length;
+    const off = earlier.filter(k => c.excluded.includes(k)).length + current.filter(locked).length;
+    const required = planning.groups.filter(g => g.exact && g.types.some(k => available.includes(k)));
     const requiredTypes = new Set(required.flatMap(g => g.types.filter(k => available.includes(k))));
-    const rotating = available.length - fixedCount - off - requiredTypes.size;
+    const optionalTypes = new Set(planning.groups.filter(g => !g.exact).flatMap(g => g.types));
+    const rotating = earlier.length + current.length - fixedCount - off - requiredTypes.size;
     const info = el("info");
     info.textContent = fixedCount + " Standard · ";
     if (required.length) {
@@ -279,8 +332,8 @@
     if (tab === "weeks") return;
     try {
       validate(c);
-      const { pages, pool, slots } = planYear(c, available);
-      const weights = effectiveWeights(c);
+      const { pages, pool, slots } = planYear(planning, earlier, releases);
+      const weights = effectiveWeights(planning);
       const used = new Set(pages.flat());
       const missing = pool.filter(k => !used.has(k)).length;
       const notes = [];
@@ -299,7 +352,7 @@
       el("error").textContent = notes.join(" ");
       info.append(" · " + slots + (slots === 1 ? " Wechselplatz" : " Wechselplätze") + " je Blatt");
       if (tab === "types") return;
-      urls = makeLinks(c, grade, pages);
+      urls = makeLinks(planning, pages);
       el("links").disabled = false;
       if (tab === "overview") {
         pages.forEach((page, i) => {
@@ -309,7 +362,12 @@
             target: "_blank",
             rel: "noopener",
           });
-          node(row, "span", page.map((k) => catalog.label(k)).join(" · "));
+          const labels = node(row, "span");
+          page.forEach((k, index) => {
+            if (index) labels.append(" · ");
+            if (optionalTypes.has(k)) node(labels, "span", catalog.label(k)).className = "at-most-one";
+            else labels.append(catalog.label(k));
+          });
         });
         return;
       }
@@ -320,13 +378,15 @@
       const body = node(table, "tbody"),
         sets = pages.map((p) => new Set(p));
       const categories = [
-        ["standard", k => c.standard.includes(k)],
+        ["standard", k => earlier.includes(k) && c.standard.includes(k)],
         ["exact", k => requiredTypes.has(k)],
-        ["rotating", k => !c.standard.includes(k) && !requiredTypes.has(k) && !c.excluded.includes(k)],
-        ["excluded", k => c.excluded.includes(k)],
+        ["at-most-one", k => optionalTypes.has(k)],
+        ["rotating", k => Object.hasOwn(releases, k) ? !locked(k) :
+          !c.standard.includes(k) && !requiredTypes.has(k) && !optionalTypes.has(k) && !c.excluded.includes(k)],
+        ["excluded", k => Object.hasOwn(releases, k) ? locked(k) : c.excluded.includes(k)],
       ];
       for (const [category, matches] of categories) {
-        for (const k of available.filter(matches)) {
+        for (const k of earlier.concat(current).filter(matches)) {
           const row = node(body, "tr");
           row.className = category;
           node(row, "th", catalog.label(k));
@@ -386,12 +446,13 @@
     c.numbering ??= "grouped";
     c.worksheetGrading ??= "header";
     c.foldername ??= "{Nr}";
+    c.startNumbers ??= {};
     const previous = { off: [], tasks: ["tasks"], solutions: ["tasks", "solutions"] };
     if (typeof c.pdf === "string") c.pdf = previous[c.pdf];
     validate(c);
     for (const box of pdfOptions) box.checked = c.pdf.includes(box.value);
     const { standard, excluded, weights, seed } = c;
-    rules = { standard, excluded, weights, seed, groups: c.groups ?? [] };
+    rules = { standard, excluded, weights, seed, groups: c.groups ?? [], startNumbers: c.startNumbers };
     el("weightsEnabled").checked = c.weightsEnabled ?? false;
     fields.forEach((k) => (el(k).value = c[k]));
     el("search").value = "";
@@ -431,7 +492,7 @@
   el("search").oninput = drawList;
   el("weightsEnabled").onchange = () => refresh(true);
   el("grade").addEventListener("input", loadProfile);
-  el("form").oninput = (e) => refresh(["grade", "mode"].includes(e.target.id));
+  el("form").oninput = (e) => refresh(["grade", "mode", "sheets"].includes(e.target.id));
   const buttons = document.querySelectorAll("[data-tab]");
   buttons.forEach(
     (b) =>
@@ -544,9 +605,9 @@
   function makeJob(grade) {
     const c = { ...config(), grade };
     validate(c);
-    const level = grade === 5 ? "GS" : grade - 1;
-    const keys = getTypes(c, level);
-    const { pages } = planYear(c, keys);
+    const { earlier, current, releases } = getYearTypes(c);
+    const planning = planConfig(c, current);
+    const { pages } = planYear(planning, earlier, releases);
     const names = pages.map(
       (_, i) =>
         c.filename
@@ -556,12 +617,12 @@
     );
     return {
       config: c,
-      level,
+      currentTypes: current,
       names,
       pages,
-      urls: makeLinks(c, level, pages),
-      practiceUrls: c.pdf.includes("practice") ? makeLinks({ ...c, format: "1" }, level, pages) : [],
-      labels: Object.fromEntries(keys.map((k) => [k, catalog.label(k)])),
+      urls: makeLinks(planning, pages),
+      practiceUrls: c.pdf.includes("practice") ? makeLinks({ ...planning, format: "1" }, pages) : [],
+      labels: Object.fromEntries(earlier.concat(current).map((k) => [k, catalog.label(k)])),
     };
   }
   if (window.localRun) {

@@ -110,7 +110,7 @@
         <div id="desktop" hidden>
           <p
             >Die Zielklasse ist dabei. Weitere Klassen nutzen dieselben
-            Aufgabeneinstellungen und jeweils ihre eigene Vorstufe. Für eigene
+            Aufgabeneinstellungen für ihre jeweilige Stufe. Für eigene
             Einstellungen pro Klasse nur die gewünschte Zielklasse produzieren.
             Bei einer Klasse liegen die nummerierten Unterordner direkt im Ausgabeordner.
             Bei mehreren Klassen erhält jede Klasse einen Unterordner.</p
@@ -189,7 +189,13 @@
           aria-label="Aufgabentyp suchen" />
         <label id="weightSwitch"><input type="checkbox" id="weightsEnabled"> Gewichte verwenden</label>
         <span id="weightHint" hidden>0–9 · 0 für einmalige Verwendung</span>
-        <div id="list"></div
+        <h3 id="oldHeading"></h3>
+        <div id="list"></div>
+        <div id="newSection" hidden>
+          <h3 id="newHeading"></h3>
+          <p>Neue Aufgabentypen sind zunächst ausgeschlossen. Gib sie bei Bedarf ab einer bestimmten Nummer als Wechselaufgaben frei.</p>
+          <div id="newTypes"></div>
+        </div
       ></section>
       <section id="matrix" hidden
         ><p

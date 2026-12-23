@@ -21,6 +21,21 @@ const app = createApp({
   setup() {
     const grade = ref(10);
     const selectedTypes = ref([]);
+    const variantChoices = window.MTGTaskTypes.quizVariantChoices;
+    let activeAssignment = null;
+    const taskVariants = reactive(Object.fromEntries(
+      Object.entries(variantChoices).map(([type, choices]) => [type, Object.keys(choices)]),
+    ));
+    const expandedVariants = reactive({});
+    const resetTaskVariants = (type) => {
+      if (variantChoices[type]) taskVariants[type] = Object.keys(variantChoices[type]);
+      expandedVariants[type] = false;
+    };
+    watch(selectedTypes, (types, previousTypes) => {
+      for (const type of previousTypes) {
+        if (!types.includes(type)) expandedVariants[type] = false;
+      }
+    }, { flush: "sync" });
     const shareLink = window.MTGShareLinkModule.createCodec(
       window.MTGShareLinkTypeRegistry,
     );
@@ -205,6 +220,7 @@ const app = createApp({
     };
 
     const clearTypes = () => {
+      Object.keys(variantChoices).forEach(resetTaskVariants);
       selectedTypes.value = [];
     };
 
@@ -345,14 +361,18 @@ const app = createApp({
       await typesetMathJax();
     };
 
-    const generateSingleTask = () => {
+    const generateSingleTask = (assignment) => {
       if (selectedTypes.value.length === 0) return null;
 
-      const type =
+      const type = assignment?.taskType ??
         selectedTypes.value[randInt(0, selectedTypes.value.length - 1)];
+      const selected = assignment ? assignment.variants : taskVariants[type];
+      const hasVariantFilter = !!selected?.length &&
+        selected.length < Object.keys(variantChoices[type] ?? {}).length;
+      const variant = hasVariantFilter ? pick(selected) : undefined;
       let generated;
       try {
-        generated = createTask(type, grade.value, { mode: "quiz" });
+        generated = createTask(type, grade.value, { mode: "quiz", variant });
       } catch (error) {
         console.error(`Aufgabe konnte nicht erzeugt werden (${type}).`, error);
         loginError.value =
@@ -366,6 +386,8 @@ const app = createApp({
           crypto.randomUUID?.() ||
           `${Date.now()}_${Math.random().toString(36).slice(2)}`,
         type,
+        hasVariantFilter,
+        startedAssignmentId: assignment?.assignmentId ?? null,
         textDisplay: generated.textDisplay,
         solution: generated.solution,
         answer: generated.answer,
@@ -404,7 +426,7 @@ const app = createApp({
       window.setTimeout(() => container.remove(), 2000);
     };
 
-    const startQuiz = async () => {
+    const startQuiz = async (assignment = null) => {
       if (selectedTypes.value.length === 0) return;
 
       showResultOverview.value = false;
@@ -423,9 +445,10 @@ const app = createApp({
         studentName.value = "";
       }
 
-      const firstTask = generateSingleTask();
+      const firstTask = generateSingleTask(assignment);
       if (!firstTask) return;
 
+      activeAssignment = assignment;
       resetCurrentStats();
       quizStarted.value = true;
       taskHistory.value = [firstTask];
@@ -460,6 +483,8 @@ const app = createApp({
             null,
             accessMode.value,
             grade.value,
+            task.hasVariantFilter,
+            task.startedAssignmentId,
           );
           if (result?.completedAssignment) {
             completionModal.value = {
@@ -543,7 +568,7 @@ const app = createApp({
         return;
       }
 
-      const nextGeneratedTask = generateSingleTask();
+      const nextGeneratedTask = generateSingleTask(activeAssignment);
       if (!nextGeneratedTask) return;
 
       taskHistory.value.push(nextGeneratedTask);
@@ -696,7 +721,9 @@ const app = createApp({
       openStudentTasksFromResult();
     };
 
-    const practiceStudentTask = async (taskType) => {
+    const practiceStudentTask = async (assignment) => {
+      const { taskType } = assignment;
+      resetTaskVariants(taskType);
       showProgressView.value = false;
       const studentGrade = loggedInProfile.value?.grade;
       if (studentGrade !== undefined && studentGrade !== null) {
@@ -706,7 +733,7 @@ const app = createApp({
         ? [taskType]
         : [];
       if (selectedTypes.value.length > 0) {
-        await startQuiz();
+        await startQuiz(assignment);
       }
     };
 
@@ -1184,6 +1211,10 @@ ${safePlainJson}
     return {
       grade,
       selectedTypes,
+      variantChoices,
+      taskVariants,
+      expandedVariants,
+      resetTaskVariants,
       quizStarted,
       isDarkMode,
       toggleDarkMode,
