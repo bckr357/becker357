@@ -28,30 +28,20 @@
     ></script>
   </head>
   <body>
-    <header class="site-header">
-      <!--
-    <button class="site-hamburger" aria-label="Hauptmenü öffnen" title="Module" type="button">
-        <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-            <line x1="2.5" y1="4" x2="17.5" y2="4"></line>
-            <line x1="2.5" y1="10" x2="17.5" y2="10"></line>
-            <line x1="2.5" y1="16" x2="17.5" y2="16"></line>
-        </svg>
-    </button>
-    -->
-      <a
-        href="../index.html"
-        class="site-header-brand"
-        aria-label="becker357 - Startseite"
-        >becker357</a
-      >
-      <span class="site-header-sep" aria-hidden="true">-</span>
-      <span class="site-header-page">Mathe-Quiz</span>
-    </header>
-
     <div id="app" v-cloak>
       <main class="quiz-single-main">
         <div class="quiz-single-header">
           <h1 class="quiz-single-title">✅ Mathe-Quiz</h1>
+          <a
+            class="quiz-single-home"
+            href="../index.html"
+            aria-label="Zur Startseite"
+            title="Zur Startseite"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M3 10.5 12 3l9 7.5M5 9v12h5v-6h4v6h5V9" />
+            </svg>
+          </a>
           <!--             <p class="quiz-single-subtitle">
                 <span v-if="loggedInProfile">Angemeldet – Ergebnisse aus freiem und persönlichem Üben werden dauerhaft gespeichert.</span>
                 <span v-else>Freies Üben – ohne Anmeldung und ohne gespeicherten Fortschritt.</span>

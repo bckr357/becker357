@@ -10,7 +10,7 @@
 }
 
 .portal-main {
-  padding: calc(var(--shell-header-h) + 48px) 28px 64px;
+  padding: 48px 28px 64px;
   max-width: 1200px;
   margin: 0 auto;
 }
@@ -257,7 +257,7 @@
 
 @media (max-width: 640px) {
   .portal-main {
-    padding: calc(var(--shell-header-h) + 32px) 16px 48px;
+    padding: 32px 16px 48px;
   }
 
   .portal-grid {

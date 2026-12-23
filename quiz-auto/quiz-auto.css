@@ -11,24 +11,72 @@
   max-width: 1100px;
   width: 100%;
   margin: 0 auto;
-  padding: calc(var(--shell-header-h, 56px) + 28px) 20px 80px;
+  padding: 20px 20px 80px;
   box-sizing: border-box;
 }
 
 /* Header & Titelbereich */
 .quiz-single-header {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
   align-items: center;
-  text-align: center;
-  margin-bottom: 28px;
+  gap: 12px;
+  margin-bottom: 20px;
 }
 
 .quiz-single-title {
-  font-size: clamp(2rem, 4vw, 2.9rem);
+  grid-column: 2;
+  margin: 0;
   color: var(--slate-800);
-  margin: 0 0 10px;
+  font-size: clamp(1.65rem, 3.5vw, 2.25rem);
   letter-spacing: -0.04em;
+  text-align: center;
+}
+
+.quiz-single-home {
+  grid-column: 3;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--qa-border, var(--slate-300));
+  border-radius: 12px;
+  color: var(--qa-text, var(--slate-800));
+  background: var(--qa-surface, #fff);
+}
+
+.quiz-single-home:hover {
+  background: var(--qa-surface-soft, var(--slate-100));
+}
+
+.quiz-single-home:focus-visible {
+  outline: 2px solid var(--qa-primary, var(--primary));
+  outline-offset: 2px;
+}
+
+.quiz-single-home svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (max-width: 650px) {
+  .quiz-single-header {
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+
+  .quiz-single-title {
+    grid-column: 1;
+    text-align: left;
+  }
+
+  .quiz-single-home {
+    grid-column: 2;
+  }
 }
 
 .quiz-single-subtitle {
@@ -1277,21 +1325,6 @@
   background: var(--qa-bg);
   color: var(--qa-text);
   color-scheme: dark;
-}
-
-:root[data-theme="dark"] .site-header,
-:root:not([data-theme="light"]) .site-header {
-  --shell-header-bg: rgba(15, 23, 42, 0.97);
-  --shell-border: #334155;
-  background: var(--shell-header-bg);
-  border-bottom-color: var(--shell-border);
-}
-
-:root[data-theme="dark"] .site-header-brand,
-:root[data-theme="dark"] .site-header-page,
-:root:not([data-theme="light"]) .site-header-brand,
-:root:not([data-theme="light"]) .site-header-page {
-  color: var(--qa-text);
 }
 
 :root[data-theme="dark"] .quiz-single-setup,
