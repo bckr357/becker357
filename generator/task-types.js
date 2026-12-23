@@ -469,6 +469,13 @@ const taskTypeDefinitions = {
     from: "klasse6",
     modes: ["default", "quiz"],
   },
+  brueche_umwandlungstabelle: {
+    shareLinkId: 120,
+    topic: "brueche",
+    label: "Umwandlungstabelle",
+    from: "klasse6",
+    modes: ["default"],
+  },
   brueche_addieren_subtrahieren: {
     hasHelp: true,
     shareLinkId: 54,

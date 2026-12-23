@@ -274,12 +274,26 @@ thead th:first-child {
 tbody th {
   z-index: 0;
 }
-td.hit {
-  background: #c2eee2;
-  color: #00685e;
+#matrix tbody tr {
+  --label-bg: #f3f4f6;
+  --hit-bg: #e5e7eb;
 }
-tr:hover td {
-  outline: 1px solid #aacaca;
+#matrix .standard {
+  --label-bg: #dcf4e9;
+  --hit-bg: #c2eee2;
+}
+#matrix .exact {
+  --label-bg: #e5f2ff;
+  --hit-bg: #cfe6fb;
+}
+#matrix .excluded {
+  color: #697889;
+}
+#matrix tbody th {
+  background: var(--label-bg);
+}
+#matrix .hit {
+  background: var(--hit-bg);
 }
 @media (max-width: 550px) {
   #types p {

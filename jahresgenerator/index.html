@@ -102,7 +102,7 @@
         <label>Unterordner mit {Klasse} und {Nr}<input id="foldername" value="{Nr}" /></label>
       </section>
       <details id="production"
-        ><summary>Serienproduktion · JSON, Excel und PDF</summary>
+        ><summary>Serienproduktion · JSON, PDF und HTML</summary>
         <p id="hint"
           >Für die automatische Produktion den Jahresplaner über
           <b>start.bat</b> öffnen.</p
@@ -148,7 +148,6 @@
           <div class="actions">
             <button data-action="all">Produzieren / fortsetzen</button>
             <button data-action="links">Nur URLs und Konfiguration</button>
-            <button data-action="excel">Excel aktualisieren</button>
             <label
               >Blatt <input type="number" id="number" min="1" value="1"
             /></label>
@@ -209,6 +208,9 @@
         <div class="actions">
           <button id="weekFolder">Ausgabeordner wählen</button>
           <button id="weekReload">Aktualisieren</button>
+          <a id="detailHtml" target="_blank" rel="noopener" hidden>Detailansicht als HTML ↗</a>
+          <a id="matrixHtml" target="_blank" rel="noopener" hidden>Jahresmatrix als HTML ↗</a>
+          <a id="practiceHtml" target="_blank" rel="noopener" hidden>Übungssammlung ↗</a>
           <span id="weekPath"></span>
         </div>
         <nav id="weekGrades" aria-label="Erzeugte Klassen"></nav>

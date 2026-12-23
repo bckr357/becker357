@@ -7,7 +7,6 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
-from openpyxl import load_workbook
 from playwright.async_api import async_playwright, Page
 
 from production import choose_project, setup, MAX_SHEET_ATTEMPTS, read_generator_links
@@ -47,6 +46,13 @@ async def check_series(base):
         await ui.click('[data-tab="weeks"]')
         await ui.wait_for_selector("#weekList tbody tr")
         assert await ui.locator("#weekGrades button").all_text_contents() == ["Klasse 8", "Klasse 9"]
+        details = (base / "Detailansicht.html").read_text(encoding="utf8")
+        matrix_html = (base / "Jahresmatrix.html").read_text(encoding="utf8")
+        assert "<h2>Klasse 8</h2>" in matrix_html and "<h2>Klasse 9</h2>" in matrix_html
+        assert await ui.locator("#matrixHtml").get_attribute("href") == (base / "Jahresmatrix.html").as_uri()
+        for grade in (8, 9):
+            assert f'Klasse%20{grade}/01/GU_{grade:02d}_01.json' in details
+        assert not (base / "Übungssammlung").exists()
         for grade in (9, 8):
             await ui.get_by_role("button", name=f"Klasse {grade}", exact=True).click()
             rows = ui.locator("#weekList tbody tr")
@@ -76,19 +82,15 @@ async def check_series(base):
             }""") == [6, bool(i)]
             await sheet.close()
         await ui.click('[data-tab="types"]')
-        for folder in base.iterdir():
-            book = load_workbook(folder / "Jahresplanung.xlsx")
-            matrix, overview = book.worksheets
+        assert len(re.findall(r'data-column="tasks">6</td>', details)) == 4
+        assert len(re.findall(r'data-column="types">6</td>', details)) == 4
+        assert not list(base.rglob("*.xlsx"))
+        for grade in (8, 9):
             for i in (1, 2):
-                name = overview.cell(i+1, 4).value
-                doc = json.loads((folder / f"{i:02d}" / name).read_bytes())
-                tasks = doc["tasks"]
+                path = base / f"Klasse {grade}" / f"{i:02d}" / f"GU_{grade:02d}_{i:02d}.json"
+                doc = json.loads(path.read_bytes())
+                assert len(doc["tasks"]) == 6
                 assert doc["pageUrl"].startswith("https://becker357.de/generator/?")
-                assert overview.cell(i+1, 5).hyperlink.target.startswith("https://becker357.de/generator/?")
-                assert overview.cell(i+1, 8).hyperlink.target.startswith("https://becker357.de/quiz-auto/?")
-                counts = list(matrix.columns)[i+3][1:]
-                assert len(tasks) == sum(x.value or 0 for x in counts) == 6
-            book.close()
 
         folder = base / "Klasse 8"
         original = folder / "01" / "GU_08_01.json"
@@ -140,6 +142,23 @@ async def check_series(base):
         await click("all")
         practice = original.with_stem(original.stem + "_Uebung")
         practice_data = practice.read_bytes()
+        collection = folder / "Übungssammlung"
+        assert (collection / practice.with_suffix(".pdf").name).read_bytes() == practice.with_suffix(".pdf").read_bytes()
+        practice_links = (collection / "Links.html").read_text(encoding="utf8")
+        assert 'scope="row">01<' in practice_links and 'scope="row">02<' in practice_links
+        links = re.findall(r'href="([^"]+)"', practice_links)
+        assert len(links) == 4
+        assert all(link.startswith(("https://becker357.de/generator/", "https://becker357.de/quiz-auto/"))
+                   for link in links)
+        await ui.click('[data-tab="weeks"]')
+        await ui.wait_for_selector("#practiceHtml:visible")
+        assert await ui.locator("#practiceHtml").get_attribute("href") == (collection / "Links.html").as_uri()
+        assert await ui.locator("#detailHtml").get_attribute("href") == (folder / "Detailansicht.html").as_uri()
+        details = await context.new_page()
+        await details.goto((folder / "Detailansicht.html").as_uri())
+        assert await details.get_by_role("link", name=original.name).get_attribute("href") == f"01/{original.name}"
+        await details.close()
+        await ui.click('[data-tab="types"]')
         assert json.loads(practice_data)["tasks"] != json.loads(old)["tasks"]
         assert len(list(original.parent.glob("*.pdf"))) == 3
         assert json.loads(practice_data)["metadata"]["pages"] == 1
@@ -155,7 +174,6 @@ async def check_series(base):
         await click("single")
         assert next((original.parent / "Sicherungen").glob("*.json")).read_bytes() == old
         assert next((original.parent / "Sicherungen").glob("*-GU_08_01.pdf")).read_bytes() == content
-        await click("excel")
 
         # Im echten Chromium-Druck genau drei Seiten erzwingen.
         calls = []
@@ -239,13 +257,12 @@ async def check_series(base):
             assert (new / "01" / "GU_07_01__WARNUNG__.pdf").exists()
             assert (new / "02" / "GU_07_02.json").exists()
             assert (new / "02" / "GU_07_02.pdf").exists()
-            await click("excel")
-            book = load_workbook(new / "Jahresplanung.xlsx")
-            assert book.worksheets[1]["D2"].value == "GU_07_01__WARNUNG__.json"
-            assert book.worksheets[1]["D2"].hyperlink.target == "01/GU_07_01__WARNUNG__.json"
-            assert book.worksheets[1]["B2"].value == 6
-            assert book.worksheets[1]["D3"].value == "GU_07_02.json"
-            book.close()
+            details = (new / "Detailansicht.html").read_text(encoding="utf8")
+            assert 'href="01/GU_07_01__WARNUNG__.json"' in details
+            assert 'href="02/GU_07_02.json"' in details
+            assert 'data-column="tasks">6</td>' in details
+            omitted = re.search(r'data-column="omitted">([^<]+)</td>', details)[1]
+            assert len(omitted.split(", ")) == 3
             reject = 2
             calls.clear()
             await click("single")
@@ -256,14 +273,12 @@ async def check_series(base):
             assert not (new / "01" / "GU_07_01__WARNUNG__.json").exists()
             await click("all")
             assert reduced.read_bytes() == saved
-            book = load_workbook(new / "Jahresplanung.xlsx")
-            url = book.worksheets[1]["E2"].value
+            url = read_generator_links(new / "URLs.txt")[0]
             decoded = await ui.evaluate("""url =>
                 window.MTGShareLinkModule.createCodec(window.MTGShareLinkTypeRegistry).read(url)
             """, url)
             assert decoded["taskCount"] == 8
             assert set(decoded["types"]) == set(json.loads(saved)["metadata"]["types"])
-            book.close()
 
         await ui.select_option("#pdfFormat", "auto")
         await ui.select_option("#worksheetGrading", "points")

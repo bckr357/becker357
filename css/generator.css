@@ -1537,7 +1537,7 @@ body.presentation-full-window .site-header {
 .op-table th,
 .op-table td {
   border: 1px solid rgb(139, 119, 119);
-  padding: 10px 8px;
+  padding: 8px;
   text-align: center;
   vertical-align: middle;
   font-size: 12pt;
@@ -1714,6 +1714,18 @@ body.presentation-full-window .site-header {
 .builder-task-item--presentation .math-q .op-table mjx-container,
 .worksheet-sheet--solutions .math-q .op-table mjx-container {
   font-size: 105% !important;
+}
+
+@media screen {
+  .op-table-wrap--fraction-conversion {
+    container-type: inline-size;
+  }
+
+  :is(.presentation-view, .builder-task-item--presentation, .worksheet-sheet--solutions)
+    :is(.math-q, .math-a)
+    .op-table-wrap--fraction-conversion :is(th, td) {
+    font-size: clamp(0.9rem, 5cqi, 1.8rem);
+  }
 }
 
 .presentation-view.dark-mode {

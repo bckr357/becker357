@@ -5,14 +5,11 @@ import random
 import re
 from collections import Counter
 from datetime import datetime
-from io import BytesIO
+from html import escape
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.parse import parse_qs, unquote, urlencode, urlsplit
 
-from openpyxl import Workbook
-from openpyxl.styles import Font, PatternFill
-from openpyxl.utils import get_column_letter
 from playwright.async_api import async_playwright
 
 ROOT = Path(__file__).resolve().parent
@@ -23,6 +20,10 @@ PROJECT_PATH_FILE = ROOT / "projektpfad.txt"
 CATALOG_FILES = ("generator/task-types.js", "js/modules/share-link.js")
 MAX_SHEET_ATTEMPTS = 5
 OVERFLOW_SUFFIX = "__WARNUNG__"
+DETAIL_FILE = "Detailansicht.html"
+MATRIX_FILE = "Jahresmatrix.html"
+PRACTICE_FOLDER = "Übungssammlung"
+PRACTICE_INDEX = "Links.html"
 
 
 def marked_path(path):
@@ -132,7 +133,8 @@ def week_folder(folder, config, number):
             .replace("{Klasse}", f'{config["grade"]:02d}').replace("{Nr}", f"{number:02d}"))
     if (not re.fullmatch(r"[\w .()-]+", name) or name.endswith((".", " "))
             or re.fullmatch(r"CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]", name.split(".")[0], re.I)
-            or name.lower() in {"config.json", "urls.txt", "jahresplanung.xlsx", "links.txt"}):
+            or name.casefold() in {"config.json", "urls.txt", "links.txt",
+                                   DETAIL_FILE.casefold(), MATRIX_FILE.casefold(), PRACTICE_FOLDER.casefold()}):
         raise ValueError("Ungültiger Unterordnername. Erlaubt sind Buchstaben, Ziffern, Leerzeichen, Punkt, Klammern und Bindestrich.")
     directory = folder / name
     if directory.resolve().parent != folder.resolve():
@@ -189,7 +191,7 @@ def read_generator_links(path):
     return [match[1] for match in re.finditer(r"^Nummer \d+\nGenerator: (\S+)\nQuiz-Auto: \S+$", content, re.M)]
 
 
-def weeks(base):
+def weeks(base, labels=None):
     classes = []
     if not base:
         return classes
@@ -222,12 +224,108 @@ def weeks(base):
                     pdf=pdf.as_uri() if pdf.is_file() and pdf.resolve().is_relative_to(folder.resolve()) else None,
                     solution=solution.as_uri() if solution.is_file() and not solution.is_symlink() else None,
                     practice=exercise_pdf.as_uri() if exercise_pdf.is_file() and not exercise_pdf.is_symlink() else None,
+                    practiceGenerator=sheet_url(practice, "") or url or None,
                     generator=url or None,
                     quiz=quiz_url(url) if url else None,
                 ))
+                if labels is not None and entry["rows"][-1]["json"]:
+                    try:
+                        doc = json.loads(path.read_bytes())
+                        counts = Counter(task["aufgabentyp"] for task in doc["tasks"])
+                        planned = dict.fromkeys(doc["metadata"]["types"] + doc["metadata"].get("omittedForPrint", []))
+                        entry["rows"][-1].update(
+                            tasks=sum(counts.values()), types=len(counts),
+                            included=", ".join(f"{n} × {labels.get(key, key)}" for key, n in counts.items()),
+                            omitted=", ".join(labels.get(key, key) for key in planned if key not in counts),
+                        )
+                    except (OSError, ValueError, KeyError, TypeError):
+                        pass
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
             entry["error"] = str(exc)
     return classes
+
+
+def write_overview(path, title, classes, columns):
+    root = path.parent.as_uri().rstrip("/") + "/"
+
+    def cell(url, label):
+        if not url:
+            return "–"
+        href = url.removeprefix(root)
+        return f'<a href="{escape(href, quote=True)}">{escape(label)}</a>'
+
+    sections = []
+    for entry in classes:
+        sections.append(f'<section><h2>Klasse {escape(str(entry["grade"]))}</h2>')
+        if entry.get("error"):
+            sections.append(f'<p>{escape(entry["error"])}</p></section>')
+            continue
+        headings = "".join(f'<th scope="col">{escape(label)}</th>' for _, label in columns)
+        sections.append(f'<table><thead><tr><th scope="col">Nummer</th>{headings}</tr></thead><tbody>')
+        for row in entry["rows"]:
+            cells = []
+            for key, label in columns:
+                value = row.get(key)
+                if key in {"tasks", "types", "included", "omitted"}:
+                    rendered = "–" if value in (None, "") else escape(str(value))
+                else:
+                    rendered = cell(value, row["name"] if key == "json" else label)
+                cells.append(f'<td data-column="{key}">{rendered}</td>')
+            sections.append(f'<tr><th scope="row">{row["number"]:02d}</th>{"".join(cells)}</tr>')
+        sections.append("</tbody></table></section>")
+
+    content = f"""<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{escape(title)}</title>
+<style>
+body {{ font: 16px system-ui, sans-serif; margin: 2rem auto; padding: 0 1rem; max-width: 90rem; }}
+section {{ overflow-x: auto; margin-bottom: 2rem; }}
+table {{ border-collapse: collapse; width: 100%; }}
+th, td {{ text-align: left; padding: .65rem; border-bottom: 1px solid #d6e0e9; }}
+thead {{ background: #edf3fa; }}
+a {{ color: #00685e; }}
+</style></head><body><main><h1>{escape(title)}</h1>
+{''.join(sections)}
+</main></body></html>
+"""
+    write_file(path, content.encode())
+
+
+def save_overviews(base, practice_grades, labels):
+    classes = weeks(base, labels)
+    write_overview(base / DETAIL_FILE, "Detailansicht", classes,
+                   [("json", "JSON-Datei"), ("pdf", "Aufgaben-PDF"), ("solution", "Lösungs-PDF"),
+                    ("practice", "Übung mit Lösung"), ("generator", "Generator"), ("quiz", "Quiz-Auto"),
+                    ("tasks", "Aufgaben"), ("types", "Typen"),
+                    ("included", "Enthaltene Aufgaben"), ("omitted", "Geplante, entfallene Typen")])
+    if practice_grades:
+        collection = base / PRACTICE_FOLDER
+        if collection.resolve().parent != base.resolve():
+            raise ValueError("Ungültiger Ordner für die Übungssammlung.")
+        collection.mkdir(exist_ok=True)
+        exercises = []
+        for entry in classes:
+            grade = entry["grade"]
+            if grade not in practice_grades or entry.get("error"):
+                continue
+            destination = collection if (base / "config.json").is_file() else class_folder(collection, grade)
+            destination.mkdir(exist_ok=True)
+            source_folder = base if destination == collection else class_folder(base, grade)
+            config = json.loads((source_folder / "config.json").read_bytes())
+            rows = []
+            for row in entry["rows"]:
+                if row["practice"]:
+                    filename = unquote(urlsplit(row["practice"]).path.rsplit("/", 1)[-1])
+                    source = week_folder(source_folder, config, row["number"]) / filename
+                    target = destination / filename
+                    write_file(target, source.read_bytes())
+                generator = row["practiceGenerator"]
+                rows.append(dict(number=row["number"], generator=generator,
+                                 quiz=quiz_url(generator) if generator else None))
+            exercises.append(dict(grade=grade, rows=rows))
+        write_overview(collection / PRACTICE_INDEX, "Übungssammlung", exercises,
+                       [("generator", "Generator"), ("quiz", "Quiz-Auto")])
 
 
 def save_links(folder, job):
@@ -310,52 +408,63 @@ async def render_pdf(page, job, index, path, existing):
         await page.emulate_media(media="screen")
 
 
-def excel(folder, job, results):
-    book = Workbook()
-    matrix = book.active
-    matrix.title = "Jahresmatrix"
-    overview = book.create_sheet("Jahresübersicht")
+MATRIX_COLORS = {
+    "Standard": ("DCF4E9", "C2EEE2"),
+    "Genau einmal": ("E5F2FF", "CFE6FB"),
+    "Wechselnd": ("F3F4F6", "E5E7EB"),
+    "Ausgeschlossen": ("F3F4F6", "E5E7EB"),
+}
+MATRIX_HEADINGS = ["Aufgabentyp", "Kategorie", "Σ", "Blätter"]
+
+
+def matrix_rows(job, results):
     c = job["config"]
-    names = job["names"]
-    matrix.append(["Aufgabentyp", "Kategorie", "Σ", "Blätter", *range(1, len(results)+1)])
-    for key, label in job["labels"].items():
-        fixed = key in c["standard"]
-        excluded = key in c["excluded"]
-        category = "Standard" if fixed else "Ausgeschlossen" if excluded else "Wechselnd"
-        counts = [r[key] if r is not None else None for r in results]
-        matrix.append([label, category, sum(x or 0 for x in counts), sum(bool(x) for x in counts),
-                       *[x or None for x in counts]])
-        row = matrix[matrix.max_row]
-        color = "DCF4E9" if fixed else "E2E8F0" if excluded else "DBEAFE"
-        for i, cell in enumerate(row):
-            if i < 2 or (i >= 4 and cell.value):
-                repeat = i > 4 and row[i-1].value and not fixed
-                cell.fill = PatternFill("solid", fgColor="FFD391" if repeat else color)
-    overview.append(["Blatt", "Aufgaben", "Typen", "Datei", "Generator-URL", "Enthaltene Aufgaben", "Geplant, entfallen", "Quiz-Auto-URL"])
-    for i, r in enumerate(results):
-        path = week_folder(folder, c, i+1) / names[i]
-        url = sheet_url(path, job["urls"][i])
-        labels = job["labels"]
-        overview.append([i+1, sum(r.values()) if r else None, len(r) if r else None,
-                         names[i] if r else "Offen", url,
-                         ", ".join(f"{n} × {labels[k]}" for k, n in (r or {}).items()),
-                         ", ".join(labels[k] for k in job["pages"][i] if r and k not in r)])
-        if r:
-            overview.cell(i+2, 4).hyperlink = path.relative_to(folder).as_posix()
-        overview.cell(i+2, 5).hyperlink = url
-        overview.cell(i+2, 8, quiz_url(url)).hyperlink = quiz_url(url)
-    for sheet, widths, freeze in [(matrix, [55,20,10,10], "E2"),
-                                   (overview, [10,14,10,35,42,90,45,42], "B2")]:
-        sheet.freeze_panes = freeze
-        sheet.auto_filter.ref = sheet.dimensions
-        for cell in sheet[1]:
-            cell.font = Font(bold=True, color="FFFFFF")
-            cell.fill = PatternFill("solid", fgColor="12665D")
-        for i, width in enumerate(widths, 1):
-            sheet.column_dimensions[get_column_letter(i)].width = width
-    out = BytesIO()
-    book.save(out)
-    write_file(folder / "Jahresplanung.xlsx", out.getvalue())
+    required = {key for group in c.get("groups", []) if group["exact"] for key in group["types"]}
+    categories = {
+        "Standard": set(c["standard"]),
+        "Genau einmal": required,
+        "Wechselnd": set(job["labels"]) - set(c["standard"]) - required - set(c["excluded"]),
+        "Ausgeschlossen": set(c["excluded"]),
+    }
+    for category, keys in categories.items():
+        for key, label in job["labels"].items():
+            if key in keys:
+                counts = [result.get(key, 0) if result is not None else 0 for result in results]
+                yield [label, category, sum(counts), sum(bool(count) for count in counts),
+                       *(count or None for count in counts)]
+
+
+def save_matrix(path, classes):
+    sections = []
+    for grade, results, rows in classes:
+        headings = "".join(f'<th scope="col">{escape(str(label))}</th>'
+                           for label in [*MATRIX_HEADINGS, *range(1, len(results)+1)])
+        sections.append(f'<section><h2>Klasse {grade}</h2><table><thead><tr>{headings}</tr></thead><tbody>')
+        for label, category, total, sheets, *counts in rows:
+            color, hit = MATRIX_COLORS[category]
+            row_style = ' class="excluded"' if category == "Ausgeschlossen" else ""
+            sections.append(f'<tr{row_style}><th scope="row" style="background:#{color}">{escape(label)}</th>'
+                            f'<td style="background:#{color}">{category}</td><td>{total}</td><td>{sheets}</td>')
+            sections.extend(f'<td style="background:#{hit}">{count}</td>' if count else "<td></td>"
+                            for count in counts)
+            sections.append("</tr>")
+        sections.append("</tbody></table></section>")
+    content = """<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jahresmatrix</title>
+<style>
+body { font: 16px system-ui, sans-serif; margin: 2rem auto; padding: 0 1rem; max-width: 90rem; }
+section { overflow-x: auto; margin-bottom: 2rem; }
+table { border-collapse: collapse; }
+th, td { padding: .5rem; border-bottom: 1px solid #d6e0e9; text-align: center; }
+thead { background: #edf3fa; }
+.excluded { color: #697889; }
+th:first-child, td:nth-child(2) { white-space: nowrap; text-align: left; }
+</style></head><body><main>
+<h1>Jahresmatrix</h1><p>Aufgabenhäufigkeiten aus den erzeugten Arbeitsblättern.</p>
+""" + "".join(sections) + "</main></body></html>"
+    write_file(path, content.encode())
 
 
 def plan_settings(config):
@@ -471,11 +580,11 @@ async def create_sheet(page, job, i, path, action, report, done, total, stopped,
     return None
 
 
-def sheet_jobs(job, action):
+def sheet_jobs(job):
     selected = job["config"]["pdf"]
     yield dict(job, label="Aufgaben", practice=False, print_tasks="tasks" in selected,
                print_solution="solutions" in selected)
-    if action != "excel" and "practice" in selected:
+    if "practice" in selected:
         names = [practice_path(Path(name)).name for name in job["names"]]
         yield dict(job, names=names, label="Übung", practice=True, urls=job["practiceUrls"],
                    print_tasks=True, print_solution=False)
@@ -493,9 +602,10 @@ async def run(browser, base, jobs, action, number, report, stopped):
     page.set_default_timeout(15000)
     failures = []
     marked = []
+    matrices = []
     done = 0
     series = [(folder, variant) for folder, job in zip(folders, jobs)
-              for variant in sheet_jobs(job, action)]
+              for variant in sheet_jobs(job)]
     total = sum(len(j["pages"]) for _, j in series)
     try:
         for folder, job in series:
@@ -549,12 +659,19 @@ async def run(browser, base, jobs, action, number, report, stopped):
                           if Path(name).stem.endswith(OVERFLOW_SUFFIX))
             if not job["practice"]:
                 save_links(folder, job)
-                try:
-                    excel(folder, job, results)
-                except PermissionError:
-                    failures.append(f"{folder.name} – Jahresplanung.xlsx schließen und Excel aktualisieren.")
+                rows = list(matrix_rows(job, results))
+                matrices.append((job["config"]["grade"], results, rows))
             if stopped():
-                return "Angehalten. Mit derselben Konfiguration fortsetzen."
+                break
+        practice_grades = {job["config"]["grade"] for job in jobs if "practice" in job["config"]["pdf"]}
+        try:
+            save_matrix(base / MATRIX_FILE, matrices)
+            labels = {key: label for job in jobs for key, label in job["labels"].items()}
+            save_overviews(base, practice_grades, labels)
+        except (OSError, ValueError) as exc:
+            failures.append(f"HTML-Übersichten oder Übungssammlung: {exc}")
+        if stopped():
+            return "Angehalten. Mit derselben Konfiguration fortsetzen." + (" " + " · ".join(failures) if failures else "")
         await report(done, total, "Abgeschlossen")
         note = " Bitte prüfen: " + ", ".join(marked) if marked else ""
         if failures:
@@ -678,7 +795,13 @@ async def setup(ui, worker, base=None, project=None, settings_dir=ROOT):
 
     def list_weeks(source):
         trusted(source)
-        return weeks(base)
+        detail = base / DETAIL_FILE if base else None
+        matrix = base / MATRIX_FILE if base else None
+        collection = base / PRACTICE_FOLDER / PRACTICE_INDEX if base else None
+        return dict(classes=weeks(base),
+                    detail=detail.as_uri() if detail and detail.is_file() else None,
+                    matrix=matrix.as_uri() if matrix and matrix.is_file() else None,
+                    collection=collection.as_uri() if collection and collection.is_file() else None)
 
     async def open_sheet(source, grade, number, solutions):
         trusted(source)

@@ -279,7 +279,7 @@
     if (tab === "weeks") return;
     try {
       validate(c);
-      const { pages, fixed, pool, slots } = planYear(c, available);
+      const { pages, pool, slots } = planYear(c, available);
       const weights = effectiveWeights(c);
       const used = new Set(pages.flat());
       const missing = pool.filter(k => !used.has(k)).length;
@@ -319,16 +319,22 @@
         node(head, "th", label);
       const body = node(table, "tbody"),
         sets = pages.map((p) => new Set(p));
-      for (const k of fixed.concat(
-        pool.sort((a, b) => available.indexOf(a) - available.indexOf(b)),
-      )) {
-        const row = node(body, "tr");
-        const label = node(row, "th", catalog.label(k));
-        if (fixed.includes(k)) label.className = "fixed";
-        node(row, "td", sets.filter((p) => p.has(k)).length);
-        for (const p of sets)
-          if (p.has(k)) node(row, "td", "●").className = "hit";
-          else node(row, "td");
+      const categories = [
+        ["standard", k => c.standard.includes(k)],
+        ["exact", k => requiredTypes.has(k)],
+        ["rotating", k => !c.standard.includes(k) && !requiredTypes.has(k) && !c.excluded.includes(k)],
+        ["excluded", k => c.excluded.includes(k)],
+      ];
+      for (const [category, matches] of categories) {
+        for (const k of available.filter(matches)) {
+          const row = node(body, "tr");
+          row.className = category;
+          node(row, "th", catalog.label(k));
+          node(row, "td", sets.filter((p) => p.has(k)).length);
+          for (const p of sets)
+            if (p.has(k)) node(row, "td", "●").className = "hit";
+            else node(row, "td");
+        }
       }
     } catch (e) {
       el("error").textContent = e.message;
@@ -447,9 +453,15 @@
     el("weekPath").textContent = el("path").textContent;
     grades.replaceChildren();
     list.replaceChildren();
+    for (const id of ["detailHtml", "practiceHtml", "matrixHtml"]) el(id).hidden = true;
     status.textContent = "Dateien werden gesucht …";
     try {
-      const classes = await window.localWeeks();
+      const { classes, detail, collection, matrix } = await window.localWeeks();
+      for (const [id, url] of [["detailHtml", detail], ["practiceHtml", collection], ["matrixHtml", matrix]]) {
+        const link = el(id);
+        if (url) link.href = url;
+        link.hidden = !url;
+      }
       if (!classes.length) {
         status.textContent = "Wähle den Ausgabeordner der Klasse oder den gemeinsamen Ausgabeordner mehrerer Klassen.";
         return;

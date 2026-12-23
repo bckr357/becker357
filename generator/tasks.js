@@ -1755,6 +1755,76 @@ function createTask(type, grade = 5, options = {}) {
       break;
     }
 
+    case "brueche_umwandlungstabelle": {
+      // Hilfsfunktionen für diesen Case
+      const getGcd = mathUtils.getGcd;
+
+      // Ermittelt den passenden Zehnerpotenz-Nenner (10 oder 100)
+      const getP10 = (n) => (10 % n === 0 ? 10 : 100);
+
+      // Erlaubte Nenner (garantieren saubere Zehnerpotenzen ohne Periode)
+      const allowedDenoms = [2, 4, 5, 20, 25, 50];
+
+      const rowLabels = [
+        "gekürzter gem. Bruch",
+        "Zehnerbruch",
+        "Dezimalbruch",
+        "Prozent",
+        "gemischte Schreibweise",
+      ];
+      const givenRows = fisherYatesShuffle(rowLabels.map((_, index) => index));
+      // Ein echter Bruch und zwei unechte Brüche aus verschiedenen Zahlenbereichen.
+      // Beim echten Bruch muss der Startwert oberhalb der letzten Zeile stehen.
+      const properGivenRow = givenRows.find((row) => row < rowLabels.length - 1);
+      const [firstMixedGivenRow, secondMixedGivenRow] = givenRows.filter(
+        (row) => row !== properGivenRow,
+      );
+      const columns = fisherYatesShuffle([
+        { whole: 0, givenRow: properGivenRow },
+        { whole: 1, givenRow: firstMixedGivenRow },
+        { whole: 2, givenRow: secondMixedGivenRow },
+      ]).map(({ whole, givenRow }) => {
+        let n = pick(allowedDenoms);
+        if (whole === 0 && n === 2 && chance(0.75)) {
+          n = pick(allowedDenoms.slice(1));
+        }
+        const rest = randIntWhere(1, n - 1, (z) => getGcd(z, n) === 1);
+        const z = whole * n + rest;
+        const p10 = getP10(n);
+        return {
+          givenRow,
+          values: [
+            formatUtils.formatFraction(z, n),
+            formatUtils.formatFraction(z * (p10 / n), p10),
+            formatUtils.formatNumber(z / n, { maxDecimals: 2 }),
+            `${z * (100 / n)}\\,\\%`,
+            whole ? `${whole}${formatUtils.formatFraction(rest, n)}` : null,
+          ],
+        };
+      });
+
+      const buildTable = (solution) => {
+        const rows = rowLabels.map((label, row) => {
+          const needsFractionSpace = row === 0 || row === 1 || row === 4;
+          const emptyCell = needsFractionSpace ? "\\(\\vphantom{\\dfrac{1}{2}}\\)" : "";
+          const cells = columns.map(({ givenRow, values }) => {
+            const isGiven = givenRow === row;
+            const value = values[row];
+            const content =
+              value === null ? "<b>–</b>" : `\\( ${highlight(value, !isGiven)} \\)`;
+            return `<td style="height:1.75em;padding-left:0.2em;padding-right:0.2em">${solution || isGiven ? content : emptyCell}</td>`;
+          });
+          return `<tr><th scope="row" style="width:42%;min-width:0;max-width:none;font-size:inherit">${label}</th>${cells.join("")}</tr>`;
+        });
+        const topSpacing = solution ? "" : ' style="margin-top:0.2cm"';
+        return `<div class="op-table-wrap op-table-wrap--fraction-conversion"${topSpacing}><table class="op-table${solution ? " op-table--solution" : ""}" style="min-width:0"><tbody>${rows.join("")}</tbody></table></div>`;
+      };
+
+      textDisplay = `Wandle in die fehlenden Darstellungen um. ${buildTable(false)}`;
+      s = buildTable(true);
+      break;
+    }
+
     case "prozentrechnung": {
       let p;
       let pVal;
@@ -4625,13 +4695,13 @@ function createTask(type, grade = 5, options = {}) {
       break;
     }
     case "schraegbild": {
-      // 0: Quader, 1: Pyramide, 2: Zylinder, 3: Kegel, 4: Würfel
-      const type = randInt(0, 4);
-      const half = (x) => printNumber(x / 2);
-      let figure = "",
-        drawingHint = "";
+      const koerper = ["quader", "wuerfel"];
+      if (grade >= 8) koerper.push("zylinder");
+      if (grade >= 9) koerper.push("pyramide", "kegel");
+      const koerpertyp = pick(koerper);
+      let figure = "";
 
-      if (type === 0) {
+      if (koerpertyp === "quader") {
         // --- QUADER ---
         const a = randInt(2, 5),
           b = randInt(2, 4),
@@ -4644,7 +4714,7 @@ function createTask(type, grade = 5, options = {}) {
         textDisplay = `Zeichne das Schrägbild eines Quaders mit<br> a = ${a} cm, b = ${b} cm, c = ${c} cm.`;
         textPrint = `Zeichne das Schrägbild eines Quaders mit a = ${a} cm, b = ${b} cm, c = ${c} cm. ${space(masse[hoehe] + masse[tiefe] / 2 + 1)}`;
         figure = geoUtils.zeichneSchraegbild("quader", masse, [lage]);
-      } else if (type === 1) {
+      } else if (koerpertyp === "pyramide") {
         // --- PYRAMIDE (rechteckige Grundfläche) ---
         const a = randInt(2, 5),
           b = randInt(2, 6),
@@ -4655,7 +4725,7 @@ function createTask(type, grade = 5, options = {}) {
           "a-vorn",
           "b-vorn",
         ]);
-      } else if (type === 2) {
+      } else if (koerpertyp === "zylinder") {
         // --- ZYLINDER ---
         const r = randInt(1, 2),
           h = randInt(3, 5);
@@ -4665,7 +4735,7 @@ function createTask(type, grade = 5, options = {}) {
           "stehend",
           "liegend",
         ]);
-      } else if (type === 3) {
+      } else if (koerpertyp === "kegel") {
         // --- KREISKEGEL ---
         const r = randInt(1, 3),
           h = randInt(2, 4);
