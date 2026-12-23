@@ -1,6 +1,8 @@
 # Jahresplaner und Arbeitsblattgenerator
 ## Kurzanleitung
 
+Für den PDF-Druck verwendet der Jahresgenerator bevorzugt das installierte Google Chrome. Falls es sich nicht starten lässt, übernimmt das mit Playwright installierte Chromium. Der Export erzeugt strukturierte PDFs und prüft vor dem Speichern, ob eine Unicode-Zuordnung für Text vorhanden ist. Bereits vorhandene PDFs kannst du mit **Produzieren / fortsetzen** aus den gespeicherten JSON-Blättern neu erstellen.
+
 1. **start.bat** doppelklicken. Falls eine Ordnerauswahl erscheint, den lokalen Projektordner **Math-Task-Generator** auswählen. Das Programm öffnet den Jahresplaner im Browser. Für die Produktion ist eine Internetverbindung erforderlich.
 2. **Zielklasse** und Taschenrechnermodus wählen. Der Planer nutzt die vorherige Klassenstufe, für Klasse 5 die Grundschule (GS).
 3. **Blätter**, **Aufgaben je Blatt** und **Typen je Blatt** einstellen. Die Typenzahl gibt an, wie viele verschiedene Aufgabentypen ein Blatt enthalten soll. Sie muss mindestens so groß sein wie die Zahl der Standardtypen und darf weder die Aufgabenanzahl noch das verfügbare Angebot überschreiten.

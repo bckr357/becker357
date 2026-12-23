@@ -10,7 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import parse_qs, unquote, urlencode, urlsplit
 
-from playwright.async_api import async_playwright
+from playwright.async_api import Error as PlaywrightError, async_playwright
 
 ROOT = Path(__file__).resolve().parent
 UI = (ROOT / "index.html").as_uri()
@@ -277,7 +277,10 @@ def write_overview(path, title, classes, columns, *, compact=False):
         sections.append("</tbody></table></section>")
 
     max_width = "36rem" if compact else "90rem"
-    compact_style = "table { table-layout: fixed; }\nth, td { overflow-wrap: anywhere; }" if compact else ""
+    compact_style = """
+table { table-layout: fixed; }
+th, td { text-align: center; overflow-wrap: anywhere; }
+""" if compact else ""
     content = f"""<!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -358,6 +361,22 @@ def save_pdf(path, data, solution):
             target.rename(backup / (datetime.now().strftime("%Y%m%d-%H%M%S-%f-") + target.name))
 
 
+async def launch_pdf_browser(pw):
+    # Möglichst dieselbe Druck-Engine wie beim manuellen Chrome-Export nutzen.
+    try:
+        return await pw.chromium.launch(channel="chrome")
+    except PlaywrightError:
+        return await pw.chromium.launch(executable_path=pw.chromium.executable_path)
+
+
+async def print_worksheet(page, **options):
+    data = await page.pdf(tagged=True, **options)
+    # Skia hinterlegt für kopierbaren Text eine Unicode-Zuordnung je Schrift.
+    if b"/ToUnicode" not in data:
+        raise ValueError("PDF ohne Textzuordnung. Druckdatei wurde nicht gespeichert.")
+    return data
+
+
 async def render_pdf(page, job, index, path, existing):
     c = job["config"]
     layout = c["format"] if c["pdfFormat"] == "auto" else c["pdfFormat"]
@@ -367,7 +386,14 @@ async def render_pdf(page, job, index, path, existing):
         await open_generator(page, job, index)
     await page.emulate_media(media="print")
     try:
-        await page.add_style_tag(content="@media print { .cookie-notice { display:none !important } }")
+        # Filter können Chromium zwingen, ganze Druckbereiche zu rastern.
+        await page.add_style_tag(content="""@media print {
+            .cookie-notice { display: none !important }
+            html, body, #app, .worksheet-view, .worksheet-sheet, .worksheet-sheet * {
+                filter: none !important;
+                backdrop-filter: none !important;
+            }
+        }""")
         await asyncio.wait_for(page.evaluate("""async ({raw, copies}) => {
             const app = document.querySelector('#app')._vnode.component.proxy;
             if (raw && !await app.importWorksheetJSON(new File([raw], 'blatt.json')))
@@ -399,7 +425,7 @@ async def render_pdf(page, job, index, path, existing):
                 answers.style.breakBefore = 'page';
                 answers.before(questions);
             }"""), 45)
-        data = await page.pdf(**options)
+        data = await print_worksheet(page, **options)
         solution = None
         if job["print_solution"]:
             await asyncio.wait_for(page.evaluate("""async () => {
@@ -407,7 +433,7 @@ async def render_pdf(page, job, index, path, existing):
                 await app.toggleWorksheetSolutions();
                 await window.prepareWorksheetPrint();
             }"""), 45)
-            solution = await page.pdf(**options)
+            solution = await print_worksheet(page, **options)
         return data, solution
     finally:
         await page.emulate_media(media="screen")
@@ -881,7 +907,7 @@ async def main():
         exe = pw.chromium.executable_path
         browser = await pw.chromium.launch(headless=False, executable_path=exe,
                                            args=["--window-size=1500,950"])
-        worker = await pw.chromium.launch(executable_path=exe)
+        worker = await launch_pdf_browser(pw)
         try:
             context = await browser.new_context(no_viewport=True)
             ui = await context.new_page()

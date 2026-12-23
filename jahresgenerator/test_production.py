@@ -9,12 +9,12 @@ from urllib.parse import parse_qs, urlsplit
 
 from playwright.async_api import async_playwright, Page
 
-from production import choose_project, setup, MAX_SHEET_ATTEMPTS, read_generator_links
+from production import choose_project, setup, MAX_SHEET_ATTEMPTS, read_generator_links, launch_pdf_browser
 
 
 async def check_series(base):
     async with async_playwright() as pw:
-        browser = await pw.chromium.launch(executable_path=pw.chromium.executable_path)
+        browser = await launch_pdf_browser(pw)
         context = await browser.new_context()
         ui = await context.new_page()
         project = choose_project()
@@ -115,8 +115,10 @@ async def check_series(base):
                 if mode == "solutions":
                     answers = pdf.with_name("GU_08_01_Loesungen.pdf").read_bytes()
                     assert answers.startswith(b"%PDF-") and answers != pdf.read_bytes()
+                    assert b"/ToUnicode" in answers and b"/StructTreeRoot" in answers
                 content = pdf.read_bytes()
                 assert content.startswith(b"%PDF-")
+                assert b"/ToUnicode" in content and b"/StructTreeRoot" in content
                 boxes = re.findall(rb"/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]", content)
                 assert len(boxes) <= 2
                 assert boxes and all((float(w) > float(h)) == (layout == "2") for w, h in boxes)
@@ -145,6 +147,7 @@ async def check_series(base):
         practice_data = practice.read_bytes()
         collection = folder / "Übungssammlung"
         assert (collection / practice.with_suffix(".pdf").name).read_bytes() == practice.with_suffix(".pdf").read_bytes()
+        assert b"/StructTreeRoot" in practice.with_suffix(".pdf").read_bytes()
         practice_links = (collection / "Links.html").read_text(encoding="utf8")
         assert ">Arbeitsblatt mit Lösung</a>" in practice_links and ">Quiz</a>" in practice_links
         assert 'scope="row">01<' in practice_links and 'scope="row">02<' in practice_links
@@ -298,6 +301,7 @@ async def check_series(base):
 
         await ui.select_option("#pdfFormat", "auto")
         await ui.select_option("#worksheetGrading", "points")
+        await ui.click('[data-tab="types"]')
         await ui.fill("#foldername", "Blatt {Klasse}-{Nr}")
         for grade, mode in [("5", "standard"), ("10", "calculator")]:
             await ui.select_option("#grade", grade)

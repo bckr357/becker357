@@ -2479,8 +2479,8 @@ function createTask(type, grade = 5, options = {}) {
     case "potenzen": {
       if (chooseGap(0.3)) {
         const equation = (term, value) => {
-          textDisplay = `\\[ ${term} \\quad x = \\hspace{1.5cm} \\]`;
-          s = `\\[ ${term} \\quad x = ${highlight(value)} \\]`;
+          textDisplay = `\\[ ${term} \\; \\rightarrow \\; x = \\hspace{1.5cm} \\]`;
+          s = `\\[ ${term} \\; \\rightarrow \\; x = ${highlight(value)} \\]`;
           answer = numericAnswer(value);
         };
         if (chance(0.35)) {
