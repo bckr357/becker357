@@ -23,7 +23,7 @@
     const radius = Math.max(
       1,
       Math.min(breite, hoehe) / 2 - Math.max(rand, 3 * k.FS),
-    );
+    ) * svg.zeichnungsfaktor(k.o.zeichnungsversatz);
     const punkt = (r, grad) => {
       const winkel = (grad * Math.PI) / 180;
       return [mitte[0] + r * Math.sin(winkel), mitte[1] - r * Math.cos(winkel)];
@@ -139,19 +139,16 @@
         label("bogenlaenge", radius + p.abstand, start + (ende - start) * p.t);
       }
       if (k.o.zeige.winkel) {
-        const r = radius * 0.25;
+        const grad = start + (ende - start) * k.o.winkelbeschriftung.alpha.position;
+        const winkel = (start - ende) * Math.PI / 180;
+        const r = k.winkelradius("alpha", radius * 0.25, (90 - grad) * Math.PI / 180, winkel, radius);
         bild += path(
           `M${punkt(r, start).join(" ")}${bogen(r, start, ende)}`,
           `fill:none;stroke:${k.spec("alpha").linie || "currentColor"};stroke-width:${k.SW}`,
         );
-        const position = k.o.winkelbeschriftung.alpha;
-        label(
-          "alpha",
-          position.abstand ?? r + k.FS,
-          position.abstand === null && position.position === 0.5
-            ? 180
-            : start + 2 * ende * position.position,
-        );
+        const [x, y] = punkt(1, grad);
+        const abstand = k.winkelabstand("alpha", r, x - mitte[0], y - mitte[1]);
+        label("alpha", abstand, grad);
       }
     }
     return (
@@ -172,7 +169,6 @@
     typen,
     masse,
     winkel: ["alpha"],
-    versatzArt: () => "ohne",
     pflichtmasse: (typ) =>
       ({
         kreis: ["r"],

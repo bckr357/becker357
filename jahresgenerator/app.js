@@ -346,7 +346,7 @@
     const planning = planConfig(c, current);
     available = earlier;
     newTypes = current;
-    el("level").textContent = c.grade;
+    el("productionGrade").textContent = el("grade").value;
     if (rebuild) drawList();
     drawGroups();
     const scroll = document.querySelector(".scroll");
@@ -641,8 +641,9 @@
   }
   el("weekReload").onclick = loadWeeks;
   el("weekFolder").onclick = () => el("folder").click();
-  function makeJob(grade) {
-    const c = { ...config(), grade };
+  function makeJob() {
+    const c = config();
+    const { grade } = c;
     validate(c);
     const { earlier, current, releases } = getYearTypes(c);
     const planning = planConfig(c, current);
@@ -668,21 +669,6 @@
   if (window.localRun) {
     el("hint").hidden = true;
     el("desktop").hidden = false;
-    for (const option of el("grade").options) {
-      const label = node(el("grades"), "label", "Klasse " + option.value);
-      const box = node(label, "input");
-      box.type = "checkbox";
-      box.value = option.value;
-    }
-    function syncGrades() {
-      for (const box of el("grades").querySelectorAll("input")) {
-        if (box.disabled) box.checked = false;
-        box.disabled = box.value === el("grade").value;
-        if (box.disabled) box.checked = true;
-      }
-    }
-    syncGrades();
-    el("grade").addEventListener("change", syncGrades);
     el("folder").onclick = async () => {
       el("path").textContent = await window.localFolder();
       if (tab === "weeks") await loadWeeks();
@@ -702,16 +688,7 @@
         try {
           if (!el("path").textContent) await el("folder").onclick();
           if (!el("path").textContent) return;
-          const jobs = Array.from(
-            document.querySelectorAll("#grades input:checked"),
-            (box) => {
-              try {
-                return makeJob(Number(box.value));
-              } catch (e) {
-                throw Error("Klasse " + box.value + " · " + e.message);
-              }
-            },
-          );
+          const job = makeJob();
           const number = Number(el("number").value);
           if (
             button.dataset.action === "single" &&
@@ -725,7 +702,7 @@
           el("progress").value = 0;
           el("status").textContent = "Vorbereitung …";
           el("status").textContent = await window.localRun(
-            jobs,
+            job,
             button.dataset.action,
             number,
           );

@@ -19,7 +19,7 @@
             : "light";
     </script>
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
-    <script src="../generator/task-types.js?v=assignment-variants"></script>
+    <script src="../generator/task-types.js?v=assignment-grade"></script>
     <link rel="stylesheet" href="../css/base.css" />
     <link
       rel="stylesheet"
@@ -659,7 +659,7 @@
             </label>
           </div>
           <div class="form-actions">
-            <button class="primary" type="button" @click="saveClassTask"
+            <button class="primary" type="button" :disabled="!taskSettingsReady || !classTask.taskType" @click="saveClassTask"
               >Für ausgewählte Schüler speichern</button
             >
             <span
@@ -668,6 +668,8 @@
               >{{ settingsMessage }}</span
             >
           </div>
+
+          <p v-if="selectedClassId && !selectedClassGradeKey">Bitte die Klassenstufe und die Klassen-ID im Klassenprofil prüfen.</p>
 
           <h3 class="section-heading">Erteilte Aufträge dieser Klasse</h3>
           <div class="table-wrap"
@@ -688,6 +690,7 @@
                 <tr v-for="task in assignedClassTasks" :key="task.taskType">
                   <td>
                     {{ task.label }}
+                    <small v-if="!task.available" class="assignment-variant-label">Für diese Klasse nicht verfügbar</small>
                     <small v-if="task.variantLabel" class="assignment-variant-label">{{ task.variantLabel }}</small>
                   </td>
                   <td :class="task.enabled ? 'online' : 'offline'"
@@ -724,6 +727,7 @@
                       >
                       <button
                         type="button"
+                        :disabled="!task.available"
                         @click="editClassTask(task.taskType)"
                         >Bearbeiten</button
                       >
@@ -882,7 +886,7 @@
         </div>
       </div>
     </div>
-    <script type="module" src="./presence.js?v=assignment-variants"></script>
+    <script type="module" src="./presence.js?v=assignment-grade"></script>
     <script type="module">
       const { createApp, ref, computed, watch, onMounted, onBeforeUnmount } =
         Vue;
@@ -926,6 +930,8 @@
           const settingsMessage = ref("");
           const settingsMessageError = ref(false);
           const classTaskSettings = ref({});
+          const loadedTaskClassId = ref(null);
+          const taskSettingsReady = computed(() => loadedTaskClassId.value === selectedClassId.value);
           const availableTaskTypes = ref([]);
           const classTask = ref({
             taskType: "brueche_kuerzen",
@@ -1234,32 +1240,15 @@
               dateStyle: "short",
               timeStyle: "short",
             });
-          function isGrundschuleClassId(classId) {
-            return String(classId || "")
-              .toUpperCase()
-              .includes("GS");
-          }
+          const selectedClassGradeKey = computed(() => {
+            const profile = classes.value.find((item) => item.classId === selectedClassId.value);
+            return window.MTGTaskTypes.quizGradeKey(profile?.grade, selectedClassId.value);
+          });
+
           function refreshAvailableTaskTypes() {
-            if (!window.MTGTaskTypes) {
-              availableTaskTypes.value = [];
-              return;
-            }
-            const grundschuleClass = isGrundschuleClassId(
-              selectedClassId.value,
-            );
-            availableTaskTypes.value = Object.entries(
-              window.MTGTaskTypes.definitions,
-            )
-              .filter(([, definition]) => definition.modes?.includes("quiz"))
-              .filter(([, definition]) =>
-                grundschuleClass
-                  ? definition.from === "grundschule"
-                  : definition.from !== "grundschule",
-              )
-              .map(([key, definition]) => ({
-                key,
-                label: definition.quizLabel || definition.label,
-              }));
+            availableTaskTypes.value = window.MTGTaskTypes
+              .forGrade("quiz", selectedClassGradeKey.value)
+              .map((key) => ({ key, label: taskTypeLabel(key) }));
             if (
               !availableTaskTypes.value.some(
                 (type) => type.key === classTask.value.taskType,
@@ -1321,10 +1310,8 @@
                 const totalTarget = participatingStudents.length * target;
                 return {
                   taskType,
-                  label:
-                    availableTaskTypes.value.find(
-                      (type) => type.key === taskType,
-                    )?.label || taskType,
+                  label: taskTypeLabel(taskType),
+                  available: window.MTGTaskTypes.isAvailable(taskType, "quiz", selectedClassGradeKey.value),
                   enabled: !!setting.enabled,
                   variantLabel: (setting.variants ?? [])
                     .map((id) => quizVariantChoices[taskType]?.[id] ?? id)
@@ -1419,6 +1406,9 @@
           }
 
           async function changeOverviewClass() {
+            loadedTaskClassId.value = null;
+            classTaskSettings.value = {};
+            refreshAvailableTaskTypes();
             closeProgress();
             await startPresenceListener();
             await load();
@@ -1553,14 +1543,16 @@
 
           async function loadTaskSettings() {
             settingsMessage.value = "";
-            if (!selectedClassId.value) return;
+            const classId = selectedClassId.value;
+            if (!classId) return;
             refreshAvailableTaskTypes();
-            const settings = await window.MTGPresence.getClassTaskSettings(
-              selectedClassId.value,
-            );
+            const settings = await window.MTGPresence.getClassTaskSettings(classId);
+            if (selectedClassId.value !== classId) return;
             classTaskSettings.value = settings;
             await loadClassStudents();
+            if (selectedClassId.value !== classId) return;
             await loadSelectedClassTask();
+            if (selectedClassId.value === classId) loadedTaskClassId.value = classId;
           }
 
           async function loadSelectedClassTask() {
@@ -1606,6 +1598,7 @@
           }
 
           async function saveClassTask() {
+            if (!taskSettingsReady.value || !classTask.value.taskType) return;
             settingsMessage.value = "";
             settingsMessageError.value = false;
             if (
@@ -1933,6 +1926,8 @@
             settingsMessageError,
             progressTask,
             assignedClassTasks,
+            selectedClassGradeKey,
+            taskSettingsReady,
             managedStudentId,
             managedStudent,
             studentMessage,

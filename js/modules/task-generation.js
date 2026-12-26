@@ -40,28 +40,33 @@ window.MTGTaskGenerationModule = {
             .replace(/\{,\}|,/g, ".")
             .match(/-?\d+(?:\.\d+)?/g) ?? []
         ).map(Number);
-      return [...numbers(parts[0]), ...numbers(parts.at(-1))];
+      const values = [...numbers(parts[0]), ...numbers(parts.at(-1))];
+      const missing = task.textDisplay.includes("\\underline")
+        ? task.solution.match(/\\boldsymbol\{([^{}]+)\}/)
+        : null;
+      return { values, answer: missing ? numbers(missing[1])[0] : values.at(-1) };
     };
 
     const pairPenalty = (type, left, right) => {
       // Dieselben Zahlen in anderer Reihenfolge erfassen auch Umkehraufgaben.
       const key = (values) => [...values].sort().join("|");
-      if (key(left) === key(right)) return 100;
-      let penalty = left.at(-1) === right.at(-1) ? 5 : 0;
-      if (!type.startsWith("einmaleins_") && left[0] === right[0]) penalty += 2;
+      if (key(left.values) === key(right.values)) return 100;
+      let penalty = left.answer === right.answer ? 5 : 0;
+      if (!type.startsWith("einmaleins_") && left.values[0] === right.values[0])
+        penalty += 2;
       if (
         type === "ganze_zahlen_multiplizieren_dividieren" &&
-        Math.sign(left.at(-1)) === Math.sign(right.at(-1))
+        Math.sign(left.answer) === Math.sign(right.answer)
       )
         penalty++;
       if (
         type === "ganze_zahlen_addieren_subtrahieren" &&
-        left.slice(0, 2).every((n, i) => Math.sign(n) === Math.sign(right[i]))
+        left.values.slice(0, 2).every((n, i) => Math.sign(n) === Math.sign(right.values[i]))
       )
         penalty++;
       if (
         type === "zehnerpotenzen_multiplizieren_dividieren" &&
-        left[1] === right[1]
+        left.values[1] === right.values[1]
       )
         penalty++;
       return penalty;
@@ -156,6 +161,7 @@ window.MTGTaskGenerationModule = {
         textDisplay: generated.textDisplay ?? "",
         textPrint: generated.textPrint ?? "",
         solution: generated.solution,
+        ...(generated.qualityData && { qualityData: generated.qualityData }),
         punkte: normalizeTaskPoints(
           generated.punkte ?? window.MTGTaskTypes?.definitions?.[type]?.punkte,
         ),
@@ -169,6 +175,7 @@ window.MTGTaskGenerationModule = {
         textDisplay: task.textDisplay ?? "",
         textPrint: task.textPrint ?? "",
         loesung: task.solution,
+        ...(task.qualityData && { qualityData: task.qualityData }),
         punkte: normalizeTaskPoints(task.punkte),
         zusatzaufgabe: task.zusatzaufgabe === true,
       }));
@@ -262,6 +269,7 @@ window.MTGTaskGenerationModule = {
             item.textPrint ?? item.aufgabe ?? item.task ?? "",
           ),
           solution: sanitize(item.loesung ?? item.solution ?? ""),
+          ...(item.qualityData && { qualityData: item.qualityData }),
           punkte: normalizeTaskPoints(item.punkte),
           zusatzaufgabe: item.zusatzaufgabe === true,
         }));

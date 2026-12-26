@@ -450,6 +450,7 @@
         "",
       );
       const o = standardoptionen(def);
+      o.winkelradiusVorgegeben = opt.stil?.winkelradius !== undefined;
       // Figurspezifische Zusatzoptionen (z. B. Lage, Schrägbild-Parameter): def.zusatzoptionen = { name: { standard, pruefe(wert, fehler) → Wert } }
       for (const name of Object.keys(zusatz)) {
         o[name] =
@@ -677,12 +678,16 @@
               1,
             );
           if (q.abstand !== undefined && q.abstand !== null) {
-            o.winkelbeschriftung[k].abstand = zahlWert(
-              q.abstand,
-              `${pfad}.abstand`,
-              0,
-              200,
-            );
+            const abstand = q.abstand;
+            if (abstand === "innen") {
+              o.winkelbeschriftung[k].abstand = abstand;
+            } else if (typeof abstand === "string" && /^\d+(?:[.,]\d+)?%$/.test(abstand.trim())) {
+              const prozent = Number(abstand.trim().slice(0, -1).replace(",", "."));
+              if (!Number.isFinite(prozent)) throw fehler(`Ungültiger Prozentwert für „${pfad}.abstand“.`);
+              o.winkelbeschriftung[k].abstand = `${prozent}%`;
+            } else {
+              o.winkelbeschriftung[k].abstand = zahlWert(abstand, `${pfad}.abstand`, 0, Number.MAX_VALUE);
+            }
           }
         }
       }
@@ -1053,181 +1058,110 @@
       ]);
     }
 
-    function loese3(M, g) {
-      const det =
-        M[0][0] * (M[1][1] * M[2][2] - M[1][2] * M[2][1]) -
-        M[0][1] * (M[1][0] * M[2][2] - M[1][2] * M[2][0]) +
-        M[0][2] * (M[1][0] * M[2][1] - M[1][1] * M[2][0]);
-      if (Math.abs(det) < 1e-12) return null;
-      const ers = (j) => {
-        const T = M.map((zeile, i) =>
-          zeile.map((x, l) => (l === j ? g[i] : x)),
-        );
-        return (
-          (T[0][0] * (T[1][1] * T[2][2] - T[1][2] * T[2][1]) -
-            T[0][1] * (T[1][0] * T[2][2] - T[1][2] * T[2][0]) +
-            T[0][2] * (T[1][0] * T[2][1] - T[1][1] * T[2][0])) /
-          det
-        );
-      };
-      return [ers(0), ers(1), ers(2)];
+    function abweichung(zufall) {
+      return (zufall() < 0.5 ? -1 : 1) * (3 + 4 * zufall());
     }
 
-    // Verzieht ein Vieleck: nicht rechte Innenwinkel um 5–10°, Seiten um 5–10 %, rechte Winkel bleiben exakt 90°.
-    // Aufbau: Seitenlängen L und Außenwinkel T; der Streckenzug wird mit einem Gauß-Newton-Schritt wieder geschlossen.
-    function verziehe(P, rechte, zufall) {
-      const n = P.length;
-      const L0 = [];
-      const T0 = [];
-      let th0 = 0;
-      for (let i = 0; i < n; i++) {
-        const A = P[i];
-        const B = P[(i + 1) % n];
-        const C = P[(i + 2) % n];
-        const t1 = Math.atan2(B[1] - A[1], B[0] - A[0]);
-        const t2 = Math.atan2(C[1] - B[1], C[0] - B[0]);
-        if (i === 0) th0 = t1;
-        L0.push(Math.hypot(B[0] - A[0], B[1] - A[1]));
-        let t = t2 - t1;
-        while (t > Math.PI) t -= 2 * Math.PI;
-        while (t <= -Math.PI) t += 2 * Math.PI;
-        T0.push(t); // Außenwinkel an Ecke i+1
-      }
-      // Außenwinkel an Ecke j: Ta[j] = T0[j-1]
-      const Ta0 = T0.map((_, j) => T0[(j + n - 1) % n]);
-      const mittel = L0.reduce((x, y) => x + y, 0) / n;
-      const rad = Math.PI / 180;
-      for (let versuch = 0; versuch < 80; versuch++) {
-        const L = L0.map(
-          (x) =>
-            (x / mittel) *
-            (1 + (zufall() < 0.5 ? -1 : 1) * (0.05 + 0.05 * zufall())),
-        );
-        const Ta = Ta0.map((t, j) =>
-          rechte[j]
-            ? t
-            : t + (zufall() < 0.5 ? -1 : 1) * (5 + 5 * zufall()) * rad,
-        );
-        for (let it = 0; it < 12; it++) {
-          // Richtungen der Seiten: Seite 0 behält ihre Richtung, Seite i beginnt bei Ecke i
-          const th = [th0];
-          for (let i = 1; i < n; i++) th.push(th[i - 1] + Ta[i]);
-          let gx = 0;
-          let gy = 0;
-          for (let i = 0; i < n; i++) {
-            gx += L[i] * Math.cos(th[i]);
-            gy += L[i] * Math.sin(th[i]);
-          }
-          const g = [Ta.reduce((x, y) => x + y, 0) - 2 * Math.PI, gx, gy];
-          if (Math.abs(g[0]) + Math.abs(g[1]) + Math.abs(g[2]) < 1e-12) break;
-          // Spalten: freie Größen (alle Längen, Außenwinkel der nicht rechten Ecken)
-          const spalten = [];
-          for (let i = 0; i < n; i++)
-            spalten.push({
-              art: "L",
-              i,
-              v: [0, Math.cos(th[i]), Math.sin(th[i])],
-            });
-          for (let j = 0; j < n; j++) {
-            if (rechte[j]) continue;
-            let sx = 0;
-            let sy = 0;
-            for (let i = Math.max(j, 1); i < n && j >= 1; i++) {
-              sx -= L[i] * Math.sin(th[i]);
-              sy += L[i] * Math.cos(th[i]);
-            }
-            spalten.push({ art: "T", i: j, v: [1, sx, sy] });
-          }
-          const M = [0, 1, 2].map((a) =>
-            [0, 1, 2].map((b) =>
-              spalten.reduce((z, c) => z + c.v[a] * c.v[b], 0),
-            ),
-          );
-          const lam = loese3(M, g);
-          if (!lam) break;
-          for (const c of spalten) {
-            const d = lam[0] * c.v[0] + lam[1] * c.v[1] + lam[2] * c.v[2];
-            if (c.art === "L") L[c.i] -= d;
-            else Ta[c.i] -= d;
-          }
-        }
-        // Der Streckenzug muss geschlossen sein (der Newton-Schritt kann scheitern)
-        {
-          const th = [th0];
-          for (let i = 1; i < n; i++) th.push(th[i - 1] + Ta[i]);
-          let gx = 0;
-          let gy = 0;
-          for (let i = 0; i < n; i++) {
-            gx += L[i] * Math.cos(th[i]);
-            gy += L[i] * Math.sin(th[i]);
-          }
-          if (
-            Math.hypot(gx, gy) > 1e-6 ||
-            Math.abs(Ta.reduce((x, y) => x + y, 0) - 2 * Math.PI) > 1e-6
-          )
-            continue;
-        }
-        // Prüfen: gültig, Vorzeichen der Außenwinkel wie vorher, Winkel sichtbar anders, Seiten sichtbar anders
-        let gut = L.every((x) => x > 0.05);
-        for (let j = 0; j < n && gut; j++) {
-          const grad = Math.abs(Ta[j] - Ta0[j]) / rad;
-          if (rechte[j]) gut = grad < 1e-6;
-          else
-            gut =
-              Math.sign(Ta[j]) === Math.sign(Ta0[j]) &&
-              grad >= 3 &&
-              Math.abs(Math.abs(Ta[j]) - Math.PI) > 8 * rad;
-        }
-        for (let i = 0; i < n && gut; i++)
-          gut = Math.abs(L[i] / (L0[i] / mittel) - 1) >= 0.03;
-        if (!gut) continue;
-        const Q = [[0, 0]];
-        let th = th0;
-        for (let i = 0; i < n - 1; i++) {
-          if (i > 0) th += Ta[i];
-          Q.push([
-            Q[i][0] + L[i] * Math.cos(th),
-            Q[i][1] + L[i] * Math.sin(th),
-          ]);
-        }
-        return Q;
-      }
-      return P; // kein brauchbarer Versatz gefunden (sehr flache Figur): unverändert zeichnen
+    function zeichnungsfaktor(versatz) {
+      return versatz?.aktiv ? 1 + abweichung(zufallsgenerator(versatz.seed)) / 100 : 1;
     }
 
-    // Parallelogramm-Versatz: Seiten 5–10 % anders, nicht rechter Winkel 5–10° anders; gleiche Seiten (Raute) bleiben gleich
-    function verziehParallelogramm(P, gleicheSeiten, zufall) {
-      const w = (x, y) => (zufall() < 0.5 ? -1 : 1) * (x + y * zufall());
-      const th0 = Math.atan2(P[1][1] - P[0][1], P[1][0] - P[0][0]);
-      const L0 = Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1]);
-      const L1 = Math.hypot(P[3][0] - P[0][0], P[3][1] - P[0][1]);
-      let al = Math.atan2(P[3][1] - P[0][1], P[3][0] - P[0][0]) - th0;
-      while (al < 0) al += 2 * Math.PI;
-      const rad = Math.PI / 180;
-      const recht = Math.abs(al / rad - 90) < 1e-6;
-      for (let v = 0; v < 60; v++) {
-        const l0 = L0 * (1 + w(0.05, 0.05));
-        const l1 = gleicheSeiten ? l0 : L1 * (1 + w(0.05, 0.05));
-        const a = recht ? al : al + w(5, 5) * rad;
-        if (a < 20 * rad || a > 160 * rad) continue;
-        const p1 = [l0 * Math.cos(th0), l0 * Math.sin(th0)];
-        const p3 = [l1 * Math.cos(th0 + a), l1 * Math.sin(th0 + a)];
-        return [[0, 0], p1, [p1[0] + p3[0], p1[1] + p3[1]], p3];
+    function schnittwinkel(winkel, versatz) {
+      if (!versatz?.aktiv || Math.abs(winkel - 90) < 1e-6) return winkel;
+      const delta = abweichung(zufallsgenerator(versatz.seed));
+      const neu = winkel + delta;
+      return neu > 0 && neu < 180 ? neu : winkel - delta;
+    }
+
+    // Die Summe der Winkel bleibt konstant. Bei drei freien Winkeln
+    // gleichen zwei kleinere Abweichungen die dritte genau aus.
+    function winkelversatz(winkel, art, zufall) {
+      const frei = winkel.map((_, i) => i).filter(i => Math.abs(winkel[i] - 90) > 1e-6);
+      const delta = winkel.map(() => 0);
+      const d = abweichung(zufall);
+      if (art === "drachen") {
+        if (frei.length === 4) return [d, -d, d, -d];
+        if (frei.length === 3) {
+          const klein = Math.sign(d) * (3 + zufall() / 2);
+          return [frei.includes(0) ? -2 * klein : 0, klein,
+            frei.includes(2) ? -2 * klein : 0, klein];
+        }
+      }
+      if (art === "trapez") return frei.length === 4 ? [d, d, -d, -d] : delta;
+      if (art === "paralleltrapez") {
+        const e = abweichung(zufall);
+        return [frei.includes(0) ? d : 0, frei.includes(1) ? e : 0,
+          frei.includes(2) ? -e : 0, frei.includes(3) ? -d : 0];
+      }
+      if (frei.length === 3) {
+        const gross = frei.splice(Math.floor(zufall() * 3), 1)[0];
+        for (const i of frei) delta[i] = Math.sign(d) * (3 + zufall() / 2);
+        delta[gross] = -delta[frei[0]] - delta[frei[1]];
+        return delta;
+      }
+      if (frei.length === 4) {
+        const partner = 1 + Math.floor(zufall() * 3);
+        [frei[1], frei[partner]] = [frei[partner], frei[1]];
+      }
+      for (let i = 0; i + 1 < frei.length; i += 2) {
+        delta[frei[i]] = abweichung(zufall);
+        delta[frei[i + 1]] = -delta[frei[i]];
+      }
+      return delta;
+    }
+
+    function zeichnungsversatzPunkte(P, versatz, art = "frei") {
+      if (!versatz?.aktiv || art === "ohne" || art === "groesse") return P;
+      const zufall = zufallsgenerator(versatz.seed);
+      const winkel = P.map((_, i) => messeBogen(P, i).it / RAD);
+      const laenge = ([x, y]) => Math.hypot(x, y) * (1 + abweichung(zufall) / 100);
+      const polar = (r, grad) => [r * Math.cos(grad * RAD), r * Math.sin(grad * RAD)];
+      const parallel = art === "parallelogramm" || art === "raute";
+      const gleich = (a, b) => Math.abs(a - b) < 1e-6;
+      for (let versuch = 0; versuch < 48; versuch++) {
+        const delta = winkelversatz(winkel, art, zufall);
+        if (parallel) {
+          const d = gleich(winkel[0], 90) ? 0 : abweichung(zufall);
+          delta.splice(0, 4, d, -d, d, -d);
+        }
+        if (P.length === 3 && art === "frei") {
+          const spitze = winkel.findIndex((_, i) =>
+            gleich(winkel[(i + 1) % 3], winkel[(i + 2) % 3]));
+          if (spitze >= 0) {
+            if (gleich(winkel[spitze], 90) || gleich(winkel[spitze], 60)) return P;
+            const d = (zufall() < 0.5 ? -1 : 1) * (3 + zufall() / 2);
+            delta.fill(d);
+            delta[spitze] = -2 * d;
+          }
+        }
+        const neu = winkel.map((w, i) => w + delta[i]);
+        if (neu.some((w, i) => Math.abs(delta[i]) > 7 || w <= 0 || w >= 360 ||
+          (w - 180) * (winkel[i] - 180) <= 0)) continue;
+        const [alpha, beta, gamma] = neu;
+        const a = laenge(P[1]);
+        const A = [0, 0], B = [a, 0];
+        if (P.length === 3) {
+          // WSW auf der bereits eindeutig gelösten Figur, auch bei SSW-Eingaben.
+          const b = a * Math.sin(beta * RAD) / Math.sin(gamma * RAD);
+          return [A, B, polar(b, alpha)];
+        }
+        if (art === "drachen") {
+          const e = a * Math.sin(beta * RAD) / Math.sin(gamma * RAD / 2);
+          return [A, B, polar(e, alpha / 2), polar(a, alpha)];
+        }
+        const d = art === "raute" ? a : laenge(P[3]);
+        const D = polar(d, alpha);
+        if (parallel) return [A, B, [a + D[0], D[1]], D];
+        // Schnitt der Strahlen von B und D bestimmt die letzte Ecke.
+        const u = polar(1, 180 - beta);
+        const v = polar(1, alpha + neu[3] - 180);
+        const det = u[0] * v[1] - u[1] * v[0];
+        if (Math.abs(det) < 1e-10) continue;
+        const b = ((D[0] - a) * v[1] - D[1] * v[0]) / det;
+        const c = ((D[0] - a) * u[1] - D[1] * u[0]) / det;
+        if (b > 0 && c > 0) return [A, B, [a + b * u[0], b * u[1]], D];
       }
       return P;
-    }
-
-    // art: 'ohne' (nicht verziehen), 'parallelogramm', 'raute' oder 'frei' (rechte Winkel bleiben exakt rechte Winkel)
-    function zeichnungsversatzPunkte(P, rechte, versatz, art) {
-      if (!versatz || !versatz.aktiv || art === "ohne") return P;
-      const zufall = zufallsgenerator(versatz.seed);
-      if (art === "parallelogramm" || art === "raute")
-        return P.length === 4
-          ? verziehParallelogramm(P, art === "raute", zufall)
-          : P;
-      if (rechte.every(Boolean))
-        return P.length === 4 ? verziehParallelogramm(P, false, zufall) : P;
-      return verziehe(P, rechte, zufall);
     }
 
     // Fußpunkt des Lotes von V auf die Gerade durch P und Q; null, wenn entartet oder Fuß nahe an P/Q
@@ -1310,6 +1244,81 @@
       return sym.klar + (sym.index || "") + (wert ? ` = ${wert.klar}` : "");
     }
 
+    let messKontext;
+    function messeWinkeltext(sym, wert, groesse, gewicht) {
+      const text = klartextVon(sym, wert);
+      if (typeof document !== "undefined" && typeof getComputedStyle === "function") {
+        messKontext ??= document.createElement("canvas").getContext?.("2d");
+      }
+      if (messKontext) {
+        const familie = getComputedStyle(document.documentElement)
+          .getPropertyValue("--font-ui").trim() || '"Reddit Sans", system-ui, sans-serif';
+        let laufweite = 0, links = Infinity, rechts = -Infinity;
+        let oben = Infinity, unten = -Infinity;
+        function messen(inhalt, faktor = 1, versatz = 0) {
+          messKontext.font = `${gewicht} ${groesse * faktor}px ${familie}`;
+          const m = messKontext.measureText(inhalt);
+          links = Math.min(links, laufweite - m.actualBoundingBoxLeft);
+          rechts = Math.max(rechts, laufweite + m.actualBoundingBoxRight);
+          oben = Math.min(oben, versatz - m.actualBoundingBoxAscent);
+          unten = Math.max(unten, versatz + m.actualBoundingBoxDescent);
+          laufweite += m.width;
+        }
+        if (sym?.index) {
+          messen(sym.klar);
+          messen(sym.index, 0.75, groesse * 0.2);
+          if (wert) messen(" = " + wert.klar);
+        } else messen(text);
+        if (rechts > links && unten > oben) {
+          return {
+            breite: rechts - links, hoehe: unten - oben,
+            dx: (laufweite - links - rechts) / 2, dy: -(oben + unten) / 2,
+          };
+        }
+      }
+      // Reine SVG-Erzeugung ohne Browser und Schriftmetriken.
+      return { breite: text.length * groesse * 0.53, hoehe: groesse * 0.75 };
+    }
+
+    function innenposition(radius, ux, uy, winkel, position, text, randabstand) {
+      const b = text.breite / 2, h = text.hoehe / 2;
+      // Abstand des sichtbaren Textrechtecks zu jedem Schenkel.
+      function schenkelluecke(drehung) {
+        const sin = Math.sin(drehung), cos = Math.cos(drehung);
+        const x = ux * cos + uy * sin, y = uy * cos - ux * sin;
+        // Bei überstumpfen Winkeln kann der nächste Punkt der Scheitel sein.
+        if (cos < 0 && Math.abs(drehung) <= 1.5 * Math.PI) {
+          return (r) => Math.hypot(
+            Math.max(0, r * Math.abs(ux) - b),
+            Math.max(0, r * Math.abs(uy) - h),
+          );
+        }
+        const rand = Math.abs(y) * b + Math.abs(x) * h;
+        return (r) => r * Math.abs(sin) - rand;
+      }
+      const erster = schenkelluecke(-winkel * position);
+      const zweiter = schenkelluecke(winkel * (1 - position));
+      const aussenkante = (r) => Math.hypot(r * Math.abs(ux) + b, r * Math.abs(uy) + h);
+      const schenkellage = (r) => Math.min(erster(r), zweiter(r));
+      if (randabstand !== null) {
+        // Kleinster Abstand zum Scheitel, der beide Schenkel freihält.
+        let links = 0, rechts = radius;
+        while (rechts - links > 0.01) {
+          const r = (links + rechts) / 2;
+          if (schenkellage(r) < randabstand) links = r;
+          else rechts = r;
+        }
+        radius = Math.min(radius, Math.ceil(aussenkante(rechts) + randabstand));
+      }
+      let unten = 0, oben = radius;
+      while (oben - unten > 0.01) {
+        const r = (unten + oben) / 2;
+        if (schenkellage(r) < radius - aussenkante(r)) unten = r;
+        else oben = r;
+      }
+      return { radius, abstand: (unten + oben) / 2 };
+    }
+
     function farbStil(spec) {
       return spec.farbe ? `color:${spec.farbe};` : "";
     }
@@ -1323,19 +1332,20 @@
     function beschriftung(modus, L) {
       const { FS, spec } = L;
       const klar = klartextVon(L.sym, L.wert);
-      const bw = schaetzeTextbreite(klar.length, FS);
-      const bh = FS * 1.2;
+      const bw = L.innen?.breite ?? schaetzeTextbreite(klar.length, FS);
+      const bh = L.innen?.hoehe ?? FS * 1.2;
       const faktor = L.anker === "links" ? 0 : L.anker === "rechts" ? 1 : 0.5;
-      const x = koord(L.x + 3 * (1 - 2 * faktor));
-      const y = koord(L.y);
+      const x = koord(L.x + (L.innen?.dx ?? 3 * (1 - 2 * faktor)));
+      const y = koord(L.y + (L.innen?.dy ?? 0));
       const links = koord(L.x - bw * faktor);
       const oben = koord(L.y - bh / 2);
-      const textanker =
-        faktor === 0
-          ? "text-anchor:start;"
-          : faktor === 1
-            ? "text-anchor:end;"
-            : "";
+      let textanker = "";
+      if (L.innen) {
+        textanker = L.innen.dy == null
+          ? "dominant-baseline:central;"
+          : "dominant-baseline:alphabetic;";
+      } else if (faktor === 0) textanker = "text-anchor:start;";
+      else if (faktor === 1) textanker = "text-anchor:end;";
       const drehen = (inhalt) =>
         L.drehung
           ? `<g transform="rotate(${koord(L.drehung)} ${koord(L.x)} ${koord(L.y)})">${inhalt}</g>`
@@ -1384,8 +1394,9 @@
         const roh = hintergrund + ring + plakette + t;
         return drehen(roh);
       }
+      const tiefstellung = L.innen ? `-${FS * 0.2}px` : "sub";
       const index = L.sym.index
-        ? `<tspan baseline-shift="sub" style="font-size:75%">${escapeXml(L.sym.index)}</tspan>`
+        ? `<tspan baseline-shift="${tiefstellung}" style="font-size:75%">${escapeXml(L.sym.index)}</tspan>`
         : "";
       const wert = L.wert ? `<tspan> = ${escapeXml(L.wert.klar)}</tspan>` : "";
       const text =
@@ -1432,11 +1443,12 @@
       ".mtg-r-inline-tex:has(mjx-container) > .mtg-r-label-fallback{display:none}",
       ".mtg-r-inline-tex:has(mjx-container) > .mtg-r-label-tex,.mtg-r-inline-tex:has(mjx-container) .mtg-r-tex{visibility:visible}",
       ".mtg-r-tex-inner{display:inline-flex;align-items:center;justify-content:center;padding:1px 5px;border-radius:6px}",
+      ".mtg-r-labels .mtg-r-label-bg{fill:var(--mtg-r-grund)}",
       ".mtg-r-labels :is(.mtg-r-label-bg,.mtg-r-plakette-svg){fill-opacity:var(--mtg-label-alpha,.8)}",
-      ".mtg-r-labels .mtg-r-tex-inner{padding:1px;border-radius:3px;background:rgba(255,255,255,var(--mtg-label-alpha,.8))}",
-      ".mtg-r-labels .mtg-r-neutral{color:var(--mtg-r-label-text,#1d2433)}",
-      ".mtg-r-labels .mtg-r-gegeben{color:var(--mtg-r-label-gegeben,#1a7f37)}",
-      ".mtg-r-labels .mtg-r-berechnet{color:var(--mtg-r-label-berechnet,var(--mtg-r-label-text,#1d2433))}",
+      ".mtg-r-labels .mtg-r-tex-inner{padding:1px;border-radius:3px;background:color-mix(in srgb,var(--mtg-r-grund) calc(100% * var(--mtg-label-alpha,.8)),transparent)}",
+      ".mtg-r-labels .mtg-r-neutral{color:var(--mtg-r-label-text,var(--mtg-r-text))}",
+      ".mtg-r-labels .mtg-r-gegeben{color:var(--mtg-r-label-gegeben,var(--mtg-r-gegeben))}",
+      ".mtg-r-labels .mtg-r-berechnet{color:var(--mtg-r-label-berechnet,var(--mtg-r-berechnet))}",
       ".mtg-r-plakette-html,.mtg-r-labels .mtg-r-plakette-html{background:color-mix(in srgb,color-mix(in srgb,currentColor 14%,#fff) calc(100% * var(--mtg-label-alpha,.8)),transparent);border:1.5px solid currentColor;box-shadow:0 1px 4px rgba(0,0,0,.12)}",
     ].join("\n");
 
@@ -1487,6 +1499,40 @@
         AR: o.stil.winkelradius,
       };
       const einheitKlar = d.laenge ? ` ${d.laenge}` : "";
+      const innenTexte = new Map();
+      k.winkelradius = (key, standard, richtung, winkel, maximum = 200) => {
+        const { abstand, position } = o.winkelbeschriftung[key];
+        const fest = o.winkelradien?.[key] ?? (o.winkelradiusVorgegeben ? k.AR : null);
+        if (abstand !== "innen") return o.winkelradien?.[key] ?? standard;
+        const text = messeWinkeltext(k.symbol(key), k.wert(key), k.FS, k.FW);
+        const lage = innenposition(
+          fest ?? Math.min(200, maximum), Math.cos(richtung), -Math.sin(richtung),
+          winkel, position, text, fest === null ? k.FS * 0.2 + k.SW / 2 : null,
+        );
+        innenTexte.set(key, { ...text, abstand: lage.abstand });
+        return lage.radius;
+      };
+      k.winkelabstand = (key, radius, ux, uy) => {
+        const { abstand } = o.winkelbeschriftung[key];
+        if (abstand === "innen") return innenTexte.get(key).abstand;
+        if (typeof abstand === "string") return (parseFloat(abstand) / 100) * radius;
+        if (abstand !== null) return abstand;
+
+        // Die nächste Kante des geschätzten Textfelds soll 5 % Abstand haben.
+        const halbeBreite = schaetzeTextbreite(k.klarLaenge(key), k.FS) / 2;
+        const halbeHoehe = k.FS * 0.6;
+        const ziel = radius * 1.05;
+        let innen = ziel;
+        let aussen = ziel + Math.hypot(halbeBreite, halbeHoehe);
+        while (aussen - innen > 0.01) {
+          const mitte = (innen + aussen) / 2;
+          const dx = Math.max(0, Math.abs(ux * mitte) - halbeBreite);
+          const dy = Math.max(0, Math.abs(uy * mitte) - halbeHoehe);
+          if (Math.hypot(dx, dy) < ziel) innen = mitte;
+          else aussen = mitte;
+        }
+        return aussen;
+      };
       const einheitTex = d.laenge ? `\\,\\text{${d.laenge}}` : "";
       const istWinkel = (key) =>
         def.winkel?.includes(key) ||
@@ -1588,8 +1634,10 @@
       }
       k.label = (key, x, y, drehung) => {
         if (!k.sichtbar(key)) return;
-        const anker = o.labelanker[key];
+        const innen = innenTexte.get(key);
+        const anker = innen ? "mitte" : o.labelanker[key];
         const label = {
+          innen,
           x,
           y,
           drehung,
@@ -1603,20 +1651,20 @@
         };
         labelGruppe(key, label, modus);
       };
-      k.freitext = (klar, x, y, FS = k.FS, FW = k.FW) => {
+      k.freitext = (klar, x, y, FS = k.FS, FW = k.FW, tex) => {
         labelGruppe(
           klar,
           {
             x,
             y,
             anker: o.labelanker[klar],
-            sym: { klar },
+            sym: { klar, tex },
             spec: { klasse: "mtg-r-neutral" },
             FS,
             FW,
             SW: k.SW,
           },
-          "klartext",
+          tex ? modus : "klartext",
         );
       };
       k.linienparameter = (key, t, abstand) => {
@@ -1634,19 +1682,28 @@
     // -------------------------------------------------------------------------
     function zeichnePolygon(k) {
       const { def, o, FS, SW, SG, AR } = k;
-      const P0 = ordneEcken(def.punkte(k.m, o), o.eckendrehung);
+      const art = def.versatzArt?.(k.typ) || "frei";
+      const symmetrisch = art === "drachen" || art === "trapez";
+      const punkte = def.punkte(k.m, o);
+      const P0 = ordneEcken(punkte, o.eckendrehung);
       const n = P0.length;
-      // Für Winkelmarkierung und Versatz zählt die gezeichnete Geometrie.
       const rechte = P0.map(
         (_, i) => Math.abs(messeBogen(P0, i).it / RAD - 90) < 1e-6,
       );
-      const P = zeichnungsversatzPunkte(
-        P0,
-        rechte,
-        o.zeichnungsversatz,
-        typeof def.versatzArt === "function" ? def.versatzArt(k.typ) : "frei",
-      );
+      const versatz = o.zeichnungsversatz;
+      const original = symmetrisch ? punkte : P0;
+      const versetzt = zeichnungsversatzPunkte(original, versatz, art);
+      const P = versetzt === original
+        ? P0
+        : symmetrisch ? ordneEcken(versetzt, o.eckendrehung || n) : versetzt;
       const S = abbildung(P, o.ansicht);
+      if (versatz.aktiv && (art === "groesse" || (P === P0 && art !== "ohne"))) {
+        const f = zeichnungsfaktor(versatz);
+        const mitte = [o.ansicht.breite / 2, o.ansicht.hoehe / 2];
+        for (const punkt of S)
+          for (let i = 0; i < 2; i++)
+            punkt[i] = mitte[i] + (punkt[i] - mitte[i]) * f;
+      }
 
       // Fläche und Umriss
       const fs = k.spec("figur");
@@ -1684,10 +1741,13 @@
         const mw = a1 + it / 2;
         const lu = Math.hypot(N[0] - V[0], N[1] - V[1]);
         const lp = Math.hypot(Pr[0] - V[0], Pr[1] - V[1]);
-        const r = Math.max(8, Math.min(AR, 0.45 * Math.min(lu, lp)));
         const rechter = rechte[i];
         const wk = def.winkel[i];
         const ws = k.spec(wk);
+        const wb = o.winkelbeschriftung[wk];
+        const mp = a1 + wb.position * it;
+        const maximum = 0.45 * Math.min(lu, lp);
+        const r = k.winkelradius(wk, Math.max(8, Math.min(AR, maximum)), mp, it, maximum);
 
         if (o.zeige.winkel && k.sichtbar(wk)) {
           const linie = ws.linie ? `;stroke:${ws.linie}` : "";
@@ -1720,57 +1780,14 @@
         }
 
         // Winkelbeschriftung: Position auf dem Bogen, Abstand zum Scheitel automatisch oder vorgegeben
-        const wb = o.winkelbeschriftung[wk];
         const zeigeWinkelbeschriftung =
           !rechter ||
           (o.zeige.rechteWinkelbeschriftung &&
             (wb.position !== 0.5 || wb.abstand !== null));
         if (o.zeige.winkel && zeigeWinkelbeschriftung && k.sichtbar(wk)) {
-          const mp = a1 + wb.position * it;
           const ux = Math.cos(mp);
           const uy = -Math.sin(mp);
-          const tw = schaetzeTextbreite(k.klarLaenge(wk), FS);
-          const hh = FS * 0.6;
-          let lr = r;
-          if (wb.abstand === 0) {
-            const zielAbstand = r / 2 + 3;
-            const maxBogenAbstand = Math.max(1, r - 7);
-            lr = zielAbstand;
-            let besterAbstand = Infinity;
-            for (let kandidat = 0; kandidat <= r; kandidat += 0.5) {
-              let passt = true;
-              for (const dx of [-tw / 2, tw / 2]) {
-                for (const dy of [-hh, hh]) {
-                  const eckeX = kandidat * ux + dx;
-                  const eckeY = kandidat * uy + dy;
-                  if (Math.hypot(eckeX, eckeY) > maxBogenAbstand) {
-                    passt = false;
-                    break;
-                  }
-                }
-                if (!passt) break;
-              }
-              if (passt) {
-                const abweichung = Math.abs(kandidat - zielAbstand);
-                if (abweichung < besterAbstand) {
-                  lr = kandidat;
-                  besterAbstand = abweichung;
-                }
-              }
-            }
-          } else {
-            const brauche = r + 7;
-            for (; lr < 400; lr += 0.5) {
-              if (
-                Math.hypot(
-                  Math.max(Math.abs(lr * ux) - tw / 2, 0),
-                  Math.max(Math.abs(lr * uy) - hh, 0),
-                ) >= brauche
-              )
-                break;
-            }
-            if (wb.abstand !== null) lr = wb.abstand;
-          }
+          const lr = k.winkelabstand(wk, r, ux, uy);
           k.label(wk, V[0] + lr * ux, V[1] + lr * uy, 0);
         }
 
@@ -1988,7 +2005,6 @@
     // -------------------------------------------------------------------------
     function baueSvg(def, d, o, modus, mitCss) {
       const k = baueKontext(def, d, o, modus);
-      const { breite: W, hoehe: H } = o.ansicht;
       let stil = "";
       for (const name of Object.keys(o.farben)) {
         stil += `--mtg-r-${name}:${o.farben[name]};`;
@@ -1998,6 +2014,7 @@
       const zeichnung = def.zeichne
         ? def.zeichne(k, BAUSTEINE)
         : zeichnePolygon(k);
+      const { breite: W, hoehe: H } = k.zeichenflaeche ?? o.ansicht;
       const labels = k.labels.length
         ? `<g class="mtg-r-labels" style="--mtg-label-alpha:${o.stil.labelDeckkraft}">${k.labels.join("")}</g>`
         : "";
@@ -2259,7 +2276,9 @@
 
     // Bausteine für Renderer mit eigener Zeichenroutine (def.zeichne), die zeichnePolygon nicht nutzen können
     const BAUSTEINE = {
-      zufallsgenerator,
+      schnittwinkel,
+      zeichnungsversatzPunkte,
+      zeichnungsfaktor,
       koord,
       zahl2,
       fmt,

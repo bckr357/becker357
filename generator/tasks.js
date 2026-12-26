@@ -18,7 +18,7 @@ const {
 
 /* TODO / Roadmap
  - Grafik-Modus
- - Bild für Geradenkreuzung oder IWS einbinden
+ - Bild für IWS einbinden
  - Funktionen einbauen
  - Berechnungen an Körpern etc. auf einer Website (excel sheet ersetzen)
  - Aufgaben mit Hilfsmitteln einbauen (z. B. Berechnungen an Flächen und Körpern, Funktionen)
@@ -105,6 +105,11 @@ function createTask(type, grade = 5, options = {}) {
 
   const coefficientSeparator = grade <= 7 ? " \\cdot " : "";
   let answer = null;
+  let qualityData;
+  let punkte;
+  const recordQuality = (values, result, variant, features = []) => {
+    if (!isQuizMode) qualityData = { values, result, variant, features };
+  };
   let taskHelp = null;
 
   let s = "";
@@ -236,6 +241,8 @@ function createTask(type, grade = 5, options = {}) {
         colHeaders.map((c) => (isAdd ? r + c : r * c)),
       );
 
+      const results = cellValues.flat().sort((a, b) => a - b);
+      recordQuality(allValues, results.join("|"), isAdd ? "+" : "*", results);
       ({ display: textDisplay, solution: s } = htmlUtils.buildOpTableTask({
         rowHeaders,
         colHeaders,
@@ -261,6 +268,8 @@ function createTask(type, grade = 5, options = {}) {
       }
       const cellValues = rowHeaders.map((r) => colHeaders.map((c) => r - c));
 
+      const results = cellValues.flat().sort((a, b) => a - b);
+      recordQuality([...rowHeaders, ...colHeaders], results.join("|"), "-", results);
       ({ display: textDisplay, solution: s } = htmlUtils.buildOpTableTask({
         rowHeaders,
         colHeaders,
@@ -1369,6 +1378,8 @@ function createTask(type, grade = 5, options = {}) {
       // Aufsteigend sortiert für die Lösung
       const sortedAsc = [...fracs].sort((a, b) => a.ext - b.ext);
 
+      const values = sortedAsc.map(({ ext }) => ext / hn);
+      recordQuality(values, values.join("|"), "aufsteigend", [hn]);
       const fmtFrac = ([n, d]) => formatUtils.formatFraction(n, d);
 
       // Aufgabe: Brüche in zufälliger Reihenfolge, Lücken zum Eintragen
@@ -1585,7 +1596,7 @@ function createTask(type, grade = 5, options = {}) {
           textDisplay = `in Prozent: \\( \\quad ${formatUtils.formatFraction(z, n)} = \\)`;
           s = `\\[ ${formatUtils.formatFraction(z, n, { inline: true })} \\overset{${mult}}{=} ${formatUtils.formatFraction(z * mult, 100, { inline: true })} = ${percStr} \\]`;
           if (isQuizMode) {
-            answer = numericAnswer(percentageValue);
+            answer = numericAnswer(percentageValue, { unit: "%", unitOptional: true });
           }
 
           break;
@@ -1738,7 +1749,7 @@ function createTask(type, grade = 5, options = {}) {
           textDisplay = `in Prozent: \\( \\quad ${decStr} = \\)`;
           s = `\\( ${decStr} = ${percStr} \\)`;
           if (isQuizMode) {
-            answer = numericAnswer(p);
+            answer = numericAnswer(p, { unit: "%", unitOptional: true });
           }
           break;
         }
@@ -1787,15 +1798,18 @@ function createTask(type, grade = 5, options = {}) {
       const [firstMixedGivenRow, secondMixedGivenRow] = givenRows.filter(
         (row) => row !== properGivenRow,
       );
+      let properDenom = pick(allowedDenoms);
+      if (properDenom === 2 && chance(0.75)) {
+        properDenom = pick(allowedDenoms.slice(1));
+      }
+      const [firstDenom, secondDenom] = fisherYatesShuffle(
+        allowedDenoms.filter((n) => n !== properDenom),
+      );
       const columns = fisherYatesShuffle([
-        { whole: 0, givenRow: properGivenRow },
-        { whole: 1, givenRow: firstMixedGivenRow },
-        { whole: 2, givenRow: secondMixedGivenRow },
-      ]).map(({ whole, givenRow }) => {
-        let n = pick(allowedDenoms);
-        if (whole === 0 && n === 2 && chance(0.75)) {
-          n = pick(allowedDenoms.slice(1));
-        }
+        { whole: 0, givenRow: properGivenRow, n: properDenom },
+        { whole: 1, givenRow: firstMixedGivenRow, n: firstDenom },
+        { whole: 2, givenRow: secondMixedGivenRow, n: secondDenom },
+      ]).map(({ whole, givenRow, n }) => {
         const rest = randIntWhere(1, n - 1, (z) => getGcd(z, n) === 1);
         const z = whole * n + rest;
         const p10 = getP10(n);
@@ -1894,6 +1908,7 @@ function createTask(type, grade = 5, options = {}) {
           [`1 %`, `${printNumber(pVal / 100)} ${einheit}`],
           [`${p} %`, `<b>${printNumber(result)} ${einheit}</b>`],
         ]);
+        recordQuality([pVal, p, result], result, "wert");
         answerValue = result;
         answerUnit = einheit;
       } else if (rd > 0.25) {
@@ -1927,6 +1942,7 @@ function createTask(type, grade = 5, options = {}) {
                 [`${p} %`, `${printNumber(pVal)} ${einheit}`],
               ],
         );
+        recordQuality([result, p, pVal], result, "grundwert");
         answerValue = result;
         answerUnit = einheit;
       } else {
@@ -1951,6 +1967,7 @@ function createTask(type, grade = 5, options = {}) {
           [`1 %`, `${printNumber(baseValue / 100)} ${einheit}`],
           [`<b>${p} %</b>`, `${printNumber(percentageValue)} ${einheit}`],
         ]);
+        recordQuality([baseValue, p, percentageValue], p, "satz");
         answerValue = result;
         answerUnit = "%";
       }
@@ -1990,6 +2007,7 @@ function createTask(type, grade = 5, options = {}) {
               `<b>${printNumber(result)} ${einheit}</b>`,
             ],
           ]);
+          recordQuality([pVal, p], result, "erhoehen");
           if (isQuizMode) answer = numericAnswer(result, { unit: einheit });
           break;
         }
@@ -2004,6 +2022,7 @@ function createTask(type, grade = 5, options = {}) {
               `<b>${printNumber(result)} ${einheit}</b>`,
             ],
           ]);
+          recordQuality([pVal, p], result, "senken");
           if (isQuizMode) answer = numericAnswer(result, { unit: einheit });
           break;
         }
@@ -2015,6 +2034,7 @@ function createTask(type, grade = 5, options = {}) {
             [`1 %`, `${printNumber(pVal / 100)} ${einheit}`],
             [`${100 + p} %`, `<b>${printNumber(result)} ${einheit}</b>`],
           ]);
+          recordQuality([pVal, p], result, "erhoehen");
           if (isQuizMode) answer = numericAnswer(result, { unit: einheit });
           break;
         }
@@ -2026,6 +2046,7 @@ function createTask(type, grade = 5, options = {}) {
             [`1 %`, `${printNumber(pVal / 100)} ${einheit}`],
             [`${100 - p} %`, `<b>${printNumber(result)} ${einheit}</b>`],
           ]);
+          recordQuality([pVal, p], result, "senken");
           if (isQuizMode) answer = numericAnswer(result, { unit: einheit });
           break;
         }
@@ -2051,6 +2072,7 @@ function createTask(type, grade = 5, options = {}) {
               `<b>${printNumber(discountedPrice)} €</b>`,
             ],
           ]);
+          recordQuality([originalPrice, rabatt], discountedPrice, "senken");
           if (isQuizMode)
             answer = numericAnswer(discountedPrice, { unit: "€" });
           break;
@@ -2080,6 +2102,7 @@ function createTask(type, grade = 5, options = {}) {
                   `${printNumber(originalPrice)} € - ${printNumber(discountedPrice)} € = ${printNumber(originalPrice - discountedPrice)} €`,
                 ],
           ]);
+          recordQuality([originalPrice, rabatt], rabatt, "rabatt");
           if (isQuizMode) answer = numericAnswer(rabatt, { unit: "%" });
           break;
         }
@@ -2119,6 +2142,7 @@ function createTask(type, grade = 5, options = {}) {
           [`1 %`, `${printNumber(K / 100)} €`],
           [`${p} %`, `<b>${printNumber(Z)} €</b>`],
         ]);
+        recordQuality([K, p], Z, subType);
         answer = numericAnswer(Z, { unit: "€" });
       } else if (subType === "endkapital") {
         const K = pick(kBase);
@@ -2138,6 +2162,7 @@ function createTask(type, grade = 5, options = {}) {
             `<b>${printNumber(K1)} €</b> (${printNumber(K)} € + ${printNumber(Z)} €)`,
           ],
         ]);
+        recordQuality([K, p], K1, subType);
         answer = numericAnswer(K1, { unit: "€" });
       } else if (subType === "zinssatz") {
         const factor = pick(factors);
@@ -2149,6 +2174,7 @@ function createTask(type, grade = 5, options = {}) {
           [`1 %`, `${printNumber(factor)} €`],
           [`<b>${p} %</b>`, `${printNumber(Z)} €`],
         ]);
+        recordQuality([K, p], p, subType);
         answer = numericAnswer(p, { unit: "%" });
       } else if (subType === "kapital") {
         const factor = pick(factors);
@@ -2163,6 +2189,7 @@ function createTask(type, grade = 5, options = {}) {
           [`1 %`, `${printNumber(factor)} €`],
           [`100 %`, `<b>${printNumber(K)} €</b>`],
         ]);
+        recordQuality([K, p], K, subType);
         answer = numericAnswer(K, { unit: "€" });
       } else {
         // 'monate': Zinsen für einen Teil des Jahres
@@ -2184,6 +2211,7 @@ function createTask(type, grade = 5, options = {}) {
           [`1 Monat (: 12)`, `${printNumber(zMonat)} €`],
           [`${monateWord}`, `<b>${printNumber(zTotal)} €</b>`],
         ]);
+        recordQuality([KMonat, pMonat, m], zTotal, subType);
         answer = numericAnswer(zTotal, { unit: "€" });
       }
       break;
@@ -2209,6 +2237,7 @@ function createTask(type, grade = 5, options = {}) {
           v2 = trueDec(55.55, 144.44, 2); // 2 Nachkommastellen
         }
       }
+      recordQuality([v1, v2], isAdd ? v1 + v2 : v1 - v2, isAdd ? "+" : "-");
       const task = `${printNumber(v1)} ${isAdd ? "+" : "-"} ${printNumber(v2)}`;
       textDisplay = `Berechne schriftlich: \\( \\quad ${task} \\)`;
       textPrint = `Berechne schriftlich: \\( \\quad ${task} \\)<br>${karo(5, 12)}`;
@@ -2251,6 +2280,7 @@ function createTask(type, grade = 5, options = {}) {
             v2 = digits0to6(2, 3) / Math.pow(10, randInt(1, 2));
           } while (Number.isInteger(v1) && Number.isInteger(v2));
         }
+        recordQuality([v1, v2], v1 * v2, "multiply");
         task = `${printNumber(v1)} \\cdot ${printNumber(v2)}`;
         rows = digitCount(v2) + 3;
         tableHtml = writtenCalc.mul(v1, v2);
@@ -2270,6 +2300,13 @@ function createTask(type, grade = 5, options = {}) {
                 : trueDec(10.01, 299.99, 2);
           dividend = result * divisor;
         }
+        const quotient = dividend / divisor;
+        const remainder = Number.isInteger(dividend) ? dividend % divisor : 0;
+        recordQuality(
+          [dividend, divisor],
+          remainder ? Math.floor(quotient) + " R " + remainder : quotient,
+          "divide",
+        );
         const quotientDigits =
           String(Math.floor(dividend / divisor)).length + (grade <= 5 ? 0 : 2);
         task = `${printNumber(dividend)} : ${divisor}`;
@@ -2415,9 +2452,15 @@ function createTask(type, grade = 5, options = {}) {
 
       textDisplay = `${formatUtils.formatNumber(startValue, { maxDecimals: 3 })} ${fromUnit} = ${blank(3)} ${toUnit}`;
       s = `${formatUtils.formatNumber(startValue, { maxDecimals: 3 })} ${fromUnit} = ${isQuizMode ? result : `<b>${result}</b>`} ${toUnit} &emsp; ( ${operation} )`;
+      recordQuality(
+        [startValue],
+        Number(result.replace(",", ".")),
+        fromUnit + ">" + toUnit,
+        [operation],
+      );
       if (isQuizMode) {
         const numericResult = Number(String(result).replace(",", "."));
-        answer = numericAnswer(numericResult);
+        answer = numericAnswer(numericResult, { unit: toUnit, unitOptional: true });
       }
       break;
     }
@@ -2470,8 +2513,18 @@ function createTask(type, grade = 5, options = {}) {
               ? sideA * sideB
               : 2 * (sideA + sideB)
             : (sideA * sideB) / 2;
+      const shape = ["quadrat", "rechteck", "dreieck"][shapeType];
+      recordQuality(
+        shapeType === 0 ? [sideA] : [sideA, sideB],
+        geometryResult,
+        shape,
+        [shapeType === 2 ? "A" : goal],
+      );
       if (isQuizMode) {
-        answer = numericAnswer(geometryResult);
+        answer = numericAnswer(geometryResult, {
+          unit: shapeType === 2 || goal === "A" ? unit + "²" : unit,
+          unitOptional: true,
+        });
       }
       break;
     }
@@ -2554,6 +2607,7 @@ function createTask(type, grade = 5, options = {}) {
           teilerArray.push(i);
         }
       }
+      recordQuality([n], teilerArray.join("|"), "teiler", teilerArray.slice(1, -1));
       textDisplay = `Nenne alle Teiler der Zahl ${n}.`;
       let teilerListe = teilerArray.join(", ");
       s = `\\[ T_{${n}} = \\{ ${teilerListe} \\} \\]`;
@@ -2580,6 +2634,7 @@ function createTask(type, grade = 5, options = {}) {
               : Math.floor(value / 100) % 10;
         const decisionPlace =
           factor === 10 ? "Einer" : factor === 100 ? "Zehner" : "Hunderter";
+        recordQuality([value], result, unit);
         const roundingAction = decisionDigit >= 5 ? "aufrunden" : "abrunden";
         textDisplay = `Runde auf ${unit}: \\( \\quad ${printNumber(value)} \\approx \\)`;
         s = `\\[
@@ -2627,6 +2682,7 @@ function createTask(type, grade = 5, options = {}) {
       const decisionDigit = rd > 0.8 ? d1 : rd > 0.4 ? d2 : d3;
       const decisionPlace =
         rd > 0.8 ? "Zehntel" : rd > 0.4 ? "Hundertstel" : "Tausendstel";
+      recordQuality([v1], result, target);
       const roundingAction = decisionDigit >= 5 ? "aufrunden" : "abrunden";
       textDisplay = `Runde auf ${target}: \\( \\quad ${formatUtils.toDecimalComma(v1.toFixed(3))} \\approx \\) ${blank(2)}`;
       s = `\\[
@@ -2691,6 +2747,7 @@ function createTask(type, grade = 5, options = {}) {
 
         estimateResult = baseA * baseB;
 
+        recordQuality([taskA, taskB], estimateResult, mode, [baseA, baseB]);
         taskExpr = `${formatUtils.formatNumber(taskA, { decimals: 1 })} \\cdot ${formatUtils.formatNumber(taskB, { decimals: 1 })}`;
         roundedExpr = `${baseA} \\cdot ${baseB}`;
       } else {
@@ -2704,6 +2761,7 @@ function createTask(type, grade = 5, options = {}) {
 
         estimateResult = baseDividend / baseDivisor;
 
+        recordQuality([taskDividend, taskDivisor], estimateResult, mode, [baseDividend, baseDivisor]);
         taskExpr = `${formatUtils.formatNumber(taskDividend, { decimals: 1 })} : ${formatUtils.formatNumber(taskDivisor, { decimals: 1 })}`;
         roundedExpr = `${baseDividend} : ${baseDivisor}`;
       }
@@ -3554,6 +3612,7 @@ function createTask(type, grade = 5, options = {}) {
       for (let i = start; i <= start + 10; i++) {
         if (isPrim(i)) prims.push(i);
       }
+      recordQuality([start, start + 10], prims.join("|"), "primzahlen", prims);
       textDisplay = `Nenne alle Primzahlen von ${start} bis ${start + 10}.`;
       s = `Primzahlen ${start} - ${start + 10}: \\( \\quad ${prims.join(", ")}\\)`;
       answer = listAnswer(prims);
@@ -3592,6 +3651,7 @@ function createTask(type, grade = 5, options = {}) {
 			</div>
 			<div>${svgUtils.renderLinearGraph(m, b)}</div>
 		</div>`;
+      recordQuality([m, b], xIntercept, "linear", ["m=" + m, "b=" + b]);
       if (isQuizMode) {
         answer = numericAnswer(xIntercept);
       }
@@ -3743,6 +3803,14 @@ function createTask(type, grade = 5, options = {}) {
           : isNegativeLine
             ? "die Zahlengerade"
             : "den Zahlenstrahl-Abschnitt";
+        const given = [getValueAt(givenPosA), getValueAt(givenPosB)];
+        recordQuality(
+          given,
+          targetValue ?? missingPositions.map(getValueAt).join("|"),
+          isEmptyZeroLine ? "markieren" : lineVariant,
+          ["abstand=" + tickDistance],
+        );
+        if (!isEmptyZeroLine) punkte = 2;
         const taskInstruction = isEmptyZeroLine
           ? `Markiere die Zahl \\( ${formatValue(targetValue)} \\) auf dem Zahlenstrahl:`
           : `Vervollständige ${lineTitle}:`;
@@ -3771,48 +3839,56 @@ function createTask(type, grade = 5, options = {}) {
       }
       break;
     }
+    case "baumdiagramme": {
+      const zuruecklegen = chance(0.5);
+      // Zwei Einzelkugeln lassen bei drei Farben genau sieben Pfade übrig.
+      const bestaende = zuruecklegen || chance(0.5)
+        ? [[1, 2], [1, 3], [1, 4], [2, 2], [2, 3], [2, 4]]
+        : [[1, 1, 2], [1, 1, 3]];
+      const anzahl = fisherYatesShuffle(bestaende[randInt(0, bestaende.length - 1)]);
+      const farben = fisherYatesShuffle([
+        ["Rot", "#d62728"],
+        ["Blau", "#1f77b4"],
+        chance(0.5) ? ["Grün", "#2ca02c"] : ["Gelb", "#facc15"],
+        ["Orange", "#ff8c00"],
+      ]).slice(0, anzahl.length);
+      const ergebnisse = farben.map(([name], i) => ({ name, anzahl: anzahl[i] }));
+      const liste = ergebnisse.map(({ name, anzahl }) => {
+        const farbe = name === "Orange" ? "orange" : name.toLowerCase() + "e";
+        return `${anzahl} ${farbe} ${anzahl === 1 ? "Kugel" : "Kugeln"}`;
+      });
+      const art = zuruecklegen ? "mit" : "ohne";
+      textDisplay = `Eine Urne enthält ${liste.slice(0, -1).join(", ")} und ${liste.at(-1)}. Es werden nacheinander zwei Kugeln ${art} Zurücklegen gezogen.<br>Zeichne ein vollständig beschriftetes und berechnetes Baumdiagramm.`;
+      const versuch = MTGProbabilitySolver.berechne("urne", {
+        ergebnisse,
+        zuege: 2,
+        zuruecklegen,
+      });
+      textPrint = textDisplay + space((versuch.pfade.length * 0.8 + 0.4).toFixed(1));
+      s = MTGTreeRenderer.zeichneAlsTexSvg(versuch, {
+        farben: farben.map(([, farbe]) => farbe),
+        stufenabstand: 135,
+        rechenbreite: 245,
+        gekuerzt: true,
+      });
+      break;
+    }
     case "wahrscheinlichkeiten": {
-      // Das vollständige Baumdiagramm hat keine einzelne Quizantwort.
-      const mode = randInt(0, isQuizMode ? 4 : 5);
+      const mode = randInt(0, 4);
       let taskStr, resStr, answerValue;
 
-      if (mode === 0 || mode === 5) {
+      if (mode === 0) {
         const farben = ["rote", "blaue", "grüne", "gelbe"];
         let w = fisherYatesShuffle(farben);
         let n1 = randInt(3, 9);
         let n2 = randInt(3, 9);
         let n3 = randInt(3, 9);
         taskStr = `Eine Urne enthält ${n1} ${w[0]}, ${n2} ${w[1]} und ${n3} ${w[2]} Kugeln.`;
-        if (mode === 5) {
-          taskStr += " Es werden nacheinander zwei Kugeln ohne Zurücklegen gezogen.<br>Zeichne ein vollständiges Baumdiagramm, beschrifte alle Äste mit ihren Wahrscheinlichkeiten und berechne alle Pfadwahrscheinlichkeiten.";
-          const kugeln = {
-            rote: ["R", "#d62728"],
-            blaue: ["B", "#1f77b4"],
-            grüne: ["Gr", "#2ca02c"],
-            gelbe: ["Ge", "#facc15"],
-          };
-          const ergebnisse = [n1, n2, n3].map((anzahl, i) => ({
-            name: w[i],
-            kuerzel: kugeln[w[i]][0],
-            anzahl,
-          }));
-          const versuch = MTGProbabilitySolver.berechne("urne", {
-            ergebnisse,
-            zuege: 2,
-            zuruecklegen: false,
-          });
-          resStr = MTGTreeRenderer.zeichneAlsSvg(versuch, {
-            farben: ergebnisse.map(({ name }) => kugeln[name][1]),
-            stufenabstand: 135,
-            gekuerzt: true,
-          });
-        } else {
-          const gesamt = n1 + n2 + n3;
-          answerValue = n1 / gesamt;
-          const farbeSubst = w[0].charAt(0).toUpperCase() + w[0].slice(1, -1);
-          taskStr += ` Nenne die Wahrscheinlichkeit, eine ${w[0]} Kugel zu ziehen?`;
-          resStr = `P(${farbeSubst}) = \\( ${formatUtils.formatFraction(n1, gesamt)} \\)`;
-        }
+        const gesamt = n1 + n2 + n3;
+        answerValue = n1 / gesamt;
+        const farbeSubst = w[0].charAt(0).toUpperCase() + w[0].slice(1, -1);
+        taskStr += ` Nenne die Wahrscheinlichkeit, eine ${w[0]} Kugel zu ziehen?`;
+        resStr = `P(${farbeSubst}) = \\( ${formatUtils.formatFraction(n1, gesamt)} \\)`;
       } else if (mode === 1) {
         // --- TYP: RELATIVE HÄUFIGKEIT (KONTEXT-SPEZIFISCH) ---
         const szenarien = [
@@ -4051,8 +4127,77 @@ function createTask(type, grade = 5, options = {}) {
       }
       textPrint = `Bestimme ${taskName}: \\( \\quad ${displayData.join(", ")} \\)`;
       textDisplay = `Bestimme ${taskName}: <br>${displayData.join(", ")}`;
+      recordQuality(sortedData, resultValue, taskName);
       s = loesung;
       answer = numericAnswer(resultValue);
+      break;
+    }
+    case "winkelsaetze": {
+      const typ = pick(["parallelen", "geradenkreuzung", "dreieck"]);
+      const parallel = typ === "parallelen";
+      const triangle = typ === "dreieck";
+      const keys = MTGLineSolver.typen[typ].felder;
+      const target = pick(keys);
+      const given = {};
+      const minAngle = 50;
+      if (triangle) {
+        // Pro übriger Ecke einen Winkel wählen und für die Zielecke mindestens 50° lassen.
+        const corners = ["1", "2", "3"].filter((n) => !target.endsWith(n));
+        const first = randInt(minAngle, 180 - 2 * minAngle);
+        const angles = [first, randInt(minAngle, 180 - minAngle - first)];
+        corners.forEach((n, i) => {
+          const key = pick(keys.filter((k) => k.endsWith(n)));
+          given[key] = /^(beta|delta)/.test(key) ? 180 - angles[i] : angles[i];
+        });
+      } else {
+        const key = pick(keys.filter((k) => parallel
+          ? k.endsWith("Strich") !== target.endsWith("Strich")
+          : k !== target));
+        given[key] = randIntWhere(minAngle, 180 - minAngle, (n) => n !== 90);
+      }
+      const result = MTGLineSolver.berechne(
+        typ, given, { formelsatz: "tex", loesungFuer: [target] },
+      );
+      const zielsymbol = result.groessen.find((g) => g.schluessel === target).symbol;
+      const sketch = geoUtils.zeichneFigurAlsSvg(
+        "MTGLineRenderer",
+        result,
+        {
+          beschriftungen: Object.fromEntries(
+            keys.map((key) => [key, key in given || key === target]),
+          ),
+          ansicht: triangle ? { rand: 20 } : { breite: 640, hoehe: parallel ? 280 : 245 },
+          ...(triangle
+            ? { dreieckslaenge: 180, dreiecksueberstand: 0.5 }
+            : parallel
+              ? { parallelenabstand: 120, parallelenlaenge: 500, schnittgeradenbeschriftung: false }
+              : { grundgeradenlaenge: 480, schnittgeradenlaenge: 230 }),
+          zeichnungsversatz: { aktiv: true, seed: randInt(1, 2147483647) },
+          zeige: { werte: true, berechneteWerte: false, ecken: !triangle },
+          einzelnamen: Object.fromEntries(Object.keys(given).map((key) => [key, false])),
+          // Gradangaben und gesuchten Winkel innerhalb des Bogens zentrieren.
+          winkelbeschriftung: Object.fromEntries(
+            [...Object.keys(given), target].map((key) => [key, { abstand: "innen" }]),
+          ),
+          stil: { schriftgroesse: 22, linienbreite: 2, labelDeckkraft: 0 },
+        },
+        "20rem",
+        { mathJax: true },
+      );
+      if (!sketch) throw new Error("Winkelskizze konnte nicht erzeugt werden.");
+      textDisplay = `Berechne \\(${MTGSolverBase.texAusHtml(zielsymbol)}\\).${sketch}`;
+      s = result.kurzschritte.flatMap((step) => step.elemente
+        .filter((item) => item.typ === "gleichung")
+        .map(({ schluessel }) => `${result.saetze[schluessel]}<br>${result.kurzLoesungsweg[schluessel]}`),
+      ).join("<br>");
+      answer = numericAnswer(result[target], { unit: "°", unitOptional: true });
+      taskHelp = {
+        text: triangle
+          ? "Innenwinkel: \\(\\alpha_1+\\alpha_2+\\alpha_3=180^\\circ\\)."
+          : parallel
+            ? "Suche ein Stufenwinkelpaar, z. B. \\(\\alpha=\\alpha'\\)."
+            : "Nebenwinkel: \\(\\alpha+\\beta=180^\\circ\\).",
+      };
       break;
     }
     case "winkel": {
@@ -4074,13 +4219,15 @@ function createTask(type, grade = 5, options = {}) {
           smallerAngle === largerAngle
             ? `${displayHour}:00 Uhr ➝ ${smallerAngle}°`
             : `${displayHour}:00 Uhr ➝ ${smallerAngle}° und ${largerAngle}°`;
-        answer = answerUtils.either(smallerAngle, largerAngle);
+        recordQuality([displayHour], smallerAngle, mode, [largerAngle]);
+        answer = { ...answerUtils.either(smallerAngle, largerAngle), unit: "°", unitOptional: true };
       } else if (mode === "kreis") {
         const p = pick([5, 10, 20, 25, 30, 40, 50, 60, 75, 80]);
         const result = (p / 100) * 360;
         textDisplay = `Welchen Winkel haben ${p} % in einem Kreisdiagramm?`;
         s = `10 % ≙ 36° &#x2192; ${p} % ≙ ${result}°`;
-        answer = numericAnswer(result);
+        recordQuality([p], result, mode);
+        answer = numericAnswer(result, { unit: "°", unitOptional: true });
       } else if (mode === "winkelart") {
         const pools = [
           { min: 1, max: 89, name: "spitzen Winkel" },
@@ -4091,6 +4238,12 @@ function createTask(type, grade = 5, options = {}) {
         ];
         const choice = pick(pools);
         const nominative = choice.name.replace("en ", "er ");
+        recordQuality(
+          choice.val === undefined ? [choice.min, choice.max] : [choice.val],
+          choice.val ?? choice.name,
+          mode,
+          [choice.name],
+        );
         textDisplay = `Zeichne einen ${choice.name}.`;
         textPrint = `Zeichne einen ${choice.name}.${space(2.5)}`;
         s =
@@ -4103,6 +4256,8 @@ function createTask(type, grade = 5, options = {}) {
         if (grad > 90 && grad < 180)
           art = "stumpfer Winkel (zwischen 90° und 180°)";
         else if (grad > 180) art = "überstumpfer Winkel (größer als 180°)";
+        else if (grad === 180) art = "gestreckter Winkel (180?)";
+        recordQuality([grad], grad, mode, [art]);
         textDisplay = `Zeichne den Winkel \\(\\alpha\\) = ${grad}°.`;
         textPrint = `Zeichne den Winkel \\(\\alpha\\) = ${grad}°.${space(2.5)}`;
         s = `Kontrolle mit dem Geodreieck: \\(\\alpha\\) = ${grad}° – ${art}`;
@@ -4112,7 +4267,8 @@ function createTask(type, grade = 5, options = {}) {
         textPrint = `Dreieck mit Winkeln \\( \\alpha = ${a}° \\) und \\( \\beta = ${b}°. \\quad \\gamma = \\) ${blank(1.5)} `;
         textDisplay = `Dreieck mit Winkeln \\( \\alpha = ${a}° \\) und \\( \\beta = ${b}°\\). Winkel \\(\\gamma \\)?`;
         s = `\\( \\gamma = 180° - ${a}° - ${b}° = ${highlight(180 - a - b)}° \\)`;
-        answer = numericAnswer(180 - a - b);
+        recordQuality([a, b], 180 - a - b, mode);
+        answer = numericAnswer(180 - a - b, { unit: "°", unitOptional: true });
       } else {
         const definitions = {
           spitzwinkliges: "Alle Winkel kleiner als 90°.",
@@ -4121,6 +4277,7 @@ function createTask(type, grade = 5, options = {}) {
           gleichseitiges: "Alle Seiten gleich lang.",
         };
         const type = pick(Object.keys(definitions));
+        recordQuality([], type, mode);
         textDisplay = `Zeichne ein ${type} Dreieck.`;
         textPrint = `Zeichne ein ${type} Dreieck.${space(2.5)}`;
         s = `Kontrolle: ${definitions[type]}`;
@@ -4811,6 +4968,7 @@ function createTask(type, grade = 5, options = {}) {
         textDisplay = `\\( ${fraction} \\) von ${printNumber(G)} ${einheit} sind ${blank(3)}`;
         s = `\\( ${fraction} \\) von ${printNumber(G)}  ${einheit} sind <b>${printNumber(W)} ${einheit}</b><br>
 			\\((${printNumber(G)} : ${n} \\cdot ${z} = ${printNumber(W)})\\)`;
+        recordQuality([G, W], W, "anteil", [z / n]);
         if (isQuizMode) {
           answer = numericAnswer(W, { unit: einheit });
         }
@@ -4826,6 +4984,7 @@ function createTask(type, grade = 5, options = {}) {
         }
         s = `\\( ${formatUtils.formatFraction(z, n, { inline: true })} \\) sind ${printNumber(W)} ${einheit} von <b>${printNumber(G)} ${einheit}</b><br>
 			\\((${printNumber(W)} : ${z} \\cdot ${n} = ${printNumber(G)})\\)`;
+        recordQuality([G, W], G, "ganzes", [z / n]);
         if (isQuizMode) {
           answer = numericAnswer(G, { unit: einheit });
         }
@@ -4836,6 +4995,7 @@ function createTask(type, grade = 5, options = {}) {
         let G = n * mult3;
         textDisplay = `${printNumber(W)} ${einheit} von ${printNumber(G)}  ${einheit} sind ${blank(3)} (als gekürzter Bruch)`;
         s = `${printNumber(W)}  ${einheit} von  ${printNumber(G)}  ${einheit} sind  \\(${formatUtils.formatFraction(printNumber(W), printNumber(G))} \\underset{${mult3}}{=} \\mathbf{${formatUtils.formatFraction(z, n)}}\\)`;
+        recordQuality([G, W], z / n, "bruch", [z / n]);
         if (isQuizMode) {
           answer = fractionAnswer(z, n, true);
         }
@@ -4947,6 +5107,12 @@ function createTask(type, grade = 5, options = {}) {
           ],
         ]);
       }
+      recordQuality(
+        [menge1, menge2, einzelwert],
+        reverseQuestion ? menge2 : wert2,
+        reverseQuestion ? "menge" : "wert",
+        [wert1, wert2],
+      );
       if (isQuizMode) {
         answer = numericAnswer(reverseQuestion ? menge2 : wert2);
       }
@@ -5323,6 +5489,8 @@ function createTask(type, grade = 5, options = {}) {
     textPrint: formatUtils.formatStandaloneMath(textPrint),
     solution: formatUtils.formatStandaloneMath(s),
   };
+  if (punkte !== undefined) taskResult.punkte = punkte;
+  if (qualityData) taskResult.qualityData = qualityData;
   if (isQuizMode) taskResult.answer = answer;
   if (isQuizMode && taskHelp) taskResult.help = taskHelp;
   return taskResult;

@@ -8,7 +8,7 @@
     <title>becker357 - Mathe-Quiz</title>
     <link rel="stylesheet" href="../css/base.css" />
     <link rel="stylesheet" href="../css/shell.css" />
-    <link rel="stylesheet" href="./quiz-auto.css?v=variants" />
+    <link rel="stylesheet" href="./quiz-auto.css?v=diagram-theme" />
 
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
     <script>
@@ -188,9 +188,11 @@
               <button
                 class="btn btn--primary"
                 type="button"
+                v-if="task.canPractice"
                 @click="practiceStudentTask(task)"
                 >Jetzt üben</button
               >
+              <span v-else>Diese Aufgabe ist für deine Klassenstufe nicht verfügbar.</span>
             </div>
 
             <div class="student-practice-stats">
@@ -622,21 +624,23 @@
       </div>
     </div>
 
-    <script type="module" src="./presence.js?v=assignment-variants"></script>
-    <script src="../js/utils.js"></script>
+    <script type="module" src="./presence.js?v=assignment-grade"></script>
+    <script src="../js/utils.js?v=answer-validation"></script>
     <script src="../js/modules/share-link.js"></script>
     <script src="../js/solver/solver-base.js"></script>
+    <script src="../js/solver/line-solver.js"></script>
     <script src="../js/solver/triangle-solver.js"></script>
     <script src="../js/solver/quadrilateral-solver.js"></script>
-    <script src="../js/renderer/renderer-base.js"></script>
+    <script src="../js/renderer/renderer-base.js?v=diagram-theme"></script>
+    <script src="../js/renderer/line-renderer.js"></script>
     <script src="../js/renderer/triangle-renderer.js"></script>
     <script src="../js/renderer/quadrilateral-renderer.js"></script>
-    <script src="../generator/task-types.js?v=assignment-variants"></script>
-    <script src="../generator/tasks.js?v=variants"></script>
+    <script src="../generator/task-types.js?v=angle-hints"></script>
+    <script src="../generator/tasks.js?v=angle-hints"></script>
     <script src="../generator/random-selection-config.js"></script>
-    <script src="./grading.js?v=20261216-signed-equation"></script>
+    <script src="./grading.js?v=answer-validation"></script>
     <script src="./mathKeyInput.js"></script>
-    <script src="./quiz-auto.js?v=assignment-variants"></script>
+    <script src="./quiz-auto.js?v=assignment-grade"></script>
     <script src="../js/modules/site-shell.js"></script>
   </body>
 </html>

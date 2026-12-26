@@ -344,6 +344,7 @@ const taskTypeDefinitions = {
     label: "schriftlich rechnen ×/÷",
     from: "klasse5",
     modes: ["default"],
+    punkte: 2,
   },
   natuerliche_zahlen_addieren_subtrahieren: {
     shareLinkId: 38,
@@ -431,6 +432,7 @@ const taskTypeDefinitions = {
     label: "Additionstabelle",
     from: "klasse5",
     modes: ["default"],
+    punkte: 4,
   },
   subtraktionstabellen: {
     shareLinkId: 49,
@@ -438,6 +440,7 @@ const taskTypeDefinitions = {
     label: "Subtraktionstabelle",
     from: "klasse5",
     modes: ["default"],
+    punkte: 4,
   },
   multiplikationstabellen: {
     shareLinkId: 50,
@@ -445,6 +448,7 @@ const taskTypeDefinitions = {
     label: "Multiplikationstabelle",
     from: "klasse5",
     modes: ["default"],
+    punkte: 4,
   },
   termtabellen: {
     shareLinkId: 51,
@@ -452,6 +456,7 @@ const taskTypeDefinitions = {
     label: "Termtabelle",
     from: "klasse5",
     modes: ["default"],
+    punkte: 4,
   },
   brueche_kuerzen: {
     hasHelp: true,
@@ -483,6 +488,7 @@ const taskTypeDefinitions = {
     label: "Umwandlungstabelle",
     from: "klasse6",
     modes: ["default"],
+    punkte: 3,
   },
   brueche_addieren_subtrahieren: {
     hasHelp: true,
@@ -491,6 +497,7 @@ const taskTypeDefinitions = {
     label: "Brüche +/-",
     from: "klasse6",
     modes: ["default", "quiz"],
+    punkte: 2,
   },
   brueche_multiplizieren_dividieren: {
     hasHelp: true,
@@ -507,6 +514,7 @@ const taskTypeDefinitions = {
     label: "Bruchterme berechnen",
     from: "klasse6",
     modes: ["default", "quiz"],
+    punkte: 2,
   },
   anteile: {
     shareLinkId: 60,
@@ -528,6 +536,7 @@ const taskTypeDefinitions = {
     label: "Prozentrechnung",
     from: "klasse7",
     modes: ["default", "calculator", "quiz"],
+    punkte: 2,
   },
   prozentuale_veraenderung: {
     shareLinkId: 63,
@@ -584,6 +593,7 @@ const taskTypeDefinitions = {
     label: "Lin. Gleichungen (2 Schritte)",
     from: "klasse7",
     modes: ["default", "calculator", "quiz"],
+    punkte: 2,
   },
   lineare_gleichungen_beidseitig: {
     shareLinkId: 71,
@@ -591,6 +601,7 @@ const taskTypeDefinitions = {
     label: "Lin. Gleichungen (3 Schritte)",
     from: "klasse8",
     modes: ["default", "calculator", "quiz"],
+    punkte: 2,
   },
   lineare_gleichungen_umstellen: {
     shareLinkId: 72,
@@ -598,6 +609,7 @@ const taskTypeDefinitions = {
     label: "Lin. Gleichungen umstellen",
     from: "klasse8",
     modes: ["default", "calculator"],
+    punkte: 2,
   },
   formel_umstellen: {
     shareLinkId: 73,
@@ -605,6 +617,7 @@ const taskTypeDefinitions = {
     label: "Formeln umstellen",
     from: "klasse8",
     modes: ["default", "calculator"],
+    punkte: 2,
   },
   geometrie: {
     shareLinkId: 74,
@@ -613,6 +626,7 @@ const taskTypeDefinitions = {
     from: "klasse5",
     modes: ["default", "quiz"],
   },
+  /* Baukastenaufgaben deaktiviert.
   rechtwinklige_dreiecke_baukasten: {
     shareLinkId: 114,
     topic: "geometrie",
@@ -634,12 +648,21 @@ const taskTypeDefinitions = {
     from: "klasse5",
     modes: ["calculator"],
   },
+  */
   statistik: {
     shareLinkId: 79,
     topic: "stochastik",
     label: "Statistik",
     from: "klasse9",
     modes: ["default", "calculator", "quiz"],
+  },
+  baumdiagramme: {
+    shareLinkId: 122,
+    topic: "stochastik",
+    label: "Baumdiagramme",
+    from: "klasse8",
+    modes: ["default", "calculator"],
+    punkte: 3,
   },
   wahrscheinlichkeiten: {
     shareLinkId: 80,
@@ -655,12 +678,21 @@ const taskTypeDefinitions = {
     from: "klasse5",
     modes: ["default"],
   },
+  winkelsaetze: {
+    hasHelp: true,
+    shareLinkId: 121,
+    topic: "geometrie",
+    label: "Winkelsätze",
+    from: "klasse6",
+    modes: ["default", "calculator", "quiz"],
+  },
   schraegbild: {
     shareLinkId: 77,
     topic: "geometrie",
     label: "Schrägbilder",
     from: "klasse5",
     modes: ["default"],
+    punkte: 2,
   },
   dreiecke_zeichnen: {
     shareLinkId: 78,
@@ -684,6 +716,7 @@ const taskTypeDefinitions = {
     label: "Lineare Funktionen zeichnen",
     from: "klasse8",
     modes: ["default", "calculator"],
+    punkte: 2,
   },
   funktionen: {
     shareLinkId: 82,
@@ -783,13 +816,37 @@ function validateTaskCases(taskCases) {
 
 // Ist der Typ im Modus für die Klassenstufe verfügbar?
 function isTaskTypeAvailable(typeId, mode, grade) {
+  if (!Object.hasOwn(taskTypeDefinitions, typeId)) return false;
   const definition = taskTypeDefinitions[typeId];
-  if (!definition || !definition.modes.includes(mode)) return false;
+  if (!definition.modes.includes(mode)) return false;
   const gradeIndex = TASK_GRADES.indexOf(grade);
   const fromIndex = TASK_GRADES.indexOf(definition.from);
   if (gradeIndex < 0 || fromIndex < 0) return false;
   if (fromIndex === 0) return gradeIndex === 0; // Grundschule: eigene Stufe
   return gradeIndex >= fromIndex; // Klasse 5+: Grundschule zählt nie mit
+}
+
+// Die GS-Kennung entspricht den Firebase-Regeln. Oberstufen nutzen den Katalog der Klasse 10.
+function getQuizGradeKey(grade, classId) {
+  const numericGrade = typeof grade === "number" || typeof grade === "string" ? Number(grade) : NaN;
+  const primary = grade === "GS" || grade === "grundschule" ||
+    (Number.isInteger(numericGrade) && numericGrade >= 1 && numericGrade <= 4);
+  if (classId !== undefined && (!classId || /gs/i.test(classId) !== primary)) return null;
+  if (primary) return "grundschule";
+  return Number.isInteger(numericGrade) && numericGrade >= 5 && numericGrade <= 13
+    ? `klasse${Math.min(numericGrade, 10)}`
+    : null;
+}
+
+function validateQuizAssignment(taskType, grade, classId) {
+  const gradeKey = getQuizGradeKey(grade, classId);
+  if (!gradeKey) {
+    throw new Error("Die Klassenstufe fehlt oder passt nicht zur Klassen-ID. Bitte das Klassenprofil prüfen.");
+  }
+  if (!isTaskTypeAvailable(taskType, "quiz", gradeKey)) {
+    throw new Error("Dieser Aufgabentyp ist für die Klassenstufe im Quiz Auto nicht verfügbar.");
+  }
+  return gradeKey === "grundschule" ? "GS" : Number(grade);
 }
 
 // Typ-IDs für Modus + Klassenstufe, in Definitionsreihenfolge
@@ -869,6 +926,8 @@ const MTGTaskTypes = {
   definitions: taskTypeDefinitions,
   isAvailable: isTaskTypeAvailable,
   forGrade: getTaskTypesForGrade,
+  quizGradeKey: getQuizGradeKey,
+  validateQuizAssignment,
   forMode: getTaskTypesForMode,
   label: getTaskTypeLabel,
   shareLinkId: getShareLinkId,

@@ -610,6 +610,7 @@ const answerUtils = {
   // Wahrscheinlichkeit: Dezimalzahl (0,25) oder Prozent (25) werden akzeptiert
   probability: (value) => ({
     kind: "either",
+    percentValue: Number((value * 100).toFixed(12)),
     options: [
       ...new Set([value, value * 100].map((v) => Number(v.toFixed(12)))),
     ],
@@ -1460,9 +1461,11 @@ const sanitizeImportedHtml = (input) => {
       (tagName === "foreignobject" || tagName === "g") &&
       !!node.closest("svg.mtg-r-svg");
     const isTexLabel =
-      isRendererLabel &&
+      isSvg &&
       tagName === "foreignobject" &&
-      node.classList.contains("mtg-r-fo");
+      ((isRendererLabel && node.classList.contains("mtg-r-fo")) ||
+        (node.classList.contains("mtg-tree-formula") &&
+          node.parentElement?.matches("svg.mtg-tree")));
     if (!IMPORT_ALLOWED_TAGS.has(tagName) && !isTexLabel) {
       if (IMPORT_DROP_TAGS.has(tagName)) {
         node.remove();

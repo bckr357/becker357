@@ -1,8 +1,8 @@
 """Lokale Serienproduktion mit dem bestehenden Arbeitsblatt-Export."""
 import asyncio
 import json
-import random
 import re
+from base64 import b64encode
 from collections import Counter
 from datetime import datetime
 from html import escape
@@ -22,7 +22,7 @@ MAX_SHEET_ATTEMPTS = 5
 OVERFLOW_SUFFIX = "__WARNUNG__"
 DETAIL_FILE = "Detailansicht.html"
 MATRIX_FILE = "Jahresmatrix.html"
-PRACTICE_FOLDER = "Übungssammlung"
+PRACTICE_FOLDER = "Uebungssammlung"
 PRACTICE_INDEX = "Links.html"
 
 
@@ -52,6 +52,30 @@ def write_file(path, data):
         staged.replace(path)
 
 
+PRINT_REDUCTIONS = (
+    (4, {"prozentrechnung"}),
+    (5, {"schriftliche_addition_subtraktion", "schriftliche_multiplikation_division"}),
+)
+
+
+def print_omissions(job, index, attempt):
+    config = job["config"]
+    planned = job["pages"][index]
+    required = set(config["standard"])
+    for group in config.get("groups", []):
+        if group["exact"]:
+            required.update(group["types"])
+    required.difference_update(job["currentTypes"])
+    removed = []
+    for first_attempt, candidates in PRINT_REDUCTIONS:
+        if attempt < first_attempt or len(planned) <= len(removed) + 1:
+            break
+        match = next((k for k in planned if k in required and k in candidates), None)
+        if match:
+            removed.append(match)
+    return removed
+
+
 def check(doc, job, index, removed=None):
     c = job["config"]
     meta = doc["metadata"]
@@ -63,19 +87,23 @@ def check(doc, job, index, removed=None):
     selected = set(meta["types"])
     omitted = planned - selected
     expected = removed if removed is not None else meta.get("omittedForPrint", [])
-    if (omitted != set(expected) or len(omitted) > MAX_SHEET_ATTEMPTS - 2
-            or selected - planned or not selected or omitted & fixed
+    valid_reduction = any(omitted == set(print_omissions(job, index, attempt))
+                          for attempt, _ in PRINT_REDUCTIONS)
+    # Bereits gespeicherte Blätter mit bis zu drei entfallenen Wechseltypen bleiben lesbar.
+    legacy = removed is None and len(omitted) <= 3 and not omitted & fixed
+    if (omitted != set(expected) or (omitted and not (valid_reduction or legacy))
+            or selected - planned or not selected
             or len(tasks) != c["count"] - len(omitted)
             or set(actual) - selected or meta["grade"] != c["grade"]
             or meta["taskMode"] != c["mode"]
             or any(not t.get("aufgabe") or "loesung" not in t for t in tasks)):
         raise ValueError("JSON stimmt nicht mit der Planung überein.")
-    if not fixed.issubset(actual):
+    if not (fixed - omitted).issubset(actual):
         raise ValueError("Standardaufgaben fehlen. Gewichte oder Aufgabenanzahl anpassen.")
     for group in c.get("groups", []):
         types = set(group["types"]) - current
         hits = sum(actual[k] for k in types)
-        if hits > 1 or (group["exact"] and types and hits != 1):
+        if hits > 1 or (group["exact"] and types and hits != (0 if valid_reduction and types & omitted else 1)):
             raise ValueError(f'Gruppenregel für „{group["name"]}“ verletzt.')
     return actual
 
@@ -276,15 +304,56 @@ def write_overview(path, title, classes, columns, *, compact=False):
             sections.append(f'<tr><th scope="row">{row["number"]:02d}</th>{"".join(cells)}</tr>')
         sections.append("</tbody></table></section>")
 
-    max_width = "36rem" if compact else "90rem"
-    compact_style = """
-table { table-layout: fixed; }
-th, td { text-align: center; overflow-wrap: anywhere; }
-""" if compact else ""
+    max_width = "42rem" if compact else "90rem"
+    compact_style = ""
+    font_license = ""
+    if compact:
+        fonts = ROOT.parent / "css" / "fonts" / "reddit-sans"
+        font_data = b64encode((fonts / "RedditSans-Variable.woff2").read_bytes()).decode("ascii")
+        font_license = '<!--\n' + (fonts / "OFL.txt").read_text(encoding="utf-8") + '\n-->'
+        compact_style = f"""
+@font-face {{
+  font-family: "Reddit Sans";
+  src: url("data:font/woff2;base64,{font_data}") format("woff2");
+  font-weight: 200 900;
+  font-display: swap;
+}}
+html {{ background: #f1f5f9; color: #1e293b; }}
+body {{ font: 16px/1.3 "Reddit Sans", system-ui, sans-serif; margin-block: 1.25rem; }}
+h1 {{ font-size: clamp(1.6rem, 5vw, 2rem); margin: 0 0 .75rem; }}
+section {{ background: white; border: 1px solid #cbd5e1; border-radius: 12px; }}
+h2 {{ font-size: 1.125rem; margin: 0; padding: .55rem 1rem; }}
+thead {{ background: #e2e8f0; }}
+th, td {{ text-align: center; padding: .2rem .25rem; }}
+thead th {{ padding-block: .45rem; }}
+thead th:nth-child(3), [data-column="generator"] a {{ white-space: nowrap; }}
+tbody th {{ font-variant-numeric: tabular-nums; }}
+tbody tr:nth-child(even) {{ background: #f8fafc; }}
+tbody tr:hover {{ background: #ecfdf5; }}
+tbody tr:last-child > * {{ border-bottom: 0; }}
+a {{
+  display: inline-block;
+  padding: .2rem .45rem;
+  color: #166534;
+  font-weight: 650;
+  border-radius: 8px;
+  text-underline-offset: .15em;
+}}
+a:hover {{ background: #dcfce7; }}
+a:focus-visible {{ outline: 2px solid currentColor; outline-offset: 2px; }}
+[data-column="practice"] a {{ background: #dcfce7; }}
+[data-column="practice"] a:hover {{ background: #bbf7d0; }}
+@media (max-width: 30rem) {{
+  body {{ padding-inline: .35rem; }}
+  table {{ font-size: clamp(.75rem, 3.6vw, .95rem); }}
+  th, td, a {{ padding-inline: .15rem; }}
+}}
+"""
     content = f"""<!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{escape(title)}</title>
+{font_license}
 <style>
 body {{ font: 16px system-ui, sans-serif; margin: 2rem auto; padding: 0 1rem; max-width: {max_width}; }}
 section {{ overflow-x: auto; margin-bottom: 2rem; }}
@@ -295,45 +364,45 @@ a {{ color: #00685e; }}
 {compact_style}
 </style></head><body><main><h1>{escape(title)}</h1>
 {''.join(sections)}
-</main></body></html>
+</main>{'<script src="../collection-frame.js"></script>' if path.name == PRACTICE_INDEX else ''}</body></html>
 """
     write_file(path, content.encode())
 
 
-def save_overviews(base, practice_grades, labels):
+def save_overviews(base, practice, labels):
     classes = weeks(base, labels)
     write_overview(base / DETAIL_FILE, "Detailansicht", classes,
                    [("json", "JSON-Datei"), ("pdf", "Aufgaben-PDF"), ("solution", "Lösungs-PDF"),
                     ("practice", "Übung mit Lösung"), ("generator", "Generator"), ("quiz", "Quiz-Auto"),
                     ("tasks", "Aufgaben"), ("types", "Typen"),
                     ("included", "Enthaltene Aufgaben"), ("omitted", "Geplante, entfallene Typen")])
-    if practice_grades:
+    if practice:
         collection = base / PRACTICE_FOLDER
         if collection.resolve().parent != base.resolve():
-            raise ValueError("Ungültiger Ordner für die Übungssammlung.")
+            raise ValueError("Ungültiger Ordner für die Uebungssammlung.")
         collection.mkdir(exist_ok=True)
         exercises = []
         for entry in classes:
             grade = entry["grade"]
-            if grade not in practice_grades or entry.get("error"):
+            if entry.get("error"):
                 continue
-            destination = collection if (base / "config.json").is_file() else class_folder(collection, grade)
-            destination.mkdir(exist_ok=True)
-            source_folder = base if destination == collection else class_folder(base, grade)
-            config = json.loads((source_folder / "config.json").read_bytes())
+            config = json.loads((base / "config.json").read_bytes())
             rows = []
             for row in entry["rows"]:
+                practice_pdf = None
                 if row["practice"]:
                     filename = unquote(urlsplit(row["practice"]).path.rsplit("/", 1)[-1])
-                    source = week_folder(source_folder, config, row["number"]) / filename
-                    target = destination / filename
+                    source = week_folder(base, config, row["number"]) / filename
+                    target = collection / filename
                     write_file(target, source.read_bytes())
+                    practice_pdf = target.as_uri()
                 generator = row["practiceGenerator"]
-                rows.append(dict(number=row["number"], generator=generator,
+                rows.append(dict(number=row["number"], practice=practice_pdf, generator=generator,
                                  quiz=quiz_url(generator) if generator else None))
             exercises.append(dict(grade=grade, rows=rows))
-        write_overview(collection / PRACTICE_INDEX, "Übungssammlung", exercises,
-                       [("generator", "Arbeitsblatt mit Lösung"), ("quiz", "Quiz")], compact=True)
+        write_overview(collection / PRACTICE_INDEX, "Uebungssammlung", exercises,
+                       [("practice", "PDF mit Lösung"), ("generator", "Online-Arbeitsblatt"),
+                        ("quiz", "Quiz")], compact=True)
 
 
 def save_links(folder, job):
@@ -529,29 +598,9 @@ async def create_sheet(page, job, i, path, action, report, done, total, stopped,
     limit = MAX_SHEET_ATTEMPTS if pdf and not job["practice"] else 3
     reason = ""
     target = path.with_stem(path.stem.removesuffix(OVERFLOW_SUFFIX))
-    c = job["config"]
-    current = set(job["currentTypes"])
-    protected = set(c["standard"]) - current
-    grouped = set()
-    for group in c.get("groups", []):
-        types = set(group["types"]) - current
-        grouped.update(types)
-        if group["exact"]:
-            protected.update(types)
-    planned = job["pages"][i]
-    if grouped.intersection(planned) and c["count"] > len(planned):
-        # Ohne wiederholbaren Typ würde der Generator Gewicht 0 wiederholen.
-        weights = c["weights"] if c.get("weightsEnabled") else {}
-        repeatable = [k for k in planned if k not in grouped and (k in current or weights.get(k, 1))]
-        if repeatable and not protected.intersection(repeatable):
-            protected.add(repeatable[0])
-    rotating = [k for k in planned if k not in protected]
-    random.shuffle(rotating)
-    removed = []
     overflows = 0
     for attempt in range(1, limit+1):
-        if overflows >= 2 and rotating and len(job["pages"][i]) > len(removed)+1:
-            removed.append(rotating.pop())
+        removed = print_omissions(job, i, overflows + 1)
         count = job["config"]["count"] - len(removed)
         await report(done, total, f"{folder.parent.name} · {folder.name} · {job['label']} · {reason}Versuch {attempt}/{limit} · {count} Aufgaben")
         try:
@@ -608,13 +657,10 @@ def sheet_jobs(job):
                    print_tasks=True, print_solution=False)
 
 
-async def run(browser, base, jobs, action, number, report, stopped):
-    if len(jobs) > 1 and (base / "config.json").exists():
-        raise ValueError("Für mehrere Klassen bitte einen gemeinsamen Ausgabeordner wählen.")
-    folders = [prepare(base if len(jobs) == 1 else class_folder(base, job["config"]["grade"]), job)
-               for job in jobs]
+async def run(browser, base, request, action, number, report, stopped):
+    folder = prepare(base, request)
     if action == "links":
-        return "URLs und Konfigurationen gespeichert."
+        return "URLs und Konfiguration gespeichert."
     page = await browser.new_page()
     await page.add_init_script("Object.defineProperty(window,'showSaveFilePicker',{value:undefined})")
     page.set_default_timeout(15000)
@@ -622,11 +668,10 @@ async def run(browser, base, jobs, action, number, report, stopped):
     marked = []
     matrices = []
     done = 0
-    series = [(folder, variant) for folder, job in zip(folders, jobs)
-              for variant in sheet_jobs(job)]
-    total = sum(len(j["pages"]) for _, j in series)
+    series = list(sheet_jobs(request))
+    total = sum(len(job["pages"]) for job in series)
     try:
-        for folder, job in series:
+        for job in series:
             pdf = job["print_tasks"] or job["print_solution"]
             results = [None] * len(job["pages"])
             todo = []
@@ -683,13 +728,12 @@ async def run(browser, base, jobs, action, number, report, stopped):
                 matrices.append((job["config"]["grade"], totals, rows))
             if stopped():
                 break
-        practice_grades = {job["config"]["grade"] for job in jobs if "practice" in job["config"]["pdf"]}
+        practice = "practice" in request["config"]["pdf"]
         try:
             save_matrix(base / MATRIX_FILE, matrices)
-            labels = {key: label for job in jobs for key, label in job["labels"].items()}
-            save_overviews(base, practice_grades, labels)
+            save_overviews(base, practice, request["labels"])
         except (OSError, ValueError) as exc:
-            failures.append(f"HTML-Übersichten oder Übungssammlung: {exc}")
+            failures.append(f"HTML-Übersichten oder Uebungssammlung: {exc}")
         if stopped():
             return "Angehalten. Mit derselben Konfiguration fortsetzen." + (" " + " · ".join(failures) if failures else "")
         await report(done, total, "Abgeschlossen")
@@ -803,15 +847,14 @@ async def setup(ui, worker, base=None, project=None, settings_dir=ROOT):
             document.getElementById('status').textContent=done+' / '+total+'   '+message
         }""", [done,total,message])
 
-    async def start(source, jobs, action, number):
+    async def start(source, job, action, number):
         trusted(source)
         if lock.locked() or not base:
             raise ValueError("Ausgabeordner fehlt oder Produktion aktiv.")
-        for job in jobs:
-            job["generator_url"] = generator_url
+        job["generator_url"] = generator_url
         async with lock:
             stop.clear()
-            return await run(worker, base, jobs, action, number, report, stop.is_set)
+            return await run(worker, base, job, action, number, report, stop.is_set)
 
     def list_weeks(source):
         trusted(source)

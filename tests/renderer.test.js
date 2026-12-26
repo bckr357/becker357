@@ -180,7 +180,7 @@ assert(
   "Halbtransparenter SVG-Labelhintergrund fehlt",
 );
 
-const winkelInnenSvg = Triangle.zeichneDreieckAlsSvg(
+const winkelSvg = (abstand) => Triangle.zeichneDreieckAlsSvg(
   {
     figur: "dreieck",
     masse: { a: 7, b: 5, c: 6 },
@@ -190,10 +190,17 @@ const winkelInnenSvg = Triangle.zeichneDreieckAlsSvg(
   {
     formelsatz: "html",
     zeige: { werte: false },
-    winkelbeschriftung: { alpha: { position: 0.5, abstand: 0 } },
+    winkelbeschriftung: { alpha: { position: 0.5, abstand } },
     stil: { winkelradius: 20 },
   },
 );
+assert(winkelSvg(0) === winkelSvg("0%"), "0 % muss auf dem Scheitel liegen");
+assert(winkelSvg(20) === winkelSvg("100%"), "100 % muss auf dem Bogen liegen");
+assert(winkelSvg(25) === winkelSvg("125%"), "125 % muss außerhalb des Bogens liegen");
+const innenAutomatisch = winkelSvg("innen");
+noInvalidSvg(innenAutomatisch, "Dreieck mit automatischem Innenabstand");
+assert(innenAutomatisch !== winkelSvg(null), "Innen- und Außenabstand unterscheiden sich");
+const winkelInnenSvg = winkelSvg("50%");
 noInvalidSvg(winkelInnenSvg, "dreieck-winkelbeschriftung-innen");
 const winkelInnenPunkt = winkelInnenSvg.match(
   /<polygon[^>]*points="([\d.]+),([\d.]+)/,
@@ -210,8 +217,8 @@ const winkelInnenAbstand = Math.hypot(
   Number(winkelInnenLabel[2]) - Number(winkelInnenPunkt[2]),
 );
 assert(
-  winkelInnenAbstand > 0 && winkelInnenAbstand < 13,
-  "Abstand 0 setzt die Winkelbeschriftung nicht kollisionsfrei innerhalb des Bogens",
+  Math.abs(winkelInnenAbstand - 10) < 0.1,
+  "50 % Abstand setzt die Winkelbeschriftung auf den halben Bogenradius",
 );
 
 const dreieckDrehungen = [
@@ -621,15 +628,84 @@ for (const darstellung of ["netz", "schraegbild", "zweitafelbild"]) {
   );
 }
 
-for (const [renderer, typ] of [
-  [Circle, "sektor"],
-  [Solid, "quader"],
-]) {
-  assert(
-    !renderer.versatzMoeglich(typ),
-    typ + ": Versatz muss als nicht unterstützt gemeldet werden",
-  );
+const versatzOption = { zeichnungsversatz: { aktiv: true, seed: 7 } };
+const punktliste = (svg) =>
+  svg.match(/<polygon[^>]*points="([^"]+)"/)[1].split(" ")
+    .map((punkt) => punkt.split(",").map(Number));
+const abstand = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const fastGleich = (a, b) => Math.abs(a - b) < 0.2;
+function innenwinkel(punkte, i) {
+  const p = punkte[i];
+  const vor = punkte[(i + punkte.length - 1) % punkte.length];
+  const nach = punkte[(i + 1) % punkte.length];
+  const skalar = (vor[0] - p[0]) * (nach[0] - p[0]) +
+    (vor[1] - p[1]) * (nach[1] - p[1]);
+  return Math.acos(skalar / (abstand(p, vor) * abstand(p, nach))) * 180 / Math.PI;
 }
+for (const masse of [{ a: 6, b: 5, c: 4 }, { a: 5, b: 4, c: 3 }, { a: 5, b: 5, c: 6 }]) {
+  const figur = { ...originalGeometrie, masse };
+  const vorher = punktliste(Triangle.zeichneAlsSvg(figur));
+  for (let seed = 0; seed < 20; seed++) {
+    const nachher = punktliste(Triangle.zeichneAlsSvg(figur, {
+      zeichnungsversatz: { aktiv: true, seed },
+    }));
+    vorher.forEach((_, i) => {
+      const alt = innenwinkel(vorher, i);
+      const differenz = Math.abs(innenwinkel(nachher, i) - alt);
+      // Die SVG-Koordinaten sind auf Zehntelpixel gerundet.
+      assert(fastGleich(alt, 90) ? differenz < 0.1 : differenz >= 2.9 && differenz <= 7.1,
+        "Dreieck: Winkelversatz bei Seed " + seed);
+    });
+  }
+}
+const zeichneViereck = (typ, eingabe, o) => Quadrilateral.zeichneAlsSvg(
+  MTGQuadrilateralSolver.berechne(typ, eingabe),
+  o,
+);
+
+for (const eckendrehung of [0, 1, 2, 3]) {
+  const optionen = { ...versatzOption, eckendrehung };
+  const drachen = zeichneViereck("drachen", { a: 4, b: 6, beta: 100 }, optionen);
+  const P = punktliste(drachen);
+  assert(fastGleich(P[0][1], P[1][1]), "Drachen: Grundlinie waagerecht");
+  const [a, b, c, d] = P.map((_, i) => P[(i + 4 - eckendrehung) % 4]);
+  assert(fastGleich(abstand(a, b), abstand(a, d)), "Drachen: gleiche kurze Seiten");
+  assert(fastGleich(abstand(c, b), abstand(c, d)), "Drachen: gleiche lange Seiten");
+
+  const trapez = zeichneViereck(
+    "gleichschenkliges-trapez", { a: 8, c: 4, alpha: 65 }, optionen,
+  );
+  const Q = punktliste(trapez);
+  assert(fastGleich(Q[0][1], Q[1][1]), "Trapez: Grundlinie waagerecht");
+  const [qa, qb, qc, qd] = Q.map((_, i) => Q[(i + 4 - eckendrehung) % 4]);
+  assert(fastGleich(abstand(qb, qc), abstand(qa, qd)), "Trapez: gleiche Schenkel");
+  assert(fastGleich(abstand(qa, qc), abstand(qb, qd)), "Trapez: gleiche Diagonalen");
+}
+
+const quadrat = punktliste(zeichneViereck("quadrat", { a: 5 }));
+const quadratVersetzt = punktliste(zeichneViereck("quadrat", { a: 5 }, versatzOption));
+const seite = abstand(quadratVersetzt[0], quadratVersetzt[1]);
+assert(Quadrilateral.versatzMoeglich("quadrat"), "Quadrat: Versatz erlaubt");
+const faktorQuadrat = seite / abstand(quadrat[0], quadrat[1]);
+assert(faktorQuadrat >= 0.929 && faktorQuadrat <= 0.971, "Quadrat: Verkleinerung");
+assert(quadratVersetzt.every((p, i) => fastGleich(
+  abstand(p, quadratVersetzt[(i + 1) % 4]), seite,
+)), "Quadrat: alle Seiten bleiben gleich");
+
+for (const [typ, meta] of Object.entries(CircleSolver.typen)) {
+  const ergebnis = CircleSolver.berechne(typ, meta.beispiel);
+  assert(Circle.versatzMoeglich(typ), typ + ": Versatz erlaubt");
+  const bogenRadius = (svg) => Number(svg.match(/class="mtg-r-flaeche"[^>]* r="([^"]+)"|A([\d.]+) /)?.slice(1).find(Boolean));
+  const normal = bogenRadius(Circle.zeichneAlsSvg(ergebnis));
+  const versetzt = bogenRadius(Circle.zeichneAlsSvg(ergebnis, versatzOption));
+  assert(fastGleich(versetzt, normal * faktorQuadrat), typ + ": gleicher Größenfaktor");
+  const gross = bogenRadius(Circle.zeichneAlsSvg(ergebnis, {
+    zeichnungsversatz: { aktiv: true, seed: 1 },
+  }));
+  assert(gross / normal >= 1.029 && gross / normal <= 1.071, typ + ": Vergrößerung");
+}
+assert(!Solid.versatzMoeglich("quader"), "Quader: Versatz gesperrt");
+
 const nurMasse = Solver.berechne("quader", { V: 6, dichte: 2 });
 assert(
   nurMasse.darstellbar === false && nurMasse.darstellbarFehlt.includes("a"),

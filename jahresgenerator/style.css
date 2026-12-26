@@ -45,6 +45,18 @@ nav {
 #form {
   padding: 12px;
   gap: 8px 12px;
+  align-items: flex-end;
+}
+#form label:has(input[type="number"]),
+#form label:has(select) {
+  flex: 0 0 auto;
+}
+#form .sheet-title {
+  flex: 2 1 330px;
+  min-width: 0;
+}
+#form .sheet-title input {
+  font-size: 15px;
 }
 #form label > * {
   padding: 5px;
@@ -82,7 +94,7 @@ output {
   background: #edf4fa;
 }
 input[type="number"] {
-  width: 100px;
+  width: 74px;
 }
 button {
   cursor: pointer;
@@ -93,6 +105,7 @@ a:hover {
   background: #dcefe9;
 }
 button.active,
+[data-action="all"],
 #save {
   background: #106c62;
   color: white;
@@ -314,23 +327,46 @@ summary {
   width: auto;
   accent-color: #106c62;
 }
-#grades,
+#desktop .actions {
+  margin: 14px 0 6px;
+}
+#desktop p {
+  margin: 6px 0;
+  font-size: 14px;
+  color: #486277;
+}
+#path {
+  overflow-wrap: anywhere;
+}
+.single-sheet {
+  border-top: 1px solid #d6e0e9;
+  padding: 12px 0;
+}
+.single-sheet small {
+  letter-spacing: normal;
+  font-weight: normal;
+  color: #486277;
+}
 .actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
 }
-#grades label,
 .actions label {
   flex: none;
   display: flex;
   align-items: center;
   gap: 6px;
 }
-#grades input {
-  width: auto;
-  margin: 0;
+@media (max-width: 600px) {
+  #pdf {
+    grid-template-columns: 1fr;
+  }
+  .actions label {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
 }
 progress {
   width: 100%;

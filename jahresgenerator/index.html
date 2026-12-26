@@ -34,7 +34,6 @@
             ><option>10</option></select
           ></label
         >
-        <label>Aufgabenstufe<output id="level"></output></label>
         <label
           >Taschenrechner<select id="mode"
             ><option value="standard">Ohne</option
@@ -68,7 +67,7 @@
             value="13"
             required
         /></label>
-        <label
+        <label class="sheet-title"
           >Titel mit {Klasse} und {Nr}<input id="title" value="Grundlagenübung Nr. {Nr}"
         /></label>
         <label
@@ -102,26 +101,23 @@
         <label>Unterordner mit {Klasse} und {Nr}<input id="foldername" value="{Nr}" /></label>
       </section>
       <details id="production"
-        ><summary>Serienproduktion · JSON, PDF und HTML</summary>
+        ><summary>Serienproduktion für Klasse <span id="productionGrade"></span></summary>
         <p id="hint"
           >Für die automatische Produktion den Jahresplaner über
           <b>start.bat</b> öffnen.</p
         >
         <div id="desktop" hidden>
-          <p
-            >Die Zielklasse ist dabei. Weitere Klassen nutzen dieselben
-            Aufgabeneinstellungen für ihre jeweilige Stufe. Für eigene
-            Einstellungen pro Klasse nur die gewünschte Zielklasse produzieren.
-            Bei einer Klasse liegen die nummerierten Unterordner direkt im Ausgabeordner.
-            Bei mehreren Klassen erhält jede Klasse einen Unterordner.</p
-          >
-          <div id="grades"></div>
+          <div class="actions">
+            <button id="folder">Ausgabeordner wählen</button>
+            <span id="path"></span>
+          </div>
+          <p>Zum Fortsetzen die config.json laden und ihren Ordner auswählen.</p>
           <div class="actions">
             <fieldset id="pdf">
-              <legend>Einzel-PDFs</legend>
+              <legend>Zusätzliche PDFs</legend>
               <label><input type="checkbox" value="tasks">Aufgaben</label>
               <label><input type="checkbox" value="solutions">Lösung</label>
-              <label><input type="checkbox" value="practice">Übung</label>
+              <label><input type="checkbox" value="practice">Übung mit Lösung (A4)</label>
             </fieldset>
             <label
               >PDF-Format<select id="pdfFormat">
@@ -131,34 +127,17 @@
               </select></label
             >
           </div>
-          <p
-            >Bei aktivem PDF-Export erstellt „Produzieren / fortsetzen“ auch für
-            vorhandene JSON-Dateien die gewählten PDFs neu. Die Übung enthält
-            neue Aufgaben und die zugehörigen Lösungen in einer A4-Datei.
-            Die Grenze von zwei Seiten gilt nur für das Aufgabenblatt. Nach zweimaliger
-            Überlänge entfällt je Versuch ein weiterer zufälliger Wechseltyp und
-            die Aufgabenanzahl sinkt um eins. Ist Versuch 5 noch zu lang,
-            erhalten JSON und PDF die Markierung <code>__WARNUNG__</code>.
-            Vorhandene JSON-Blätter bleiben beim PDF-Nachexport unverändert.</p
-          >
-          <p
-            ><button id="folder">Ausgabeordner wählen</button>
-            <span id="path"></span
-          ></p>
+          <p>JSON und HTML entstehen automatisch. Ausgewählte PDFs werden auch für vorhandene Blätter neu erstellt.</p>
           <div class="actions">
             <button data-action="all">Produzieren / fortsetzen</button>
+            <button id="stop" disabled>Anhalten</button>
             <button data-action="links">Nur URLs und Konfiguration</button>
-            <label
-              >Blatt <input type="number" id="number" min="1" value="1"
-            /></label>
+          </div>
+          <div class="actions single-sheet">
+            <label>Blatt <input type="number" id="number" min="1" value="1"></label>
             <button data-action="single">Einzelblatt neu erzeugen</button>
-            <button id="stop" disabled>Anhalten</button></div
-          >
-          <p
-            >Zum Fortsetzen die config.json laden und bei einer Klasse deren Ordner,
-            bei mehreren Klassen den gemeinsamen Ausgabeordner wählen. Einzelblätter werden
-            vor dem Ersetzen gesichert.</p
-          >
+            <small>Vorhandene Dateien werden vor dem Ersetzen gesichert.</small>
+          </div>
           <progress id="progress" value="0" max="1"></progress
           ><p id="status" role="status"></p> </div
       ></details>
@@ -215,7 +194,7 @@
           <button id="weekReload">Aktualisieren</button>
           <a id="detailHtml" target="_blank" rel="noopener" hidden>Detailansicht als HTML ↗</a>
           <a id="matrixHtml" target="_blank" rel="noopener" hidden>Jahresmatrix als HTML ↗</a>
-          <a id="practiceHtml" target="_blank" rel="noopener" hidden>Übungssammlung ↗</a>
+          <a id="practiceHtml" target="_blank" rel="noopener" hidden>Uebungssammlung ↗</a>
           <span id="weekPath"></span>
         </div>
         <nav id="weekGrades" aria-label="Erzeugte Klassen"></nav>

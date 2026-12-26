@@ -191,7 +191,16 @@ createApp({
         )
       : Object.keys(typeLabels);
     const selectedGrade = ref(10);
+    const collectionGrade = ref("");
+    const collectionFrame = ref(null);
+    const resizeCollection = (event) => {
+      const frame = collectionFrame.value;
+      if (!frame || event.source !== frame.contentWindow) return;
+      const height = event.data?.collectionHeight;
+      if (Number.isFinite(height) && height > 0) frame.style.height = height + "px";
+    };
     const gradeOptions = ["GS", 5, 6, 7, 8, 9, 10];
+    /* Dreiecks- und Körper-Baukasten deaktiviert.
     const triangleBuilder = reactive({
       right: true,
       drawing: true,
@@ -223,6 +232,7 @@ createApp({
       density: 2.7,
     });
     const dynamicBuilderEntries = ref([]);
+    */
     const randomSelectionConfig = ref(
       window.MTG_RANDOM_SELECTION_CONFIG ?? null,
     );
@@ -284,11 +294,12 @@ createApp({
               state.taskMode.value === "calculator" ? "calculator" : "default",
               gradeKey,
             )
-            .filter(
-              (key) =>
-                !key.endsWith("_baukasten") && key !== "koerperbaukasten",
-            )
+            // .filter(
+              // (key) =>
+                // !key.endsWith("_baukasten") && key !== "koerperbaukasten",
+            // )
         : allTypes;
+      /*
       const numericGrade =
         selectedGrade.value === "GS" ? 0 : Number(selectedGrade.value);
       const dynamicKeys =
@@ -302,9 +313,12 @@ createApp({
               .map((entry) => entry.key)
           : [];
       return [...catalogKeys, ...dynamicKeys];
+      */
+      return catalogKeys;
     });
 
     const visibleTypeEntries = computed(() => {
+      /*
       const dynamicLabels = Object.fromEntries(
         dynamicBuilderEntries.value.map((entry) => [entry.key, entry.label]),
       );
@@ -312,6 +326,8 @@ createApp({
         key,
         dynamicLabels[key] ?? typeLabels[key],
       ]);
+      */
+      return visibleTypeKeys.value.map((key) => [key, typeLabels[key]]);
     });
     const quizVisibleTypeKeys = computed(() => {
       const gradeKey =
@@ -344,14 +360,15 @@ createApp({
           { id, label, entries: [] },
         ]),
       );
-      const dynamicKeys = new Set(
-        dynamicBuilderEntries.value.map((entry) => entry.key),
-      );
+      // const dynamicKeys = new Set(
+      //   dynamicBuilderEntries.value.map((entry) => entry.key),
+      // );
       for (const entry of activeVisibleTypeEntries.value) {
         const [key] = entry;
-        const topic = dynamicKeys.has(key)
-          ? "geometrie"
-          : taskCatalog.definitions[key].topic;
+        // const topic = dynamicKeys.has(key)
+        //   ? "geometrie"
+        //   : taskCatalog.definitions[key].topic;
+        const topic = taskCatalog.definitions[key].topic;
         groups.get(topic).entries.push(entry);
       }
       return [...groups.values()].filter((group) => group.entries.length > 0);
@@ -571,6 +588,7 @@ createApp({
       { immediate: true },
     );
 
+    /*
     const builderKey = (group, config) => {
       const parts = [
         "dreiecksbaukasten",
@@ -754,6 +772,7 @@ createApp({
         triangleBuilder.targets = right ? "seiten_winkel" : "ein_wert";
       },
     );
+    */
 
     const syncShareUrl = () => {
       const allowed = new Set(activeVisibleTypeKeys.value);
@@ -2263,6 +2282,7 @@ createApp({
     };
 
     onMounted(async () => {
+      window.addEventListener("message", resizeCollection);
       await loadRandomSelectionConfig();
       await initializeViewFromUrl();
       suppressHistorySync = false;
@@ -2282,6 +2302,7 @@ createApp({
     });
 
     onBeforeUnmount(() => {
+      window.removeEventListener("message", resizeCollection);
       window.removeEventListener("popstate", applyViewFromUrl);
       window.removeEventListener("dragover", handleGlobalJsonDragOver);
       window.removeEventListener("dragenter", builderHandleDragOver);
@@ -2299,6 +2320,8 @@ createApp({
       presentationHeaderVisible,
       worksheetHeaderVisible,
       viewTabs,
+      collectionGrade,
+      collectionFrame,
       selectedGrade,
       gradeOptions,
       visibleTypeEntries,
@@ -2318,12 +2341,12 @@ createApp({
       closeRandomSelectionMenu,
       chooseRandomSelection,
       selectAllQuizTypes,
-      triangleBuilder,
-      solidBuilder,
-      solidMaterials: MTGSolidSolver.stoffe,
-      dynamicBuilderEntries,
-      addUnifiedTriangleBuilderTask,
-      addSolidBuilderTask,
+      // triangleBuilder,
+      // solidBuilder,
+      // solidMaterials: MTGSolidSolver.stoffe,
+      // dynamicBuilderEntries,
+      // addUnifiedTriangleBuilderTask,
+      // addSolidBuilderTask,
       generateRandomWorksheet,
       refreshCurrentView,
       openViewDropdown,

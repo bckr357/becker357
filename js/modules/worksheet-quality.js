@@ -19,18 +19,104 @@ window.createWorksheetQuality = (tasks = [], position = tasks.length) => {
     return null;
   };
 
+  const sortedNumbers = (values) => [...values].sort((a, b) => a - b).join("|");
+
+  const isGap = (text, type) => {
+    if (type === "potenzen") return text.includes("\\rightarrow");
+    if (type?.startsWith("brueche_") && /\bx\b/.test(text)) return true;
+    return text.includes("\\underline");
+  };
+
+  // Rechenartefakte wie 0.1 + 0.2 auf dieselbe Genauigkeit bringen.
+  const canonical = (value) =>
+    typeof value === "number" ? Number(value.toPrecision(12)) : value;
+
   const fingerprint = (task, type = "") => {
     const text = task.textDisplay || task.textPrint || "";
     const keys = new Set([
       "text:" + (text.includes("<") ? text : normalize(text)),
     ]);
+
+    if (task.qualityData) {
+      const { values, result, variant, features } = task.qualityData;
+      const valid = (value) => Number.isFinite(value) || typeof value === "string";
+      if (
+        Array.isArray(values) &&
+        values.every(Number.isFinite) &&
+        Array.isArray(features) &&
+        features.every(valid) &&
+        valid(result) &&
+        typeof variant === "string"
+      ) {
+        const numbers = values.map(canonical);
+        if (numbers.length) {
+          const combination = sortedNumbers(numbers);
+          keys.add("values:" + type + ":" + combination);
+          keys.add("family:" + type + ":" + variant + ":" + combination);
+        }
+        keys.add("answer:" + type + ":" + canonical(result));
+        keys.add("operand:" + type + ":variant:" + variant);
+        for (const value of numbers) keys.add("operand:" + type + ":" + value);
+        for (const feature of features)
+          keys.add("operand:" + type + ":feature:" + canonical(feature));
+        return keys;
+      }
+    }
+
+    // Aus der Aufgabenanzeige lesen, damit auch importierte Aufgaben zählen.
+    if (type === "winkelsaetze") {
+      const given = [...text.matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/g)]
+        .map(([, label]) => label.replace(/<[^>]*>/g, "").trim())
+        .filter((label) => /^\d+°$/.test(label))
+        .map((label) => Number(label.slice(0, -1)));
+      const answer =
+        typeof task.solution === "string"
+          ? task.solution.match(/=\s*(\d+)\^\{\\circ\}\s*\\[)\]]\s*$/)
+          : null;
+      if (given.length) {
+        keys.add("values:winkelsaetze:" + sortedNumbers(given));
+        for (const angle of given) keys.add("operand:winkelsaetze:" + angle);
+        if (answer) {
+          keys.add(
+            "family:winkelsaetze:" + sortedNumbers([...given, Number(answer[1])]),
+          );
+        }
+      }
+      if (answer) keys.add("answer:winkelsaetze:" + Number(answer[1]));
+      return keys;
+    }
+
+    if (type === "baumdiagramme") {
+      const counts = [
+        ...text.matchAll(/(\d+)\s+\p{L}+\s+Kugeln?\b/gu),
+      ].map(([, count]) => Number(count));
+      const mode = text.match(/\b(mit|ohne)\s+Zurücklegen\b/);
+      if (counts.length) {
+        const stock = sortedNumbers(counts);
+        keys.add("values:baumdiagramme:" + stock);
+        if (mode) keys.add("family:baumdiagramme:" + mode[1] + ":" + stock);
+      }
+      return keys;
+    }
+
     if (typeof task.solution !== "string" || task.solution.includes("<"))
       return keys;
-    const equation = normalize(task.solution)
+    let equation = normalize(task.solution)
       .replace(/\\boldsymbol\{((?:[^{}]|\{[^{}]*\})*)\}/g, "$1")
       .replace(/[()]/g, "")
       .split("\\quad")[0]
       .replace(/\\underset\{[^{}]*\}\{=\}/g, "=");
+    if (type?.startsWith("lineare_gleichungen")) {
+      // Im letzten Schritt kann x auf beiden Seiten des Gleichheitszeichens stehen.
+      const last = equation.split("\\\\").at(-1).replace(/\\end\{aligned\}$/, "");
+      const [left, right] = last.split("&=");
+      if (left === "y" && right) keys.add("answer:linear:" + right);
+      if (left !== "x" && right !== "x") return keys;
+      equation = "x=" + (left === "x" ? right : left);
+    }
+    if (type === "umkehraufgabe") {
+      equation = equation.split("\\leftrightarrow")[0].replace(/\\;/g, "");
+    }
     const parts = equation.split("=");
     const expression = parts[0];
     let answer = numeric(parts.at(-1));
@@ -54,13 +140,31 @@ window.createWorksheetQuality = (tasks = [], position = tasks.length) => {
       if (question.includes("\\underline"))
         answer = question.startsWith("\\underline") ? a : b;
     } else {
-      const power = expression.match(/^(-?\d+)\^\{?(\d+)\}?$/);
-      const root = expression.match(/^\\sqrt(?:\[(\d+)\])?\{(-?\d+)\}$/);
-      if (power) keys.add("family:power:" + power[2] + ":" + answer);
-      if (root) keys.add("family:power:" + (root[1] || 2) + ":" + root[2]);
+      // Für Lücken die vollständige Potenz rekonstruieren, x bleibt der Lösungswert.
+      const term =
+        type === "potenzen" && answer !== null
+          ? expression.replace("x", String(answer))
+          : expression;
+      const power = term.match(/^(-?\d+)\^\{?(\d+)\}?$/);
+      const root = term.match(/^\\sqrt(?:\[(\d+)\])?\{(-?\d+)\}$/);
+      if (power || root) {
+        const result = numeric((parts[1] ?? "").split("\\;")[0]);
+        const base = power ? Number(power[1]) : result;
+        const value = power ? result : Number(root[2]);
+        const exponent = power ? power[2] : root[1] || 2;
+        if (value !== null) keys.add("family:power:" + exponent + ":" + value);
+        if (base !== null) keys.add("operand:base:" + Math.abs(base));
+      }
       if (/^-?\d+(?:\\cdot-?\d+){2,}$/.test(expression)) {
         for (const n of expression.split("\\cdot")) keys.add("operand:" + n);
       }
+    }
+    // Bei Bruch- und Vorranglücken steht das gesuchte Ergebnis im Term.
+    if (isGap(text, type)) {
+      const inserted = normalize(task.solution).match(
+        /\\boldsymbol\{\(?(-?\d+(?:\.\d+)?)\)?\}/,
+      );
+      if (inserted) answer = Number(inserted[1]);
     }
     if (answer !== null) {
       keys.add("answer:" + answer);
@@ -112,6 +216,9 @@ window.createWorksheetQuality = (tasks = [], position = tasks.length) => {
         case "text":
           cost += 1000 + count * 10 + (near ? 100 : 0);
           break;
+        case "values":
+          cost += 200 + count * 20 + (near ? 50 : 0);
+          break;
         case "family":
           cost += 50 + (near ? 30 : 0);
           break;
@@ -149,7 +256,8 @@ window.createWorksheetQuality = (tasks = [], position = tasks.length) => {
     let keys = fingerprint(best, type);
     let penalty = pairPenalty(best);
     let cost = score(keys) + penalty;
-    const gap = best.textDisplay?.includes("\\underline");
+    // Bei Sachaufgaben markiert eine Unterstreichung auch das normale Antwortfeld.
+    const gap = !best.qualityData && isGap(best.textDisplay ?? "", type);
     // Wenige Zusatzversuche, bei kleinen erschöpften Zahlenräumen begrenzt.
     for (let i = 0; cost && i < 15; i++) {
       if (
@@ -158,7 +266,8 @@ window.createWorksheetQuality = (tasks = [], position = tasks.length) => {
       )
         break;
       const candidate = generate();
-      if (candidate.textDisplay?.includes("\\underline") !== gap) continue;
+      if (!candidate.qualityData && isGap(candidate.textDisplay ?? "", type) !== gap)
+        continue;
       const nextKeys = fingerprint(candidate, type);
       const nextPenalty = pairPenalty(candidate);
       const nextCost = score(nextKeys) + nextPenalty;

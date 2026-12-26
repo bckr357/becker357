@@ -126,11 +126,12 @@
       typen: NAMEN,
       // Übergangsweise: ältere Solver-Ergebnisse { viereck: '<typ>' } werden weiter gelesen
       punkte,
-      // Zeichnung verziehen (Schüleransicht): Quadrat bleibt unverändert; Rechteck und Parallelogramm bleiben Parallelogramme,
       // die Raute bleibt gleichseitig; rechte Winkel bleiben in jedem Fall rechte Winkel.
       versatzArt: (typ) =>
         ({
-          quadrat: "ohne",
+          quadrat: "groesse",
+          drachen: "drachen",
+          "gleichschenkliges-trapez": "trapez",
           rechteck: "parallelogramm",
           parallelogramm: "parallelogramm",
           raute: "raute",

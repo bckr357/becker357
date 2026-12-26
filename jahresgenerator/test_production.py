@@ -38,40 +38,41 @@ async def check_series(base):
         await ui.fill("#sheets", "2")
         await ui.fill("#size", "6")
         await ui.fill("#count", "6")
-        await ui.check('#grades input[value="9"]')
+        assert await ui.locator("#grades, #level").count() == 0
+        assert await ui.inner_text("#productionGrade") == "8"
+        folder = base / "Klasse 8"
+        await choose_folder(folder)
         await click("links")
         assert not list(base.rglob("GU*.json"))
         await click("all")
         assert not list(base.rglob("*.pdf"))
         await ui.click('[data-tab="weeks"]')
         await ui.wait_for_selector("#weekList tbody tr")
-        assert await ui.locator("#weekGrades button").all_text_contents() == ["Klasse 8", "Klasse 9"]
-        details = (base / "Detailansicht.html").read_text(encoding="utf8")
-        matrix_html = (base / "Jahresmatrix.html").read_text(encoding="utf8")
-        assert "<h2>Klasse 8</h2>" in matrix_html and "<h2>Klasse 9</h2>" in matrix_html
-        assert await ui.locator("#matrixHtml").get_attribute("href") == (base / "Jahresmatrix.html").as_uri()
-        for grade in (8, 9):
-            assert f'Klasse%20{grade}/01/GU_{grade:02d}_01.json' in details
-        assert not (base / "Übungssammlung").exists()
-        for grade in (9, 8):
-            await ui.get_by_role("button", name=f"Klasse {grade}", exact=True).click()
-            rows = ui.locator("#weekList tbody tr")
-            assert await rows.count() == 2
-            folder = base / f"Klasse {grade}"
-            blocks = (folder / "URLs.txt").read_text(encoding="utf8").strip().split("\n\n")
-            for i, row in enumerate(await rows.all()):
-                assert await row.locator("td").nth(2).inner_text() == "–"
-                links = await row.locator("a").evaluate_all("links => links.map(a => a.href)")
-                assert links[0] == (folder / f"{i+1:02d}" / f"GU_{grade:02d}_{i+1:02d}.json").as_uri()
-                assert blocks[i].splitlines() == [f"Nummer {i+1:02d}", f"Generator: {links[1]}", f"Quiz-Auto: {links[2]}"]
-                assert links[1].startswith("https://becker357.de/generator/?")
-                assert links[2].startswith("https://becker357.de/quiz-auto/?")
-                text = (folder / f"{i+1:02d}" / "Links.txt").read_text(encoding="utf8")
-                assert text.splitlines() == ["Generator", links[1], "", "Quiz-Auto", links[2]]
-                generator, quiz = [parse_qs(urlsplit(url).query) for url in links[1:]]
-                assert generator["m"][0].endswith("gh")
-                assert generator["m"][0].startswith(str(grade))
-                assert quiz == {"t": generator["t"], "m": [f"{grade}o22"]}
+        assert await ui.locator("#weekGrades button").all_text_contents() == ["Klasse 8"]
+        details = (folder / "Detailansicht.html").read_text(encoding="utf8")
+        matrix_html = (folder / "Jahresmatrix.html").read_text(encoding="utf8")
+        assert "<h2>Klasse 8</h2>" in matrix_html and "<h2>Klasse 9</h2>" not in matrix_html
+        assert await ui.locator("#matrixHtml").get_attribute("href") == (folder / "Jahresmatrix.html").as_uri()
+        assert '01/GU_08_01.json' in details
+        assert not (folder / "Uebungssammlung").exists()
+        grade = 8
+        await ui.get_by_role("button", name=f"Klasse {grade}", exact=True).click()
+        rows = ui.locator("#weekList tbody tr")
+        assert await rows.count() == 2
+        blocks = (folder / "URLs.txt").read_text(encoding="utf8").strip().split("\n\n")
+        for i, row in enumerate(await rows.all()):
+            assert await row.locator("td").nth(2).inner_text() == "–"
+            links = await row.locator("a").evaluate_all("links => links.map(a => a.href)")
+            assert links[0] == (folder / f"{i+1:02d}" / f"GU_{grade:02d}_{i+1:02d}.json").as_uri()
+            assert blocks[i].splitlines() == [f"Nummer {i+1:02d}", f"Generator: {links[1]}", f"Quiz-Auto: {links[2]}"]
+            assert links[1].startswith("https://becker357.de/generator/?")
+            assert links[2].startswith("https://becker357.de/quiz-auto/?")
+            text = (folder / f"{i+1:02d}" / "Links.txt").read_text(encoding="utf8")
+            assert text.splitlines() == ["Generator", links[1], "", "Quiz-Auto", links[2]]
+            generator, quiz = [parse_qs(urlsplit(url).query) for url in links[1:]]
+            assert generator["m"][0].endswith("gh")
+            assert generator["m"][0].startswith(str(grade))
+            assert quiz == {"t": generator["t"], "m": [f"{grade}o22"]}
         for i in (0, 1):
             async with context.expect_page() as opened:
                 await rows.first.locator("button").nth(i).click()
@@ -83,21 +84,17 @@ async def check_series(base):
             }""") == [6, bool(i)]
             await sheet.close()
         await ui.click('[data-tab="types"]')
-        assert len(re.findall(r'data-column="tasks">6</td>', details)) == 4
-        assert len(re.findall(r'data-column="types">6</td>', details)) == 4
+        assert len(re.findall(r'data-column="tasks">6</td>', details)) == 2
+        assert len(re.findall(r'data-column="types">6</td>', details)) == 2
         assert not list(base.rglob("*.xlsx"))
-        for grade in (8, 9):
-            for i in (1, 2):
-                path = base / f"Klasse {grade}" / f"{i:02d}" / f"GU_{grade:02d}_{i:02d}.json"
-                doc = json.loads(path.read_bytes())
-                assert len(doc["tasks"]) == 6
-                assert doc["pageUrl"].startswith("https://becker357.de/generator/?")
+        for i in (1, 2):
+            path = folder / f"{i:02d}" / f"GU_{grade:02d}_{i:02d}.json"
+            doc = json.loads(path.read_bytes())
+            assert len(doc["tasks"]) == 6
+            assert doc["pageUrl"].startswith("https://becker357.de/generator/?")
 
-        folder = base / "Klasse 8"
         original = folder / "01" / "GU_08_01.json"
         old = original.read_bytes()
-        await ui.uncheck('#grades input[value="9"]')
-        await choose_folder(folder)
         await ui.click("#roll")
         await ui.set_input_files("#file", folder / "config.json")
         await ui.wait_for_function("!document.querySelector('#file').value")
@@ -145,15 +142,18 @@ async def check_series(base):
         await click("all")
         practice = original.with_stem(original.stem + "_Uebung")
         practice_data = practice.read_bytes()
-        collection = folder / "Übungssammlung"
+        collection = folder / "Uebungssammlung"
         assert (collection / practice.with_suffix(".pdf").name).read_bytes() == practice.with_suffix(".pdf").read_bytes()
         assert b"/StructTreeRoot" in practice.with_suffix(".pdf").read_bytes()
         practice_links = (collection / "Links.html").read_text(encoding="utf8")
-        assert ">Arbeitsblatt mit Lösung</a>" in practice_links and ">Quiz</a>" in practice_links
+        assert ">Online-Arbeitsblatt</a>" in practice_links and ">Quiz</a>" in practice_links
+        assert f'href="{practice.with_suffix(".pdf").name}">PDF mit Lösung</a>' in practice_links
         assert 'scope="row">01<' in practice_links and 'scope="row">02<' in practice_links
         links = re.findall(r'href="([^"]+)"', practice_links)
-        assert len(links) == 4
+        assert len(links) == 6
+        assert len([link for link in links if link.endswith("_Uebung.pdf")]) == 2
         assert all(link.startswith(("https://becker357.de/generator/", "https://becker357.de/quiz-auto/"))
+                   or link.endswith("_Uebung.pdf")
                    for link in links)
         await ui.click('[data-tab="weeks"]')
         await ui.wait_for_selector("#practiceHtml:visible")
@@ -227,7 +227,8 @@ async def check_series(base):
             flagged_pdf = pdf.parent / "GU_08_01__WARNUNG__.pdf"
             assert not original.exists() and not pdf.exists()
             saved = flagged.read_bytes(), flagged_pdf.read_bytes()
-            assert len(json.loads(saved[0])["tasks"]) == 6
+            assert len(json.loads(saved[0])["tasks"]) == 5
+            assert json.loads(saved[0])["metadata"]["omittedForPrint"] == ["prozentrechnung"]
             assert len(re.findall(rb"/MediaBox\s*\[", saved[1])) == 3
             assert "__WARNUNG__" in await ui.inner_text("#status")
             calls.clear()
@@ -240,7 +241,11 @@ async def check_series(base):
             assert not flagged.exists() and not flagged_pdf.exists()
             reject = MAX_SHEET_ATTEMPTS
             calls.clear()
-            await ui.select_option("#grade", "7")
+            await ui.click('[data-tab="types"]')
+            await ui.fill("#groupName", "Schriftlich")
+            await ui.click("#addGroup")
+            for select in await ui.locator('#list select[aria-label^="schriftlich rechnen"]').all():
+                await select.select_option("g0")
             await ui.fill("#size", "9")
             await ui.fill("#count", "9")
             await ui.select_option("#pdfFormat", "1")
@@ -249,47 +254,49 @@ async def check_series(base):
             await click("all")
             assert len(calls) == reject + 1, calls
             series = selections[-6:]
-            assert [n for n, _ in series] == [9, 9, 8, 7, 6, 9]
-            for i in range(2, 5):
-                assert set(series[i][1]) < set(series[i-1][1])
-            doc = json.loads((new / "01" / "GU_07_01__WARNUNG__.json").read_bytes())
-            assert len(doc["tasks"]) == doc["metadata"]["taskCount"] == 6
-            assert len(set(doc["metadata"]["omittedForPrint"])) == 3
+            assert [n for n, _ in series] == [9, 9, 9, 8, 7, 9]
+            assert series[0] == series[1] == series[2]
+            assert set(series[2][1]) - set(series[3][1]) == {"prozentrechnung"}
+            written, = set(series[3][1]) - set(series[4][1])
+            assert written in {"schriftliche_addition_subtraktion", "schriftliche_multiplikation_division"}
+            doc = json.loads((new / "01" / "GU_08_01__WARNUNG__.json").read_bytes())
+            assert len(doc["tasks"]) == doc["metadata"]["taskCount"] == 7
+            assert doc["metadata"]["omittedForPrint"] == ["prozentrechnung", written]
             await ui.click('[data-tab="matrix"]')
-            await ui.wait_for_function("document.querySelectorAll('#matrix td.omitted').length === 3")
+            await ui.wait_for_function("document.querySelectorAll('#matrix td.omitted').length === 2")
             matrix_page = await context.new_page()
             await matrix_page.goto((new / "Jahresmatrix.html").as_uri())
-            assert await matrix_page.locator("td.omitted").all_text_contents() == ["○"] * 3
+            assert await matrix_page.locator("td.omitted").all_text_contents() == ["○"] * 2
             assert "●" in await matrix_page.locator("td.hit").all_text_contents()
             measure = "cells => cells.map(cell => cell.getBoundingClientRect().width)"
             assert await matrix_page.locator("thead th").evaluate_all(measure) == [220, 48, 32, 32]
             assert await ui.locator("#matrix thead th").evaluate_all(measure) == [220, 48, 32, 32]
-            assert await matrix_page.locator("tfoot td").all_text_contents() == ["", "6", "9"]
-            assert await ui.locator("#matrix tfoot td").all_text_contents() == ["", "6", "9"]
+            assert await matrix_page.locator("tfoot td").all_text_contents() == ["", "7", "9"]
+            assert await ui.locator("#matrix tfoot td").all_text_contents() == ["", "7", "9"]
             await matrix_page.close()
-            assert len(json.loads((new / "02" / "GU_07_02.json").read_bytes())["tasks"]) == 9
-            assert not (new / "01" / "GU_07_01.json").exists()
-            assert not (new / "01" / "GU_07_01.pdf").exists()
-            assert (new / "01" / "GU_07_01__WARNUNG__.json").exists()
-            assert (new / "01" / "GU_07_01__WARNUNG__.pdf").exists()
-            assert (new / "02" / "GU_07_02.json").exists()
-            assert (new / "02" / "GU_07_02.pdf").exists()
+            assert len(json.loads((new / "02" / "GU_08_02.json").read_bytes())["tasks"]) == 9
+            assert not (new / "01" / "GU_08_01.json").exists()
+            assert not (new / "01" / "GU_08_01.pdf").exists()
+            assert (new / "01" / "GU_08_01__WARNUNG__.json").exists()
+            assert (new / "01" / "GU_08_01__WARNUNG__.pdf").exists()
+            assert (new / "02" / "GU_08_02.json").exists()
+            assert (new / "02" / "GU_08_02.pdf").exists()
             details = (new / "Detailansicht.html").read_text(encoding="utf8")
-            assert 'href="01/GU_07_01__WARNUNG__.json"' in details
-            assert 'href="02/GU_07_02.json"' in details
-            assert 'data-column="tasks">6</td>' in details
+            assert 'href="01/GU_08_01__WARNUNG__.json"' in details
+            assert 'href="02/GU_08_02.json"' in details
+            assert 'data-column="tasks">7</td>' in details
             omitted = re.search(r'data-column="omitted">([^<]+)</td>', details)[1]
-            assert len(omitted.split(", ")) == 3
-            reject = 2
+            assert len(omitted.split(", ")) == 2
+            reject = 3
             calls.clear()
             await click("single")
-            assert len(calls) == 3
+            assert len(calls) == 4
             await ui.wait_for_function("document.querySelectorAll('#matrix td.omitted').length === 1")
             assert await ui.locator("#matrix tfoot td").all_text_contents() == ["", "8", "9"]
-            reduced = new / "01" / "GU_07_01.json"
+            reduced = new / "01" / "GU_08_01.json"
             saved = reduced.read_bytes()
             assert len(json.loads(saved)["tasks"]) == 8
-            assert not (new / "01" / "GU_07_01__WARNUNG__.json").exists()
+            assert not (new / "01" / "GU_08_01__WARNUNG__.json").exists()
             await click("all")
             assert reduced.read_bytes() == saved
             url = read_generator_links(new / "URLs.txt")[0]
@@ -302,9 +309,11 @@ async def check_series(base):
         await ui.select_option("#pdfFormat", "auto")
         await ui.select_option("#worksheetGrading", "points")
         await ui.click('[data-tab="types"]')
+        await ui.click("#groups button")
         await ui.fill("#foldername", "Blatt {Klasse}-{Nr}")
         for grade, mode in [("5", "standard"), ("10", "calculator")]:
             await ui.select_option("#grade", grade)
+            assert await ui.inner_text("#productionGrade") == grade
             await ui.select_option("#mode", mode)
             await ui.fill("#size", "5")
             await ui.fill("#count", "7")

@@ -2,6 +2,7 @@
 // AUFGABEN-GENERATOR (TASCHENRECHNERMODUS)
 // ==========================================================
 
+/* Dreiecks- und Körper-Baukasten deaktiviert.
 const calculatorComma = (val) =>
   formatUtils.formatNumber(val, { separator: "," });
 
@@ -1144,10 +1145,12 @@ function calcSolidDetailedSolution(Solid, sz, result, target, material) {
   return dichte + html;
 }
 
+*/
 /**
  * Baut eine Körperaufgabe. spec = { body, zeichnung }. Liefert { textDisplay, textPrint, solution, answer }.
  * Gerechnet wird mit dem MTGSolidSolver (exakt wie am Taschenrechner, Anzeige auf 2 Nachkommastellen).
  */
+/*
 function buildCalculatorSolidTask(
   {
     body,
@@ -1377,6 +1380,7 @@ const parseSolidBuilderKey = (key) => {
   };
 };
 
+*/
 function createCalculatorTask(type, grade = 5, options = {}) {
   if (typeof grade === "string") {
     const parsed = parseInt(grade.replace(/\D/g, ""), 10);
@@ -1385,12 +1389,14 @@ function createCalculatorTask(type, grade = 5, options = {}) {
     grade = 5;
   }
 
+  /*
   const isQuizMode = options?.mode === "quiz";
   let answer = null;
 
   let s = "";
   let textDisplay = "",
     textPrint = "";
+  */
 
   switch (type) {
     case "dreiecke_zeichnen": {
@@ -1398,6 +1404,7 @@ function createCalculatorTask(type, grade = 5, options = {}) {
       return createTask(type, grade, { ...options, mode: "default" });
     }
     default: {
+      /*
       const solidBuilderConfig = parseSolidBuilderKey(type);
       if (solidBuilderConfig) {
         const built = buildCalculatorSolidTask(
@@ -1458,10 +1465,12 @@ function createCalculatorTask(type, grade = 5, options = {}) {
         answer = built.answer;
         break;
       }
+      */
       return null;
     }
   }
 
+  /*
   return {
     type,
     textDisplay: formatUtils.formatStandaloneMath(textDisplay),
@@ -1469,4 +1478,5 @@ function createCalculatorTask(type, grade = 5, options = {}) {
     solution: formatUtils.formatStandaloneMath(s),
     answer,
   };
+  */
 }

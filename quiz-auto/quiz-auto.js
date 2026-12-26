@@ -134,7 +134,7 @@ const app = createApp({
     // Verfügbare Typen je nach Stufe: alle für die Klasse definierten Aufgabentypen anzeigen
     const availableTypes = computed(() => {
       const gradeKey =
-        grade.value === "GS" ? "grundschule" : `klasse${grade.value}`;
+        window.MTGTaskTypes.quizGradeKey(grade.value);
       return window.MTGTaskTypes.forGrade("quiz", gradeKey);
     });
 
@@ -722,12 +722,13 @@ const app = createApp({
     };
 
     const practiceStudentTask = async (assignment) => {
+      if (!assignment.canPractice) return;
       const { taskType } = assignment;
       resetTaskVariants(taskType);
       showProgressView.value = false;
       const studentGrade = loggedInProfile.value?.grade;
       if (studentGrade !== undefined && studentGrade !== null) {
-        grade.value = studentGrade;
+        grade.value = quizGradeValue(studentGrade);
       }
       selectedTypes.value = availableTypes.value.includes(taskType)
         ? [taskType]
@@ -737,13 +738,16 @@ const app = createApp({
       }
     };
 
+    const quizGradeValue = (profileGrade) =>
+      window.MTGTaskTypes.quizGradeKey(profileGrade) === "grundschule" ? "GS" : Number(profileGrade);
+
     const applyAuthSession = (session) => {
       if (loggingOut) return;
       if (session?.claims?.role === "student") {
         accessMode.value = "student";
         loggedInProfile.value = session.profile;
         studentName.value = session.profile?.displayName || "Schüler";
-        if (session.profile?.grade) grade.value = session.profile.grade;
+        if (session.profile?.grade) grade.value = quizGradeValue(session.profile.grade);
         subscribeToStudentProgress();
       } else {
         accessMode.value = "free";
@@ -817,7 +821,7 @@ const app = createApp({
         accessMode.value = "student";
         loggedInProfile.value = session.profile;
         studentName.value = session.profile?.displayName || "Schüler";
-        if (session.profile?.grade) grade.value = session.profile.grade;
+        if (session.profile?.grade) grade.value = quizGradeValue(session.profile.grade);
         studentCode.value = "";
         await subscribeToStudentProgress();
       } catch (error) {

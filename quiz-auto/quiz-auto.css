@@ -654,6 +654,41 @@
   height: auto;
 }
 
+/* Der Figurencontainer hat einen Inline-Abstand aus dem Aufgabengenerator. */
+:is(.quiz-single-task-text, .quiz-single-solution-content, .quiz-single-summary)
+  .figur-loesung {
+  margin-inline: auto !important;
+}
+
+/* Dieselben Akzentfarben auch in bereits gespeicherten SVG-Zahlenstrahlen. */
+.quiz-single-card .number-line-svg,
+.quiz-single-summary .number-line-svg {
+  --quiz-svg-blue: #0284c7;
+  --quiz-svg-green: #2e7d32;
+  --quiz-svg-red: #d32f2f;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) :is(.quiz-single-card, .quiz-single-summary) .number-line-svg {
+    --quiz-svg-blue: #7dd3fc;
+    --quiz-svg-green: #86efac;
+    --quiz-svg-red: #fca5a5;
+  }
+}
+
+:root[data-theme="dark"] :is(.quiz-single-card, .quiz-single-summary) .number-line-svg {
+  --quiz-svg-blue: #7dd3fc;
+  --quiz-svg-green: #86efac;
+  --quiz-svg-red: #fca5a5;
+}
+
+.number-line-svg [stroke="#0284c7"] { stroke: var(--quiz-svg-blue, #0284c7); }
+.number-line-svg [fill="#0284c7"] { fill: var(--quiz-svg-blue, #0284c7); }
+.number-line-svg [fill="#2e7d32"] { fill: var(--quiz-svg-green, #2e7d32); }
+.number-line-svg [stroke="#2e7d32"] { stroke: var(--quiz-svg-green, #2e7d32); }
+.number-line-svg [stroke="#d32f2f"] { stroke: var(--quiz-svg-red, #d32f2f); }
+.number-line-svg [fill="#d32f2f"] { fill: var(--quiz-svg-red, #d32f2f); }
+
 .prop-solution-table {
   border-collapse: collapse;
   display: inline-table;

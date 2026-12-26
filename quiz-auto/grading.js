@@ -47,18 +47,18 @@
     ha: "ha",
     ar: "a",
     hektar: "ha",
+    grad: "°",
   };
 
   const normalizeUnit = (unit) => {
     let normalized = String(unit ?? "")
       .trim()
-      .replace(/\s+/g, "")
       .toLowerCase();
     if (!normalized) {
       return "";
     }
     normalized = normalized.replace(/\^2/g, "²").replace(/\^3/g, "³");
-    return UNIT_ALIASES[normalized] || normalized;
+    return Object.hasOwn(UNIT_ALIASES, normalized) ? UNIT_ALIASES[normalized] : normalized;
   };
 
   const stripOuterParentheses = (value) => {
@@ -80,114 +80,46 @@
     return text;
   };
 
-  const parseSingleNumber = (value) => {
-    const rawText = stripOuterParentheses(String(value ?? "").trim());
-    if (!rawText) {
-      return null;
-    }
-
-    const normalizedDecimalText = rawText
-      .replace(/,/g, ".")
-      .replace(/[−–]/g, "-");
-    const stripped = normalizedDecimalText
-      .replace(/^([A-Za-z]+)\s*=\s*/i, "")
-      .trim();
-    if (!stripped) {
-      return null;
-    }
-
-    const isPercent = /%/i.test(stripped);
-    const percentRemoved = stripped.replace(/%/gi, "").trim();
-    const hasExplicitUnit = /[A-Za-z€$£¥µ²³°]/.test(percentRemoved);
-    const match = percentRemoved.match(
-      /^([-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:\/(?:[-+]?(?:\d+(?:\.\d+)?|\.\d+)))?)(.*)$/,
+  function parseUserAnswer(value) {
+    const text = stripOuterParentheses(normalizeRaw(value))
+      .replace(/[\u2212\u2013]/g, "-")
+      .replace(/^([a-z\u03b1-\u03b4](?:[\u2081-\u20831-3])?[\u2032']?)\s*=\s*/i, "");
+    const match = text.match(
+      /^([-+]?(?:\d+(?:[.,]\d+)?|[.,]\d+))(?:\s*[/\u2044\u2215:\u00f7]\s*([-+]?(?:\d+(?:[.,]\d+)?|[.,]\d+)))?\s*(.*?)$/,
     );
-    if (!match) {
+    if (!match) return null;
+    const [, numerator, denominator, suffix] = match;
+    const num = Number(numerator.replace(",", "."));
+    if (suffix && !/^(?:[%\u00b0\u20ac]|[a-z\u00b5\u03bc]+(?:[\u00b2\u00b3]|\^[23]|[23])?)$/i.test(suffix)) {
       return null;
     }
-
-    const [, numericPart, unitPart = ""] = match;
-    const unit = normalizeUnit(unitPart);
-    const normalized = numericPart.replace(",", ".");
-    if (
-      !/^(?:[-+]?(?:\d+(?:\.\d+)?|\.\d+))(?:\/(?:[-+]?(?:\d+(?:\.\d+)?|\.\d+)))?$/.test(
-        normalized,
-      )
-    ) {
-      return null;
-    }
-
-    if (normalized.includes("/")) {
-      const parts = normalized.split("/");
-      if (parts.length !== 2) {
-        return null;
-      }
-      const num = Number(parts[0]);
-      const den = Number(parts[1]);
-      if (!Number.isFinite(num) || !Number.isFinite(den) || den === 0) {
-        return null;
-      }
-      return { num, den, isPercent, unit: unit || undefined };
-    }
-
-    const parsedValue = Number(normalized);
-    if (!Number.isFinite(parsedValue)) {
-      return null;
-    }
-    return { value: parsedValue, isPercent, unit: unit || undefined };
-  };
-
-  // Liefert die Zahl aus einer Eingabe mit optionaler Einheit zurück, z. B. "12m", "12 m", "3/4kg".
-  const extractNumericPart = (value) => {
-    const match = String(value ?? "").match(
-      /[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:\/[-+]?(?:\d+(?:\.\d+)?|\.\d+))?/,
-    );
-    return match ? match[0] : "";
-  };
-
-  // Parst "3", "-3.5", "42%", "3/4", "-3/4", "x=3" und Listen wie "3, 5", "5,3" oder "3 5".
-  function parseUserAnswer(raw) {
-    const rawText = normalizeRaw(raw);
-    if (!rawText) {
-      return null;
-    }
-
-    let stripped = rawText.replace(/^([A-Za-z]+)\s*=\s*/i, "").trim();
-    if (!stripped) {
-      return null;
-    }
-
-    stripped = stripped
-      .replace(/\s*%\s*/gi, "%")
-      .replace(/\s*\/\s*/g, "/")
-      .replace(/\s*:\s*/g, "/")
-      .replace(/,/g, ".");
-
-    const singleValue = parseSingleNumber(stripped);
-    if (singleValue) {
-      return singleValue;
-    }
-
-    const hasSeparator = /[,;]|\s+/.test(stripped);
-    if (
-      hasSeparator &&
-      !/[A-Za-z]/.test(stripped.replace(/[\d\s,;.%+\-\/]/g, ""))
-    ) {
-      const pieces =
-        stripped.includes(",") || stripped.includes(";")
-          ? stripped.split(/[;,]+/)
-          : stripped.split(/\s+/);
-      const parsedPieces = pieces
-        .map((piece) => parseSingleNumber(piece))
-        .filter(Boolean);
-      if (parsedPieces.length !== pieces.filter(Boolean).length) {
-        return null;
-      }
-      return { values: parsedPieces };
-    }
-
-    return null;
+    const unit = normalizeUnit(suffix) || undefined;
+    if (!Number.isFinite(num)) return null;
+    if (denominator === undefined) return { value: num, unit };
+    const den = Number(denominator.replace(",", "."));
+    if (!Number.isFinite(den) || den === 0) return null;
+    return { num, den, unit };
   }
+
+  const toComparableValue = (parsed) =>
+    "value" in parsed ? parsed.value : parsed.num / parsed.den;
+
+  const parseList = (raw, count) => {
+    const text = normalizeRaw(raw);
+    const readValues = (pieces) => {
+      const parsed = pieces.map(parseUserAnswer);
+      return parsed.every((entry) => entry && !entry.unit)
+        ? parsed.map(toComparableValue)
+        : null;
+    };
+    if (text.includes(";")) return readValues(text.split(";"));
+    // Leerzeichen und Semikolon erlauben auch Dezimalkommas in Einzelwerten.
+    const single = readValues([text]);
+    const commaList = count > 1 && /^[-\u2212\u2013+]?\d+(?:\s*,\s*[-\u2212\u2013+]?\d+)+$/.test(text)
+      ? readValues(text.split(","))
+      : null;
+    return commaList ?? single ?? readValues(text.split(/\s+/));
+  };
 
   const getGcd = (a, b) => {
     a = Math.abs(a);
@@ -298,15 +230,17 @@
   };
 
   const evaluateExpression = (expr, valueMap) => {
-    const normalized = normalizeExpressionText(expr);
     const keys = Object.keys(valueMap);
     const values = Object.values(valueMap);
-    const fn = new Function(...keys, `return (${normalized});`);
+    const jsExpression = expr.replace(
+      /(^|[(+*/=-])-([a-z]|\d+(?:\.\d+)?)\*\*(\d+)/gi,
+      "$1-($2**$3)",
+    );
+    const fn = new Function(...keys, `return (${jsExpression});`);
     return fn(...values);
   };
 
-  const splitEquation = (expr) => {
-    const normalized = normalizeExpressionText(expr);
+  const splitEquation = (normalized) => {
     if (!normalized || !normalized.includes("=")) {
       return null;
     }
@@ -342,8 +276,6 @@
   };
 
   const expressionEquivalent = (expectedExpr, userExpr) => {
-    const normalize = (expr) =>
-      normalizeExpressionText(expr).replace(/\*\*/g, "^");
     const getVariables = (expr) => {
       const identifiers = String(expr ?? "").match(/[A-Za-z]+/g) || [];
       const variableLetters = identifiers
@@ -355,7 +287,7 @@
     const userVars = getVariables(userExpr);
     const vars = [...new Set([...expectedVars, ...userVars])].sort();
     if (!vars.length) {
-      return normalize(expectedExpr) === normalize(userExpr);
+      return expectedExpr === userExpr;
     }
 
     const samples = [0, 1, -1, 2, -2, 3, -3, 5, -5];
@@ -375,22 +307,6 @@
     }
     return true;
   };
-
-  const toComparableValue = (parsed) => {
-    if (!parsed) {
-      return null;
-    }
-    if ("value" in parsed) {
-      return parsed.isPercent ? parsed.value / 100 : parsed.value;
-    }
-    return parsed.isPercent
-      ? parsed.num / parsed.den / 100
-      : parsed.num / parsed.den;
-  };
-
-  // Prüft, ob zwei Bruchdarstellungen wertgleich sind (Kreuzprodukt-Vergleich).
-  const fractionsEqual = (num1, den1, num2, den2) =>
-    num1 * den2 === num2 * den1;
 
   // Umkehraufgaben müssen mit Rechnung und Ergebnis einer der vorgegebenen Varianten entsprechen.
   const normalizeArithmeticEquation = (raw) => {
@@ -434,109 +350,68 @@
     if (answer.kind === "expression") {
       const expectedExpr = normalizeExpressionText(answer.expr);
       const userExpr = normalizeExpressionText(raw);
-      if (!expectedExpr || !userExpr) {
+      // Nur Zahlen, einzelne Variablen und mathematische Operatoren auswerten.
+      const valid = /^(?:\.(?=\d)|[a-z0-9()+*/=\-])+$/i;
+      if (!valid.test(expectedExpr) || !valid.test(userExpr) ||
+          /\d\s+\d/.test(normalizeRaw(raw)) || /\/\/|\/\*|\*\/|\+\+|--/.test(userExpr)) {
         return false;
       }
-      if (expectedExpr.includes("=") || userExpr.includes("=")) {
-        return equationEquivalent(expectedExpr, userExpr);
-      }
       if (answer.termMode) {
-        if (!termExpressionStructured(userExpr, answer.termMode)) {
+        if (!termExpressionStructured(raw, answer.termMode)) {
           return false;
         }
         if (
           answer.termMode === "collect" &&
-          !termExpressionStructured(expectedExpr, answer.termMode)
+          !termExpressionStructured(answer.expr, answer.termMode)
         ) {
           return false;
         }
       }
-      return expressionEquivalent(expectedExpr, userExpr);
-    }
-
-    const parsed =
-      answer.kind === "list"
-        ? parseUserAnswer(raw)
-        : (parseSingleNumber(raw) ?? parseUserAnswer(raw));
-    if (!parsed) {
-      return false;
-    }
-
-    const userValue =
-      "value" in parsed ? parsed.value : parsed.num / parsed.den;
-    const equivalentValues = parsed.isPercent
-      ? [userValue, userValue / 100]
-      : [userValue];
-
-    if (answer.kind === "number") {
-      if (answer.unit) {
-        const expectedUnit = normalizeUnit(answer.unit);
-        const parsedUnit = normalizeUnit(
-          parsed.unit ?? (parsed.isPercent ? "%" : ""),
-        );
-        if (!parsedUnit || parsedUnit !== expectedUnit) {
-          return false;
-        }
+      try {
+        return expectedExpr.includes("=") || userExpr.includes("=")
+          ? equationEquivalent(expectedExpr, userExpr)
+          : expressionEquivalent(expectedExpr, userExpr);
+      } catch {
+        return false;
       }
-      return equivalentValues.some(
-        (v) => Math.abs(v - answer.value) < NUMERIC_TOLERANCE,
-      );
-    }
-
-    if (answer.kind === "either") {
-      return answer.options.some((option) =>
-        equivalentValues.some(
-          (value) => Math.abs(value - option) < NUMERIC_TOLERANCE,
-        ),
-      );
     }
 
     if (answer.kind === "list") {
-      const actualValues = ("values" in parsed ? parsed.values : [parsed]).map(
-        toComparableValue,
-      );
-      if (actualValues.length !== answer.values.length) {
-        return false;
-      }
-      const expectedValues = [...answer.values].sort((a, b) => a - b);
-      const actualSorted = [...actualValues].sort((a, b) => a - b);
-      return actualSorted.every(
-        (value, index) =>
-          Math.abs(value - expectedValues[index]) < NUMERIC_TOLERANCE,
+      const actual = parseList(raw, answer.values.length);
+      if (!actual || actual.length !== answer.values.length) return false;
+      const expected = [...answer.values].sort((a, b) => a - b);
+      return actual.sort((a, b) => a - b).every(
+        (value, index) => Math.abs(value - expected[index]) < NUMERIC_TOLERANCE,
       );
     }
 
+    const parsed = parseUserAnswer(raw);
+    if (!parsed) return false;
+    const value = toComparableValue(parsed);
+    const matches = (expected) => Math.abs(value - expected) < NUMERIC_TOLERANCE;
+
+    if (parsed.unit === "%" && answer.percentValue !== undefined) {
+      return matches(answer.percentValue);
+    }
+    const expectedUnit = normalizeUnit(answer.unit) || undefined;
+    if (parsed.unit !== expectedUnit && (parsed.unit || !answer.unitOptional)) {
+      return false;
+    }
+
+    if (answer.kind === "number") return matches(answer.value);
+    if (answer.kind === "either") return answer.options.some(matches);
+
     if (answer.kind === "fraction") {
-      const expectedValue = answer.num / answer.den;
-      if ("value" in parsed) {
-        if (
-          equivalentValues.some(
-            (v) => Math.abs(v - expectedValue) < NUMERIC_TOLERANCE,
-          )
-        ) {
-          return true;
+      if (answer.exact || answer.requireReduced) {
+        const num = parsed.num ?? parsed.value;
+        const den = parsed.den ?? 1;
+        if (!Number.isSafeInteger(num) || !Number.isSafeInteger(den) || den <= 0) {
+          return false;
         }
-        return false;
+        if (answer.exact) return num === answer.num && den === answer.den;
+        return getGcd(num, den) === 1 && num * answer.den === answer.num * den;
       }
-      if (parsed.isPercent) {
-        if (
-          equivalentValues.some(
-            (v) => Math.abs(v - expectedValue) < NUMERIC_TOLERANCE,
-          )
-        ) {
-          return true;
-        }
-      }
-      if (!fractionsEqual(parsed.num, parsed.den, answer.num, answer.den)) {
-        return false;
-      }
-      if (answer.requireReduced) {
-        return getGcd(parsed.num, parsed.den) === 1;
-      }
-      if (answer.exact) {
-        return parsed.num === answer.num && parsed.den === answer.den;
-      }
-      return true;
+      return matches(answer.num / answer.den);
     }
 
     return false;

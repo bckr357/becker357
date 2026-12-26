@@ -54,23 +54,21 @@ const persistenceReady = setPersistence(auth, browserLocalPersistence).catch(
 
 const SCHOOL_ID = "default-schule";
 
-function isGrundschuleClassId(classId) {
-  return String(classId || "")
-    .toUpperCase()
-    .includes("GS");
+async function validateClassTaskType(classId, taskType) {
+  const profile = await get(ref(db, `institutions/${SCHOOL_ID}/classes/${classId}/profile`));
+  return window.MTGTaskTypes.validateQuizAssignment(taskType, profile.val()?.grade, classId);
 }
 
-function validateClassTaskType(classId, taskType) {
-  const definition = window.MTGTaskTypes?.definitions?.[taskType];
-  if (!definition) return;
-  const isGrundschuleTask = definition.from === "grundschule";
-  if (isGrundschuleTask === isGrundschuleClassId(classId)) return;
-  throw new Error(
-    isGrundschuleTask
-      ? "Grundschulaufgaben dürfen nur Klassen mit GS in der Klassen-ID erteilt werden."
-      : "Für eine GS-Klasse können nur Grundschulaufgaben erteilt werden.",
-  );
+function assignmentAvailable(taskType, classId, grade, minimumGrade) {
+  const catalog = window.MTGTaskTypes;
+  const gradeKey = catalog.quizGradeKey(grade, classId);
+  if (!catalog.isAvailable(taskType, "quiz", gradeKey)) return false;
+  if (minimumGrade == null) return true;
+  const minimumKey = catalog.quizGradeKey(minimumGrade, classId);
+  return catalog.isAvailable(taskType, "quiz", minimumKey) &&
+    (minimumKey === "grundschule" || Number(grade) >= Number(minimumGrade));
 }
+
 const CODE_DOMAIN = "default-schule.local";
 let currentProfile = null;
 let currentClaims = null;
@@ -415,13 +413,10 @@ export async function recordResult(
   };
 
   const minimumGrade = effective.minimumGrade;
-  const numericWorkedGrade = workedGrade === "GS" ? 0 : Number(workedGrade);
-  const numericMinimumGrade = minimumGrade === "GS" ? 0 : Number(minimumGrade);
+  const studentGrade = session.profile?.grade;
   const gradeMatchesAssignment =
-    !Number.isFinite(numericMinimumGrade) ||
-    (!Number.isFinite(numericWorkedGrade)
-      ? true
-      : numericWorkedGrade >= numericMinimumGrade);
+    assignmentAvailable(taskType, classId, studentGrade, minimumGrade) &&
+    assignmentAvailable(taskType, classId, workedGrade ?? studentGrade, minimumGrade);
   const assignedAt = effective.assignedAt || now;
   const effectiveUntil = effective.effectiveUntil || effective.dueAt || null;
   const restrictedAssignment = classSettings.variants?.length > 0;
@@ -586,6 +581,7 @@ export async function getStudentDashboard() {
         taskType,
         assignmentId: setting.assignmentId,
         variants: classSetting.variants ?? [],
+        canPractice: assignmentAvailable(taskType, classId, session.profile?.grade, classSetting.minimumGrade),
         target,
         targetMode: setting.targetMode,
         goalProgress,
@@ -925,13 +921,9 @@ export async function setClassTaskSetting(classId, taskType, setting) {
   ) {
     throw new Error("Keine Berechtigung für diese Klasse.");
   }
-  validateClassTaskType(classId, taskType);
+  const minimumGrade = await validateClassTaskType(classId, taskType);
   const now = Date.now();
   const dueAt = setting.dueAt ? Number(setting.dueAt) : null;
-  const classProfileSnap = await get(
-    ref(db, `institutions/${SCHOOL_ID}/classes/${classId}/profile`),
-  );
-  const minimumGrade = Number(classProfileSnap.val()?.grade) || null;
   const recipientIds = Array.isArray(setting.studentIds)
     ? [...new Set(setting.studentIds.map(String))]
     : null;
@@ -1093,7 +1085,7 @@ export async function setStudentTaskSetting(
   ) {
     throw new Error("Keine Berechtigung für diese Klasse.");
   }
-  validateClassTaskType(classId, taskType);
+  const minimumGrade = await validateClassTaskType(classId, taskType);
   const classSnap = await get(
     ref(
       db,
@@ -1118,7 +1110,7 @@ export async function setStudentTaskSetting(
       assignedAt: classSetting.assignedAt || now,
       effectiveUntil: dueAt,
       assignmentId: classSetting.assignmentId || `legacy-${taskType}`,
-      minimumGrade: classSetting.minimumGrade ?? null,
+      minimumGrade,
     },
   );
 }

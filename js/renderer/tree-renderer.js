@@ -166,18 +166,20 @@
         if (o.rechnungen) {
           const p = pfade.get(node.pfadId);
           const plain = solver.rechnung(p, { ...o, formelsatz: "html" });
-          const width = plain.length * 11 + 50;
+          const width = tex && Number.isFinite(o.rechenbreite) && o.rechenbreite > 0
+            ? o.rechenbreite
+            : plain.length * 11 + 50;
           rechts = Math.max(rechts, start + width);
           if (tex) {
             const formel = solver.rechnung(p, { ...o, formelsatz: "tex" });
             texte.push(
-              '<foreignObject x="' +
+              '<foreignObject class="mtg-tree-formula" x="' +
                 start +
                 '" y="' +
                 (y - 15) +
                 '" width="' +
                 width +
-                '" height="30" overflow="visible"><div xmlns="http://www.w3.org/1999/xhtml" style="display:flex;align-items:center;height:30px;white-space:nowrap;font-size:15px">\\(' +
+                '" height="30" overflow="visible"><div xmlns="http://www.w3.org/1999/xhtml" style="display:flex;align-items:center;height:30px;white-space:nowrap;font-size:18px">\\(' +
                 escape(formel) +
                 "\\)</div></foreignObject>",
             );
@@ -187,7 +189,7 @@
                 start +
                 '" y="' +
                 (y + 5) +
-                '" font-size="15">' +
+                '" font-size="18">' +
                 escape(plain) +
                 "</text>",
             );

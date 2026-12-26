@@ -849,6 +849,58 @@ textarea {
   text-align: center;
 }
 
+.worksheet-view .worksheet-collection {
+  margin-top: 24px;
+}
+
+.collection-grades {
+  display: grid;
+  grid-template-columns: auto repeat(6, minmax(0, 1fr));
+  align-items: center;
+  font-weight: 600;
+  font-size: 16px;
+  gap: clamp(4px, 1vw, 10px);
+  max-width: 420px;
+  margin: 18px auto 0;
+}
+
+.collection-grades button {
+  padding: 0;
+  min-height: 44px;
+  border: 1px solid #b6d6d2;
+  border-radius: 10px;
+  color: #00685e;
+  background: #f0faf8;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.collection-grades button:hover {
+  border-color: #00685e;
+}
+
+.collection-grades button[aria-pressed="true"] {
+  background: #00685e;
+  border-color: #00685e;
+  color: white;
+}
+
+@media (max-width: 540px) {
+  .worksheet-view .worksheet-collection {
+    padding: 20px 10px;
+  }
+}
+
+.worksheet-collection iframe {
+  display: block;
+  width: 100%;
+  margin-top: 16px;
+  border: 0;
+  border-radius: 12px;
+  background: white;
+}
+
 .empty-state h2 {
   margin: 0 0 10px;
   font-size: 2rem;
@@ -1245,6 +1297,12 @@ ol.task-letter-list {
 .presentation-view .figur-loesung {
   width: 150%;
   max-width: none !important;
+}
+
+.presentation-view .figur-loesung:has(.mtg-r-svg--geraden) {
+  width: 100%;
+  max-width: min(40rem, 90vh) !important;
+  margin-inline: auto !important;
 }
 
 .presentation-view .content--schraegbild {
@@ -1980,6 +2038,7 @@ ol.task-letter-list {
   }
 }
 
+/* Dreiecks- und Körper-Baukasten deaktiviert.
 .triangle-builder-section {
   display: grid;
   gap: 10px;
@@ -2094,6 +2153,7 @@ ol.task-letter-list {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 5px 10px;
 }
+*/
 
 /* --- ARBEITSBLATT --- */
 .worksheet-view {
@@ -2524,16 +2584,16 @@ ol.task-letter-list {
 }
 
 /* SVG labels use the font size set by the geometry renderer. */
-.worksheet-content mjx-container:not(.mtg-r-svg *) {
+.worksheet-content mjx-container:not(.mtg-r-svg *, .mtg-tree *) {
   font-size: 12pt !important;
   line-height: inherit !important;
 }
 
-.worksheet-content mjx-container mjx-math:not(.mtg-r-svg *) {
+.worksheet-content mjx-container mjx-math:not(.mtg-r-svg *, .mtg-tree *) {
   font-size: 12pt !important;
 }
 
-.worksheet-content mjx-mtext:not(.mtg-r-svg *) {
+.worksheet-content mjx-mtext:not(.mtg-r-svg *, .mtg-tree *) {
   font-size: var(--worksheet-task-font-size) !important;
 }
 
@@ -2574,6 +2634,14 @@ ol.task-letter-list {
   margin: 0;
   box-sizing: border-box;
   border: 0.05mm solid rgb(190, 190, 190);
+}
+
+.mtg-tree-formula > div {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  white-space: nowrap;
+  font-size: 18px;
 }
 
 .mtg-tree {
@@ -3072,7 +3140,7 @@ ol.task-letter-list {
     line-height: var(--worksheet-task-line-height-print);
   }
 
-  .worksheet-content mjx-mtext:not(.mtg-r-svg *) {
+  .worksheet-content mjx-mtext:not(.mtg-r-svg *, .mtg-tree *) {
     font-size: var(--worksheet-task-font-size-print) !important;
   }
 

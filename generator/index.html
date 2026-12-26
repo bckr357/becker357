@@ -194,6 +194,7 @@
               </div>
             </template>
           </div>
+          <!-- Dreiecks- und Körper-Baukasten deaktiviert.
           <div
             v-if="taskMode === 'calculator'"
             class="triangle-builder-section"
@@ -521,6 +522,7 @@
               </div>
             </details>
           </div>
+          -->
         </div>
       </aside>
 
@@ -768,6 +770,28 @@
             </button>
           </div>
         </div>
+
+        <section v-if="!hasGeneratedTasks" class="empty-state worksheet-collection">
+          <h2>Uebungssammlung</h2>
+          <div class="collection-grades" role="group" aria-label="Klasse auswählen">
+            <span>Klasse:</span>
+            <button
+              v-for="grade in [5, 6, 7, 8, 9, 10]"
+              :key="grade"
+              type="button"
+              :aria-label="'Klasse ' + grade"
+              :aria-pressed="collectionGrade === grade"
+              @click="collectionGrade = grade"
+            >{{ grade }}</button>
+          </div>
+          <iframe
+            v-if="collectionGrade"
+            :key="collectionGrade"
+            :title="'Uebungssammlung Klasse ' + collectionGrade"
+            :src="'./Uebungssammlung-' + collectionGrade + '/Links.html#generator'"
+            ref="collectionFrame"
+          ></iframe>
+        </section>
 
         <div
           v-else
@@ -1950,10 +1974,12 @@
     <script src="../js/utils.js"></script>
     <script src="../js/modules/share-link.js"></script>
     <script src="../js/solver/solver-base.js"></script>
+    <script src="../js/solver/line-solver.js"></script>
     <script src="../js/solver/triangle-solver.js"></script>
     <script src="../js/solver/quadrilateral-solver.js"></script>
     <script src="../js/solver/solid-solver.js"></script>
     <script src="../js/renderer/renderer-base.js"></script>
+    <script src="../js/renderer/line-renderer.js"></script>
     <script src="../js/renderer/triangle-renderer.js"></script>
     <script src="../js/renderer/quadrilateral-renderer.js"></script>
     <script src="../js/renderer/solid-renderer.js"></script>

@@ -341,8 +341,8 @@
               >
               <label class="ck"
                 ><input type="checkbox" id="dst" checked />
-                <span id="dstLabel"
-                  >Zeichnung bewusst verzerren (Winkel 5–20°)</span
+                <span
+                  >Zeichnung bewusst verzerren</span
                 ></label
               >
               <label id="luRow" style="display: none"
@@ -624,10 +624,6 @@
           S.pos = {};
           S.sol = true;
           $("#sol").checked = true;
-          $("#dstLabel").textContent =
-            m === "rays"
-              ? "Zeichnung bewusst verzerren (Längen 10–35 %)"
-              : "Zeichnung bewusst verzerren (Winkel 5–20°)";
           buildTabs();
           buildInputs();
           update(true);

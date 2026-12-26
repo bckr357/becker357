@@ -1692,6 +1692,7 @@
           const s = JSON.parse(localStorage.getItem(SKEY) || "null");
           if (s) {
             sk = mix(sk, s.sk || {});
+            sk.versatz.aktiv = false;
             Object.assign(st, s.st || {}, { res: null, lsg: 0 });
             if (!s.massstabV2) st.drawingMode = "massstaeblich";
             if (!s.rundungV3 && st.rd === "zwischen") st.rd = "durchgehend";
@@ -2078,7 +2079,11 @@
             const w = sk.wb[k];
             o.winkelbeschriftung[k] = {
               position: w.position === "" ? 0.5 : zahl(w.position),
-              abstand: w.abstand === "" ? null : zahl(w.abstand),
+              abstand: w.abstand === ""
+                ? null
+                : w.abstand === "innen" || String(w.abstand).trim().endsWith("%")
+                  ? String(w.abstand).trim()
+                  : zahl(w.abstand),
             };
           }
           for (const k of linienRel()) {

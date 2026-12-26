@@ -7,7 +7,7 @@ Für den PDF-Druck verwendet der Jahresgenerator bevorzugt das installierte Goog
 2. **Zielklasse** und Taschenrechnermodus wählen. Der Planer nutzt die vorherige Klassenstufe, für Klasse 5 die Grundschule (GS).
 3. **Blätter**, **Aufgaben je Blatt** und **Typen je Blatt** einstellen. Die Typenzahl gibt an, wie viele verschiedene Aufgabentypen ein Blatt enthalten soll. Sie muss mindestens so groß sein wie die Zahl der Standardtypen und darf weder die Aufgabenanzahl noch das verfügbare Angebot überschreiten.
 4. Unter **Aufgabentypen** die Auswahl anpassen. Verteilung in **Jahresmatrix** und **Jahresübersicht** prüfen.
-5. **Serienproduktion · JSON, PDF und HTML** aufklappen. Weitere Klassen bei Bedarf anhaken, PDF-Optionen und Ausgabeordner wählen. **Produzieren / fortsetzen** starten. Die Einstellungen werden automatisch mitgespeichert.
+5. **Serienproduktion** für die eingestellte Klasse aufklappen. Ausgabeordner wählen und bei Bedarf zusätzliche PDFs auswählen. **Produzieren / fortsetzen** starten. Die Einstellungen werden automatisch mitgespeichert.
 
 ## Aufgaben auswählen
 
@@ -35,12 +35,12 @@ Das **Gewicht** steuert die Häufigkeit auf dem einzelnen Blatt. 1 ist der Norma
 
 - **Format** bestimmt das Layout des Arbeitsblatts. A4 ergibt ein Exemplar im Hochformat, A5 zwei Exemplare nebeneinander auf A4 quer. **Reihenfolge** ordnet die Aufgaben auf dem Blatt.
 - **Titel und Dateiname** können `{Klasse}` und `{Nr}` enthalten. Im Titel steht die Blattnummer ohne führende Null, im Dateinamen steht sie mindestens zweistellig. Für Serien im Dateinamen `{Nr}` verwenden und keine Endung eintragen.
-- **Weitere Klassen** übernehmen dieselben Einstellungen mit jeweils eigener Aufgabenstufe. **Bis Klasse …** zeigt die bisherigen Typen und **Ab Klasse …** die Typen, die in der Zielklasse neu hinzukommen. In Klasse 5 stehen alle verfügbaren Typen unter **Ab Klasse 5**. Neue Typen sind zunächst ausgeschlossen. Über **Ab Nummer …** werden sie ab der gewählten Nummer als Wechselaufgaben berücksichtigt. Jedes Blatt verwendet im Generator die Zielklasse.
+- Die Serienproduktion verwendet die eingestellte Zielklasse. **Bis Klasse …** zeigt die bisherigen Typen und **Ab Klasse …** die Typen, die in der Zielklasse neu hinzukommen. In Klasse 5 stehen alle verfügbaren Typen unter **Ab Klasse 5**. Neue Typen sind zunächst ausgeschlossen. Über **Ab Nummer …** werden sie ab der gewählten Nummer als Wechselaufgaben berücksichtigt. Jedes Blatt verwendet im Generator die Zielklasse.
 - **Nummerierung** bietet „Bündel“ und „Einzeln“. Unter **Bewertung** stehen „Keine“, „Bewertung“, „Punkteanzeige“ und „Beides“ zur Auswahl. Generator-Links übernehmen beide Einstellungen.
-- **Einzel-PDFs** bietet drei unabhängige Häkchen für Aufgaben, Lösung und Übung. Ohne Häkchen entstehen nur die regulären JSON-Blätter und Planungsdateien. **PDF-Format** gilt für Aufgaben und Lösung.
+- **Zusätzliche PDFs** bietet drei unabhängige Häkchen für Aufgaben, Lösung und Übung. Ohne Häkchen entstehen nur die regulären JSON-Blätter und Planungsdateien. **PDF-Format** gilt für Aufgaben und Lösung.
 - **Übung** erzeugt ein zweites Blatt mit derselben geplanten Auswahl und neuen Aufgaben. Die A4-Datei `GU_08_01_Uebung.pdf` enthält zuerst die Übung und ab der nächsten Seite die zugehörigen Lösungen. Die Datei `GU_08_01_Uebung.json` speichert dieses Blatt für spätere Exporte.
 
-Bei einer ausgewählten Klasse entstehen die nummerierten Unterordner direkt im Ausgabeordner. Bei mehreren Klassen liegt je ein Klassenordner dazwischen. Die Vorlage für Unterordner unterstützt `{Klasse}` und `{Nr}`. Standardmäßig entstehen `01`, `02` usw. Jeder Unterordner enthält das JSON-Blatt, die gewählten PDFs und eine `Links.txt` mit Generator- und Quiz-Auto-Link. **Nur URLs und Konfiguration** legt die Unterordner mit den Linkdateien an.
+Die nummerierten Unterordner entstehen direkt im Ausgabeordner. Die Vorlage für Unterordner unterstützt `{Klasse}` und `{Nr}`. Standardmäßig entstehen `01`, `02` usw. Jeder Unterordner enthält das JSON-Blatt, die gewählten PDFs und eine `Links.txt` mit Generator- und Quiz-Auto-Link. **Nur URLs und Konfiguration** legt die Unterordner mit den Linkdateien an.
 
 Die Konfiguration und `URLs.txt` liegen direkt im Klassenordner. `URLs.txt` enthält pro Nummer den Generator- und den Quiz-Auto-Link.
 
@@ -52,26 +52,26 @@ Im Tab **Dateiübersicht** den Ausgabeordner wählen. Für jede Klasse mit gespe
 - **PDF** öffnet die vorhandene Druckdatei. **Generator** öffnet die Einstellungen für ein neues Blatt.
 - **Quiz-Auto** öffnet das öffentliche Quiz mit derselben Aufgabenstufe und Typenkodierung. Das Quiz filtert nicht verfügbare Typen selbst und übernimmt keine Gewichte. Über das Kontextmenü kannst du die Linkadresse kopieren.
 
-Nach der Serienproduktion liegt `Detailansicht.html` direkt im gewählten Ausgabeordner. Die Datei enthält die Übersicht aller Klassen und Nummern mit Dateilinks und öffentlichen Links. Pro Nummer zeigt sie die Anzahl der Aufgaben und Typen, die tatsächlich enthaltenen Aufgaben je Typ und die geplanten Typen, die entfallen sind.
+Nach der Serienproduktion liegt `Detailansicht.html` direkt im gewählten Ausgabeordner. Die Datei enthält die Übersicht aller Blattnummern der Zielklasse mit Dateilinks und öffentlichen Links. Pro Nummer zeigt sie die Anzahl der Aufgaben und Typen, die tatsächlich enthaltenen Aufgaben je Typ und die geplanten Typen, die entfallen sind.
 
 Im selben Ordner zeigt `Jahresmatrix.html` mit ● die enthaltenen Aufgabentypen je Klasse und Blatt. Die Anzahl der Aufgaben eines Typs steht im Tooltip des Punkts. Ein ○ markiert einen bei der Druckanpassung entfallenen Typ. Mit passendem Ausgabeordner erscheint diese Markierung auch in der Jahresmatrix des Jahresgenerators. Die Zeile **Aufgaben insgesamt** zeigt in beiden Ansichten die tatsächliche Aufgabenanzahl der erzeugten Blätter. Ein Strich steht für eine noch nicht verfügbare Anzahl.
 
-Ist **Übung** ausgewählt, kopiert der Planer die vorhandenen Übungs-PDFs samt angehängten Lösungen zusätzlich in die **Übungssammlung** und erstellt dort `Links.html`. Bei mehreren Klassen liegen die PDF-Kopien in Klassenunterordnern der Sammlung. Die **Dateiübersicht** im Jahresgenerator verlinkt beide HTML-Dateien.
+Ist **Übung** ausgewählt, kopiert der Planer die vorhandenen Übungs-PDFs samt angehängten Lösungen zusätzlich in die **Uebungssammlung** und erstellt dort `Links.html`. Die **Dateiübersicht** im Jahresgenerator verlinkt beide HTML-Dateien.
 
 ### Wenn die Aufgaben mehr als zwei Seiten haben
 
 Der Planer prüft nur die Seitenzahl des regulären Aufgabenblatts. Für die Lösung und die Übung mit angehängten Lösungen gibt es keine Seitenbegrenzung.
 
-Die ersten zwei Versuche nutzen den vollen Plan. Danach entfällt je Versuch ein weiterer zufälliger Wechseltyp und die Aufgabenanzahl sinkt um eins. Standardtypen und mindestens ein Typ bleiben erhalten. Ist Versuch 5 noch zu lang, erhalten JSON und PDF den Zusatz **`__WARNUNG__`**. Prüfe diese Blätter vor dem Druck. Die übrige Serie läuft weiter.
+Die ersten drei Versuche nutzen den vollen Plan. Nach drei zu langen Aufgabenblättern entfällt im vierten Versuch die Prozentrechnung. Im fünften Versuch entfällt zusätzlich die schriftliche Rechenaufgabe. Das gilt für Standardtypen und Pflichtgruppen. Fehlt der jeweilige Typ, bleibt der übrige Plan unverändert. Wechselaufgaben bleiben immer erhalten, ebenso mindestens ein Aufgabentyp. Ist Versuch 5 noch zu lang, erhalten JSON und PDF den Zusatz **`__WARNUNG__`**. Prüfe diese Blätter vor dem Druck. Die übrige Serie läuft weiter.
 
 ## Fortsetzen und nachbearbeiten
 
 | Aktion | Wirkung |
 | --- | --- |
 | **Anhalten** | Stoppt nach dem laufenden Blatt. |
-| **Produzieren / fortsetzen** | Zum Fortsetzen zuerst `config.json` laden. Bei einer Klasse den Ordner mit dieser Datei wählen, bei mehreren Klassen den gemeinsamen übergeordneten Ordner. Fehlende Blätter werden ergänzt. Für einen geänderten Plan einen neuen Ordner wählen. |
+| **Produzieren / fortsetzen** | Zum Fortsetzen zuerst `config.json` laden. Den Ordner mit dieser Datei wählen. Fehlende Blätter werden ergänzt. Für einen geänderten Plan einen neuen Ordner wählen. |
 | **PDFs nachträglich erstellen** | Beim Fortsetzen nur die PDF-Optionen ändern. Aktiver PDF-Export ersetzt vorhandene PDFs aus den gespeicherten Aufgaben. Bei Überlänge bleibt das Original erhalten und du erhältst einen Hinweis. |
-| **Einzelblatt neu erzeugen** | Ersetzt die angegebene Nummer in **allen ausgewählten Klassen**. Bisherige Dateien landen unter `Sicherungen`. Der Versuch startet mit dem vollen Plan. Bei Erfolg entfällt die Warnmarkierung. |
+| **Einzelblatt neu erzeugen** | Ersetzt die angegebene Nummer in der eingestellten Klasse. Bisherige Dateien landen unter `Sicherungen`. Der Versuch startet mit dem vollen Plan. Bei Erfolg entfällt die Warnmarkierung. |
 | **Nur URLs und Konfiguration** | Speichert die Planung ohne Arbeitsblätter. |
 
 ## Ordner verschieben
