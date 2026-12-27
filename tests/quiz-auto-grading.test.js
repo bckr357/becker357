@@ -13,10 +13,43 @@ for (const path of [
   "js/renderer/line-renderer.js",
   "generator/tasks.js",
   "quiz-auto/grading.js",
+  "quiz-auto/mathKeyInput.js",
 ]) {
   vm.runInContext(readFileSync(new URL("../" + path, import.meta.url), "utf8"), context, { filename: path });
 }
 const { isCorrect } = context.quizAutoGrading;
+
+test("Mathe-Tastatur behält bei Fokuswechsel die Eingabereihenfolge und Cursorposition", () => {
+  const component = context.MathKeyInputComponent;
+  let focused = false;
+  const input = {
+    selectionStart: 0,
+    selectionEnd: 0,
+    focus() { focused = true; },
+    setSelectionRange(start, end) {
+      // Auf Touch-Geräten springt die Auswahl ohne Eingabefokus zurück.
+      this.selectionStart = focused ? start : 0;
+      this.selectionEnd = focused ? end : 0;
+    },
+  };
+  const keyboard = {
+    ...component.methods,
+    keyboardOpen: true,
+    modelValue: "",
+    $refs: { input },
+    $nextTick: (callback) => callback(),
+    $emit(event, value) {
+      assert.equal(event, "update:modelValue");
+      this.modelValue = value;
+    },
+  };
+  for (const key of ["1", "8", "⌫", "7", "←", "0"]) {
+    focused = false;
+    keyboard.handleKey(key);
+  }
+  assert.equal(keyboard.modelValue, "107");
+  assert.ok(isCorrect({ kind: "number", value: 107 }, keyboard.modelValue));
+});
 
 function check(answer, valid, invalid) {
   for (const input of valid) assert.equal(isCorrect(answer, input), true, input);

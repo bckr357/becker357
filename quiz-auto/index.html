@@ -8,7 +8,7 @@
     <title>becker357 - Mathe-Quiz</title>
     <link rel="stylesheet" href="../css/base.css" />
     <link rel="stylesheet" href="../css/shell.css" />
-    <link rel="stylesheet" href="./quiz-auto.css?v=angle-diagram-size" />
+    <link rel="stylesheet" href="./quiz-auto.css?v=mobile-quiz" />
 
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
     <script>
@@ -399,13 +399,13 @@
                   >
                     <td>{{ task.taskNumber }}</td>
                     <td>{{ task.typeLabel }}</td>
-                    <td v-html="task.promptHtml || task.prompt"></td>
-                    <td>{{ task.userInput || '–' }}</td>
+                    <td data-label="Aufgabe" v-html="task.promptHtml || task.prompt"></td>
+                    <td data-label="Antwort">{{ task.userInput || '–' }}</td>
                     <td
                       :class="task.correct ? 'result-status result-status--correct' : 'result-status result-status--incorrect'"
                       >{{ task.correct ? 'R' : 'F' }}</td
                     >
-                    <td v-html="task.solutionHtml || task.solution || '–'"></td>
+                    <td data-label="Lösung" v-html="task.solutionHtml || task.solution || '–'"></td>
                   </tr>
                 </tbody>
               </table>
@@ -543,6 +543,7 @@
               <div
                 v-if="currentTask.checked"
                 class="quiz-single-feedback"
+                role="status"
                 :class="currentTask.correct ? 'quiz-single-feedback--correct' : 'quiz-single-feedback--incorrect'"
               >
                 {{ currentTask.correct ? '✅ Richtig!' : '❌ Falsch' }}
@@ -640,8 +641,8 @@
     <script src="../generator/tasks.js?v=angle-hints"></script>
     <script src="../generator/random-selection-config.js"></script>
     <script src="./grading.js?v=answer-validation"></script>
-    <script src="./mathKeyInput.js"></script>
-    <script src="./quiz-auto.js?v=assignment-grade"></script>
+    <script src="./mathKeyInput.js?v=mobile-quiz"></script>
+    <script src="./quiz-auto.js?v=mobile-quiz"></script>
     <script src="../js/modules/site-shell.js"></script>
   </body>
 </html>

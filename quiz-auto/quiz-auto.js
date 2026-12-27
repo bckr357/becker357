@@ -398,8 +398,14 @@ const app = createApp({
       });
     };
 
+    const mobileQuiz = () =>
+      window.matchMedia("(max-width: 680px), (pointer: coarse) and (max-height: 500px)").matches;
     const focusCurrentInput = async () => {
       await nextTick();
+      if (mobileQuiz()) {
+        taskCardRef.value?.closest("section")?.scrollIntoView({ block: "start" });
+        return;
+      }
       taskInputRef.value?.focusInput?.();
     };
 
@@ -474,6 +480,26 @@ const app = createApp({
       task.checked = true;
       task.correct = quizAutoGrading.isCorrect(task.answer, task.userInput);
 
+      stats.totalChecked++;
+      if (task.correct) {
+        stats.correct++;
+        stats.streak++;
+        stats.bestStreak = Math.max(stats.bestStreak, stats.streak);
+        showConfetti();
+      } else {
+        stats.streak = 0;
+      }
+
+      // Rückmeldung und Lösung unabhängig von der Netzwerkdauer anzeigen.
+      const feedbackReady = nextTick(() => {
+        if (currentTask.value !== task) return;
+        if (mobileQuiz()) {
+          taskCardRef.value?.querySelector(".quiz-single-feedback")
+            ?.scrollIntoView({ block: "center" });
+        }
+        return typesetMathJax();
+      });
+
       if (window.MTGPresence?.getCurrentSession()?.claims?.studentId) {
         try {
           const result = await window.MTGPresence.recordResult(
@@ -502,21 +528,7 @@ const app = createApp({
         }
       }
 
-      stats.totalChecked++;
-
-      if (task.correct) {
-        stats.correct++;
-        stats.streak++;
-        if (stats.streak > stats.bestStreak) {
-          stats.bestStreak = stats.streak;
-        }
-        showConfetti();
-      } else {
-        stats.streak = 0;
-      }
-
-      await nextTick();
-      await typesetMathJax();
+      await feedbackReady;
     };
 
     const goToPreviousTask = async () => {
@@ -588,7 +600,7 @@ const app = createApp({
     };
 
     const handleGlobalKeydown = async (event) => {
-      if (event.key !== "Enter") return;
+      if (event.key !== "Enter" || event.defaultPrevented || event.repeat || event.isComposing) return;
       if (!currentTask.value || !currentTask.value.checked) return;
       if (
         document.activeElement &&
@@ -859,6 +871,7 @@ const app = createApp({
       taskCounter.value = 0;
       currentTask.value = null;
       await renderMathInSummary();
+      if (mobileQuiz()) window.scrollTo(0, 0);
     };
 
     const returnToSetup = () => {
@@ -870,6 +883,7 @@ const app = createApp({
       taskCounter.value = 0;
       currentTask.value = null;
       resetCurrentStats();
+      if (mobileQuiz()) window.scrollTo(0, 0);
     };
 
     const sanitizeFileNamePart = (value = "") => {
