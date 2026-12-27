@@ -8,7 +8,7 @@
     <title>becker357 - Mathe-Quiz</title>
     <link rel="stylesheet" href="../css/base.css" />
     <link rel="stylesheet" href="../css/shell.css" />
-    <link rel="stylesheet" href="./quiz-auto.css?v=diagram-theme" />
+    <link rel="stylesheet" href="./quiz-auto.css?v=angle-diagram-size" />
 
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
     <script>
@@ -471,6 +471,7 @@
 
             <div
               class="quiz-single-task-text"
+              :class="{ 'quiz-single-task-text--winkelsaetze': currentTask.type === 'winkelsaetze' }"
               v-html="currentTask.textDisplay"
             ></div>
 
@@ -624,7 +625,7 @@
       </div>
     </div>
 
-    <script type="module" src="./presence.js?v=assignment-grade"></script>
+    <script type="module" src="./presence.js?v=presence-logout"></script>
     <script src="../js/utils.js?v=answer-validation"></script>
     <script src="../js/modules/share-link.js"></script>
     <script src="../js/solver/solver-base.js"></script>

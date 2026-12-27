@@ -163,7 +163,7 @@
                 v-for="([key, label]) in group.entries"
                 :key="key"
                 class="type-option"
-                :class="{ 'type-option--with-variants': currentView !== 'quiz' && taskMode !== 'calculator' && variantChoices[key] }"
+                :class="{ 'type-option--with-variants': currentView !== 'quiz' && variantChoices[key] }"
               >
                 <label class="checkbox-label type-label">
                   <input
@@ -186,7 +186,7 @@
                   <span>{{ label }}</span>
                 </label>
                 <variant-picker
-                  v-if="currentView !== 'quiz' && activeSelectedTypes.includes(key) && taskMode !== 'calculator' && variantChoices[key]"
+                  v-if="currentView !== 'quiz' && activeSelectedTypes.includes(key) && variantChoices[key]"
                   v-model="taskVariants[key]"
                   :choices="variantChoices[key]"
                   :label="label"
@@ -772,7 +772,7 @@
         </div>
 
         <section v-if="!hasGeneratedTasks" class="empty-state worksheet-collection">
-          <h2>Uebungssammlung</h2>
+          <h2>Grundlagen-Training</h2>
           <div class="collection-grades" role="group" aria-label="Klasse auswählen">
             <span>Klasse:</span>
             <button
@@ -788,7 +788,7 @@
             v-if="collectionGrade"
             :key="collectionGrade"
             :title="'Uebungssammlung Klasse ' + collectionGrade"
-            :src="'./Uebungssammlung-' + collectionGrade + '/Links.html#generator'"
+            :src="'./Uebungen-' + collectionGrade + '/Links.html#generator'"
             ref="collectionFrame"
           ></iframe>
         </section>
@@ -1056,7 +1056,7 @@
                   {{ label }}
                 </button>
                 <variant-picker
-                  v-if="builderDraftType === key && !builderQuizMode && taskMode !== 'calculator' && variantChoices[key]"
+                  v-if="builderDraftType === key && !builderQuizMode && variantChoices[key]"
                   :model-value="taskVariants[key]"
                   :choices="variantChoices[key]"
                   :label="label"
@@ -1987,7 +1987,6 @@
     <script src="../js/solver/probability-solver.js"></script>
     <script src="../js/renderer/tree-renderer.js"></script>
     <script src="./tasks.js"></script>
-    <script src="./tasks-calculator.js"></script>
     <script src="../js/modules/state.js"></script>
     <script src="../js/modules/worksheet-quality.js"></script>
     <script src="../js/modules/task-generation.js"></script>

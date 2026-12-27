@@ -66,7 +66,7 @@ window.MTG_RANDOM_SELECTION_CONFIG = {
         requiredTypes: ["einheiten"],
         excludedGroups: [],
         exactOneGroups: [
-          ["anteile", "proportionalitaet", "prozentrechnung"],
+          ["anteile", "proportionalitaet", "indirekte_proportionalitaet", "prozentrechnung"],
           [
             "natuerliche_zahlen_addieren_subtrahieren",
             "natuerliche_zahlen_multiplizieren_dividieren",

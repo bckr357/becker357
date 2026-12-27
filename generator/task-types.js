@@ -299,6 +299,14 @@ const taskTypeDefinitions = {
     modes: ["default"],
     hasHelp: true,
   },
+  teilbarkeitsregeln: {
+    shareLinkId: 123,
+    topic: "zahlen_groessen",
+    label: "Teilbarkeitsregeln",
+    from: "klasse5",
+    modes: ["default", "quiz"],
+    hasHelp: true,
+  },
   teiler: {
     shareLinkId: 34,
     topic: "zahlen_groessen",
@@ -530,6 +538,13 @@ const taskTypeDefinitions = {
     from: "klasse6",
     modes: ["default", "calculator", "quiz"],
   },
+  indirekte_proportionalitaet: {
+    shareLinkId: 124,
+    topic: "rechnen",
+    label: "Indirekte Proportionalität",
+    from: "klasse6",
+    modes: ["default", "calculator", "quiz"],
+  },
   prozentrechnung: {
     shareLinkId: 62,
     topic: "rechnen",
@@ -551,6 +566,13 @@ const taskTypeDefinitions = {
     label: "Zinsrechnung",
     from: "klasse7",
     modes: ["default", "calculator", "quiz"],
+  },
+  zinseszins: {
+    shareLinkId: 125,
+    topic: "rechnen",
+    label: "Zinseszins",
+    from: "klasse7",
+    modes: ["calculator"],
   },
   terme: {
     shareLinkId: 65,
@@ -624,7 +646,7 @@ const taskTypeDefinitions = {
     topic: "geometrie",
     label: "A und u ebener Figuren",
     from: "klasse5",
-    modes: ["default", "quiz"],
+    modes: ["default", "calculator", "quiz"],
   },
   /* Baukastenaufgaben deaktiviert.
   rechtwinklige_dreiecke_baukasten: {
@@ -884,6 +906,10 @@ for (const definition of Object.values(taskTypeDefinitions)) {
 Object.freeze(taskTypeDefinitions);
 
 const TASK_VARIANT_CHOICES = {
+  zinseszins: {
+    anlage: "Geldanlage",
+    kredit: "Kreditrückzahlung",
+  },
   brueche_multiplizieren_dividieren: {
     multiply: "Multiplizieren",
     divide: "Dividieren",

@@ -660,6 +660,11 @@
   margin-inline: auto !important;
 }
 
+.quiz-single-task-text--winkelsaetze .figur-loesung {
+  width: clamp(20rem, 60vw, 30rem);
+  max-width: 100% !important;
+}
+
 /* Dieselben Akzentfarben auch in bereits gespeicherten SVG-Zahlenstrahlen. */
 .quiz-single-card .number-line-svg,
 .quiz-single-summary .number-line-svg {

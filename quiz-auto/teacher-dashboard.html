@@ -886,7 +886,7 @@
         </div>
       </div>
     </div>
-    <script type="module" src="./presence.js?v=assignment-grade"></script>
+    <script type="module" src="./presence.js?v=presence-logout"></script>
     <script type="module">
       const { createApp, ref, computed, watch, onMounted, onBeforeUnmount } =
         Vue;
@@ -1300,11 +1300,7 @@
                   (student) => student.enabled,
                 );
                 const goalProgress = participatingStudents.reduce(
-                  (sum, student) =>
-                    sum +
-                    (targetMode === "streak"
-                      ? Math.min(student.goalProgress, target)
-                      : student.goalProgress),
+                  (sum, student) => sum + Math.min(student.goalProgress, target),
                   0,
                 );
                 const totalTarget = participatingStudents.length * target;

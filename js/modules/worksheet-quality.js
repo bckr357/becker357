@@ -54,7 +54,24 @@ window.createWorksheetQuality = (tasks = [], position = tasks.length) => {
           keys.add("values:" + type + ":" + combination);
           keys.add("family:" + type + ":" + variant + ":" + combination);
         }
-        keys.add("answer:" + type + ":" + canonical(result));
+        let answer = canonical(result);
+        if (type === "zinseszins" && numbers.length >= 2) {
+          // Das erste Zinsjahr ist bei Anlage und Kredit gleich.
+          keys.add("pair:zinseszins:" + numbers.slice(0, 2).join("|"));
+        } else if (type === "indirekte_proportionalitaet" &&
+                   numbers.length === 3 && Number.isFinite(answer)) {
+          // Beide Paare aus Anzahl und Zeit unabhängig von Fragerichtung und Kontext.
+          const [count, time, target] = numbers;
+          const second = variant === "anzahl" ? [answer, target] : [target, answer];
+          const pairs = [[count, time], second].map(pair => pair.join("/")).sort();
+          keys.add("values:indirekte_proportionalitaet:paare:" + pairs.join("|"));
+        } else if (type === "teilbarkeitsregeln" && typeof answer === "string") {
+          // Auch leere Häkchenzeilen bleiben beim Sortieren erhalten.
+          const rows = answer.split("|").sort();
+          answer = rows.join("|");
+          for (const row of rows) keys.add("operand:teilbarkeitsregeln:zeile:" + row);
+        }
+        keys.add("answer:" + type + ":" + answer);
         keys.add("operand:" + type + ":variant:" + variant);
         for (const value of numbers) keys.add("operand:" + type + ":" + value);
         for (const feature of features)

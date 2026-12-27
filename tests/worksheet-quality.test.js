@@ -402,7 +402,35 @@ for (const type of [
   preferAlternative([task("3 + 4 = 7")], initial, alternative, type);
 }
 
+// Gleiche Rechenwege und Lösungsmuster trotz anderer Zahlen oder Fragestellung.
+const qualityTask = (type, values, result, variant = type) => ({
+  type, textDisplay: values.join(" "),
+  qualityData: { values, result, variant, features: [] },
+});
+{
+  const type = "zinseszins";
+  preferAlternative(
+    [qualityTask(type, [1000, 5], 1157.63)],
+    qualityTask(type, [1000, 5, 3], 101.2, "kredit"),
+    qualityTask(type, [1000, 4, 3], 79.87, "kredit"), type);
+}
+{
+  const type = "indirekte_proportionalitaet";
+  preferAlternative(
+    [qualityTask(type, [2, 12, 4], 6, "zeit")],
+    qualityTask(type, [4, 6, 12], 2, "anzahl"),
+    qualityTask(type, [4, 9, 12], 3, "anzahl"), type);
+}
+{
+  const type = "teilbarkeitsregeln";
+  preferAlternative(
+    [qualityTask(type, [101, 104], "|2")],
+    qualityTask(type, [106, 107], "2|"),
+    qualityTask(type, [112, 115], "2|5"), type);
+}
+
 for (const type of [
+  "zinseszins", "indirekte_proportionalitaet", "teilbarkeitsregeln",
   "runden", "ueberschlag", "teiler", "primzahlen", "einheiten",
   "schriftliche_addition_subtraktion", "schriftliche_multiplikation_division",
   "prozentrechnung", "prozentuale_veraenderung", "zinsen", "anteile",

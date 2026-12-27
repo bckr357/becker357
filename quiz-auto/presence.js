@@ -213,40 +213,33 @@ export async function loginTeacher(email, password) {
 }
 
 export async function logout() {
-  const session = getCurrentSession();
-  if (presenceHeartbeatId) {
-    window.clearInterval(presenceHeartbeatId);
-    presenceHeartbeatId = null;
+  // Firebase benötigt für das Entfernen noch die angemeldete Sitzung.
+  // Offline wartet remove() auf die nächste Verbindung.
+  let timeout;
+  try {
+    await Promise.race([
+      leavePresence(),
+      new Promise((_, reject) => {
+        timeout = window.setTimeout(
+          () => reject(new Error("Keine Bestätigung der Datenbank")),
+          3000,
+        );
+      }),
+    ]);
+  } catch (error) {
+    console.warn("Anwesenheitsstatus beim Abmelden nicht bestätigt", error);
+  } finally {
+    window.clearTimeout(timeout);
   }
 
-  let signOutError = null;
   try {
     await setPersistence(auth, browserLocalPersistence);
     await signOut(auth);
-  } catch (error) {
-    signOutError = error;
   } finally {
     currentProfile = null;
     currentClaims = null;
     localStorage.removeItem("mtg_login_mode");
   }
-
-  if (session.claims?.studentId) {
-    const { studentId, classId } = session.claims;
-    remove(
-      ref(
-        db,
-        `institutions/${SCHOOL_ID}/presence/${classId}/${studentId}/${presenceDeviceId}`,
-      ),
-    ).catch((error) =>
-      console.warn(
-        "Anwesenheitsstatus konnte beim Abmelden nicht entfernt werden",
-        error,
-      ),
-    );
-  }
-
-  if (signOutError) throw signOutError;
 }
 
 export function getCurrentSession() {

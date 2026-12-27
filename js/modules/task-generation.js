@@ -91,7 +91,7 @@ window.MTGTaskGenerationModule = {
       const generate = (options) =>
         createTask(type, getNumericGrade(), options);
       if (isQuizMode) return generate(effectiveOptions);
-      const variants = taskMode === "standard" && state.variantFilter?.(type);
+      const variants = state.variantFilter?.(type);
       if (variants) effectiveOptions.variant = pick(variants);
       const choose = (settings, penalty) =>
         quality.choose(() => generate(settings), penalty, type);

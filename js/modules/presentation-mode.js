@@ -152,6 +152,10 @@ window.MTGPresentationModeModule = {
 						padding: 0 !important;
 					}
 
+					.math :where(table, th, td) {
+						font-size: inherit;
+					}
+
 						.op-table-wrap {
 							width: 100%;
 							max-width: 900px;
@@ -173,7 +177,6 @@ window.MTGPresentationModeModule = {
 							padding: 10px 8px;
 							text-align: center;
 							vertical-align: middle;
-							font-size: 1rem;
 							line-height: 1.25;
 						}
 

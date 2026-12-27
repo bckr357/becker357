@@ -1659,13 +1659,16 @@ ol.task-letter-list {
   overflow: hidden;
 }
 
+:is(.worksheet-content, .math-q, .math-a) :where(table, th, td) {
+  font-size: inherit;
+}
+
 .op-table th,
 .op-table td {
   border: 1px solid rgb(139, 119, 119);
   padding: 8px;
   text-align: center;
   vertical-align: middle;
-  font-size: 12pt;
   line-height: 1.25;
 }
 
@@ -1784,7 +1787,6 @@ ol.task-letter-list {
 .builder-task-item--presentation .math-a .op-table td,
 .worksheet-sheet--solutions .math-a .op-table th,
 .worksheet-sheet--solutions .math-a .op-table td {
-  font-size: 1.8rem;
   line-height: 1.2;
   padding: 0.46em 0.4em;
 }
@@ -1803,7 +1805,7 @@ ol.task-letter-list {
 .presentation-view .math-a .op-table mjx-container,
 .builder-task-item--presentation .math-a .op-table mjx-container,
 .worksheet-sheet--solutions .math-a .op-table mjx-container {
-  font-size: 105% !important;
+  font-size: 100% !important;
 }
 
 /* Gleiche Darstellung auch fÃ¼r die Aufgaben (math-q) in der PrÃ¤sentation */
@@ -1819,7 +1821,6 @@ ol.task-letter-list {
 .builder-task-item--presentation .math-q .op-table td,
 .worksheet-sheet--solutions .math-q .op-table th,
 .worksheet-sheet--solutions .math-q .op-table td {
-  font-size: 1.8rem;
   line-height: 1.2;
   padding: 0.46em 0.4em;
 }
@@ -1838,18 +1839,31 @@ ol.task-letter-list {
 .presentation-view .math-q .op-table mjx-container,
 .builder-task-item--presentation .math-q .op-table mjx-container,
 .worksheet-sheet--solutions .math-q .op-table mjx-container {
-  font-size: 105% !important;
+  font-size: 100% !important;
+}
+
+.op-table-wrap--adaptive td {
+  height: 1.75em;
 }
 
 @media screen {
-  .op-table-wrap--fraction-conversion {
+  :is(.presentation-view, .builder-task-item--presentation, .worksheet-sheet--solutions)
+    :is(.math-q, .math-a) .op-table :is(th, td) {
+    font-size: min(1em, 1.8rem);
+  }
+
+  .op-table-wrap--adaptive {
     container-type: inline-size;
+  }
+
+  .op-table-wrap--adaptive .op-table td {
+    padding-inline: 0.2em;
   }
 
   :is(.presentation-view, .builder-task-item--presentation, .worksheet-sheet--solutions)
     :is(.math-q, .math-a)
-    .op-table-wrap--fraction-conversion :is(th, td) {
-    font-size: clamp(0.9rem, 5cqi, 1.8rem);
+    .op-table-wrap--adaptive :is(th, td) {
+    font-size: min(1em, clamp(0.9rem, 5cqi, 1.8rem));
   }
 }
 
@@ -3193,7 +3207,7 @@ ol.task-letter-list {
   /* Druck-optimierte Tabellen fÃ¼r A5-Doppelseite: passen in Spaltenbreite
        Ursache: Bildschirm-Responsive Regeln setzten min-width/auto, deshalb
        mussten wir hier Ñ„Ð¸ÐºÑieren: volle Spaltenbreite, table-layout fixed
-       und kleinere Schrift/Paddings. */
+       und kompakte Zellabstände. */
   .op-table-wrap {
     width: 100%;
     max-width: 100mm; /* eine A5-Spalte in A4-Landschaft */
@@ -3211,7 +3225,6 @@ ol.task-letter-list {
   }
 
   .op-table th {
-    font-size: 10pt;
     font-weight: 400;
     padding: 1.2mm 1mm;
     border: 0.2mm solid #5c6775;
@@ -3219,7 +3232,6 @@ ol.task-letter-list {
   }
 
   .op-table td {
-    font-size: 10pt;
     font-weight: 350;
     padding: 1.2mm 1mm;
     border: 0.2mm solid #7d848d;
