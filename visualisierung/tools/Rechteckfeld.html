@@ -8,6 +8,7 @@
     />
     <link rel="icon" type="image/x-icon" href="../../img/favicon.ico" />
     <title>Rechteckfeld</title>
+    <script src="../../js/modules/site-theme.js"></script>
     <link rel="stylesheet" href="../../css/typography.css" />
     <style>
       :root {
@@ -530,9 +531,7 @@
         hue = 15,
         uid = 0;
       const dpr = window.devicePixelRatio || 1;
-      const isDark = () =>
-        matchMedia("(prefers-color-scheme:dark)").matches &&
-        document.documentElement.dataset.theme !== "light";
+      const isDark = window.MTGSiteTheme.isDark;
       const canvasFont = getComputedStyle(document.documentElement)
         .getPropertyValue("--font-ui")
         .trim();
@@ -1268,16 +1267,13 @@
         fields = [];
         draw();
       };
-      matchMedia("(prefers-color-scheme:dark)").addEventListener(
-        "change",
-        () => {
-          fields.forEach((f) => {
-            f.key = null;
-            f.el.style.setProperty("--c", dc(f.h, 0, isDark()));
-          });
-          draw();
-        },
-      );
+      window.MTGSiteTheme.onChange((dark) => {
+        fields.forEach((f) => {
+          f.key = null;
+          f.el.style.setProperty("--c", dc(f.h, 0, dark));
+        });
+        draw();
+      });
       fo.onclick = () => fontStep(-1);
       fi.onclick = () => fontStep(1);
       zo.onclick = () => zoomStep(-1);

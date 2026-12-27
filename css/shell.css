@@ -532,6 +532,52 @@ body:has(.presentation-view.dark-mode) .cookie-notice__text strong {
   color: #38bdf8;
 }
 
+@media screen {
+  :root[data-theme="dark"] .site-header,
+  :root[data-theme="dark"] .site-nav-drawer,
+  :root[data-theme="dark"] .cookie-notice {
+    background: #1e293b;
+    color: #e2e8f0;
+    border-color: #475569;
+  }
+
+  :root[data-theme="dark"] :is(.site-header-brand, .site-nav-title, .site-nav-item, .cookie-notice__text strong) {
+    color: #f1f5f9;
+  }
+
+  :root[data-theme="dark"] :is(.site-header-page, .site-header-sep, .site-nav-item-text span, .site-nav-close) {
+    color: #cbd5e1;
+  }
+
+  :root[data-theme="dark"] .site-hamburger line {
+    stroke: #f1f5f9;
+  }
+
+  :root[data-theme="dark"] :is(.site-hamburger:hover, .site-nav-item:hover, .site-nav-close:hover, .site-nav-item.is-active) {
+    background: #334155;
+  }
+
+  :root[data-theme="dark"] :is(.site-nav-item.is-active, .cookie-notice__privacy) {
+    color: #7dd3fc;
+  }
+
+  :root[data-theme="dark"] .cookie-notice__accept {
+    background: #7dd3fc;
+    border-color: #7dd3fc;
+    color: #0f172a;
+  }
+
+  :root[data-theme="dark"] .site-home-button {
+    background: var(--qa-surface, #1e293b);
+    border-color: var(--qa-border, #475569);
+    color: var(--qa-text, #f1f5f9);
+  }
+
+  :root[data-theme="dark"] .site-home-button:hover {
+    background: var(--qa-surface-soft, #334155);
+  }
+}
+
 /* ---- Generator-Toolbar: Hamburger neben Aufgabenauswahl ---- */
 .toolbar-hamburger {
   flex-shrink: 0;

@@ -42,6 +42,7 @@ const TASK_TOPICS = Object.freeze({
   gleichungen_funktionen: "Gleichungen und Funktionen",
   stochastik: "Wahrscheinlichkeitsrechnung und Statistik",
   geometrie: "Geometrie",
+  gemischt: "Themenübergreifend",
 });
 
 const taskTypeDefinitions = {
@@ -746,6 +747,14 @@ const taskTypeDefinitions = {
     label: "Funktionen",
     from: "klasse8",
     modes: ["default", "calculator"],
+  },
+  wahr_falsch: {
+    shareLinkId: 126,
+    topic: "gemischt",
+    label: "Wahr oder falsch?",
+    from: "klasse5",
+    modes: ["default", "calculator"],
+    punkte: 1,
   },
 };
 

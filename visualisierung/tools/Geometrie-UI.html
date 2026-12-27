@@ -8,6 +8,7 @@
     />
     <link rel="icon" type="image/x-icon" href="../../img/favicon.ico" />
     <title>MTG Geometrie</title>
+    <script src="../../js/modules/site-theme.js"></script>
     <link rel="stylesheet" href="../../css/typography.css" />
     <style>
       :root {
@@ -24,21 +25,19 @@
         --rechenwert: #000;
         color-scheme: light;
       }
-      @media (prefers-color-scheme: dark) {
-        :root:not([data-theme="light"]) {
-          --bg: #101615;
-          --surf: #182120;
-          --txt: #e5ecea;
-          --mut: #98a9a4;
-          --line: #2a3836;
-          --acc: #4fc3ae;
-          --accs: #1d3330;
-          --err: #ff9d90;
-          --errbg: #3a1f1c;
-          --kg: #7fda9b;
-          --rechenwert: var(--txt);
-          color-scheme: dark;
-        }
+      :root[data-theme="dark"] {
+        --bg: #101615;
+        --surf: #182120;
+        --txt: #e5ecea;
+        --mut: #98a9a4;
+        --line: #2a3836;
+        --acc: #4fc3ae;
+        --accs: #1d3330;
+        --err: #ff9d90;
+        --errbg: #3a1f1c;
+        --kg: #7fda9b;
+        --rechenwert: var(--txt);
+        color-scheme: dark;
       }
       * {
         box-sizing: border-box;

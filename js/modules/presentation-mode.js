@@ -14,9 +14,7 @@ window.MTGPresentationModeModule = {
       await typesetMathJax();
     };
 
-    const toggleDarkMode = () => {
-      state.isDarkMode.value = !state.isDarkMode.value;
-    };
+    const toggleDarkMode = window.MTGSiteTheme.toggle;
 
     const togglePresentationFullWindow = () => {
       state.presentationFullWindow.value = !state.presentationFullWindow.value;

@@ -8,6 +8,7 @@
     />
     <link rel="icon" type="image/x-icon" href="../../img/favicon.ico" />
     <title>Geometrie-Zeichner</title>
+    <script src="../../js/modules/site-theme.js"></script>
     <link rel="stylesheet" href="../../css/typography.css" />
     <style>
       :root {
@@ -1281,24 +1282,19 @@
         });
       }
 
-      function effectiveDark() {
-        const r = document.documentElement.dataset.theme;
-        if (r === "dark") return true;
-        if (r === "light") return false;
-        return matchMedia("(prefers-color-scheme:dark)").matches;
-      }
       function syncThemeIcon() {
-        $("themeBtn").innerHTML = effectiveDark()
+        $("themeBtn").innerHTML = window.MTGSiteTheme.isDark()
           ? '<span class="ic">☀</span><span class="lb">Hellmodus</span>'
           : '<span class="ic">☾</span><span class="lb">Dunkelmodus</span>';
       }
       $("themeBtn").onclick = (e) => {
         e.currentTarget.blur();
-        const next = effectiveDark() ? "light" : "dark";
-        document.documentElement.dataset.theme = next;
+        window.MTGSiteTheme.toggle();
+      };
+      window.MTGSiteTheme.onChange(() => {
         syncThemeIcon();
         draw();
-      };
+      });
 
       function btns(el, arr, cur, fn) {
         el.innerHTML = "";

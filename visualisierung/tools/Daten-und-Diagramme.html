@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Daten und Diagramme</title>
+    <script src="../../js/modules/site-theme.js"></script>
     <link rel="icon" href="../../img/favicon.ico" />
     <link rel="stylesheet" href="../../css/typography.css" />
     <style>
@@ -18,17 +19,15 @@
         --tint: #e7f0fb;
         --error: #9e242c;
       }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --page: #141d26;
-          --panel: #1c2835;
-          --ink: #eaf1f8;
-          --muted: #b7c8da;
-          --line: #43566b;
-          --accent: #a4cdfb;
-          --tint: #273e58;
-          --error: #ffb6bc;
-        }
+      :root[data-theme="dark"] {
+        --page: #141d26;
+        --panel: #1c2835;
+        --ink: #eaf1f8;
+        --muted: #b7c8da;
+        --line: #43566b;
+        --accent: #a4cdfb;
+        --tint: #273e58;
+        --error: #ffb6bc;
       }
       * {
         box-sizing: border-box;

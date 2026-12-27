@@ -899,6 +899,7 @@ textarea {
   border: 0;
   border-radius: 12px;
   background: white;
+  color-scheme: light;
 }
 
 .empty-state h2 {
@@ -2053,6 +2054,22 @@ ol.task-letter-list {
 }
 
 /* Dreiecks- und Körper-Baukasten deaktiviert.
+.story-builder {
+  margin: 10px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--slate-200, #e2e8f0);
+  border-radius: 10px;
+}
+.story-builder summary { cursor: pointer; }
+.story-mode, .story-mode label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.story-mode { margin-top: 10px; gap: 12px; }
+.story-builder .settings-type-grid { padding-inline: 0; }
+
 .triangle-builder-section {
   display: grid;
   gap: 10px;
@@ -2978,6 +2995,56 @@ ol.task-letter-list {
 
   .quiz-columns {
     grid-template-columns: 1fr;
+  }
+}
+
+:root[data-theme="dark"] :is(.worksheet-sheet, .builder-task-sheet, .quiz-sheet) {
+  color-scheme: light;
+  --mtg-text: #1d2433;
+  --mtg-linie: #1d2433;
+  --mtg-hilfslinie: #1d2433;
+  --mtg-flaeche: #e8f0fc;
+  --mtg-gegeben: #1a7f37;
+  --mtg-grund: #fff;
+}
+
+@media screen {
+  :root[data-theme="dark"] body {
+    background: #0f172a;
+  }
+
+  :root[data-theme="dark"] :is(.home-view, .worksheet-view, .worksheet-builder-view, .quiz-view, .settings-drawer) {
+    color: #f1f5f9;
+    background: #0f172a;
+    color-scheme: dark;
+  }
+
+  :root[data-theme="dark"] :is(.mode-card, .empty-state, .builder-sidebar, .settings-selection-bar, .settings-topbar-label, .view-switch-select, .settings-input, .builder-type-btn, .builder-draft-card, .builder-draft-math) {
+    color: #e2e8f0;
+    background: #1e293b;
+    border-color: #475569;
+  }
+
+  :root[data-theme="dark"] :is(.home-copy, .mode-card span:last-child, .empty-state p, .worksheet-toolbar-title, .settings-drawer-title, .settings-drawer-section-title, .settings-type-heading, .builder-stat-name, .builder-draft-header, .builder-draft-header strong) {
+    color: #cbd5e1;
+  }
+
+  :root[data-theme="dark"] :is(.home-eyebrow, .mode-card-kicker, .builder-draft-math.is-solution) {
+    color: var(--primary-dark);
+  }
+
+  :root[data-theme="dark"] :is(.type-grid, .variant-list) {
+    background: #1e293b;
+  }
+
+  :root[data-theme="dark"] .worksheet-collection iframe {
+    background: #1e293b;
+    color-scheme: dark;
+  }
+
+  :root[data-theme="dark"] :is(.worksheet-sheet, .builder-task-sheet, .quiz-sheet) {
+    background: #fff;
+    color: var(--slate-800);
   }
 }
 

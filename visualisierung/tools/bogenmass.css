@@ -263,6 +263,42 @@ button[aria-pressed="true"] {
   line-height: 1.8;
 }
 
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  color: #e2e8f0;
+  background: #0f172a;
+  --accent: #93c5fd;
+  --border: #475569;
+}
+
+:root[data-theme="dark"] :is(.diagram, .controls, button) {
+  background: #1e293b;
+}
+
+:root[data-theme="dark"] :is(.track, .readouts div, button:hover, button[aria-pressed="true"]) {
+  background: #334155;
+}
+
+:root[data-theme="dark"] :is(#instructions, dd, button[aria-pressed="true"]) {
+  color: #cbd5e1;
+}
+
+:root[data-theme="dark"] .radius-reference span {
+  border-color: #cbd5e1;
+}
+
+:root[data-theme="dark"] .conversion {
+  --ink: #fdba94;
+  --tint: #3a2825;
+  --line: #754a38;
+}
+
+:root[data-theme="dark"] .conversion + .conversion {
+  --ink: #86efac;
+  --tint: #1b332f;
+  --line: #3b6658;
+}
+
 @media (max-width: 800px) {
   .workspace {
     grid-template-columns: 1fr;

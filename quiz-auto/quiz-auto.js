@@ -49,21 +49,9 @@ const app = createApp({
       grade.value = initialShareConfig.grade;
     }
     const quizStarted = ref(false);
-    const savedTheme = localStorage.getItem("quiz-auto-theme");
-    const systemDark =
-      window.matchMedia &&
-      window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const isDarkMode = ref(savedTheme ? savedTheme === "dark" : systemDark);
-    document.documentElement.setAttribute(
-      "data-theme",
-      isDarkMode.value ? "dark" : "light",
-    );
-    const toggleDarkMode = () => {
-      isDarkMode.value = !isDarkMode.value;
-      const theme = isDarkMode.value ? "dark" : "light";
-      document.documentElement.setAttribute("data-theme", theme);
-      localStorage.setItem("quiz-auto-theme", theme);
-    };
+    const isDarkMode = ref(window.MTGSiteTheme.isDark());
+    window.MTGSiteTheme.onChange((dark) => { isDarkMode.value = dark; });
+    const toggleDarkMode = window.MTGSiteTheme.toggle;
     const showResultOverview = ref(false);
     const resultOverview = ref(null);
     const studentName = ref("");
@@ -313,6 +301,7 @@ const app = createApp({
     };
 
     const syncShareUrl = () => {
+      if (urlParams.has("liveTeacher")) return;
       const allowed = new Set(availableTypes.value);
       const types = selectedTypes.value.filter((type) => allowed.has(type));
       const url = shareLink.write(window.location.href, {
@@ -361,11 +350,22 @@ const app = createApp({
       await typesetMathJax();
     };
 
-    const generateSingleTask = (assignment) => {
-      if (selectedTypes.value.length === 0) return null;
-
-      const type = assignment?.taskType ??
-        selectedTypes.value[randInt(0, selectedTypes.value.length - 1)];
+    let round = [];
+    const savingGroup = ref(false);
+    const generateSingleTask = (sessionTask) => {
+      const remaining = sessionTask?.parts?.filter(p => p.percent < 100);
+      const types = remaining?.map(p => p.taskType) ?? selectedTypes.value;
+      if (!types.length) return null;
+      round = round.filter(type => types.includes(type));
+      if (!round.length) {
+        round = [...types];
+        for (let i = round.length - 1; i > 0; i--) {
+          const j = randInt(0, i);
+          [round[i], round[j]] = [round[j], round[i]];
+        }
+      }
+      const type = round[round.length - 1];
+      const assignment = remaining?.find(p => p.taskType === type) ?? sessionTask;
       const selected = assignment ? assignment.variants : taskVariants[type];
       const hasVariantFilter = !!selected?.length &&
         selected.length < Object.keys(variantChoices[type] ?? {}).length;
@@ -380,6 +380,7 @@ const app = createApp({
         return null;
       }
       if (!generated) return null;
+      round.pop();
 
       return reactive({
         resultId:
@@ -391,7 +392,8 @@ const app = createApp({
         textDisplay: generated.textDisplay,
         solution: generated.solution,
         answer: generated.answer,
-        help: generated.help ?? null,
+        helpDisabled: !!assignment?.helpDisabled,
+        help: assignment?.helpDisabled ? null : generated.help ?? null,
         userInput: "",
         checked: false,
         correct: false,
@@ -409,8 +411,8 @@ const app = createApp({
       taskInputRef.value?.focusInput?.();
     };
 
-    const showConfetti = () => {
-      if (!taskCardRef.value) return;
+    const showConfetti = (target = taskCardRef.value) => {
+      if (!target) return;
 
       const container = document.createElement("div");
       container.className = "quiz-single-confetti";
@@ -428,7 +430,7 @@ const app = createApp({
         container.appendChild(piece);
       }
 
-      taskCardRef.value.appendChild(container);
+      target.appendChild(container);
       window.setTimeout(() => container.remove(), 2000);
     };
 
@@ -451,6 +453,8 @@ const app = createApp({
         studentName.value = "";
       }
 
+      round = [];
+      completionModal.value = null;
       const firstTask = generateSingleTask(assignment);
       if (!firstTask) return;
 
@@ -502,6 +506,8 @@ const app = createApp({
 
       if (window.MTGPresence?.getCurrentSession()?.claims?.studentId) {
         try {
+          const group = activeAssignment?.parts ? activeAssignment : null;
+          savingGroup.value = !!group;
           const result = await window.MTGPresence.recordResult(
             task.type,
             task.correct,
@@ -511,8 +517,14 @@ const app = createApp({
             grade.value,
             task.hasVariantFilter,
             task.startedAssignmentId,
+            task.helpDisabled,
           );
-          if (result?.completedAssignment) {
+          if (group && group === activeAssignment && result?.completedAssignment) {
+            const part = group.parts.find(p => p.assignmentId === task.startedAssignmentId);
+            if (part) part.percent = 100;
+            if (group.parts.every(p => p.percent >= 100))
+              completionModal.value = { group: true, taskLabel: "Sammelauftrag" };
+          } else if (!group && result?.completedAssignment) {
             completionModal.value = {
               taskType: result.completedAssignment.taskType,
               taskLabel:
@@ -525,6 +537,8 @@ const app = createApp({
           console.error(error);
           loginError.value =
             error.message || "Fortschritt konnte nicht gespeichert werden.";
+        } finally {
+          savingGroup.value = false;
         }
       }
 
@@ -580,6 +594,11 @@ const app = createApp({
         return;
       }
 
+      if (savingGroup.value) return;
+      if (activeAssignment?.parts?.every(p => p.percent >= 100)) {
+        openTasksFromCompletionModal();
+        return;
+      }
       const nextGeneratedTask = generateSingleTask(activeAssignment);
       if (!nextGeneratedTask) return;
 
@@ -599,7 +618,9 @@ const app = createApp({
       await focusCurrentInput();
     };
 
+    const liveQuiz = useLiveQuiz({ grade, selectedTypes, taskVariants, variantChoices, loggedInProfile, showConfetti });
     const handleGlobalKeydown = async (event) => {
+      if (liveQuiz.live.joined || liveQuiz.live.teacher) return;
       if (event.key !== "Enter" || event.defaultPrevented || event.repeat || event.isComposing) return;
       if (!currentTask.value || !currentTask.value.checked) return;
       if (
@@ -735,16 +756,14 @@ const app = createApp({
 
     const practiceStudentTask = async (assignment) => {
       if (!assignment.canPractice) return;
-      const { taskType } = assignment;
-      resetTaskVariants(taskType);
+      const types = (assignment.parts ?? [assignment]).map(p => p.taskType);
+      types.forEach(type => resetTaskVariants(type));
       showProgressView.value = false;
       const studentGrade = loggedInProfile.value?.grade;
       if (studentGrade !== undefined && studentGrade !== null) {
         grade.value = quizGradeValue(studentGrade);
       }
-      selectedTypes.value = availableTypes.value.includes(taskType)
-        ? [taskType]
-        : [];
+      selectedTypes.value = types.filter(type => availableTypes.value.includes(type));
       if (selectedTypes.value.length > 0) {
         await startQuiz(assignment);
       }
@@ -1227,6 +1246,7 @@ ${safePlainJson}
     });
 
     return {
+      ...liveQuiz,
       grade,
       selectedTypes,
       variantChoices,
@@ -1271,6 +1291,7 @@ ${safePlainJson}
       openStudentTasksFromResult,
       closeCompletionModal,
       openTasksFromCompletionModal,
+      savingGroup,
       practiceStudentTask,
       selectRandomTypes,
       selectAllTypes,

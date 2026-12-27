@@ -4,6 +4,46 @@
     ".write": false,
     "institutions": {
       "$schoolId": {
+        "liveQuizzes": {
+          "$classId": {
+            ".read": "auth != null && auth.token.schoolId == $schoolId && auth.token.role == 'teacher' && (auth.token.allClasses == true || auth.token.classIds[$classId] == true)",
+            ".write": "auth != null && auth.token.schoolId == $schoolId && auth.token.role == 'teacher' && (auth.token.allClasses == true || auth.token.classIds[$classId] == true)",
+            "state": {
+              ".read": "auth != null && auth.token.schoolId == $schoolId && auth.token.role == 'student' && auth.token.classId == $classId && root.child('institutions').child($schoolId).child('students').child(auth.token.studentId).child('profile').child('active').val() == true && root.child('institutions').child($schoolId).child('students').child(auth.token.studentId).child('profile').child('classId').val() == $classId"
+            },
+            "members": {
+              "$session": {
+                "$studentId": {
+                  ".read": "auth != null && auth.token.schoolId == $schoolId && auth.token.role == 'student' && auth.token.classId == $classId && root.child('institutions').child($schoolId).child('students').child(auth.token.studentId).child('profile').child('active').val() == true && root.child('institutions').child($schoolId).child('students').child(auth.token.studentId).child('profile').child('classId').val() == $classId && auth.token.studentId == $studentId",
+                  ".write": "auth != null && auth.token.schoolId == $schoolId && auth.token.role == 'student' && auth.token.classId == $classId && root.child('institutions').child($schoolId).child('students').child(auth.token.studentId).child('profile').child('active').val() == true && root.child('institutions').child($schoolId).child('students').child(auth.token.studentId).child('profile').child('classId').val() == $classId && auth.token.studentId == $studentId && root.child('institutions').child($schoolId).child('liveQuizzes').child($classId).child('state').child('id').val() == $session && root.child('institutions').child($schoolId).child('liveQuizzes').child($classId).child('state').child('phase').val() != 'ended' && newData.isString() && (newData.val() == root.child('institutions').child($schoolId).child('students').child(auth.token.studentId).child('profile').child('displayName').val() || newData.val() == $studentId)"
+                }
+              }
+            },
+            "scores": {
+              "$studentId": {
+                ".read": "auth != null && auth.token.schoolId == $schoolId && auth.token.role == 'student' && auth.token.classId == $classId && root.child('institutions').child($schoolId).child('students').child(auth.token.studentId).child('profile').child('active').val() == true && root.child('institutions').child($schoolId).child('students').child(auth.token.studentId).child('profile').child('classId').val() == $classId && auth.token.studentId == $studentId"
+              }
+            },
+            "entries": {
+              "$round": {
+                "$studentId": {
+                  ".read": "auth != null && auth.token.schoolId == $schoolId && auth.token.role == 'student' && auth.token.classId == $classId && root.child('institutions').child($schoolId).child('students').child(auth.token.studentId).child('profile').child('active').val() == true && root.child('institutions').child($schoolId).child('students').child(auth.token.studentId).child('profile').child('classId').val() == $classId && auth.token.studentId == $studentId",
+                  "input": {
+                    ".write": "auth != null && auth.token.schoolId == $schoolId && auth.token.role == 'student' && auth.token.classId == $classId && root.child('institutions').child($schoolId).child('students').child(auth.token.studentId).child('profile').child('active').val() == true && root.child('institutions').child($schoolId).child('students').child(auth.token.studentId).child('profile').child('classId').val() == $classId && auth.token.studentId == $studentId && root.child('institutions').child($schoolId).child('liveQuizzes').child($classId).child('state').child('phase').val() == 'open' && root.child('institutions').child($schoolId).child('liveQuizzes').child($classId).child('state').child('round').val() == $round && root.child('institutions').child($schoolId).child('liveQuizzes').child($classId).child('members').child(root.child('institutions').child($schoolId).child('liveQuizzes').child($classId).child('state').child('id').val()).child($studentId).exists() && newData.isString() && newData.val().length > 0 && newData.val().length <= 512"
+                  },
+                  "helped": {
+                    ".write": "auth != null && auth.token.schoolId == $schoolId && auth.token.role == 'student' && auth.token.classId == $classId && root.child('institutions').child($schoolId).child('students').child(auth.token.studentId).child('profile').child('active').val() == true && root.child('institutions').child($schoolId).child('students').child(auth.token.studentId).child('profile').child('classId').val() == $classId && auth.token.studentId == $studentId && root.child('institutions').child($schoolId).child('liveQuizzes').child($classId).child('state').child('phase').val() == 'open' && root.child('institutions').child($schoolId).child('liveQuizzes').child($classId).child('state').child('round').val() == $round && root.child('institutions').child($schoolId).child('liveQuizzes').child($classId).child('members').child(root.child('institutions').child($schoolId).child('liveQuizzes').child($classId).child('state').child('id').val()).child($studentId).exists() && root.child('institutions').child($schoolId).child('liveQuizzes').child($classId).child('state').child('help').val() == true && newData.val() == true"
+                  }
+                }
+              }
+            },
+            "hints": {
+              "$round": {
+                ".read": "auth != null && auth.token.schoolId == $schoolId && auth.token.role == 'student' && auth.token.classId == $classId && root.child('institutions').child($schoolId).child('students').child(auth.token.studentId).child('profile').child('active').val() == true && root.child('institutions').child($schoolId).child('students').child(auth.token.studentId).child('profile').child('classId').val() == $classId && root.child('institutions').child($schoolId).child('liveQuizzes').child($classId).child('state').child('phase').val() == 'open' && root.child('institutions').child($schoolId).child('liveQuizzes').child($classId).child('state').child('round').val() == $round && root.child('institutions').child($schoolId).child('liveQuizzes').child($classId).child('entries').child($round).child(auth.token.studentId).child('helped').val() == true"
+              }
+            }
+          }
+        },
         "classes": {
           ".read": "auth != null && auth.token.role == 'teacher' && auth.token.schoolId == $schoolId && auth.token.allClasses == true",
           "$classId": {

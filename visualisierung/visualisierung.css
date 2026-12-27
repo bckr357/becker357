@@ -100,6 +100,44 @@ iframe {
   height: 100%;
   border: none;
 }
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+:root[data-theme="dark"] :is(body, #workspace) {
+  background: #0f172a;
+  color: #f1f5f9;
+}
+
+:root[data-theme="dark"] .groups section {
+  --ink: #83dcc1;
+  --tint: #1b3d38;
+}
+
+:root[data-theme="dark"] .groups section:nth-child(2) {
+  --ink: #a4cdfb;
+  --tint: #243f60;
+}
+
+:root[data-theme="dark"] .groups section:nth-child(3) {
+  --ink: #d7b3ff;
+  --tint: #412e58;
+}
+
+:root[data-theme="dark"] #catalog .groups a {
+  background: #1e293b;
+  border-color: #475569;
+}
+
+:root[data-theme="dark"] #catalog .groups a:is(:hover, :focus-visible) {
+  border-color: var(--ink);
+}
+
+:root[data-theme="dark"] .groups span {
+  color: #cbd5e1;
+}
+
 @media (max-width: 850px) {
   .groups {
     gap: 14px;

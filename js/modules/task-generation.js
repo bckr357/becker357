@@ -90,7 +90,7 @@ window.MTGTaskGenerationModule = {
       const usesCentralTwoColumns = shouldRenderTwoColumns(type);
       const generate = (options) =>
         createTask(type, getNumericGrade(), options);
-      if (isQuizMode) return generate(effectiveOptions);
+      if (isQuizMode) return generate({ ...effectiveOptions, manualQuiz: true });
       const variants = state.variantFilter?.(type);
       if (variants) effectiveOptions.variant = pick(variants);
       const choose = (settings, penalty) =>

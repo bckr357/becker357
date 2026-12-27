@@ -8,6 +8,7 @@
     />
     <link rel="icon" type="image/x-icon" href="../../img/favicon.ico" />
     <title>Gleichungen lösen</title>
+    <script src="../../js/modules/site-theme.js"></script>
     <link rel="stylesheet" href="../../css/typography.css" />
     <style>
       :root {
@@ -1335,15 +1336,7 @@
       };
       $("fm").onclick = () => sf(-0.15);
       $("fp").onclick = () => sf(0.15);
-      $("th").onclick = () => {
-        const r = document.documentElement,
-          cur =
-            r.dataset.theme ||
-            (matchMedia("(prefers-color-scheme:dark)").matches
-              ? "dark"
-              : "light");
-        r.dataset.theme = cur === "dark" ? "light" : "dark";
-      };
+      $("th").onclick = window.MTGSiteTheme.toggle;
       $("hide").onclick = () => {
         const m = $("menu");
         m.style.display = m.style.display === "none" ? "" : "none";

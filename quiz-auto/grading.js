@@ -333,11 +333,39 @@
     );
   };
 
+  function geometryNumbers(raw) {
+    return normalizeRaw(raw)
+      .replace(/(^|[\s;])[abcghu]\s*(?:=|ist\s+gleich)\s*/gi, "$1")
+      .replace(/(\d)\s*(?:(?:quadrat)?(?:zenti|dezi|milli|kilo)?meter|[cdmk]?m|qm)(?:²|\^2|2)?(?=$|[\s;])/gi, "$1");
+  }
+
+  function checkGeometry({ shape, goal, given }, raw) {
+    const triangle = shape === "dreieck";
+    const parts = geometryNumbers(raw).split(/\s*;\s*|\s+/);
+    if (parts.length !== (triangle && goal === "u" ? 3 : 2)) return false;
+    const values = parts.map((part) =>
+      /^(\d+)(?:[,.](\d+))?$/.exec(part),
+    );
+    if (values.some((v) => !v)) return false;
+
+    // Gemeinsamer Dezimalmaßstab für exakte Produkte und Dreiecksungleichungen.
+    const digits = Math.max(...values.map((v) => v[2]?.length ?? 0));
+    const scale = 10n ** BigInt(digits);
+    const lengths = values.map((v) => BigInt(v[1] + (v[2] ?? "").padEnd(digits, "0")));
+    if (lengths.some((v) => v <= 0n)) return false;
+    const [a, b, c] = lengths;
+    const target = BigInt(given) * scale;
+    if (goal === "A") return a * b === target * scale * (triangle ? 2n : 1n);
+    if (!triangle) return 2n * (a + b) === target;
+    return a + b + c === target && a + b > c && b + c > a && a + c > b;
+  }
+
   function isCorrect(answer, raw) {
     if (!answer) {
       return false;
     }
 
+    if (answer.kind === "geometry") return checkGeometry(answer, raw);
     if (answer.kind === "equation") {
       const sides = normalizeArithmeticEquation(raw);
       if (!sides) return false;
@@ -385,7 +413,7 @@
       );
     }
 
-    const parsed = parseUserAnswer(raw);
+    const parsed = parseUserAnswer(answer.geometry ? geometryNumbers(raw) : raw);
     if (!parsed) return false;
     const value = toComparableValue(parsed);
     const matches = (expected) => Math.abs(value - expected) < NUMERIC_TOLERANCE;

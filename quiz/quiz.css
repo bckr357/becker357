@@ -260,6 +260,26 @@ body {
   background: #e2e8f0;
 }
 
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --slate-800: #f1f5f9;
+  --slate-100: #334155;
+}
+
+:root[data-theme="dark"] body {
+  background: #0f172a;
+  color: var(--slate-800);
+}
+
+:root[data-theme="dark"] :is(.file-input, .task-area, .back-link, .btn-shuffle, .btn-sol) {
+  background: #1e293b;
+  color: var(--slate-800);
+}
+
+:root[data-theme="dark"] .sol-text {
+  color: #a5b4fc;
+}
+
 mjx-container[jax="CHTML"][display="true"] {
   margin: 10px 0 0 0 !important;
   font-size: 100% !important;

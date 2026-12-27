@@ -8,10 +8,8 @@ window.MTGStateModule = {
     const isSettingsSidebarOpen = ref(false);
     const showWorksheetSolutions = ref(false);
     const worksheetLayoutMode = ref("worksheet");
-    const isDarkMode = ref(
-      window.matchMedia &&
-        window.matchMedia("(prefers-color-scheme: dark)").matches,
-    );
+    const isDarkMode = ref(window.MTGSiteTheme.isDark());
+    window.MTGSiteTheme.onChange((dark) => { isDarkMode.value = dark; });
     const selectedTypes = ref([]);
     const taskWeights = ref(
       Object.fromEntries(Object.keys(typeLabels).map((type) => [type, 1])),

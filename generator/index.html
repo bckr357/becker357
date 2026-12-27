@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/x-icon" href="../img/favicon.ico" />
     <title>becker357 - Aufgabengenerator</title>
+    <script src="../js/modules/site-theme.js"></script>
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
     <script>
       window.MathJax = {
@@ -156,6 +157,25 @@
               </button>
             </div>
           </div>
+          <details class="story-builder" v-if="currentView !== 'quiz' && storyEntries.length">
+            <summary><strong>Sachaufgaben-Baukasten</strong></summary>
+            <div class="story-mode" role="group" aria-label="Mit Teilaufgaben">
+              Mit Teilaufgaben
+              <label v-for="multi in [false, true]" :key="multi">
+                <input type="radio" name="storyMode" :checked="storyMulti === multi"
+                  @change="changeStoryMode(multi)" /> {{ multi ? 'Ja' : 'Nein' }}
+              </label>
+            </div>
+            <div class="type-grid settings-type-grid">
+              <label v-for="([key, story]) in storyEntries" :key="key" class="checkbox-label type-label">
+                <input type="checkbox" v-model="activeSelectedTypes" name="selectedTypes" :value="key" />
+                <input v-if="weights" type="number" v-model.number="activeTaskWeights[key]"
+                  name="taskWeight" min="0" max="9" step="1" class="weight-input"
+                  title="Gewichte (0 = einmal pro Satz)" />
+                <span>{{ story.label }}</span>
+              </label>
+            </div>
+          </details>
           <div class="type-grid settings-type-grid">
             <template v-for="group in activeVisibleTypeGroups" :key="group.id">
               <h3 class="settings-type-heading">{{ group.label }}</h3>
@@ -1040,6 +1060,22 @@
             </div>
           </div>
 
+          <details class="story-builder" v-if="currentView !== 'quiz' && storyEntries.length">
+            <summary><strong>Sachaufgaben-Baukasten</strong></summary>
+            <div class="story-mode" role="group" aria-label="Mit Teilaufgaben">
+              Mit Teilaufgaben
+              <label v-for="multi in [false, true]" :key="multi">
+                <input type="radio" name="storyModeBuilder" :checked="storyMulti === multi"
+                  @change="changeStoryMode(multi)" /> {{ multi ? 'Ja' : 'Nein' }}
+              </label>
+            </div>
+            <div class="type-grid settings-type-grid builder-type-grid">
+              <button v-for="([key, story]) in storyEntries" :key="key"
+                class="builder-type-btn" type="button" @click="builderGenerateTaskPreview(key)">
+                {{ story.label }}
+              </button>
+            </div>
+          </details>
           <div class="type-grid settings-type-grid builder-type-grid">
             <template v-for="group in activeVisibleTypeGroups" :key="group.id">
               <h3 class="settings-type-heading">{{ group.label }}</h3>
@@ -1986,6 +2022,8 @@
     <script src="./task-types.js?v=variants"></script>
     <script src="../js/solver/probability-solver.js"></script>
     <script src="../js/renderer/tree-renderer.js"></script>
+    <script src="./tasks-true-false.js"></script>
+    <script src="./tasks-sachaufgaben.js"></script>
     <script src="./tasks.js"></script>
     <script src="../js/modules/state.js"></script>
     <script src="../js/modules/worksheet-quality.js"></script>

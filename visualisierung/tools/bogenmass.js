@@ -29,7 +29,6 @@
   const height = 320;
   const center = { x: 180, y: 160 };
   const radius = 130;
-  const blue = "#145ab0";
   let angle = Number(slider.value);
   let dragPointer = null;
 
@@ -59,8 +58,11 @@
 
     const radianAngle = angle / degreesPerRadian;
     const end = pointOnCircle(radianAngle);
+    const dark = window.MTGSiteTheme.isDark();
+    const blue = dark ? "#93c5fd" : "#145ab0";
+    const radiusColor = dark ? "#cbd5e1" : "#263950";
 
-    ink.strokeStyle = "#dce4ec";
+    ink.strokeStyle = dark ? "#475569" : "#dce4ec";
     ink.lineWidth = 1;
     line({ x: 28, y: center.y }, { x: 332, y: center.y });
     line({ x: center.x, y: 10 }, { x: center.x, y: 310 });
@@ -70,7 +72,7 @@
       ink.moveTo(center.x, center.y);
       ink.arc(center.x, center.y, radius, 0, -radianAngle, true);
       ink.closePath();
-      ink.fillStyle = "#e3effe";
+      ink.fillStyle = dark ? "#253f5a" : "#e3effe";
       ink.fill();
     }
 
@@ -80,7 +82,7 @@
     ink.strokeStyle = "#9bacc0";
     ink.stroke();
 
-    ink.strokeStyle = "#263950";
+    ink.strokeStyle = radiusColor;
     line(center, pointOnCircle(0));
 
     if (angle > 0) {
@@ -101,7 +103,7 @@
       }
     }
 
-    ink.fillStyle = "#263950";
+    ink.fillStyle = radiusColor;
     ink.font = "700 15px " + canvasFont;
     ink.textAlign = "left";
     ink.textBaseline = "middle";
@@ -257,6 +259,7 @@
   }
 
   new ResizeObserver(drawCircle).observe(canvas);
+  window.MTGSiteTheme.onChange(drawCircle);
   document.fonts.load("700 15px " + canvasFont).then(drawCircle, () => {});
   render();
 })();

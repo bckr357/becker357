@@ -7,6 +7,7 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
     <title>Prozentstreifen</title>
+    <script src="../../js/modules/site-theme.js"></script>
     <style>
       :root {
         box-sizing: border-box;
@@ -935,13 +936,12 @@
         setMode(mode);
       };
       // Farben
-      const dk = matchMedia("(prefers-color-scheme: dark)");
       let hue = null;
       function pal(h) {
         hue = h;
         $("cur").style.background = `hsl(${h === null ? 210 : h} 60% 55%)`;
         const r = document.documentElement.style,
-          d = dk.matches;
+          d = window.MTGSiteTheme.isDark();
         if (h === null)
           ["--acc", "--band", "--fill"].forEach((v) => r.removeProperty(v));
         else {
@@ -950,7 +950,7 @@
           r.setProperty("--fill", `hsl(${h} ${d ? 45 : 80}% ${d ? 32 : 82}%)`);
         }
       }
-      dk.addEventListener("change", () => pal(hue));
+      window.MTGSiteTheme.onChange(() => pal(hue));
       [null, 150, 30, 280, 350, 180].forEach((h) => {
         const b = document.createElement("button");
         b.className = "sw";

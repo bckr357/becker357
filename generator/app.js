@@ -151,6 +151,12 @@ createApp({
           ]),
         )
       : {};
+    const stories = window.MTGSachaufgaben.definitions;
+    const shareTypes = { ...window.MTGShareLinkTypeRegistry };
+    for (const [key, story] of Object.entries(stories)) {
+      typeLabels[key] = "Sachaufgabe · " + story.label + (story.multi ? " (mit Teilaufgaben)" : "");
+      shareTypes[key] = story.id;
+    }
     const state = window.MTGStateModule.createState(Vue, typeLabels);
     const variantChoices = taskCatalog?.variantChoices ?? {};
     const taskVariants = reactive(
@@ -172,9 +178,26 @@ createApp({
         return selected;
     };
     const shareLink = window.MTGShareLinkModule.createCodec(
-      window.MTGShareLinkTypeRegistry,
+      shareTypes,
     );
     const initialShareConfig = shareLink.read(window.location.href);
+    const storyMulti = ref(initialShareConfig.types?.some(key => stories[key]?.multi) ?? false);
+    const storyEntries = computed(() => {
+      const grade = selectedGrade.value === "GS" ? "grundschule" : "klasse" + selectedGrade.value;
+      return Object.entries(stories).filter(([, story]) =>
+        story.multi === storyMulti.value &&
+        taskCatalog.isAvailable(story.reference, "default", grade));
+    });
+    const changeStoryMode = (multi) => {
+      if (storyMulti.value === multi) return;
+      storyMulti.value = multi;
+      state.selectedTypes.value = state.selectedTypes.value.map(key => {
+        const story = stories[key];
+        if (!story || story.multi === multi) return key;
+        state.taskWeights.value[story.other] = state.taskWeights.value[key];
+        return story.other;
+      });
+    };
     state.taskMode.value = initialShareConfig.taskMode;
     const isQuizEnabled =
       quizEnabledByPage &&
@@ -314,7 +337,7 @@ createApp({
           : [];
       return [...catalogKeys, ...dynamicKeys];
       */
-      return catalogKeys;
+      return [...catalogKeys, ...storyEntries.value.map(([key]) => key)];
     });
 
     const visibleTypeEntries = computed(() => {
@@ -368,6 +391,7 @@ createApp({
         // const topic = dynamicKeys.has(key)
         //   ? "geometrie"
         //   : taskCatalog.definitions[key].topic;
+        if (stories[key]) continue;
         const topic = taskCatalog.definitions[key].topic;
         groups.get(topic).entries.push(entry);
       }
@@ -537,12 +561,15 @@ createApp({
           if (setSelectedTypes && getVisibleKeys) {
             const rawTasks = parseRawTaskArray(data);
             const importedTypes = extractImportedTypes(rawTasks);
-            const visibleKeys = new Set(getVisibleKeys());
             const metadataTypes = Array.isArray(metadata.types)
               ? metadata.types.filter((type) => typeof type === "string")
               : [];
             const typesToSelect =
               metadataTypes.length > 0 ? metadataTypes : importedTypes;
+            if (typesToSelect.some(key => stories[key])) {
+              storyMulti.value = typesToSelect.some(key => stories[key]?.multi);
+            }
+            const visibleKeys = new Set(getVisibleKeys());
             setSelectedTypes(
               typesToSelect.filter((type) => visibleKeys.has(type)),
             );
@@ -2327,6 +2354,9 @@ createApp({
       visibleTypeEntries,
       activeVisibleTypeKeys,
       activeVisibleTypeGroups,
+      storyEntries,
+      storyMulti,
+      changeStoryMode,
       variantChoices,
       taskVariants,
       activeSelectedTypes,

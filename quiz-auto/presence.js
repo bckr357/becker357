@@ -1,5 +1,6 @@
 import { buildClassLeaderboard } from "./leaderboard.js?v=assignment-streak";
 import {
+  assignmentGroups, groupChanges,
   assignmentTargetMode,
   assignmentGoalProgress,
   assignmentGoalPercent,
@@ -366,6 +367,7 @@ export async function recordResult(
   workedGrade = null,
   hasVariantFilter = false,
   startedAssignmentId = null,
+  helpDisabled = false,
 ) {
   const session = getCurrentSession();
   if (!session.claims?.studentId)
@@ -417,6 +419,8 @@ export async function recordResult(
     ? hasVariantFilter && startedAssignmentId === effective.assignmentId
     : !hasVariantFilter && (!startedAssignmentId || startedAssignmentId === effective.assignmentId);
   const countsForAssignment =
+    (!classSettings.helpDisabled || helpDisabled) &&
+    (!(classSettings.groupId || classSettings.helpDisabled) || startedAssignmentId === effective.assignmentId) &&
     matchesPracticeMode &&
     effective.enabled &&
     gradeMatchesAssignment &&
@@ -532,7 +536,7 @@ export async function getStudentDashboard() {
   const overrides = studentOverridesSnap.val() || {};
   const assignmentProgress = assignmentProgressSnap.val() || {};
 
-  return Object.entries(classSettings)
+  const rows = Object.entries(classSettings)
     .map(([taskType, classSetting]) => {
       const override = overrides[taskType] || {};
       const assignedStudentIds = classSetting.assignedStudentIds;
@@ -573,6 +577,8 @@ export async function getStudentDashboard() {
       return {
         taskType,
         assignmentId: setting.assignmentId,
+        groupId: classSetting.groupId || null,
+        helpDisabled: !!classSetting.helpDisabled,
         variants: classSetting.variants ?? [],
         canPractice: assignmentAvailable(taskType, classId, session.profile?.grade, classSetting.minimumGrade),
         target,
@@ -589,6 +595,17 @@ export async function getStudentDashboard() {
       };
     })
     .filter(Boolean);
+  return assignmentGroups(Object.fromEntries(rows.map(row => [row.taskType, row]))).map(parts => {
+    const first = parts[0];
+    if (!first.groupId) return first;
+    const target = parts.reduce((n,p) => n + p.target, 0);
+    const goalProgress = parts.reduce((n,p) => n + Math.min(p.target,p.goalProgress), 0);
+    const completedAt = goalProgress === target ? Math.max(...parts.map(p => p.completedAt || 0)) || null : null;
+    const status = parts.some(p => p.status === "late") ? "late" : goalProgress === target ? "complete" : "active";
+    return { ...first, completedAt, status, parts, target, goalProgress, targetMode: "group", variants: [],
+      percent: assignmentGoalPercent(goalProgress, target),
+      canPractice: parts.every(p => p.canPractice) && goalProgress < target };
+  });
 }
 
 export async function getStudentPracticeStats() {
@@ -927,6 +944,25 @@ export async function setClassTaskSetting(classId, taskType, setting) {
     ),
   );
   const oldSetting = oldSettingSnap.val() || {};
+  if (setting.parts?.length || setting.groupId) {
+    const grades = { [taskType]: minimumGrade };
+    for (const part of setting.parts)
+      grades[part.taskType] = await validateClassTaskType(classId, part.taskType);
+    const input = { ...setting, taskType, studentIds: recipientIds };
+    const path = ref(db, `institutions/${SCHOOL_ID}/classTaskSettings/${classId}`);
+    await get(path);
+    const result = await runTransaction(path, current => {
+      // Firebase can start a transaction with an empty local cache.
+      if (!current && input.groupId) return {};
+      const settings = current ?? {};
+      const changes = groupChanges(settings, input, grades, () => crypto.randomUUID(),
+        now, window.MTGTaskTypes.quizVariantChoices);
+      return { ...settings, ...changes };
+    });
+    if (!result.committed || !result.snapshot.child(taskType).exists()) throw new Error("Sammelauftrag konnte nicht gespeichert werden.");
+    return;
+  }
+  if (oldSetting.groupId) throw new Error("Bitte Sammelauftrag neu laden.");
   const targetMode = assignmentTargetMode(
     setting.targetMode == null ? oldSetting : setting,
   );
@@ -996,6 +1032,7 @@ export async function setClassTaskSetting(classId, taskType, setting) {
     ),
     {
       enabled: !!setting.enabled,
+      helpDisabled: !!setting.helpDisabled,
       target: Math.max(0, Number(setting.target) || 0),
       targetMode,
       dueAt,
@@ -1054,6 +1091,18 @@ export async function clearClassTaskSetting(classId, taskType) {
       );
   const assignmentId = setting.assignmentId ?? `legacy-${taskType}`;
   const removals = { [settingPath]: null };
+  if (setting.groupId) {
+    const settings = await getClassTaskSettings(classId);
+    for (const [type, part] of Object.entries(settings)) {
+      if (part.groupId !== setting.groupId) continue;
+      removals[`classTaskSettings/${classId}/${type}`] = null;
+      for (const id of memberIds) {
+        removals[`students/${id}/assignmentProgress/${part.assignmentId}/${type}`] = null;
+        removals[`students/${id}/progress/${type}`] = null;
+        removals[`studentTaskSettings/${id}/${type}`] = null;
+      }
+    }
+  }
   for (const studentId of memberIds) {
     if (assignedStudentIds != null && !recipients.has(studentId)) continue;
     removals[`studentTaskSettings/${studentId}/${taskType}`] = null;
@@ -1197,7 +1246,21 @@ export async function updateStudentProfile(studentId, classId, profile) {
 }
 
 if (typeof window !== "undefined") {
+  function liveClass(classId) {
+    const path = (child) => ref(db, `institutions/${SCHOOL_ID}/liveQuizzes/${classId}${child ? "/" + child : ""}`);
+    return {
+      connected: (cb) => onValue(ref(db, ".info/connected"), snap => cb(snap.val())),
+      listen: (child, cb, fail) => onValue(path(child), snap => cb(snap.val()), fail),
+      write: (child, value) => set(path(child), value),
+      read: async (child) => (await get(path(child))).val(),
+      async change(transform) {
+        const result = await runTransaction(path(""), transform, { applyLocally: false });
+        return result.committed;
+      },
+    };
+  }
   window.MTGPresence = {
+    liveClass,
     assignmentTargetMode,
     assignmentGoalProgress,
     assignmentGoalPercent,
@@ -1217,6 +1280,7 @@ if (typeof window !== "undefined") {
     onPresence,
     getClassStudents,
     getTeacherClasses,
+    assignmentGroups,
     setClassTaskSetting,
     clearClassTaskSetting,
     getClassLeaderboard,

@@ -1,0 +1,124 @@
+﻿.live {
+  position: relative;
+  margin: 1rem auto;
+  padding: clamp(0.65rem, 2vw, 1.4rem);
+  border: 1px solid #71869b55;
+  border-radius: 1rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.live-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.7rem 1.3rem;
+  margin: 1rem auto;
+}
+.live-bar label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.live-bar input[type="checkbox"],
+.live-bar select {
+  width: auto;
+  max-width: 100%;
+}
+.live fieldset {
+  border: 0;
+  border-top: 1px solid #71869b55;
+  margin-top: 1rem;
+  padding: 1rem 0 0;
+  min-width: 0;
+}
+.live .quiz-single-task-text {
+  font-size: clamp(1.45rem, 3vw, 3rem);
+  margin: 2rem auto;
+  overflow: auto;
+}
+.live progress {
+  width: min(26rem, 90%);
+  accent-color: #079975;
+}
+.live table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.live td,
+.live th {
+  padding: clamp(0.18rem, 1vw, 0.8rem);
+  border-bottom: 1px solid #71869b55;
+  text-align: center;
+}
+.live tr:first-child td {
+  background: #08ae8314;
+}
+.live-scroll {
+  overflow: auto;
+  margin-block: 1rem;
+}
+.live [role="alert"] {
+  color: #dc5347;
+}
+.live .quiz-single-answer-section {
+  max-width: 34rem;
+  margin: auto;
+}
+.live .quiz-single-task-help img {
+  max-width: 100%;
+}
+.live button:disabled {
+  opacity: 0.55;
+}
+body:has(.live) .quiz-single-main {
+  min-width: 0;
+}
+@media (max-width: 550px) {
+  .live table {
+    font-size: 0.8rem;
+  }
+  .live-bar {
+    gap: 0.55rem;
+  }
+  .live {
+    padding: 0.5rem;
+  }
+}
+
+.live .math-key-input-field {
+  min-width: 0;
+}
+.live .math-key-pad {
+  box-sizing: border-box;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.live .math-key-pad-btn {
+  aspect-ratio: auto;
+}
+.live .math-key-input-toggle {
+  flex: none;
+}
+.live .quiz-single-task-help {
+  box-sizing: border-box;
+  width: 100%;
+}
+@media (max-width: 550px) {
+  .live .math-key-pad-btn {
+    height: 44px;
+    padding: 0;
+  }
+  .live .math-key-pad {
+    padding: 6px;
+    gap: 5px;
+  }
+  .live .math-key-input-field {
+    height: 48px;
+    padding: 0 6px;
+  }
+  .live .quiz-single-answer-section p {
+    margin: 0.3rem 0;
+  }
+}

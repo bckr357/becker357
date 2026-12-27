@@ -98,3 +98,36 @@ test("Erzeugte Winkelaufgaben akzeptieren Grad und lehnen Prozent ab", () => {
     }
   }
 });
+
+test("Offene Geometrie prüft genau einen vollständigen Maßsatz", () => {
+  for (const [shape, goal, valid, invalid] of [
+    ["rechteck", "A", ["1;12", "2,5 cm;4,8 cm", "3 m;4 m", "a=2,5 dm b=4,8m"], ["2;5", "-3;-4", "3;4;3;4"]],
+    ["rechteck", "u", ["1;5", "2,5;3,5"], ["0;6", "3+1;2", "2;10"]],
+    ["dreieck", "A", ["8;3", "1,5;16"], ["4;3", "6;4;2"]],
+    ["dreieck", "u", [
+      "3;4;5", "4;4;4", "3 4 5", "A = 3 Zentimeter B = 4 C = 5",
+      "a=3cm b=4 m c=5dm", "A ist gleich 3 Zentimeter B ist gleich 4 C ist gleich 5",
+    ], ["6;3;3", "1;7;4", "3;4;4", "3;9", "3 4 5 6", "3+0 4 5", "3cm4m5dm"]],
+  ]) {
+    const answer = { kind: "geometry", shape, goal, given: 12, unit: "cm" };
+    for (const input of valid) assert.ok(isCorrect(answer, input), input);
+    for (const input of [...invalid, "12", "", "2;;4"]) assert.ok(!isCorrect(answer, input), input);
+  }
+});
+
+test("Geometrie wechselt die Vorgaben und ignoriert Maßeinheiten nur bei der Eingabe", () => {
+  const units = new Set();
+  for (let i = 0; i < 500; i++) {
+    const { answer, textDisplay } = context.createTask("geometrie", 7, { mode: "quiz" });
+    const unit = answer.unit.replace("²", "");
+    units.add(unit);
+    assert.ok(textDisplay.includes(" " + unit));
+    if (answer.kind === "number") {
+      assert.ok(isCorrect(answer, answer.value + " Zentimeter"));
+      assert.ok(isCorrect(answer, "A = " + answer.value + " m²"));
+      assert.ok(!isCorrect(answer, answer.value + " 2"));
+    }
+  }
+  assert.deepEqual(units, new Set(["cm", "dm", "m"]));
+  assert.ok(!isCorrect({ kind: "number", value: 3, unit: "cm" }, "3 m"));
+});

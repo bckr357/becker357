@@ -35,6 +35,7 @@
 
   const MathKeyInputComponent = {
     props: {
+      initialOpen: Boolean,
       modelValue: { type: String, default: "" },
       disabled: { type: Boolean, default: false },
       mode: { type: String, default: "basic" }, // 'basic' | 'advanced' | 'equation'
@@ -42,7 +43,7 @@
     emits: ["update:modelValue", "confirm"],
     data() {
       return {
-        keyboardOpen: false,
+        keyboardOpen: this.initialOpen,
         inputKeyboardEnabled: false,
         variableMode: false,
       };
@@ -50,6 +51,9 @@
     computed: {
       activeKeyRows() {
         if (this.variableMode) return KEY_ROWS_VARIABLES;
+        if (this.mode === "geometry") {
+          return KEY_ROWS.map((row) => row.map((key) => key === "π" ? ";" : key));
+        }
         return this.mode === "equation" ? KEY_ROWS_EQUATION : KEY_ROWS;
       },
     },

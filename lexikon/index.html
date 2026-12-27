@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mathe-Lexikon · becker357</title>
+  <link rel="icon" href="../img/favicon.ico">
+  <script src="../js/modules/site-theme.js"></script>
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="lexikon.css">
+  <script defer src="../generator/task-types.js"></script>
+  <script defer src="beispiele.js"></script>
+  <script defer src="lexikon.js"></script>
+</head>
+<body>
+  <main>
+    <a href="../index.html">← Startseite</a>
+    <h1>Mathe-Lexikon</h1>
+    <div class="filters">
+      <label>Suche<input type="search" placeholder="z. B. Grundwert" id="search"></label>
+      <label>Themengebiet<select id="topic"><option value="">Alle Themen</option></select></label>
+      <label>Klassenstufe<select id="grade"><option value="">Alle Klassen</option></select></label>
+    </div>
+    <p role="status"></p>
+    <div id="results"></div>
+  </main>
+  <template id="angles">
+    <div class="angles">
+      <svg viewBox="0 0 220 145" role="img" aria-label="Geradenkreuzung mit 60 Grad rechts oben, β links oben und γ links unten">
+        <path d="M15 70H205 M76 129L144 11"/>
+        <text class="given" x="143" y="55">60°</text>
+        <text x="94" y="48">β</text><text x="82" y="90">γ</text>
+        <text x="110" y="142">Geradenkreuzung</text>
+      </svg>
+      <svg viewBox="0 0 220 145" role="img" aria-label="Zwei Parallelen mit 60 Grad rechts oben am ersten Schnittpunkt, δ rechts oben und ε links unten am zweiten">
+        <path d="M15 39H205 M15 94H205 M76 126L145 6"/>
+        <text class="given" x="158" y="30">60°</text>
+        <text x="118" y="85">δ</text><text x="70" y="113">ε</text>
+        <text x="110" y="142">Parallelen</text>
+      </svg>
+      <svg viewBox="0 0 220 145" role="img" aria-label="Dreieck mit 50 und 60 Grad an der Grundseite, α an der Spitze und Außenwinkel β rechts">
+        <path d="M38 115L124 13L183 115Z M183 115H217 M183 115L191 129"/>
+        <text class="given" x="75" y="106">50°</text><text class="given" x="153" y="106">60°</text>
+        <text x="121" y="47">α</text><text x="194" y="102">β</text>
+        <text x="110" y="142">Dreieck</text>
+      </svg>
+    </div>
+  </template>
+</body>
+</html>

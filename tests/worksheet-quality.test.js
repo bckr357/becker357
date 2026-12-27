@@ -6,12 +6,14 @@ const context = vm.createContext({ performance });
 context.window = context;
 for (const path of [
   "js/utils.js",
+  "quiz-auto/grading.js",
   "js/solver/solver-base.js",
   "js/solver/line-solver.js",
   "js/renderer/renderer-base.js",
   "js/renderer/line-renderer.js",
   "js/solver/probability-solver.js",
   "js/renderer/tree-renderer.js",
+  "generator/tasks-true-false.js",
   "generator/tasks.js",
   "js/modules/worksheet-quality.js",
   "js/modules/task-generation.js",
@@ -24,6 +26,71 @@ for (const path of [
 }
 
 const { formatStandaloneMath } = context.formatUtils;
+{
+  const math = vm.runInContext("Math", context);
+  const random = math.random;
+  let seed = 74;
+  math.random = () => (seed = (1664525 * seed + 1013904223) >>> 0) / 2 ** 32;
+  try {
+    for (const mode of ["default", "quiz", "calculator"]) {
+      const variants = new Set();
+      let reverse = 0;
+      for (let i = 0; i < 2000; i++) {
+        const grade = i % 2 ? 7 : 5;
+        const task = context.createTask("geometrie", grade, { mode });
+        const text = task.textDisplay;
+        if (grade < 7) assert.doesNotMatch(text, /Dreieck/);
+        assert.doesNotMatch(text, /gleichschenkligen/);
+        if (text.startsWith("Ein ")) {
+          reverse++;
+          const shape = text.includes("Dreieck") ? "dreieck" : "rechteck";
+          const [, goal, value] = text.match(/(A|u) = (\d+)/);
+          variants.add(shape + goal);
+          const single = mode === "quiz";
+          assert.match(text, single ? /eine Möglichkeit/ : /mindestens zwei verschiedene/);
+          const examples = task.solution.split("<br>").slice(1);
+          assert.equal(examples.length, single ? 1 : 2);
+          const sets = new Set();
+          for (const example of examples) {
+            const values = [...example.matchAll(/= (\d+)/g)].map((m) => m[1]);
+            const answer = task.answer ?? { shape, goal, given: Number(value), kind: "geometry" };
+            assert.ok(context.quizAutoGrading.isCorrect(answer, values.join(";")), example);
+            sets.add(values.sort().join(";"));
+          }
+          assert.equal(sets.size, examples.length);
+          continue;
+        }
+        if (!text.startsWith("Berechne die ")) continue;
+        reverse++;
+        const [, symbol, figure, goal] = text.match(/\\\( (\w) \\\).*?(Quadrats|Rechtecks|Dreiecks).*?(A|u) =/);
+        variants.add([figure, goal, symbol].join());
+        const numbers = (str) => [...str.replaceAll("{,}", ".").replaceAll(",", ".")
+          .matchAll(/= (\d+(?:\.\d+)?)/g)].map((match) => Number(match[1]));
+        const [given, known] = numbers(text);
+        const result = numbers(task.solution).at(-1);
+        const area = goal === "A";
+        assert.equal(text.includes("²"), area);
+        assert.ok(task.solution.includes(symbol + " ="));
+        let expected;
+        if (figure === "Quadrats") expected = area ? result ** 2 : 4 * result;
+        else if (figure === "Rechtecks") expected = area ? result * known : 2 * (result + known);
+        else {
+          assert.ok(area);
+          expected = result * known / 2;
+        }
+        assert.ok(Math.abs(given - expected) < 1e-8, text + task.solution);
+        if (mode === "quiz") {
+          assert.equal(task.answer.value, result);
+          assert.equal(task.answer.unit, text.match(/ (cm|dm|m)²?[. ]/)[1]);
+        }
+      }
+      assert.equal(variants.size, 12);
+      assert.ok(reverse > 720 && reverse < 880, String(reverse));
+    }
+  } finally {
+    math.random = random;
+  }
+}
 {
   const math = vm.runInContext("Math", context);
   const random = math.random;

@@ -92,6 +92,7 @@ const calculatorFractions = Array.from({ length: 19 }, (_, index) => {
 }).flat();
 
 function createTask(type, grade = 5, options = {}) {
+  if (type.startsWith("sach_")) return window.MTGSachaufgaben.create(type, options);
   const isQuizMode = options?.mode === "quiz";
   const isCalculatorMode = options?.mode === "calculator";
   const formatTaskResult = (value, inFormula = false) => {
@@ -170,6 +171,9 @@ function createTask(type, grade = 5, options = {}) {
 
   let rd;
   switch (type) {
+    case "wahr_falsch":
+      ({ textDisplay, textPrint, solution: s } = createTrueFalseTask(grade));
+      break;
     case "umkehraufgabe": {
       const withSign = (value) => (grade >= 7 && chance(0.5) ? -value : value);
       const [summandA, summandB] = randDistinct(12, 65, 2);
@@ -2522,11 +2526,89 @@ function createTask(type, grade = 5, options = {}) {
       const goal = Math.random() > 0.5 ? "A" : "u";
       const lengthUnits = ["cm", "dm", "m"];
       const unit = pick(lengthUnits);
-      let sideA, sideB;
+      const shape = ["quadrat", "rechteck", "dreieck"][shapeType];
+      const reverse = chance(0.4);
+      const triangle = shapeType === 2;
+      const area = goal === "A";
+      const trianglePerimeter = triangle && !area;
+      if (reverse && shapeType !== 0 && (trianglePerimeter || chance(0.5))) {
+        const single = isQuizMode && !options.manualQuiz;
+        const n = randInt(4, isCalculatorMode ? 30 : 12);
+        // Beide Beispiele unterscheiden sich auch nach Sortieren der Maße.
+        const examples = area
+          ? [[2, 3 * n], [3, 2 * n]]
+          : triangle
+            ? [[n, n, n], [n - 1, n, n + 1]]
+            : [[n - 1, n + 1], [n - 2, n + 2]];
+        const given = area ? (triangle ? 3 : 6) * n : (triangle ? 3 : 4) * n;
+        const symbols = trianglePerimeter ? ["a", "b", "c"] : triangle ? ["g", "h"] : ["a", "b"];
+        const measures = triangle && area
+          ? "Grundseite g und zugehörige Höhe h"
+          : triangle ? "Seitenlängen a, b und c" : "Seitenlängen a und b";
+        textDisplay = `Ein ${triangle ? "Dreieck" : "Rechteck"} hat ${area ? "den Flächeninhalt" : "den Umfang"} \\( ${goal} = ${given} \\) ${unit}${area ? "²" : ""}.<br>`;
+        textDisplay += `Gib für ${measures} ${single ? "eine Möglichkeit" : "mindestens zwei verschiedene Möglichkeiten"} in ${unit} an.`;
+        textDisplay += single
+          ? " Trenne die Zahlen durch Leerzeichen oder Semikolons."
+          : " Vertauschen der Werte zählt nur einmal.";
+        s = "Zum Beispiel<br>" + examples.slice(0, single ? 1 : 2).map((values) =>
+          "\\( " + values.map((value, i) => `${symbols[i]} = ${value}\\,\\text{${unit}}`).join(",\\; ") + " \\)"
+        ).join("<br>");
+        recordQuality([given], given, shape, [goal, "offen"]);
+        if (isQuizMode) answer = { kind: "geometry", shape, goal, given, unit };
+        break;
+      }
+      const minA = shapeType === 0 ? 3 : 2;
+      const sideA = isCalculatorMode ? randInt(minA * 100, 2599) / 100 : rnd(minA, 12);
+      let sideB;
+      if (shapeType !== 0) {
+        sideB = isCalculatorMode ? randInt(301, 1799) / 100 : rnd(3, 7);
+        if (shapeType === 1 && sideA === sideB) sideB++;
+      }
+
+      if (reverse) {
+        const figure = ["Quadrats", "Rechtecks", "Dreiecks"][shapeType];
+        const labels = [
+          [["Seitenlänge", "a"]],
+          [["Seite", "a"], ["Seite", "b"]],
+          [["Grundseite", "g"], ["Höhe", "h"]],
+        ][shapeType];
+        const index = shapeType === 0 ? 0 : randInt(0, 1);
+        const [name, symbol] = labels[index];
+        const result = index === 0 ? sideA : sideB;
+        const known = index === 0 ? sideB : sideA;
+        let given, formula, calculation;
+        if (shapeType === 0) {
+          given = area ? sideA ** 2 : 4 * sideA;
+          formula = area ? "\\sqrt{A}" : "u : 4";
+          calculation = area ? `\\sqrt{${printNumber(given)}}` : `${printNumber(given)} : 4`;
+        } else {
+          const other = labels[1 - index][1];
+          const value = printNumber(known);
+          if (area) {
+            const factor = shapeType === 2 ? "2 \\cdot " : "";
+            given = sideA * sideB / (shapeType === 2 ? 2 : 1);
+            formula = `${factor}A : ${other}`;
+            calculation = `${factor}${printNumber(given)} : ${value}`;
+          } else {
+            given = 2 * (sideA + sideB);
+            formula = `u : 2 - ${other}`;
+            calculation = `${printNumber(given)} : 2 - ${value}`;
+          }
+        }
+        textDisplay = `Berechne die ${name} \\( ${symbol} \\) eines ${figure} mit <br>${area ? "Flächeninhalt" : "Umfang"} \\( ${goal} = ${printNumber(given)} \\) ${unit}${area ? "²" : ""}`;
+        if (shapeType !== 0) {
+          const [otherName, otherSymbol] = labels[1 - index];
+          textDisplay += ` und ${otherName} \\( ${otherSymbol} = ${printNumber(known)} \\) ${unit}`;
+        }
+        textDisplay += ".";
+        if (isCalculatorMode) textDisplay += "<br>Gib das Ergebnis mit zwei Nachkommastellen an.";
+        s = `\\( ${symbol} = ${formula} = ${calculation} ${formatTaskResult(result, true)} \\text{ ${unit}} \\)`;
+        recordQuality(shapeType === 0 ? [given] : [given, known], result, shape, [goal, symbol]);
+        if (isQuizMode) answer = numericAnswer(result, { unit, unitOptional: true, geometry: true });
+        break;
+      }
 
       if (shapeType === 0) {
-        // QUADRAT
-        sideA = isCalculatorMode ? randInt(300, 2599) / 100 : rnd(3, 12);
         if (goal === "A") {
           textDisplay = `Berechne den Flächeninhalt eines Quadrats mit \\( a = ${printNumber(sideA)} \\) ${unit}.`;
           s = `\\( A = a \\cdot a = ${printNumber(sideA)} \\cdot ${printNumber(sideA)} ${formatTaskResult(sideA * sideA, true)} \\text{ ${unit}}^2 \\)`;
@@ -2536,11 +2618,6 @@ function createTask(type, grade = 5, options = {}) {
         }
       } else if (shapeType === 1) {
         // RECHTECK
-        sideA = isCalculatorMode ? randInt(200, 2599) / 100 : rnd(2, 12);
-        sideB = isCalculatorMode ? randInt(301, 1799) / 100 : rnd(3, 7);
-        if (sideA === sideB) {
-          sideB++;
-        }
         if (goal === "A") {
           textDisplay = `Berechne den Flächeninhalt eines Rechtecks mit <br>\\( a = ${printNumber(sideA)} \\) ${unit} und \\( b = ${printNumber(sideB)} \\) ${unit}.`;
           s = `\\( A = a \\cdot b = ${printNumber(sideA)} \\cdot ${printNumber(sideB)} ${formatTaskResult(sideA * sideB, true)} \\text{ ${unit}}^2 \\)`;
@@ -2550,8 +2627,6 @@ function createTask(type, grade = 5, options = {}) {
         }
       } else {
         // DREIECK
-        sideA = isCalculatorMode ? randInt(200, 2599) / 100 : rnd(2, 12);
-        sideB = isCalculatorMode ? randInt(301, 1799) / 100 : rnd(3, 7);
         textDisplay = `Berechne den Flächeninhalt eines Dreiecks mit <br>Grundseite \\( g = ${printNumber(sideA)} \\) ${unit} und Höhe \\( h = ${printNumber(sideB)} \\) ${unit}.`;
         s = `\\( A = \\frac{1}{2} \\cdot g \\cdot h = \\frac{1}{2} \\cdot ${printNumber(sideA)} \\cdot ${printNumber(sideB)} ${formatTaskResult((sideA * sideB) / 2, true)} \\text{ ${unit}}^2 \\)`;
       }
@@ -2566,7 +2641,6 @@ function createTask(type, grade = 5, options = {}) {
               ? sideA * sideB
               : 2 * (sideA + sideB)
             : (sideA * sideB) / 2;
-      const shape = ["quadrat", "rechteck", "dreieck"][shapeType];
       recordQuality(
         shapeType === 0 ? [sideA] : [sideA, sideB],
         geometryResult,
@@ -2575,6 +2649,7 @@ function createTask(type, grade = 5, options = {}) {
       );
       if (isQuizMode) {
         answer = numericAnswer(geometryResult, {
+          geometry: true,
           unit: shapeType === 2 || goal === "A" ? unit + "²" : unit,
           unitOptional: true,
         });

@@ -8,6 +8,7 @@
     />
     <link rel="icon" type="image/x-icon" href="../../img/favicon.ico" />
     <title>Grundrechenarten am Zahlenstrahl und an der Zahlengeraden</title>
+    <script src="../../js/modules/site-theme.js"></script>
     <link rel="stylesheet" href="../../css/typography.css" />
     <style>
       :root {
@@ -717,9 +718,6 @@
             hi = V[1],
             tf = scaleFont();
           K = Math.max(0.8, tf / 24);
-          document.documentElement.dataset.theme = $("dk").checked
-            ? "dark"
-            : "light";
           SG = $("single").checked;
           CS = $("cs").checked;
           document.documentElement.dataset.cs = CS ? "1" : "";
@@ -982,9 +980,6 @@
             X = (v) => 60 + ((v - lo) / R) * 880,
             tk = +$("tk").value;
           K = Math.max(0.8, tf / 24);
-          document.documentElement.dataset.theme = $("dk").checked
-            ? "dark"
-            : "light";
           CS = $("cs").checked;
           document.documentElement.dataset.cs = CS ? "1" : "";
           $("warn").style.display = "none";
@@ -1164,7 +1159,6 @@
                 tf: $("tf").value,
                 tk: $("tk").value,
                 lb: $("lb").value,
-                dk: $("dk").checked,
                 cs: $("cs").checked,
               }),
             );
@@ -1177,7 +1171,6 @@
               ["tf", "tk", "lb"].forEach((k) => {
                 if (s[k]) $(k).value = s[k];
               });
-              $("dk").checked = !!s.dk;
               $("cs").checked = !!s.cs;
             }
           } catch (e) {}
@@ -1189,7 +1182,11 @@
         $("tf").oninput = sr;
         $("tk").oninput = sr;
         $("lb").oninput = sr;
-        $("dk").onchange = sr;
+        $("dk").onchange = () => window.MTGSiteTheme.setDark($("dk").checked);
+        window.MTGSiteTheme.onChange((dark) => {
+          $("dk").checked = dark;
+          render();
+        });
         $("cs").onchange = sr;
         function togglePres() {
           const on = document.body.classList.toggle("pres");
@@ -1287,7 +1284,6 @@
           $("tf").value = 24;
           $("tk").value = 24;
           $("lb").value = 40;
-          $("dk").checked = matchMedia("(prefers-color-scheme:dark)").matches;
           $("cs").checked = false;
           V = store[mode].slice();
           syncF();
@@ -1385,7 +1381,7 @@
         }
         $("axis").onchange = () => setMode($("axis").value);
         window.addEventListener("resize", render);
-        $("dk").checked = matchMedia("(prefers-color-scheme:dark)").matches;
+        $("dk").checked = window.MTGSiteTheme.isDark();
         loadS();
         $("lmn").style.display = "none";
         syncF();

@@ -661,8 +661,10 @@
 }
 
 .quiz-single-task-text--winkelsaetze .figur-loesung {
-  width: clamp(20rem, 60vw, 30rem);
-  max-width: 100% !important;
+  --angle-diagram-width: min(calc(100% + 20px), clamp(22rem, 69vw, 550px));
+  width: var(--angle-diagram-width);
+  max-width: none !important;
+  margin-inline: calc((100% - var(--angle-diagram-width)) / 2) !important;
 }
 
 /* Dieselben Akzentfarben auch in bereits gespeicherten SVG-Zahlenstrahlen. */
@@ -1587,6 +1589,9 @@
   .quiz-single-task-help-graphic {
     overflow-x: auto;
     padding-block: 0.4em;
+  }
+  .quiz-single-task-text--winkelsaetze {
+    overflow-x: visible;
   }
   .quiz-single-task-help-graphic {
     justify-content: safe center;
