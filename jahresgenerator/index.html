@@ -1,44 +1,45 @@
 <!doctype html>
-<html lang="de"
-  ><head
-    ><meta charset="utf-8" /><meta
-      name="viewport"
-      content="width=device-width, initial-scale=1" /><title
-      >Jahresplaner · Grundlagen</title
-    >
-    <link rel="stylesheet" href="style.css" /><link rel="stylesheet" href="matrix.css"
-  /></head>
-  <body
-    ><main>
-      <header
-        ><div
-          ><small>MATH TASK GENERATOR</small
-          ><h1>Grundlagen · Jahresplaner</h1></div
-        >
-        <div
-          ><span id="profileStatus" role="status"></span>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Jahresplaner · Grundlagen</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="matrix.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <small>MATH TASK GENERATOR</small>
+          <h1>Grundlagen · Jahresplaner</h1>
+        </div>
+        <div>
+          <span id="profileStatus" role="status"></span>
           <button id="load">JSON laden</button>
-          <input type="file" id="file" accept=".json" hidden /><button id="save"
-            >Einstellungen speichern</button
-          ></div
-        ></header
-      >
+          <input type="file" id="file" accept=".json" hidden /><button
+            id="save"
+          >
+            Einstellungen speichern
+          </button>
+        </div>
+      </header>
       <section id="form">
         <label
-          >Zielklasse<select id="grade"
-            ><option>5</option
-            ><option>6</option
-            ><option>7</option
-            ><option selected>8</option
-            ><option>9</option
-            ><option>10</option></select
-          ></label
+          >Zielklasse<select id="grade">
+            <option>5</option>
+            <option>6</option>
+            <option>7</option>
+            <option selected>8</option>
+            <option>9</option>
+            <option>10</option>
+          </select></label
         >
         <label
-          >Taschenrechner<select id="mode"
-            ><option value="standard">Ohne</option
-            ><option value="calculator">Mit</option></select
-          ></label
+          >Taschenrechner<select id="mode">
+            <option value="standard">Ohne</option>
+            <option value="calculator">Mit</option>
+          </select></label
         >
         <label
           >Blätter<input
@@ -68,56 +69,69 @@
             required
         /></label>
         <label class="sheet-title"
-          >Titel mit {Klasse} und {Nr}<input id="title" value="Grundlagenübung Nr. {Nr}"
+          >Titel mit {Klasse} und {Nr}<input
+            id="title"
+            value="Grundlagenübung Nr. {Nr}"
         /></label>
         <label
-          >Format<select id="format"
-            ><option value="2">A5</option
-            ><option value="1">A4</option></select
-          ></label
+          >Format<select id="format">
+            <option value="2">A5</option>
+            <option value="1">A4</option>
+          </select></label
         >
         <label
           >Nummerierung<select id="numbering">
             <option value="grouped">Bündel</option>
             <option value="single">Einzeln</option>
-          </select></label>
+          </select></label
+        >
         <label
           >Bewertung<select id="worksheetGrading">
             <option value="none">Keine</option>
             <option value="header" selected>Bewertung</option>
             <option value="points">Punkteanzeige</option>
             <option value="both">Beides</option>
-          </select></label>
+          </select></label
+        >
         <label
-          >Reihenfolge<select id="order"
-            ><option value="ordered">Geordnet</option
-            ><option value="random">Zufällig</option
-            ><option value="random-ordered">Zufällig gruppiert</option></select
-          ></label
+          >Reihenfolge<select id="order">
+            <option value="ordered">Geordnet</option>
+            <option value="random">Zufällig</option>
+            <option value="random-ordered">Zufällig gruppiert</option>
+          </select></label
         >
         <label
           >Dateiname ohne Endung<input id="filename" value="GU_{Klasse}_{Nr}"
         /></label>
-        <label>Unterordner mit {Klasse} und {Nr}<input id="foldername" value="{Nr}" /></label>
+        <label
+          >Unterordner mit {Klasse} und {Nr}<input id="foldername" value="{Nr}"
+        /></label>
       </section>
-      <details id="production"
-        ><summary>Serienproduktion für Klasse <span id="productionGrade"></span></summary>
-        <p id="hint"
-          >Für die automatische Produktion den Jahresplaner über
-          <b>start.bat</b> öffnen.</p
-        >
+      <details id="production">
+        <summary>
+          Serienproduktion für Klasse <span id="productionGrade"></span>
+        </summary>
+        <p id="hint">
+          Für die automatische Produktion den Jahresplaner über
+          <b>start.bat</b> öffnen.
+        </p>
         <div id="desktop" hidden>
           <div class="actions">
             <button id="folder">Ausgabeordner wählen</button>
             <span id="path"></span>
           </div>
-          <p>Zum Fortsetzen die config.json laden und ihren Ordner auswählen.</p>
+          <p>
+            Zum Fortsetzen die config.json laden und ihren Ordner auswählen.
+          </p>
           <div class="actions">
             <fieldset id="pdf">
               <legend>Zusätzliche PDFs</legend>
-              <label><input type="checkbox" value="tasks">Aufgaben</label>
-              <label><input type="checkbox" value="solutions">Lösung</label>
-              <label><input type="checkbox" value="practice">Übung mit Lösung (A4)</label>
+              <label><input type="checkbox" value="tasks" />Aufgaben</label>
+              <label><input type="checkbox" value="solutions" />Lösung</label>
+              <label
+                ><input type="checkbox" value="practice" />Übung mit Lösung
+                (A4)</label
+              >
             </fieldset>
             <label
               >PDF-Format<select id="pdfFormat">
@@ -127,80 +141,113 @@
               </select></label
             >
           </div>
-          <p>JSON und HTML entstehen automatisch. Ausgewählte PDFs werden auch für vorhandene Blätter neu erstellt.</p>
+          <p>
+            JSON und HTML entstehen automatisch. Ausgewählte PDFs werden auch
+            für vorhandene Blätter neu erstellt.
+          </p>
           <div class="actions">
             <button data-action="all">Produzieren / fortsetzen</button>
             <button id="stop" disabled>Anhalten</button>
             <button data-action="links">Nur URLs und Konfiguration</button>
           </div>
           <div class="actions single-sheet">
-            <label>Blatt <input type="number" id="number" min="1" value="1"></label>
+            <label
+              >Blatt <input type="number" id="number" min="1" value="1"
+            /></label>
             <button data-action="single">Einzelblatt neu erzeugen</button>
             <small>Vorhandene Dateien werden vor dem Ersetzen gesichert.</small>
           </div>
-          <progress id="progress" value="0" max="1"></progress
-          ><p id="status" role="status"></p> </div
-      ></details>
-      <nav
-        ><button data-tab="types">Aufgabentypen</button
+          <progress id="progress" value="0" max="1"></progress>
+          <p id="status" role="status"></p>
+        </div>
+      </details>
+      <nav>
+        <button data-tab="types">Aufgabentypen</button
         ><button data-tab="matrix">Jahresmatrix</button
         ><button data-tab="overview">Jahresübersicht</button
         ><button data-tab="weeks">Dateiübersicht</button
-        ><button id="roll">Neu mischen</button></nav
-      >
-      <p id="info" role="status"></p><p id="error" role="alert"></p>
+        ><button id="roll">Neu mischen</button>
+      </nav>
+      <p id="info" role="status"></p>
+      <p id="error" role="alert"></p>
       <section id="types">
         <fieldset>
           <legend>Aufgabengruppen je Blatt</legend>
-          <input id="groupName" placeholder="Gruppenname" aria-label="Gruppenname" maxlength="40">
+          <input
+            id="groupName"
+            placeholder="Gruppenname"
+            aria-label="Gruppenname"
+            maxlength="40"
+          />
           <select id="groupRule" aria-label="Gruppenregel">
             <option value="exact">Genau eine</option>
             <option value="max">Höchstens eine</option>
           </select>
           <button id="addGroup">Gruppe anlegen</button>
-          <p>Wähle die Gruppe unten als Kategorie der gewünschten Typen. Jede Gruppe belegt maximal einen Platz. Leere Gruppen sind inaktiv.</p>
+          <p>
+            Wähle die Gruppe unten als Kategorie der gewünschten Typen. Jede
+            Gruppe belegt maximal einen Platz. Leere Gruppen sind inaktiv.
+          </p>
           <div id="groups"></div>
         </fieldset>
         <input
           type="search"
           id="search"
           placeholder="Aufgabentyp suchen"
-          aria-label="Aufgabentyp suchen" />
-        <label id="weightSwitch"><input type="checkbox" id="weightsEnabled"> Gewichte verwenden</label>
+          aria-label="Aufgabentyp suchen"
+        />
+        <label id="weightSwitch"
+          ><input type="checkbox" id="weightsEnabled" /> Gewichte
+          verwenden</label
+        >
         <span id="weightHint" hidden>0–9 · 0 für einmalige Verwendung</span>
         <h3 id="oldHeading"></h3>
         <div id="list"></div>
         <div id="newSection" hidden>
           <h3 id="newHeading"></h3>
-          <p>Neue Aufgabentypen sind zunächst ausgeschlossen. Gib sie bei Bedarf ab einer bestimmten Nummer als Wechselaufgaben frei.</p>
+          <p>
+            Neue Aufgabentypen sind zunächst ausgeschlossen. Gib sie bei Bedarf
+            ab einer bestimmten Nummer als Wechselaufgaben frei.
+          </p>
           <div id="newTypes"></div>
-        </div
-      ></section>
-      <section id="matrix" class="year-matrix" hidden
-        ><p
-          >● Geplant pro Blatt · ○ Bei der Druckanpassung entfallen · Σ Anzahl der ausgefüllten Punkte.</p
-        ><div class="scroll"></div
-      ></section>
-      <section id="overview" hidden
-        ><button id="links">URLs herunterladen</button
-        ><p
-          >Der Link öffnet die Einstellungen im Generator. Dort „Arbeitsblatt“
-          wählen und als JSON speichern.</p
-        ><div id="rows"></div
-      ></section>
+        </div>
+      </section>
+      <section id="matrix" class="year-matrix" hidden>
+        <p>
+          ● Geplant pro Blatt · ○ Bei der Druckanpassung entfallen · Σ Anzahl
+          der ausgefüllten Punkte.
+        </p>
+        <div class="scroll"></div>
+      </section>
+      <section id="overview" hidden>
+        <button id="links">URLs herunterladen</button>
+        <p>
+          Der Link öffnet die Einstellungen im Generator. Dort „Arbeitsblatt“
+          wählen und als JSON speichern.
+        </p>
+        <div id="rows"></div>
+      </section>
       <section id="weeks" hidden>
         <div class="actions">
           <button id="weekFolder">Ausgabeordner wählen</button>
           <button id="weekReload">Aktualisieren</button>
-          <a id="detailHtml" target="_blank" rel="noopener" hidden>Detailansicht als HTML ↗</a>
-          <a id="matrixHtml" target="_blank" rel="noopener" hidden>Jahresmatrix als HTML ↗</a>
-          <a id="practiceHtml" target="_blank" rel="noopener" hidden>Uebungssammlung ↗</a>
+          <a id="detailHtml" target="_blank" rel="noopener" hidden
+            >Detailansicht als HTML ↗</a
+          >
+          <a id="matrixHtml" target="_blank" rel="noopener" hidden
+            >Jahresmatrix als HTML ↗</a
+          >
+          <a id="practiceHtml" target="_blank" rel="noopener" hidden
+            >Uebungssammlung ↗</a
+          >
           <span id="weekPath"></span>
         </div>
         <nav id="weekGrades" aria-label="Erzeugte Klassen"></nav>
         <p id="weekStatus" role="status"></p>
         <div id="weekList" tabindex="0" aria-label="Nummern und Dateien"></div>
-      </section> </main
-    ><script src="planner.js"></script
-    ><script src="app.js"></script></body
-></html>
+      </section>
+    </main>
+    <script src="planner.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

@@ -135,8 +135,12 @@ createApp({
       data: () => ({ expanded: false }),
       computed: {
         selected: {
-          get() { return this.modelValue; },
-          set(value) { this.$emit("update:modelValue", value); },
+          get() {
+            return this.modelValue;
+          },
+          set(value) {
+            this.$emit("update:modelValue", value);
+          },
         },
       },
     },
@@ -154,19 +158,28 @@ createApp({
     const stories = window.MTGSachaufgaben.definitions;
     const shareTypes = { ...window.MTGShareLinkTypeRegistry };
     for (const [key, story] of Object.entries(stories)) {
-      typeLabels[key] = "Sachaufgabe · " + story.label + (story.multi ? " (mit Teilaufgaben)" : "");
+      typeLabels[key] =
+        "Sachaufgabe · " +
+        story.label +
+        (story.multi ? " (mit Teilaufgaben)" : "");
       shareTypes[key] = story.id;
     }
     const state = window.MTGStateModule.createState(Vue, typeLabels);
     const variantChoices = taskCatalog?.variantChoices ?? {};
     const taskVariants = reactive(
       Object.fromEntries(
-        Object.entries(variantChoices).map(([key, choices]) => [key, Object.keys(choices)]),
+        Object.entries(variantChoices).map(([key, choices]) => [
+          key,
+          Object.keys(choices),
+        ]),
       ),
     );
     const resetDeselectedVariants = (nextTypes) => {
       for (const [type, choices] of Object.entries(variantChoices)) {
-        if (state.selectedTypes.value.includes(type) && !nextTypes.includes(type)) {
+        if (
+          state.selectedTypes.value.includes(type) &&
+          !nextTypes.includes(type)
+        ) {
           taskVariants[type] = Object.keys(choices);
         }
       }
@@ -174,24 +187,32 @@ createApp({
     // Bei vollständiger Auswahl bleibt die ursprüngliche Zufallsverteilung aktiv.
     state.variantFilter = (type) => {
       const selected = taskVariants[type];
-      if (selected && selected.length < Object.keys(variantChoices[type]).length)
+      if (
+        selected &&
+        selected.length < Object.keys(variantChoices[type]).length
+      )
         return selected;
     };
-    const shareLink = window.MTGShareLinkModule.createCodec(
-      shareTypes,
-    );
+    const shareLink = window.MTGShareLinkModule.createCodec(shareTypes);
     const initialShareConfig = shareLink.read(window.location.href);
-    const storyMulti = ref(initialShareConfig.types?.some(key => stories[key]?.multi) ?? false);
+    const storyMulti = ref(
+      initialShareConfig.types?.some((key) => stories[key]?.multi) ?? false,
+    );
     const storyEntries = computed(() => {
-      const grade = selectedGrade.value === "GS" ? "grundschule" : "klasse" + selectedGrade.value;
-      return Object.entries(stories).filter(([, story]) =>
-        story.multi === storyMulti.value &&
-        taskCatalog.isAvailable(story.reference, "default", grade));
+      const grade =
+        selectedGrade.value === "GS"
+          ? "grundschule"
+          : "klasse" + selectedGrade.value;
+      return Object.entries(stories).filter(
+        ([, story]) =>
+          story.multi === storyMulti.value &&
+          taskCatalog.isAvailable(story.reference, "default", grade),
+      );
     });
     const changeStoryMode = (multi) => {
       if (storyMulti.value === multi) return;
       storyMulti.value = multi;
-      state.selectedTypes.value = state.selectedTypes.value.map(key => {
+      state.selectedTypes.value = state.selectedTypes.value.map((key) => {
         const story = stories[key];
         if (!story || story.multi === multi) return key;
         state.taskWeights.value[story.other] = state.taskWeights.value[key];
@@ -220,7 +241,8 @@ createApp({
       const frame = collectionFrame.value;
       if (!frame || event.source !== frame.contentWindow) return;
       const height = event.data?.collectionHeight;
-      if (Number.isFinite(height) && height > 0) frame.style.height = height + "px";
+      if (Number.isFinite(height) && height > 0)
+        frame.style.height = height + "px";
     };
     const gradeOptions = ["GS", 5, 6, 7, 8, 9, 10];
     /* Dreiecks- und Körper-Baukasten deaktiviert.
@@ -312,16 +334,15 @@ createApp({
           ? "grundschule"
           : `klasse${selectedGrade.value}`;
       const catalogKeys = taskCatalog
-        ? taskCatalog
-            .forGrade(
-              state.taskMode.value === "calculator" ? "calculator" : "default",
-              gradeKey,
-            )
-            // .filter(
-              // (key) =>
-                // !key.endsWith("_baukasten") && key !== "koerperbaukasten",
-            // )
-        : allTypes;
+        ? taskCatalog.forGrade(
+            state.taskMode.value === "calculator" ? "calculator" : "default",
+            gradeKey,
+          )
+        : // .filter(
+          // (key) =>
+          // !key.endsWith("_baukasten") && key !== "koerperbaukasten",
+          // )
+          allTypes;
       /*
       const numericGrade =
         selectedGrade.value === "GS" ? 0 : Number(selectedGrade.value);
@@ -566,8 +587,10 @@ createApp({
               : [];
             const typesToSelect =
               metadataTypes.length > 0 ? metadataTypes : importedTypes;
-            if (typesToSelect.some(key => stories[key])) {
-              storyMulti.value = typesToSelect.some(key => stories[key]?.multi);
+            if (typesToSelect.some((key) => stories[key])) {
+              storyMulti.value = typesToSelect.some(
+                (key) => stories[key]?.multi,
+              );
             }
             const visibleKeys = new Set(getVisibleKeys());
             setSelectedTypes(
@@ -1980,7 +2003,8 @@ createApp({
         );
 
       if (allSelected) {
-        if (selectedTypesRef === state.selectedTypes) resetDeselectedVariants([]);
+        if (selectedTypesRef === state.selectedTypes)
+          resetDeselectedVariants([]);
         selectedTypesRef.value = [];
       } else {
         selectedTypesRef.value = [...activeVisibleTypeKeys.value];

@@ -1,3 +1,4 @@
 package-lock.json
 **/*.min.js
 **/*.min.css
+visualisierung/vendor/mathjax-3.2.2/tex-svg.js

@@ -1,7 +1,7 @@
 <!doctype html>
-<html lang="de"
-  ><head
-    ><meta charset="utf-8" />
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
@@ -318,26 +318,136 @@
         margin-top: 0.8rem;
         flex-wrap: wrap;
       }
-      #scale { margin:.6rem auto 1rem; max-width:48rem; }
-      #beam { position:relative; margin-bottom:40px; }
-      #tilt::after { content:""; position:absolute; inset:auto 5% 0; height:8px; border-radius:6px; background:var(--acc); }
-      #pivot { position:absolute; bottom:-32px; left:50%; transform:translateX(-50%); border:20px solid transparent; border-top:0; border-bottom:36px solid var(--mut); }
-      #relation { text-align:center; font-size:1.55rem; font-weight:bold; }
-      #pans { display:grid; grid-template-columns:44% 12% 44%; align-items:end; }
-      .pan { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px; padding:8px 2px; min-height:2.6rem; border-bottom:6px solid var(--ink); border-radius:0 0 16px 16px; font-size:clamp(1rem,3vw,var(--fs)); overflow:auto; }
-      .weight { background:var(--ok); color:var(--okb); border:1px solid currentColor; border-radius:6px; min-width:1.45em; text-align:center; padding:.1em; font-weight:600; }
-      .weight.variable { background:var(--acc2); color:var(--acc); }
-      .weight.negative { border-style:dashed; color:var(--err); background:var(--card); }
-      #balanceControls, #trial { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:.4rem; margin:.45rem 0; }
-      #scale [hidden], #scale[hidden] {display:none}
-      #scale input {width:5rem; min-width:0; padding:.35rem; background:var(--card); color:var(--ink); border:1px solid var(--mut); border-radius:6px}
-      #scale button {padding:.35rem .65rem}
-      #scaleError, #reason {text-align:center}
-      #tilt::before { content:""; position:absolute; bottom:5px; left:22%; right:22%; height:17px; border-inline:5px solid var(--acc); }
-      #pivot::after { content:""; position:absolute; width:12px; height:12px; border-radius:50%; top:-8px; left:-6px; background:var(--card); border:3px solid var(--ink); box-sizing:border-box; z-index:1; }
-      #tilt {position:relative; padding-bottom:22px; transition:transform .28s ease; transform-origin:50% calc(100% - 4px)}
-      #tilt #relation {align-self:center}
-      #beam:has(#tilt[data-test]) {padding-top:22px}
+      #scale {
+        margin: 0.6rem auto 1rem;
+        max-width: 48rem;
+      }
+      #beam {
+        position: relative;
+        margin-bottom: 40px;
+      }
+      #tilt::after {
+        content: "";
+        position: absolute;
+        inset: auto 5% 0;
+        height: 8px;
+        border-radius: 6px;
+        background: var(--acc);
+      }
+      #pivot {
+        position: absolute;
+        bottom: -32px;
+        left: 50%;
+        transform: translateX(-50%);
+        border: 20px solid transparent;
+        border-top: 0;
+        border-bottom: 36px solid var(--mut);
+      }
+      #relation {
+        text-align: center;
+        font-size: 1.55rem;
+        font-weight: bold;
+      }
+      #pans {
+        display: grid;
+        grid-template-columns: 44% 12% 44%;
+        align-items: end;
+      }
+      .pan {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        padding: 8px 2px;
+        min-height: 2.6rem;
+        border-bottom: 6px solid var(--ink);
+        border-radius: 0 0 16px 16px;
+        font-size: clamp(1rem, 3vw, var(--fs));
+        overflow: auto;
+      }
+      .weight {
+        background: var(--ok);
+        color: var(--okb);
+        border: 1px solid currentColor;
+        border-radius: 6px;
+        min-width: 1.45em;
+        text-align: center;
+        padding: 0.1em;
+        font-weight: 600;
+      }
+      .weight.variable {
+        background: var(--acc2);
+        color: var(--acc);
+      }
+      .weight.negative {
+        border-style: dashed;
+        color: var(--err);
+        background: var(--card);
+      }
+      #balanceControls,
+      #trial {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        margin: 0.45rem 0;
+      }
+      #scale [hidden],
+      #scale[hidden] {
+        display: none;
+      }
+      #scale input {
+        width: 5rem;
+        min-width: 0;
+        padding: 0.35rem;
+        background: var(--card);
+        color: var(--ink);
+        border: 1px solid var(--mut);
+        border-radius: 6px;
+      }
+      #scale button {
+        padding: 0.35rem 0.65rem;
+      }
+      #scaleError,
+      #reason {
+        text-align: center;
+      }
+      #tilt::before {
+        content: "";
+        position: absolute;
+        bottom: 5px;
+        left: 22%;
+        right: 22%;
+        height: 17px;
+        border-inline: 5px solid var(--acc);
+      }
+      #pivot::after {
+        content: "";
+        position: absolute;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        top: -8px;
+        left: -6px;
+        background: var(--card);
+        border: 3px solid var(--ink);
+        box-sizing: border-box;
+        z-index: 1;
+      }
+      #tilt {
+        position: relative;
+        padding-bottom: 22px;
+        transition: transform 0.28s ease;
+        transform-origin: 50% calc(100% - 4px);
+      }
+      #tilt #relation {
+        align-self: center;
+      }
+      #beam:has(#tilt[data-test]) {
+        padding-top: 22px;
+      }
     </style>
     <script>
       window.MathJax = {
@@ -361,9 +471,9 @@
     ></script>
     <link rel="stylesheet" href="../../css/shell.css" />
     <script defer src="../tool-home.js"></script>
-  </head
-  ><body
-    ><svg width="0" height="0" style="position: absolute">
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute">
       <defs>
         <marker
           id="ah"
@@ -376,63 +486,69 @@
         >
           <path d="M0 0L10 5L0 10z" fill="currentColor" />
         </marker>
-      </defs></svg
-    ><div class="wrap">
-      <header data-tool-home="toolbar"
-        ><h1>Gleichungswaage</h1>
-        <nav class="tabs" id="tm"
-          ><button data-m="eq" class="on">Gleichungen</button
-          ><button data-m="fo">Formeln umstellen</button></nav
-        >
+      </defs>
+    </svg>
+    <div class="wrap">
+      <header data-tool-home="toolbar">
+        <h1>Gleichungswaage</h1>
+        <nav class="tabs" id="tm">
+          <button data-m="eq" class="on">Gleichungen</button
+          ><button data-m="fo">Formeln umstellen</button>
+        </nav>
         <button class="ghost" id="fm" title="Schrift kleiner">A−</button
         ><button class="ghost" id="fp" title="Schrift größer">A+</button>
-        <button class="ghost" id="th" title="Hell/Dunkel umschalten"
-          >◐ Hell/Dunkel</button
-        ><button class="ghost" id="hide">Menü ausblenden</button></header
-      >
+        <button class="ghost" id="th" title="Hell/Dunkel umschalten">
+          ◐ Hell/Dunkel</button
+        ><button class="ghost" id="hide">Menü ausblenden</button>
+      </header>
 
       <section class="card" id="menu">
-        <nav class="tabs" id="ts" style="width: fit-content"
-          ><button data-s="rnd" class="on">Zufällig</button
-          ><button data-s="own">Eigene Eingabe</button></nav
-        >
-        <div id="pEq"
-          ><div class="inrow"
-            ><div class="popwrap"
-              ><button class="ghost" id="vbtn">Varianten ▾</button
-              ><div class="pop" id="pop" hidden
-                ><div class="inrow"
-                  ><button class="ghost" id="vall">Alle auswählen</button
-                  ><button class="ghost" id="vnone">Keine</button></div
-                ><div class="vlist" id="types"></div></div></div
-            ><label
+        <nav class="tabs" id="ts" style="width: fit-content">
+          <button data-s="rnd" class="on">Zufällig</button
+          ><button data-s="own">Eigene Eingabe</button>
+        </nav>
+        <div id="pEq">
+          <div class="inrow">
+            <div class="popwrap">
+              <button class="ghost" id="vbtn">Varianten ▾</button>
+              <div class="pop" id="pop" hidden>
+                <div class="inrow">
+                  <button class="ghost" id="vall">Alle auswählen</button
+                  ><button class="ghost" id="vnone">Keine</button>
+                </div>
+                <div class="vlist" id="types"></div>
+              </div>
+            </div>
+            <label
               ><input type="checkbox" id="ganz" checked /> ganzzahlige
               Lösung</label
-            ></div
-          ></div
-        >
+            >
+          </div>
+        </div>
         <div id="pFo"><div class="chk" id="grp"></div></div>
-        <div id="pOwn"
-          ><div class="inrow"
-            ><input
+        <div id="pOwn">
+          <div class="inrow">
+            <input
               type="text"
               id="inp"
               autocomplete="off"
               spellcheck="false"
               placeholder="z. B. 3x + 2 = 5x − 8"
-            /><button class="pri" id="go">Lösen</button></div
-          >
-          <div class="sym" id="sym"></div><p class="hint" id="hint"></p
-        ></div>
-        <div class="inrow" id="pVar"
-          ><label
+            /><button class="pri" id="go">Lösen</button>
+          </div>
+          <div class="sym" id="sym"></div>
+          <p class="hint" id="hint"></p>
+        </div>
+        <div class="inrow" id="pVar">
+          <label
             >Umstellen nach
-            <select id="vsel"></select></label
-        ></div>
-        <div class="chk"
-          ><label
-            ><input type="checkbox" id="useScale" checked /> Waage</label>
-          <label><input type="checkbox" id="arr" /> Äquivalenzumformung mit
+            <select id="vsel"></select
+          ></label>
+        </div>
+        <div class="chk">
+          <label><input type="checkbox" id="useScale" checked /> Waage</label>
+          <label
+            ><input type="checkbox" id="arr" /> Äquivalenzumformung mit
             Pfeilen</label
           >
           <label
@@ -441,21 +557,21 @@
           >
           <label
             ><input type="checkbox" id="dec" /> Dezimalwert (2 Stellen)</label
-          ></div
-        >
-        <div class="inrow" id="pSeed"
-          ><label
+          >
+        </div>
+        <div class="inrow" id="pSeed">
+          <label
             >Aufgabennummer
             <input type="number" id="seedin" style="width: 7rem" /></label
           ><button class="pri" id="new">Neue Aufgabe</button
           ><span class="hint"
             >Die Nummer steht im Link (#…) und erzeugt dieselbe Aufgabe.</span
-          ></div
-        >
+          >
+        </div>
       </section>
 
-      <section class="card"
-        ><div id="task"></div>
+      <section class="card">
+        <div id="task"></div>
         <div id="scale" hidden>
           <div id="reason" class="hint"></div>
           <div id="beam">
@@ -469,34 +585,49 @@
             </div>
           </div>
           <form id="balanceControls">
-            <label>Beidseitig
+            <label
+              >Beidseitig
               <select id="operation" aria-label="Rechenart">
-                <option value="-">−</option><option value="+">+</option>
-                <option value="*">·</option><option value="/">:</option>
+                <option value="-">−</option>
+                <option value="+">+</option>
+                <option value="*">·</option>
+                <option value="/">:</option>
               </select>
             </label>
-            <input id="operand" value="1" aria-label="Zahl oder Term" required autocomplete="off">
+            <input
+              id="operand"
+              value="1"
+              aria-label="Zahl oder Term"
+              required
+              autocomplete="off"
+            />
             <button class="pri">Anwenden</button>
-            <button type="button" id="restart" class="ghost">Neu beginnen</button>
+            <button type="button" id="restart" class="ghost">
+              Neu beginnen
+            </button>
           </form>
           <div id="trial">
-            <label><input id="testMode" type="checkbox" style="width:auto"> Probe</label>
-            <label id="trialField" hidden><span id="variable"></span> =
-              <input id="trialValue" value="1" aria-label="Probewert">
+            <label
+              ><input id="testMode" type="checkbox" style="width: auto" />
+              Probe</label
+            >
+            <label id="trialField" hidden
+              ><span id="variable"></span> =
+              <input id="trialValue" value="1" aria-label="Probewert" />
             </label>
             <output id="comparison"></output>
           </div>
           <div class="err" role="alert" id="scaleError"></div>
         </div>
         <div id="rows"></div>
-        <div class="nav"
-          ><button id="b0">⏮</button><button id="b1">◀ Zurück</button
+        <div class="nav">
+          <button id="b0">⏮</button><button id="b1">◀ Zurück</button
           ><span id="cnt" class="hint"></span
           ><span class="hint">(→ Weiter - Leertaste = neue Aufgabe)</span
           ><button id="b2" class="pri">Weiter ▶</button
-          ><button id="b3">Alles ⏭</button></div
-        ></section
-      >
+          ><button id="b3">Alles ⏭</button>
+        </div>
+      </section>
     </div>
     <script>
       const $ = (id) => document.getElementById(id),
@@ -787,14 +918,16 @@
             rows.push({ t, o: null, n, sides: [L, R], ...x });
           };
         if (opt.sides) {
-          [L,R] = opt.sides;
+          [L, R] = opt.sides;
           add(ptx(L) + " = " + ptx(R), null, "Eigener Schritt");
         } else {
-          const ts = tok(str), k = ts.indexOf("=");
+          const ts = tok(str),
+            k = ts.indexOf("=");
           DOTS = ts.includes("*");
           if (k < 0 || ts.indexOf("=", k + 1) >= 0)
             throw Error("Bitte genau ein Gleichheitszeichen verwenden.");
-          const A = parse(ts.slice(0,k)), B = parse(ts.slice(k+1));
+          const A = parse(ts.slice(0, k)),
+            B = parse(ts.slice(k + 1));
           const base = tx(A) + " = " + tx(B);
           L = ev(A);
           R = ev(B);
@@ -802,7 +935,8 @@
           const expanded = ptx(L) + " = " + ptx(R);
           const sq = (s) => s.replace(/\\left|\\right|\\cdot|\s/g, "");
           const br = base.includes("\\left");
-          if (br && sq(expanded) !== sq(base)) add(expanded, null, "Klammern auflösen");
+          if (br && sq(expanded) !== sq(base))
+            add(expanded, null, "Klammern auflösen");
           const count = L.length + R.length;
           L = merge(L);
           R = merge(R);
@@ -893,7 +1027,7 @@
               R = merge(
                 R.map((t) => ({ c: fm(t.c, iv.c), m: mulm(t.m, iv.m) })),
               );
-              L = [{c:F(1), m:{[v]:n}}];
+              L = [{ c: F(1), m: { [v]: n } }];
               add(
                 lv + " = " + ptx(R),
                 opDiv(d),
@@ -1212,7 +1346,9 @@
       }
       const mj = (t) => `<span class="m" data-tex="${esc(t)}"></span>`;
       function linearTerm(term) {
-        return Object.keys(term.m).every(k => k === S.cur.v && term.m[k] === 1);
+        return Object.keys(term.m).every(
+          (k) => k === S.cur.v && term.m[k] === 1,
+        );
       }
 
       function readAmount(id, allowVariable) {
@@ -1220,7 +1356,11 @@
         const tokens = tok(input);
         if (!tokens.length || tokens.includes("=") || tokens.includes("^"))
           throw Error("Bitte eine Zahl oder einen linearen Term eingeben.");
-        if (tokens.some(t => /\p{L}/u.test(t) && (!allowVariable || t !== S.cur.v)))
+        if (
+          tokens.some(
+            (t) => /\p{L}/u.test(t) && (!allowVariable || t !== S.cur.v),
+          )
+        )
           throw Error("Hier ist nur eine Zahl zulässig.");
         const expression = parse(tokens);
         function checkDenominators(node, denominator = false) {
@@ -1231,20 +1371,21 @@
         }
         checkDenominators(expression);
         const terms = ev(expression);
-        if (!terms.every(linearTerm)) throw Error("Bitte einen linearen Term eingeben.");
+        if (!terms.every(linearTerm))
+          throw Error("Bitte einen linearen Term eingeben.");
         return merge(terms);
       }
 
       function fillPan(id, terms) {
         const pan = $(id);
         pan.replaceChildren();
-        const split = terms.reduce((n,t) => n + Math.abs(t.c[0]),0) <= 12;
+        const split = terms.reduce((n, t) => n + Math.abs(t.c[0]), 0) <= 12;
         for (const term of terms) {
-          const [n,d] = term.c;
+          const [n, d] = term.c;
           if (!n) continue;
           const count = split && d === 1 ? Math.abs(n) : 1;
-          const label = plain(tt({...term,c:F(n/count,d)},true));
-          for (let i=0; i<count; i++) {
+          const label = plain(tt({ ...term, c: F(n / count, d) }, true));
+          for (let i = 0; i < count; i++) {
             const tile = document.createElement("span");
             tile.className = "weight";
             tile.classList.toggle("variable", !!term.m[S.cur.v]);
@@ -1266,20 +1407,23 @@
         try {
           const sides = S.rows[S.k].sides;
           if (testing) {
-            const value = readAmount("trialValue",false)[0]?.c ?? F(0);
-            const [a,b] = sides.map(side => evalP(side,S.cur.v,value));
-            sign = Math.sign(a[0]*b[1] - b[0]*a[1]);
-            const number = ([n,d]) => d === 1 ? String(n) : n + "/" + d;
-            $("comparison").textContent = number(a) + (sign > 0 ? " > " : sign < 0 ? " < " : " = ") + number(b);
-          } else if (sides.flat().every(t => !Object.keys(t.m).length)) {
-            const [a,b] = sides.map(side => evalP(side,S.cur.v,F(0)));
-            sign = Math.sign(a[0]*b[1] - b[0]*a[1]);
+            const value = readAmount("trialValue", false)[0]?.c ?? F(0);
+            const [a, b] = sides.map((side) => evalP(side, S.cur.v, value));
+            sign = Math.sign(a[0] * b[1] - b[0] * a[1]);
+            const number = ([n, d]) => (d === 1 ? String(n) : n + "/" + d);
+            $("comparison").textContent =
+              number(a) +
+              (sign > 0 ? " > " : sign < 0 ? " < " : " = ") +
+              number(b);
+          } else if (sides.flat().every((t) => !Object.keys(t.m).length)) {
+            const [a, b] = sides.map((side) => evalP(side, S.cur.v, F(0)));
+            sign = Math.sign(a[0] * b[1] - b[0] * a[1]);
           }
         } catch (error) {
           $("scaleError").textContent = error.message;
         }
         $("relation").textContent = sign > 0 ? ">" : sign < 0 ? "<" : "=";
-        $("tilt").style.transform = "rotate(" + (-sign*4) + "deg)";
+        $("tilt").style.transform = "rotate(" + -sign * 4 + "deg)";
       }
 
       function drawBalance() {
@@ -1290,35 +1434,42 @@
         $("scale").hidden = false;
         $("reason").textContent = row.n;
         $("variable").textContent = S.cur.v;
-        fillPan("leftPan",sides[0]);
-        fillPan("rightPan",sides[1]);
-        $("balanceControls").hidden = !sides.flat().some(t => t.m[S.cur.v]);
+        fillPan("leftPan", sides[0]);
+        fillPan("rightPan", sides[1]);
+        $("balanceControls").hidden = !sides.flat().some((t) => t.m[S.cur.v]);
         compareSides();
       }
 
       $("trialValue").oninput = $("testMode").onchange = compareSides;
       $("restart").onclick = run;
-      $("balanceControls").onsubmit = event => {
+      $("balanceControls").onsubmit = (event) => {
         event.preventDefault();
         try {
           const operation = $("operation").value;
           const additive = operation === "+" || operation === "-";
-          const terms = readAmount("operand",additive);
+          const terms = readAmount("operand", additive);
           const factor = terms[0]?.c;
           if (!factor) throw Error("Wähle einen Wert ungleich null.");
-          const sides = S.rows[S.k].sides.map(side => {
-            if (additive) return merge(side.concat(operation === "-" ? terms.map(ngt) : terms));
+          const sides = S.rows[S.k].sides.map((side) => {
+            if (additive)
+              return merge(
+                side.concat(operation === "-" ? terms.map(ngt) : terms),
+              );
             const scale = operation === "*" ? fm : fd;
-            return merge(side.map(t => ({m:t.m, c:scale(t.c,factor)})));
+            return merge(side.map((t) => ({ m: t.m, c: scale(t.c, factor) })));
           });
-          if (sides.flat().some(t => !t.c.every(Number.isSafeInteger)))
+          if (sides.flat().some((t) => !t.c.every(Number.isSafeInteger)))
             throw Error("Bitte kleinere Zahlen verwenden.");
-          const next = solveEq("",S.cur.v,{sides,set:true}).rows;
+          const next = solveEq("", S.cur.v, { sides, set: true }).rows;
           const value = ptx(terms);
-          const operand = terms.length > 1 || factor[0] < 0 ? "\\left("+value+"\\right)" : value;
-          const symbol = operation === "*" ? "\\cdot" : operation === "/" ? ":" : operation;
+          const operand =
+            terms.length > 1 || factor[0] < 0
+              ? "\\left(" + value + "\\right)"
+              : value;
+          const symbol =
+            operation === "*" ? "\\cdot" : operation === "/" ? ":" : operation;
           S.rows[S.k].o = symbol + "\\," + operand;
-          S.rows.splice(S.k+1, S.rows.length, ...next);
+          S.rows.splice(S.k + 1, S.rows.length, ...next);
           S.k++;
           show();
         } catch (error) {
@@ -1535,6 +1686,6 @@
       window.addEventListener("hashchange", fromHash);
       ui();
       if (!fromHash()) newTask();
-    </script></body
-  ></html
->
+    </script>
+  </body>
+</html>

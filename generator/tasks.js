@@ -87,17 +87,21 @@ function fractionProductHelp(isMult, natural, numerator) {
 
 const calculatorFractions = Array.from({ length: 19 }, (_, index) => {
   const n = index + 7;
-  return Array.from({ length: n - 2 }, (_, index) => ({ z: index + 2, n }))
-    .filter(({ z }) => mathUtils.getGcd(z, n) === 1);
+  return Array.from({ length: n - 2 }, (_, index) => ({
+    z: index + 2,
+    n,
+  })).filter(({ z }) => mathUtils.getGcd(z, n) === 1);
 }).flat();
 
 function createTask(type, grade = 5, options = {}) {
-  if (type.startsWith("sach_")) return window.MTGSachaufgaben.create(type, options);
+  if (type.startsWith("sach_"))
+    return window.MTGSachaufgaben.create(type, options);
   const isQuizMode = options?.mode === "quiz";
   const isCalculatorMode = options?.mode === "calculator";
   const formatTaskResult = (value, inFormula = false) => {
     if (!isCalculatorMode) return (inFormula ? "= " : "") + printNumber(value);
-    const rounded = Math.sign(value) * Math.round(Math.abs(value) * 100 + 1e-9) / 100;
+    const rounded =
+      (Math.sign(value) * Math.round(Math.abs(value) * 100 + 1e-9)) / 100;
     const formatted = formatUtils.formatNumber(rounded, { decimals: 2 });
     const approximate = Math.abs(value - rounded) > 1e-10;
     if (inFormula) return (approximate ? "\\approx " : "= ") + formatted;
@@ -213,22 +217,37 @@ function createTask(type, grade = 5, options = {}) {
       const squareEquation = `${wrapNegative(base)}^2=${square}`;
       const root = `sqrt(${square})`;
       const rootEquation = `${root}=${magnitude}`;
-      const productExample = product === 42
-        ? ["4 · 8 = 32", "32 : 8 = 4"]
-        : ["6 · 7 = 42", "42 : 7 = 6"];
+      const productExample =
+        product === 42
+          ? ["4 · 8 = 32", "32 : 8 = 4"]
+          : ["6 · 7 = 42", "42 : 7 = 6"];
       const variants = [
         [additions, subtractions, false, "8 + 5 = 13 ↔ 13 − 5 = 8"],
         [...subtractionTask, true, "13 − 5 = 8 ↔ 8 + 5 = 13"],
         [multiplications, divisions, false, productExample.join(" ↔ ")],
-        [divisions, multiplications, true, productExample.slice().reverse().join(" ↔ ")],
-        [[rootEquation], [`${magnitude}^2=${square}`], false,
-          square === 64 ? "√36 = 6 ↔ 6² = 36" : "√64 = 8 ↔ 8² = 64"],
+        [
+          divisions,
+          multiplications,
+          true,
+          productExample.slice().reverse().join(" ↔ "),
+        ],
+        [
+          [rootEquation],
+          [`${magnitude}^2=${square}`],
+          false,
+          square === 64 ? "√36 = 6 ↔ 6² = 36" : "√64 = 8 ↔ 8² = 64",
+        ],
       ];
       if (!isQuizMode || options.allowRootAnswers) {
-        variants.push([[squareEquation], [`${root}=${base}`], false,
-          square === 36 ? "8² = 64 ↔ √64 = 8" : "6² = 36 ↔ √36 = 6"]);
+        variants.push([
+          [squareEquation],
+          [`${root}=${base}`],
+          false,
+          square === 36 ? "8² = 64 ↔ √64 = 8" : "6² = 36 ↔ √36 = 6",
+        ]);
       }
-      const [givenVariants, inverses, commutativeInverse, example] = pick(variants);
+      const [givenVariants, inverses, commutativeInverse, example] =
+        pick(variants);
       taskHelp = { text: example };
       const given = pick(givenVariants);
       const givenLatex = formatUtils.formatEquation(given);
@@ -286,7 +305,12 @@ function createTask(type, grade = 5, options = {}) {
       const cellValues = rowHeaders.map((r) => colHeaders.map((c) => r - c));
 
       const results = cellValues.flat().sort((a, b) => a - b);
-      recordQuality([...rowHeaders, ...colHeaders], results.join("|"), "-", results);
+      recordQuality(
+        [...rowHeaders, ...colHeaders],
+        results.join("|"),
+        "-",
+        results,
+      );
       ({ display: textDisplay, solution: s } = htmlUtils.buildOpTableTask({
         rowHeaders,
         colHeaders,
@@ -565,7 +589,7 @@ function createTask(type, grade = 5, options = {}) {
       const isGapTask = chooseGap(0.3);
       const isAddition = options.variant
         ? options.variant === "add"
-        : useFirstOperation ?? Math.random() > 0.5;
+        : (useFirstOperation ?? Math.random() > 0.5);
       if (isAddition) {
         let first, second;
         do {
@@ -775,7 +799,9 @@ function createTask(type, grade = 5, options = {}) {
       break;
     }
     case "ganze_zahlen_multiplizieren_dividieren": {
-      taskHelp = { text: "Gleiche Vorzeichen ergeben Plus, verschiedene Vorzeichen ergeben Minus." };
+      taskHelp = {
+        text: "Gleiche Vorzeichen ergeben Plus, verschiedene Vorzeichen ergeben Minus.",
+      };
       // Negative Zahlen (und negative Ergebnisse) erst ab Klasse 7.
       const allowNegative = grade >= 7;
 
@@ -1043,9 +1069,10 @@ function createTask(type, grade = 5, options = {}) {
         ez2 = z2 * f2;
       const op = isAdd ? "+" : "-";
       const finalZ = isAdd ? ez1 + ez2 : ez1 - ez2;
-      const example = n1 === 3 || n2 === 3
-        ? `\\frac34 ${op} \\frac12 = \\frac34 ${op} \\frac{1 \\cdot 2}{2 \\cdot 2} = \\frac{3 ${op} 2}4 = \\frac{${isAdd ? 5 : 1}}4`
-        : `\\frac12 ${op} \\frac13 = \\frac{1 \\cdot 3 ${op} 1 \\cdot 2}{2 \\cdot 3} = \\frac{3 ${op} 2}6 = \\frac{${isAdd ? 5 : 1}}6`;
+      const example =
+        n1 === 3 || n2 === 3
+          ? `\\frac34 ${op} \\frac12 = \\frac34 ${op} \\frac{1 \\cdot 2}{2 \\cdot 2} = \\frac{3 ${op} 2}4 = \\frac{${isAdd ? 5 : 1}}4`
+          : `\\frac12 ${op} \\frac13 = \\frac{1 \\cdot 3 ${op} 1 \\cdot 2}{2 \\cdot 3} = \\frac{3 ${op} 2}6 = \\frac{${isAdd ? 5 : 1}}6`;
       taskHelp = fractionHelp(
         example,
         "Zuerst auf einen gemeinsamen Nenner erweitern.",
@@ -1278,7 +1305,9 @@ function createTask(type, grade = 5, options = {}) {
         N % Z === 0
       );
       taskHelp = fractionHelp(
-        z_base === 2 ? "\\frac{20}{28} \\underset{2}{=} \\frac{10}{14} \\underset{2}{=} \\frac57" : "\\frac{12}{18} \\underset{2}{=} \\frac69 \\underset{3}{=} \\frac23",
+        z_base === 2
+          ? "\\frac{20}{28} \\underset{2}{=} \\frac{10}{14} \\underset{2}{=} \\frac57"
+          : "\\frac{12}{18} \\underset{2}{=} \\frac69 \\underset{3}{=} \\frac23",
         "Zähler und Nenner durch dieselbe Zahl teilen.",
       );
 
@@ -1308,7 +1337,9 @@ function createTask(type, grade = 5, options = {}) {
     }
 
     case "brueche_ordnen": {
-      taskHelp = { text: "Bringe alle Brüche auf denselben Nenner. Der kleinere Zähler ergibt den kleineren Bruch." };
+      taskHelp = {
+        text: "Bringe alle Brüche auf denselben Nenner. Der kleinere Zähler ergibt den kleineren Bruch.",
+      };
       const mainDenominators = isQuizMode
         ? [12, 15, 18, 20, 24, 30, 36]
         : [12, 15, 18, 20, 24, 30, 36, 40, 60];
@@ -1460,7 +1491,9 @@ function createTask(type, grade = 5, options = {}) {
       }
 
       // Zufälligen Pfad auswählen
-      const path = paths.includes(options.variant) ? options.variant : pick(paths);
+      const path = paths.includes(options.variant)
+        ? options.variant
+        : pick(paths);
       const maxZFactor = isQuizMode ? 2 : 3;
 
       switch (path) {
@@ -1613,13 +1646,18 @@ function createTask(type, grade = 5, options = {}) {
           textDisplay = `in Prozent: \\( \\quad ${formatUtils.formatFraction(z, n)} = \\)`;
           s = `\\[ ${formatUtils.formatFraction(z, n, { inline: true })} \\overset{${mult}}{=} ${formatUtils.formatFraction(z * mult, 100, { inline: true })} = ${percStr} \\]`;
           if (isQuizMode) {
-            answer = numericAnswer(percentageValue, { unit: "%", unitOptional: true });
+            answer = numericAnswer(percentageValue, {
+              unit: "%",
+              unitOptional: true,
+            });
           }
 
           break;
         }
         case "perc_to_frac": {
-          taskHelp = fractionHelp("35\\,\\% = \\frac{35}{100} \\underset{5}{=} \\frac7{20}");
+          taskHelp = fractionHelp(
+            "35\\,\\% = \\frac{35}{100} \\underset{5}{=} \\frac7{20}",
+          );
           // 1. Spezialfälle: 100% und 200% (Wahrscheinlichkeit hier auf 10% = 0.1 eingestellt)
           const probSpecial = 0.3; // 30% Chance, in die Spezialfall-Logik zu gehen (kann angepasst werden)
 
@@ -1757,9 +1795,7 @@ function createTask(type, grade = 5, options = {}) {
           let p = (Math.floor(Math.random() * 400) + 1) / 2; // Schritte von 0,5%
           let decStr = formatUtils.formatNumber(p / 100, { maxDecimals: 4 });
           taskHelp = fractionHelp(
-            p === 45
-              ? "0{,}35 = 35\\,\\%"
-              : "0{,}45 = 45\\,\\%",
+            p === 45 ? "0{,}35 = 35\\,\\%" : "0{,}45 = 45\\,\\%",
           );
           let percStr = formatUtils.toDecimalComma(p) + "\\,\\%";
 
@@ -1774,9 +1810,7 @@ function createTask(type, grade = 5, options = {}) {
           let p = (Math.floor(Math.random() * 400) + 1) / 2;
           let decStr = formatUtils.formatNumber(p / 100, { maxDecimals: 4 });
           taskHelp = fractionHelp(
-            p === 35
-              ? "45\\,\\% = 0{,}45"
-              : "35\\,\\% = 0{,}35",
+            p === 35 ? "45\\,\\% = 0{,}45" : "35\\,\\% = 0{,}35",
           );
           let percStr = formatUtils.toDecimalComma(p) + "\\,\\%";
 
@@ -1811,7 +1845,9 @@ function createTask(type, grade = 5, options = {}) {
       const givenRows = fisherYatesShuffle(rowLabels.map((_, index) => index));
       // Ein echter Bruch und zwei unechte Brüche aus verschiedenen Zahlenbereichen.
       // Beim echten Bruch muss der Startwert oberhalb der letzten Zeile stehen.
-      const properGivenRow = givenRows.find((row) => row < rowLabels.length - 1);
+      const properGivenRow = givenRows.find(
+        (row) => row < rowLabels.length - 1,
+      );
       const [firstMixedGivenRow, secondMixedGivenRow] = givenRows.filter(
         (row) => row !== properGivenRow,
       );
@@ -1845,12 +1881,16 @@ function createTask(type, grade = 5, options = {}) {
       const buildTable = (solution) => {
         const rows = rowLabels.map((label, row) => {
           const needsFractionSpace = row === 0 || row === 1 || row === 4;
-          const emptyCell = needsFractionSpace ? "\\(\\vphantom{\\dfrac{1}{2}}\\)" : "";
+          const emptyCell = needsFractionSpace
+            ? "\\(\\vphantom{\\dfrac{1}{2}}\\)"
+            : "";
           const cells = columns.map(({ givenRow, values }) => {
             const isGiven = givenRow === row;
             const value = values[row];
             const content =
-              value === null ? "<b>–</b>" : `\\( ${highlight(value, !isGiven)} \\)`;
+              value === null
+                ? "<b>–</b>"
+                : `\\( ${highlight(value, !isGiven)} \\)`;
             return `<td>${solution || isGiven ? content : emptyCell}</td>`;
           });
           return `<tr><th scope="row" style="width:42%;min-width:0;max-width:none">${label}</th>${cells.join("")}</tr>`;
@@ -1901,9 +1941,11 @@ function createTask(type, grade = 5, options = {}) {
 
       if (rd > 0.5) {
         pVal = isCalculatorMode ? randInt(50, 5000) : rnd(2, 11) * 100;
-        p = isCalculatorMode ? randInt(1, 99) : percentageConfig.percentageOfBase[
-            randInt(0, percentageConfig.percentageOfBase.length - 1)
-          ];
+        p = isCalculatorMode
+          ? randInt(1, 99)
+          : percentageConfig.percentageOfBase[
+              randInt(0, percentageConfig.percentageOfBase.length - 1)
+            ];
         result = (pVal / 100) * p;
         textDisplay = `${p} % von ${printNumber(pVal)} ${einheit} sind ${blank(3)}`;
         if (!isQuizMode) {
@@ -1918,10 +1960,14 @@ function createTask(type, grade = 5, options = {}) {
         answerValue = result;
         answerUnit = einheit;
       } else if (rd > 0.25) {
-        p = isCalculatorMode ? randInt(1, 99) : percentageConfig.baseFromPercentage[
-            randInt(0, percentageConfig.baseFromPercentage.length - 1)
-          ];
-        pVal = isCalculatorMode ? randInt(50 * p, 5000 * p) / 100 : rnd(2, 9) * p;
+        p = isCalculatorMode
+          ? randInt(1, 99)
+          : percentageConfig.baseFromPercentage[
+              randInt(0, percentageConfig.baseFromPercentage.length - 1)
+            ];
+        pVal = isCalculatorMode
+          ? randInt(50 * p, 5000 * p) / 100
+          : rnd(2, 9) * p;
         result = (pVal / p) * 100;
         if (chance(isQuizMode ? 0.5 : 0.4)) {
           textDisplay = `${p} % sind ${printNumber(pVal)} ${einheit} von ${blank(3)}`;
@@ -1951,12 +1997,17 @@ function createTask(type, grade = 5, options = {}) {
         answerValue = result;
         answerUnit = einheit;
       } else {
-        p = isCalculatorMode ? randInt(1, 99) : percentageConfig.percentageFromValues[
-            randInt(0, percentageConfig.percentageFromValues.length - 1)
-          ];
+        p = isCalculatorMode
+          ? randInt(1, 99)
+          : percentageConfig.percentageFromValues[
+              randInt(0, percentageConfig.percentageFromValues.length - 1)
+            ];
         const baseValue = isCalculatorMode
           ? randInt(50, 5000)
-          : rnd(percentageConfig.multiplierMin, percentageConfig.multiplierMax) * 100;
+          : rnd(
+              percentageConfig.multiplierMin,
+              percentageConfig.multiplierMax,
+            ) * 100;
         const percentageValue = (baseValue * p) / 100;
         result = p;
 
@@ -1967,7 +2018,10 @@ function createTask(type, grade = 5, options = {}) {
         s = htmlUtils.buildSolutionTable([
           [`100 %`, `${printNumber(baseValue)} ${einheit}`],
           [`1 %`, `${printNumber(baseValue / 100)} ${einheit}`],
-          [`<b>${formatTaskResult(result)} %</b>`, `${printNumber(percentageValue)} ${einheit}`],
+          [
+            `<b>${formatTaskResult(result)} %</b>`,
+            `${printNumber(percentageValue)} ${einheit}`,
+          ],
         ]);
         recordQuality([baseValue, p, percentageValue], p, "satz");
         answerValue = result;
@@ -2046,9 +2100,8 @@ function createTask(type, grade = 5, options = {}) {
         case 4: {
           const rabattConfig = [3, 4, 5, 6, 7, 10, 20, 25];
           const rabatt = isCalculatorMode ? p : pick(rabattConfig);
-          const originalPrice = isCalculatorMode && chance(0.5)
-            ? randInt(1, 50) * 100 - 1
-            : pVal;
+          const originalPrice =
+            isCalculatorMode && chance(0.5) ? randInt(1, 50) * 100 - 1 : pVal;
           const discountedPrice =
             originalPrice - (originalPrice / 100) * rabatt;
           textDisplay = isQuizMode
@@ -2075,9 +2128,8 @@ function createTask(type, grade = 5, options = {}) {
         case 5: {
           const rabattConfig = [3, 4, 5, 6, 7, 10, 20, 25];
           const rabatt = isCalculatorMode ? p : pick(rabattConfig);
-          const originalPrice = isCalculatorMode && chance(0.5)
-            ? randInt(1, 50) * 100 - 1
-            : pVal;
+          const originalPrice =
+            isCalculatorMode && chance(0.5) ? randInt(1, 50) * 100 - 1 : pVal;
           const discountedPrice =
             originalPrice - (originalPrice / 100) * rabatt;
           textDisplay = isQuizMode
@@ -2107,36 +2159,46 @@ function createTask(type, grade = 5, options = {}) {
       break;
     }
     case "zinseszins": {
-      const isLoan = (options.variant ?? pick(["anlage", "kredit"])) === "kredit";
+      const isLoan =
+        (options.variant ?? pick(["anlage", "kredit"])) === "kredit";
       const initial = randInt(5, 50) * 100;
       const duration = isLoan ? randInt(3, 4) : 3;
       const rateTenths = randInt(15, 75);
       const annualRate = rateTenths / 1000;
       // Annuität auf volle 10 € aufrunden, damit die letzte Rate ausreicht.
       const payment = isLoan
-        ? Math.ceil(initial * annualRate / (1 - (1 + annualRate) ** -duration) / 10) * 10
+        ? Math.ceil(
+            (initial * annualRate) / (1 - (1 + annualRate) ** -duration) / 10,
+          ) * 10
         : 0;
       const rate = formatUtils.formatNumber(rateTenths / 10, { decimals: 1 });
-      const money = cents => formatUtils.formatNumber(cents / 100, { decimals: 2 }) + "&nbsp;€";
+      const money = (cents) =>
+        formatUtils.formatNumber(cents / 100, { decimals: 2 }) + "&nbsp;€";
       let balance = initial * 100;
       const years = Array.from({ length: duration }, () => {
         const start = balance;
-        const interest = Math.round(start * rateTenths / 1000);
+        const interest = Math.round((start * rateTenths) / 1000);
         balance = Math.max(0, start + interest - payment * 100);
         return [start, interest, balance];
       });
-      const table = solution => {
-        const rows = years.map((year, i) => {
-          const cells = year.map((amount, j) => {
-            const given = i === 0 && j === 0;
-            return `<td>${solution || given ? money(amount) : ""}</td>`;
-          }).join("");
-          return `<tr><th scope="row">${i + 1}</th>${cells}</tr>`;
-        }).join("");
+      const table = (solution) => {
+        const rows = years
+          .map((year, i) => {
+            const cells = year
+              .map((amount, j) => {
+                const given = i === 0 && j === 0;
+                return `<td>${solution || given ? money(amount) : ""}</td>`;
+              })
+              .join("");
+            return `<tr><th scope="row">${i + 1}</th>${cells}</tr>`;
+          })
+          .join("");
         const labels = isLoan
           ? ["Schulden", "Jahres<wbr>zinsen", "Rest<wbr>schuld"]
           : ["Start<wbr>kapital", "Jahres<wbr>zinsen", "End<wbr>kapital"];
-        const columns = labels.map(label => `<th scope="col">${label}</th>`).join("");
+        const columns = labels
+          .map((label) => `<th scope="col">${label}</th>`)
+          .join("");
         const header = `<tr><th scope="col" class="op-corner">Jahr</th>${columns}</tr>`;
         return renderAdaptiveTaskTable(header + rows, solution);
       };
@@ -2147,7 +2209,11 @@ function createTask(type, grade = 5, options = {}) {
       s = table(true);
       if (isLoan) {
         const totalInterest = years.reduce((sum, year) => sum + year[1], 0);
-        recordQuality([initial, rateTenths / 10, duration], totalInterest / 100, "kredit");
+        recordQuality(
+          [initial, rateTenths / 10, duration],
+          totalInterest / 100,
+          "kredit",
+        );
       } else {
         recordQuality([initial, rateTenths / 10], balance / 100, type);
       }
@@ -2211,7 +2277,9 @@ function createTask(type, grade = 5, options = {}) {
       } else if (subType === "zinssatz") {
         const K = isCalculatorMode ? randInt(500, 25000) : pick(factors) * 100;
         const factor = K / 100;
-        const Z = isCalculatorMode ? Math.round(K * p + 1e-9) / 100 : factor * p;
+        const Z = isCalculatorMode
+          ? Math.round(K * p + 1e-9) / 100
+          : factor * p;
         const rate = isCalculatorMode ? (Z / K) * 100 : p;
         textDisplay = `Für ${printNumber(K)} € Kapital gibt es ${printNumber(Z)} € Jahreszinsen. <br>Zinssatz p % = ${blank(2)}`;
         s = htmlUtils.buildSolutionTable([
@@ -2263,7 +2331,10 @@ function createTask(type, grade = 5, options = {}) {
         s = htmlUtils.buildSolutionTable([
           [`100 %`, `${printNumber(KMonat)} €`],
           [`1 %`, `${printNumber(KMonat / 100)} €`],
-          [`${printNumber(pMonat)} % (Jahreszinsen)`, `${formatTaskResult(zJahr)} €`],
+          [
+            `${printNumber(pMonat)} % (Jahreszinsen)`,
+            `${formatTaskResult(zJahr)} €`,
+          ],
           [`1 Monat (: 12)`, `${formatTaskResult(zMonat)} €`],
           [`${monateWord}`, `<b>${formatTaskResult(zTotal)} €</b>`],
         ]);
@@ -2516,7 +2587,10 @@ function createTask(type, grade = 5, options = {}) {
       );
       if (isQuizMode) {
         const numericResult = Number(String(result).replace(",", "."));
-        answer = numericAnswer(numericResult, { unit: toUnit, unitOptional: true });
+        answer = numericAnswer(numericResult, {
+          unit: toUnit,
+          unitOptional: true,
+        });
       }
       break;
     }
@@ -2536,29 +2610,59 @@ function createTask(type, grade = 5, options = {}) {
         const n = randInt(4, isCalculatorMode ? 30 : 12);
         // Beide Beispiele unterscheiden sich auch nach Sortieren der Maße.
         const examples = area
-          ? [[2, 3 * n], [3, 2 * n]]
+          ? [
+              [2, 3 * n],
+              [3, 2 * n],
+            ]
           : triangle
-            ? [[n, n, n], [n - 1, n, n + 1]]
-            : [[n - 1, n + 1], [n - 2, n + 2]];
+            ? [
+                [n, n, n],
+                [n - 1, n, n + 1],
+              ]
+            : [
+                [n - 1, n + 1],
+                [n - 2, n + 2],
+              ];
         const given = area ? (triangle ? 3 : 6) * n : (triangle ? 3 : 4) * n;
-        const symbols = trianglePerimeter ? ["a", "b", "c"] : triangle ? ["g", "h"] : ["a", "b"];
-        const measures = triangle && area
-          ? "Grundseite g und zugehörige Höhe h"
-          : triangle ? "Seitenlängen a, b und c" : "Seitenlängen a und b";
+        const symbols = trianglePerimeter
+          ? ["a", "b", "c"]
+          : triangle
+            ? ["g", "h"]
+            : ["a", "b"];
+        const measures =
+          triangle && area
+            ? "Grundseite g und zugehörige Höhe h"
+            : triangle
+              ? "Seitenlängen a, b und c"
+              : "Seitenlängen a und b";
         textDisplay = `Ein ${triangle ? "Dreieck" : "Rechteck"} hat ${area ? "den Flächeninhalt" : "den Umfang"} \\( ${goal} = ${given} \\) ${unit}${area ? "²" : ""}.<br>`;
         textDisplay += `Gib für ${measures} ${single ? "eine Möglichkeit" : "mindestens zwei verschiedene Möglichkeiten"} in ${unit} an.`;
         textDisplay += single
           ? " Trenne die Zahlen durch Leerzeichen oder Semikolons."
           : " Vertauschen der Werte zählt nur einmal.";
-        s = "Zum Beispiel<br>" + examples.slice(0, single ? 1 : 2).map((values) =>
-          "\\( " + values.map((value, i) => `${symbols[i]} = ${value}\\,\\text{${unit}}`).join(",\\; ") + " \\)"
-        ).join("<br>");
+        s =
+          "Zum Beispiel<br>" +
+          examples
+            .slice(0, single ? 1 : 2)
+            .map(
+              (values) =>
+                "\\( " +
+                values
+                  .map(
+                    (value, i) => `${symbols[i]} = ${value}\\,\\text{${unit}}`,
+                  )
+                  .join(",\\; ") +
+                " \\)",
+            )
+            .join("<br>");
         recordQuality([given], given, shape, [goal, "offen"]);
         if (isQuizMode) answer = { kind: "geometry", shape, goal, given, unit };
         break;
       }
       const minA = shapeType === 0 ? 3 : 2;
-      const sideA = isCalculatorMode ? randInt(minA * 100, 2599) / 100 : rnd(minA, 12);
+      const sideA = isCalculatorMode
+        ? randInt(minA * 100, 2599) / 100
+        : rnd(minA, 12);
       let sideB;
       if (shapeType !== 0) {
         sideB = isCalculatorMode ? randInt(301, 1799) / 100 : rnd(3, 7);
@@ -2569,8 +2673,14 @@ function createTask(type, grade = 5, options = {}) {
         const figure = ["Quadrats", "Rechtecks", "Dreiecks"][shapeType];
         const labels = [
           [["Seitenlänge", "a"]],
-          [["Seite", "a"], ["Seite", "b"]],
-          [["Grundseite", "g"], ["Höhe", "h"]],
+          [
+            ["Seite", "a"],
+            ["Seite", "b"],
+          ],
+          [
+            ["Grundseite", "g"],
+            ["Höhe", "h"],
+          ],
         ][shapeType];
         const index = shapeType === 0 ? 0 : randInt(0, 1);
         const [name, symbol] = labels[index];
@@ -2580,13 +2690,15 @@ function createTask(type, grade = 5, options = {}) {
         if (shapeType === 0) {
           given = area ? sideA ** 2 : 4 * sideA;
           formula = area ? "\\sqrt{A}" : "u : 4";
-          calculation = area ? `\\sqrt{${printNumber(given)}}` : `${printNumber(given)} : 4`;
+          calculation = area
+            ? `\\sqrt{${printNumber(given)}}`
+            : `${printNumber(given)} : 4`;
         } else {
           const other = labels[1 - index][1];
           const value = printNumber(known);
           if (area) {
             const factor = shapeType === 2 ? "2 \\cdot " : "";
-            given = sideA * sideB / (shapeType === 2 ? 2 : 1);
+            given = (sideA * sideB) / (shapeType === 2 ? 2 : 1);
             formula = `${factor}A : ${other}`;
             calculation = `${factor}${printNumber(given)} : ${value}`;
           } else {
@@ -2601,10 +2713,21 @@ function createTask(type, grade = 5, options = {}) {
           textDisplay += ` und ${otherName} \\( ${otherSymbol} = ${printNumber(known)} \\) ${unit}`;
         }
         textDisplay += ".";
-        if (isCalculatorMode) textDisplay += "<br>Gib das Ergebnis mit zwei Nachkommastellen an.";
+        if (isCalculatorMode)
+          textDisplay += "<br>Gib das Ergebnis mit zwei Nachkommastellen an.";
         s = `\\( ${symbol} = ${formula} = ${calculation} ${formatTaskResult(result, true)} \\text{ ${unit}} \\)`;
-        recordQuality(shapeType === 0 ? [given] : [given, known], result, shape, [goal, symbol]);
-        if (isQuizMode) answer = numericAnswer(result, { unit, unitOptional: true, geometry: true });
+        recordQuality(
+          shapeType === 0 ? [given] : [given, known],
+          result,
+          shape,
+          [goal, symbol],
+        );
+        if (isQuizMode)
+          answer = numericAnswer(result, {
+            unit,
+            unitOptional: true,
+            geometry: true,
+          });
         break;
       }
 
@@ -2630,7 +2753,8 @@ function createTask(type, grade = 5, options = {}) {
         textDisplay = `Berechne den Flächeninhalt eines Dreiecks mit <br>Grundseite \\( g = ${printNumber(sideA)} \\) ${unit} und Höhe \\( h = ${printNumber(sideB)} \\) ${unit}.`;
         s = `\\( A = \\frac{1}{2} \\cdot g \\cdot h = \\frac{1}{2} \\cdot ${printNumber(sideA)} \\cdot ${printNumber(sideB)} ${formatTaskResult((sideA * sideB) / 2, true)} \\text{ ${unit}}^2 \\)`;
       }
-      if (isCalculatorMode) textDisplay += "<br>Gib das Ergebnis mit zwei Nachkommastellen an.";
+      if (isCalculatorMode)
+        textDisplay += "<br>Gib das Ergebnis mit zwei Nachkommastellen an.";
       const geometryResult =
         shapeType === 0
           ? goal === "A"
@@ -2719,14 +2843,18 @@ function createTask(type, grade = 5, options = {}) {
     }
     case "teilbarkeitsregeln": {
       const divisors = [2, 3, 5, 6, 9];
-      const matches = n => divisors.filter(d => n % d === 0);
+      const matches = (n) => divisors.filter((d) => n % d === 0);
       const first = randInt(100, 999);
       const hits = matches(first);
       if (isQuizMode) {
         textDisplay = `Durch welche der Zahlen 2, 3, 5, 6 und 9 ist ${first} teilbar? Trenne mehrere Zahlen mit Kommas. Gib 0 ein, wenn keine passt.`;
         answer = listAnswer(hits.length ? hits : [0]);
-        s = hits.length ? hits.join(", ") : "Keine der genannten Zahlen (Eingabe 0).";
-        taskHelp = { text: "Prüfe für 2 die letzte Ziffer auf Geradheit und für 5 auf 0 oder 5. Für 3 und 9 prüfe die Quersumme. Für 6 müssen die Regeln für 2 und 3 zugleich gelten." };
+        s = hits.length
+          ? hits.join(", ")
+          : "Keine der genannten Zahlen (Eingabe 0).";
+        taskHelp = {
+          text: "Prüfe für 2 die letzte Ziffer auf Geradheit und für 5 auf 0 oder 5. Für 3 und 9 prüfe die Quersumme. Für 6 müssen die Regeln für 2 und 3 zugleich gelten.",
+        };
         break;
       }
 
@@ -2736,15 +2864,28 @@ function createTask(type, grade = 5, options = {}) {
         second += second === 999 ? -1 : 1;
       }
       const numbers = [first, second];
-      const table = solution => {
-        const header = divisors.map(d => `<th scope="col">${d}</th>`).join("");
-        const rows = numbers.map(n => {
-          const cells = divisors.map(d => `<td>${solution && n % d === 0 ? "✓" : ""}</td>`).join("");
-          return `<tr><th scope="row">${n}</th>${cells}</tr>`;
-        }).join("");
-        return renderAdaptiveTaskTable(`<tr><th scope="col" class="op-corner">Zahl</th>${header}</tr>${rows}`, solution);
+      const table = (solution) => {
+        const header = divisors
+          .map((d) => `<th scope="col">${d}</th>`)
+          .join("");
+        const rows = numbers
+          .map((n) => {
+            const cells = divisors
+              .map((d) => `<td>${solution && n % d === 0 ? "✓" : ""}</td>`)
+              .join("");
+            return `<tr><th scope="row">${n}</th>${cells}</tr>`;
+          })
+          .join("");
+        return renderAdaptiveTaskTable(
+          `<tr><th scope="col" class="op-corner">Zahl</th>${header}</tr>${rows}`,
+          solution,
+        );
       };
-      recordQuality(numbers, numbers.map(n => matches(n).join(",")).join("|"), type);
+      recordQuality(
+        numbers,
+        numbers.map((n) => matches(n).join(",")).join("|"),
+        type,
+      );
       textDisplay = `Setze ein Häkchen, wenn die Zahl links durch die Zahl oben teilbar ist. ${table(false)}`;
       s = table(true);
       break;
@@ -2756,9 +2897,10 @@ function createTask(type, grade = 5, options = {}) {
         : [12, 15, 16, 18, 20, 28, 30, 32, 33, 34, 35, 37, 40, 45, 50];
       const n = pick(pool);
       taskHelp = {
-        text: n === 12
-          ? "Suche Faktorpaare. 18 = 1 · 18 = 2 · 9 = 3 · 6"
-          : "Suche Faktorpaare. 12 = 1 · 12 = 2 · 6 = 3 · 4",
+        text:
+          n === 12
+            ? "Suche Faktorpaare. 18 = 1 · 18 = 2 · 9 = 3 · 6"
+            : "Suche Faktorpaare. 12 = 1 · 12 = 2 · 6 = 3 · 4",
       };
       // 2. Alle Teiler berechnen
       let teilerArray = [];
@@ -2767,7 +2909,12 @@ function createTask(type, grade = 5, options = {}) {
           teilerArray.push(i);
         }
       }
-      recordQuality([n], teilerArray.join("|"), "teiler", teilerArray.slice(1, -1));
+      recordQuality(
+        [n],
+        teilerArray.join("|"),
+        "teiler",
+        teilerArray.slice(1, -1),
+      );
       textDisplay = `Nenne alle Teiler der Zahl ${n}.`;
       let teilerListe = teilerArray.join(", ");
       s = `\\[ T_{${n}} = \\{ ${teilerListe} \\} \\]`;
@@ -2777,7 +2924,9 @@ function createTask(type, grade = 5, options = {}) {
       break;
     }
     case "runden": {
-      taskHelp = { text: "Die Ziffer direkt rechts der Rundungsstelle entscheidet. 0–4 → abrunden, 5–9 → aufrunden." };
+      taskHelp = {
+        text: "Die Ziffer direkt rechts der Rundungsstelle entscheidet. 0–4 → abrunden, 5–9 → aufrunden.",
+      };
       const useNaturalNumberRound = grade <= 5 || (grade >= 6 && chance(0.25));
       if (useNaturalNumberRound) {
         const unitNames = ["Zehner", "Hunderter", "Tausender"];
@@ -2877,9 +3026,10 @@ function createTask(type, grade = 5, options = {}) {
       const allowedDivisors = [5, 10, 20, 30, 50, 100, 200];
       const mode = ["mul", "div"][randInt(0, 1)];
       taskHelp = {
-        text: mode === "mul"
-          ? "Runde auf einfache Faktoren. 39,8 · 5,1 ≈ 40 · 5 = 200"
-          : "Runde auf gut teilbare Zahlen. 78,9 : 19,7 ≈ 80 : 20 = 4",
+        text:
+          mode === "mul"
+            ? "Runde auf einfache Faktoren. 39,8 · 5,1 ≈ 40 · 5 = 200"
+            : "Runde auf gut teilbare Zahlen. 78,9 : 19,7 ≈ 80 : 20 = 4",
       };
       let taskExpr = "";
       let roundedExpr = "";
@@ -2921,7 +3071,10 @@ function createTask(type, grade = 5, options = {}) {
 
         estimateResult = baseDividend / baseDivisor;
 
-        recordQuality([taskDividend, taskDivisor], estimateResult, mode, [baseDividend, baseDivisor]);
+        recordQuality([taskDividend, taskDivisor], estimateResult, mode, [
+          baseDividend,
+          baseDivisor,
+        ]);
         taskExpr = `${formatUtils.formatNumber(taskDividend, { decimals: 1 })} : ${formatUtils.formatNumber(taskDivisor, { decimals: 1 })}`;
         roundedExpr = `${baseDividend} : ${baseDivisor}`;
       }
@@ -3039,7 +3192,8 @@ function createTask(type, grade = 5, options = {}) {
 			\\end{aligned} \\]`;
       }
       if (useFraction) {
-        const note = "<br>Gib die Lösung als gekürzten Bruch und als Dezimalzahl mit zwei Nachkommastellen an.";
+        const note =
+          "<br>Gib die Lösung als gekürzten Bruch und als Dezimalzahl mit zwei Nachkommastellen an.";
         textDisplay += note;
         textPrint += note;
       }
@@ -3050,12 +3204,16 @@ function createTask(type, grade = 5, options = {}) {
     case "lineare_gleichungen_beidseitig": {
       const integerSolution = isCalculatorMode ? null : rnd(-13, 13);
       const scale = isCalculatorMode ? 10 : 1;
-      const a = isCalculatorMode ? randIntWhere(-259, 259, (value) => value !== 0) : rnd(-10, 10);
+      const a = isCalculatorMode
+        ? randIntWhere(-259, 259, (value) => value !== 0)
+        : rnd(-10, 10);
       let c;
       do {
         c = isCalculatorMode ? randInt(-259, 259) : rnd(-10, 10);
       } while (c === 0 || Math.abs(a - c) < (isCalculatorMode ? 1 : 2));
-      const b = isCalculatorMode ? randIntWhere(-1000, 1000, (value) => value !== 0) : rnd(-30, 30);
+      const b = isCalculatorMode
+        ? randIntWhere(-1000, 1000, (value) => value !== 0)
+        : rnd(-30, 30);
       let d;
       if (isCalculatorMode) {
         do {
@@ -3734,7 +3892,9 @@ function createTask(type, grade = 5, options = {}) {
       break;
     }
     case "wortterme": {
-      taskHelp = { text: "Summand + Summand = Summe\nMinuend − Subtrahend = Differenz\nFaktor · Faktor = Produkt\nDividend : Divisor = Quotient" };
+      taskHelp = {
+        text: "Summand + Summand = Summe\nMinuend − Subtrahend = Differenz\nFaktor · Faktor = Produkt\nDividend : Divisor = Quotient",
+      };
       const templates = [
         {
           text: (a, b) => `Addiere ${a} und ${b}.`,
@@ -3806,7 +3966,9 @@ function createTask(type, grade = 5, options = {}) {
       break;
     }
     case "primzahlen": {
-      taskHelp = { text: "Eine Primzahl hat genau zwei verschiedene positive Teiler – 1 und sich selbst." };
+      taskHelp = {
+        text: "Eine Primzahl hat genau zwei verschiedene positive Teiler – 1 und sich selbst.",
+      };
       const isPrim = mathUtils.isPrime;
       const start = randInt(0, 8) * 5;
       const prims = [];
@@ -4047,9 +4209,20 @@ function createTask(type, grade = 5, options = {}) {
         anzahl = Array.from({ length: randInt(2, 3) }, () => randInt(3, 10));
       } else {
         // Zwei Einzelkugeln lassen bei drei Farben genau sieben Pfade übrig.
-        const bestaende = zuruecklegen || chance(0.5)
-          ? [[1, 2], [1, 3], [1, 4], [2, 2], [2, 3], [2, 4]]
-          : [[1, 1, 2], [1, 1, 3]];
+        const bestaende =
+          zuruecklegen || chance(0.5)
+            ? [
+                [1, 2],
+                [1, 3],
+                [1, 4],
+                [2, 2],
+                [2, 3],
+                [2, 4],
+              ]
+            : [
+                [1, 1, 2],
+                [1, 1, 3],
+              ];
         anzahl = fisherYatesShuffle(pick(bestaende));
       }
       const farben = fisherYatesShuffle([
@@ -4058,7 +4231,10 @@ function createTask(type, grade = 5, options = {}) {
         chance(0.5) ? ["Grün", "#2ca02c"] : ["Gelb", "#facc15"],
         ["Orange", "#ff8c00"],
       ]).slice(0, anzahl.length);
-      const ergebnisse = farben.map(([name], i) => ({ name, anzahl: anzahl[i] }));
+      const ergebnisse = farben.map(([name], i) => ({
+        name,
+        anzahl: anzahl[i],
+      }));
       const liste = ergebnisse.map(({ name, anzahl }) => {
         const farbe = name === "Orange" ? "orange" : name.toLowerCase() + "e";
         return `${anzahl} ${farbe} ${anzahl === 1 ? "Kugel" : "Kugeln"}`;
@@ -4066,14 +4242,16 @@ function createTask(type, grade = 5, options = {}) {
       const art = zuruecklegen ? "mit" : "ohne";
       textDisplay = `Eine Urne enthält ${liste.slice(0, -1).join(", ")} und ${liste.at(-1)}. Es werden nacheinander zwei Kugeln ${art} Zurücklegen gezogen.<br>Zeichne ein vollständig beschriftetes und berechnetes Baumdiagramm.`;
       if (isCalculatorMode) {
-        textDisplay += "<br>Gib jede Pfadwahrscheinlichkeit als Bruch und als Dezimalzahl mit zwei Nachkommastellen an.";
+        textDisplay +=
+          "<br>Gib jede Pfadwahrscheinlichkeit als Bruch und als Dezimalzahl mit zwei Nachkommastellen an.";
       }
       const versuch = MTGProbabilitySolver.berechne("urne", {
         ergebnisse,
         zuege: 2,
         zuruecklegen,
       });
-      textPrint = textDisplay + space((versuch.pfade.length * 0.8 + 0.4).toFixed(1));
+      textPrint =
+        textDisplay + space((versuch.pfade.length * 0.8 + 0.4).toFixed(1));
       s = MTGTreeRenderer.zeichneAlsTexSvg(versuch, {
         farben: farben.map(([, farbe]) => farbe),
         stufenabstand: 135,
@@ -4360,15 +4538,22 @@ function createTask(type, grade = 5, options = {}) {
           given[key] = /^(beta|delta)/.test(key) ? 180 - angles[i] : angles[i];
         });
       } else {
-        const key = pick(keys.filter((k) => parallel
-          ? k.endsWith("Strich") !== target.endsWith("Strich")
-          : k !== target));
+        const key = pick(
+          keys.filter((k) =>
+            parallel
+              ? k.endsWith("Strich") !== target.endsWith("Strich")
+              : k !== target,
+          ),
+        );
         given[key] = randIntWhere(minAngle, 180 - minAngle, (n) => n !== 90);
       }
-      const result = MTGLineSolver.berechne(
-        typ, given, { formelsatz: "tex", loesungFuer: [target] },
-      );
-      const zielsymbol = result.groessen.find((g) => g.schluessel === target).symbol;
+      const result = MTGLineSolver.berechne(typ, given, {
+        formelsatz: "tex",
+        loesungFuer: [target],
+      });
+      const zielsymbol = result.groessen.find(
+        (g) => g.schluessel === target,
+      ).symbol;
       const sketch = geoUtils.zeichneFigurAlsSvg(
         "MTGLineRenderer",
         result,
@@ -4376,18 +4561,29 @@ function createTask(type, grade = 5, options = {}) {
           beschriftungen: Object.fromEntries(
             keys.map((key) => [key, key in given || key === target]),
           ),
-          ansicht: triangle ? { rand: 20 } : { breite: 640, hoehe: parallel ? 280 : 245 },
+          ansicht: triangle
+            ? { rand: 20 }
+            : { breite: 640, hoehe: parallel ? 280 : 245 },
           ...(triangle
             ? { dreieckslaenge: 180, dreiecksueberstand: 0.5 }
             : parallel
-              ? { parallelenabstand: 120, parallelenlaenge: 500, schnittgeradenbeschriftung: false }
+              ? {
+                  parallelenabstand: 120,
+                  parallelenlaenge: 500,
+                  schnittgeradenbeschriftung: false,
+                }
               : { grundgeradenlaenge: 480, schnittgeradenlaenge: 230 }),
           zeichnungsversatz: { aktiv: true, seed: randInt(1, 2147483647) },
           zeige: { werte: true, berechneteWerte: false, ecken: !triangle },
-          einzelnamen: Object.fromEntries(Object.keys(given).map((key) => [key, false])),
+          einzelnamen: Object.fromEntries(
+            Object.keys(given).map((key) => [key, false]),
+          ),
           // Gradangaben und gesuchten Winkel innerhalb des Bogens zentrieren.
           winkelbeschriftung: Object.fromEntries(
-            [...Object.keys(given), target].map((key) => [key, { abstand: "innen" }]),
+            [...Object.keys(given), target].map((key) => [
+              key,
+              { abstand: "innen" },
+            ]),
           ),
           stil: { schriftgroesse: 22, linienbreite: 2, labelDeckkraft: 0 },
         },
@@ -4396,10 +4592,16 @@ function createTask(type, grade = 5, options = {}) {
       );
       if (!sketch) throw new Error("Winkelskizze konnte nicht erzeugt werden.");
       textDisplay = `Berechne \\(${MTGSolverBase.texAusHtml(zielsymbol)}\\).${sketch}`;
-      s = result.kurzschritte.flatMap((step) => step.elemente
-        .filter((item) => item.typ === "gleichung")
-        .map(({ schluessel }) => `${result.saetze[schluessel]}<br>${result.kurzLoesungsweg[schluessel]}`),
-      ).join("<br>");
+      s = result.kurzschritte
+        .flatMap((step) =>
+          step.elemente
+            .filter((item) => item.typ === "gleichung")
+            .map(
+              ({ schluessel }) =>
+                `${result.saetze[schluessel]}<br>${result.kurzLoesungsweg[schluessel]}`,
+            ),
+        )
+        .join("<br>");
       answer = numericAnswer(result[target], { unit: "°", unitOptional: true });
       taskHelp = {
         text: triangle
@@ -4430,7 +4632,11 @@ function createTask(type, grade = 5, options = {}) {
             ? `${displayHour}:00 Uhr ➝ ${smallerAngle}°`
             : `${displayHour}:00 Uhr ➝ ${smallerAngle}° und ${largerAngle}°`;
         recordQuality([displayHour], smallerAngle, mode, [largerAngle]);
-        answer = { ...answerUtils.either(smallerAngle, largerAngle), unit: "°", unitOptional: true };
+        answer = {
+          ...answerUtils.either(smallerAngle, largerAngle),
+          unit: "°",
+          unitOptional: true,
+        };
       } else if (mode === "kreis") {
         const p = pick([5, 10, 20, 25, 30, 40, 50, 60, 75, 80]);
         const result = (p / 100) * 360;
@@ -5173,7 +5379,9 @@ function createTask(type, grade = 5, options = {}) {
 
       if (rd > 0.6) {
         // TYP 1: Anteil berechnen (Bruch von Ganzem)
-        const G = isCalculatorMode ? n * mult1 + randInt(0, n - 1) : n * mult1 * scale; // Das Ganze (Grundwert)
+        const G = isCalculatorMode
+          ? n * mult1 + randInt(0, n - 1)
+          : n * mult1 * scale; // Das Ganze (Grundwert)
         let W = (G / n) * z; // Der Anteil (Prozentwert)
         const fraction = formatUtils.formatFraction(z, n, {
           inline: !isQuizMode,
@@ -5187,7 +5395,9 @@ function createTask(type, grade = 5, options = {}) {
         }
       } else if (rd > 0.25) {
         // TYP 2: Ganzes berechnen (Bruch sind Anteil von...)
-        const W = isCalculatorMode ? z * mult2 + randInt(0, z - 1) : z * mult2 * scale; // Der Anteil
+        const W = isCalculatorMode
+          ? z * mult2 + randInt(0, z - 1)
+          : z * mult2 * scale; // Der Anteil
         let G = (W / z) * n; // Das Ganze
         if (chance(0.5)) {
           textDisplay = `\\( ${formatUtils.formatFraction(z, n, { inline: true })} \\)  sind ${printNumber(W)} ${einheit} von ${blank(3)}`;
@@ -5241,13 +5451,21 @@ function createTask(type, grade = 5, options = {}) {
 
       let menge1, menge2, einzelwert;
       if (isCalculatorMode) {
-        const rateInCents = sz.type === "print"
-          ? randInt(13, 87) * 100
-          : sz.type === "job" ? randInt(34, 99) * 25 : randInt(2, 39) * 25;
+        const rateInCents =
+          sz.type === "print"
+            ? randInt(13, 87) * 100
+            : sz.type === "job"
+              ? randInt(34, 99) * 25
+              : randInt(2, 39) * 25;
         einzelwert = rateInCents / 100;
         // Beide Mengen so w?hlen, dass der zugeh?rige Betrag ganzzahlig ist.
         const step = 100 / mathUtils.getGcd(rateInCents, 100);
-        const max = sz.type === "job" ? 40 : sz.type === "food" && sz.einheit1 !== "Brötchen" ? 25 : 50;
+        const max =
+          sz.type === "job"
+            ? 40
+            : sz.type === "food" && sz.einheit1 !== "Brötchen"
+              ? 25
+              : 50;
         const count = Math.floor(max / step);
         const first = randInt(Math.ceil(3 / step), count - 1);
         menge1 = first * step;
@@ -5353,7 +5571,9 @@ function createTask(type, grade = 5, options = {}) {
       ]);
       const [anzahl1, anzahl2] = randDistinct(2, isCalculatorMode ? 15 : 8, 2);
       // Das gemeinsame Arbeitsvolumen ist durch beide Anzahlen teilbar.
-      const faktor = isCalculatorMode ? randInt(7, 18) : randInt(1, isQuizMode ? 3 : 5);
+      const faktor = isCalculatorMode
+        ? randInt(7, 18)
+        : randInt(1, isQuizMode ? 3 : 5);
       const zeit1 = anzahl2 * faktor;
       const zeit2 = anzahl1 * faktor;
       const gesamt = anzahl1 * zeit1;
@@ -5361,25 +5581,35 @@ function createTask(type, grade = 5, options = {}) {
       const frage = sucheAnzahl
         ? `Wie viele ${plural} werden benötigt, um dieselbe Arbeit in ${zeit2} ${einheit} zu schaffen?`
         : `Wie viele ${einheit} brauchen ${anzahl2} ${plural} für dieselbe Arbeit?`;
-      const gruppe = singular === "Arbeiter"
-        ? `${anzahl1} gleich schnelle ${plural}`
-        : `${anzahl1} gleiche ${plural}`;
+      const gruppe =
+        singular === "Arbeiter"
+          ? `${anzahl1} gleich schnelle ${plural}`
+          : `${anzahl1} gleiche ${plural}`;
       textDisplay = `${gruppe} brauchen ${zeit1} ${einheit}, um ${arbeit}.<br> ${frage}`;
       const zielAnzahl = `${anzahl2} ${plural}`;
       const zielZeit = `${zeit2} ${einheit}`;
       s = htmlUtils.buildSolutionTable([
         [`${anzahl1} ${plural}`, `${zeit1} ${einheit}`],
         [`1 ${singular}`, `${gesamt} ${einheit}`],
-        sucheAnzahl ? [`<b>${zielAnzahl}</b>`, zielZeit] : [zielAnzahl, `<b>${zielZeit}</b>`],
+        sucheAnzahl
+          ? [`<b>${zielAnzahl}</b>`, zielZeit]
+          : [zielAnzahl, `<b>${zielZeit}</b>`],
       ]);
       const ergebnis = sucheAnzahl ? anzahl2 : zeit2;
-      recordQuality([anzahl1, zeit1, sucheAnzahl ? zeit2 : anzahl2], ergebnis,
-        sucheAnzahl ? "anzahl" : "zeit", [plural, gesamt]);
+      recordQuality(
+        [anzahl1, zeit1, sucheAnzahl ? zeit2 : anzahl2],
+        ergebnis,
+        sucheAnzahl ? "anzahl" : "zeit",
+        [plural, gesamt],
+      );
       if (isQuizMode) answer = numericAnswer(ergebnis);
       break;
     }
     case "bruchterme_berechnen": {
-      taskHelp = fractionHelp("0{,}5 + \\frac34 \\cdot 2 = 0{,}5 + 1{,}5 = 2", "Einheitliche Schreibweise. Klammer vor Punkt vor Strich.");
+      taskHelp = fractionHelp(
+        "0{,}5 + \\frac34 \\cdot 2 = 0{,}5 + 1{,}5 = 2",
+        "Einheitliche Schreibweise. Klammer vor Punkt vor Strich.",
+      );
       // Positive Dezimalzahlen als Text mit Punkt.
       const dezimalbrueche = [
         "0.1",
@@ -5744,10 +5974,13 @@ function createTask(type, grade = 5, options = {}) {
     textDisplay = textPrint;
   }
 
-  if (isCalculatorMode && (
-    type === "prozentrechnung" || type === "prozentuale_veraenderung" ||
-    type === "zinsen" || (type === "anteile" && qualityData?.variant !== "bruch")
-  )) {
+  if (
+    isCalculatorMode &&
+    (type === "prozentrechnung" ||
+      type === "prozentuale_veraenderung" ||
+      type === "zinsen" ||
+      (type === "anteile" && qualityData?.variant !== "bruch"))
+  ) {
     const roundingNote = "<br>Gib das Ergebnis mit zwei Nachkommastellen an.";
     textDisplay += roundingNote;
     textPrint += roundingNote;

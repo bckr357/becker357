@@ -58,7 +58,9 @@
       return "";
     }
     normalized = normalized.replace(/\^2/g, "²").replace(/\^3/g, "³");
-    return Object.hasOwn(UNIT_ALIASES, normalized) ? UNIT_ALIASES[normalized] : normalized;
+    return Object.hasOwn(UNIT_ALIASES, normalized)
+      ? UNIT_ALIASES[normalized]
+      : normalized;
   };
 
   const stripOuterParentheses = (value) => {
@@ -83,14 +85,22 @@
   function parseUserAnswer(value) {
     const text = stripOuterParentheses(normalizeRaw(value))
       .replace(/[\u2212\u2013]/g, "-")
-      .replace(/^([a-z\u03b1-\u03b4](?:[\u2081-\u20831-3])?[\u2032']?)\s*=\s*/i, "");
+      .replace(
+        /^([a-z\u03b1-\u03b4](?:[\u2081-\u20831-3])?[\u2032']?)\s*=\s*/i,
+        "",
+      );
     const match = text.match(
       /^([-+]?(?:\d+(?:[.,]\d+)?|[.,]\d+))(?:\s*[/\u2044\u2215:\u00f7]\s*([-+]?(?:\d+(?:[.,]\d+)?|[.,]\d+)))?\s*(.*?)$/,
     );
     if (!match) return null;
     const [, numerator, denominator, suffix] = match;
     const num = Number(numerator.replace(",", "."));
-    if (suffix && !/^(?:[%\u00b0\u20ac]|[a-z\u00b5\u03bc]+(?:[\u00b2\u00b3]|\^[23]|[23])?)$/i.test(suffix)) {
+    if (
+      suffix &&
+      !/^(?:[%\u00b0\u20ac]|[a-z\u00b5\u03bc]+(?:[\u00b2\u00b3]|\^[23]|[23])?)$/i.test(
+        suffix,
+      )
+    ) {
       return null;
     }
     const unit = normalizeUnit(suffix) || undefined;
@@ -115,9 +125,11 @@
     if (text.includes(";")) return readValues(text.split(";"));
     // Leerzeichen und Semikolon erlauben auch Dezimalkommas in Einzelwerten.
     const single = readValues([text]);
-    const commaList = count > 1 && /^[-\u2212\u2013+]?\d+(?:\s*,\s*[-\u2212\u2013+]?\d+)+$/.test(text)
-      ? readValues(text.split(","))
-      : null;
+    const commaList =
+      count > 1 &&
+      /^[-\u2212\u2013+]?\d+(?:\s*,\s*[-\u2212\u2013+]?\d+)+$/.test(text)
+        ? readValues(text.split(","))
+        : null;
     return commaList ?? single ?? readValues(text.split(/\s+/));
   };
 
@@ -336,22 +348,25 @@
   function geometryNumbers(raw) {
     return normalizeRaw(raw)
       .replace(/(^|[\s;])[abcghu]\s*(?:=|ist\s+gleich)\s*/gi, "$1")
-      .replace(/(\d)\s*(?:(?:quadrat)?(?:zenti|dezi|milli|kilo)?meter|[cdmk]?m|qm)(?:²|\^2|2)?(?=$|[\s;])/gi, "$1");
+      .replace(
+        /(\d)\s*(?:(?:quadrat)?(?:zenti|dezi|milli|kilo)?meter|[cdmk]?m|qm)(?:²|\^2|2)?(?=$|[\s;])/gi,
+        "$1",
+      );
   }
 
   function checkGeometry({ shape, goal, given }, raw) {
     const triangle = shape === "dreieck";
     const parts = geometryNumbers(raw).split(/\s*;\s*|\s+/);
     if (parts.length !== (triangle && goal === "u" ? 3 : 2)) return false;
-    const values = parts.map((part) =>
-      /^(\d+)(?:[,.](\d+))?$/.exec(part),
-    );
+    const values = parts.map((part) => /^(\d+)(?:[,.](\d+))?$/.exec(part));
     if (values.some((v) => !v)) return false;
 
     // Gemeinsamer Dezimalmaßstab für exakte Produkte und Dreiecksungleichungen.
     const digits = Math.max(...values.map((v) => v[2]?.length ?? 0));
     const scale = 10n ** BigInt(digits);
-    const lengths = values.map((v) => BigInt(v[1] + (v[2] ?? "").padEnd(digits, "0")));
+    const lengths = values.map((v) =>
+      BigInt(v[1] + (v[2] ?? "").padEnd(digits, "0")),
+    );
     if (lengths.some((v) => v <= 0n)) return false;
     const [a, b, c] = lengths;
     const target = BigInt(given) * scale;
@@ -380,8 +395,12 @@
       const userExpr = normalizeExpressionText(raw);
       // Nur Zahlen, einzelne Variablen und mathematische Operatoren auswerten.
       const valid = /^(?:\.(?=\d)|[a-z0-9()+*/=\-])+$/i;
-      if (!valid.test(expectedExpr) || !valid.test(userExpr) ||
-          /\d\s+\d/.test(normalizeRaw(raw)) || /\/\/|\/\*|\*\/|\+\+|--/.test(userExpr)) {
+      if (
+        !valid.test(expectedExpr) ||
+        !valid.test(userExpr) ||
+        /\d\s+\d/.test(normalizeRaw(raw)) ||
+        /\/\/|\/\*|\*\/|\+\+|--/.test(userExpr)
+      ) {
         return false;
       }
       if (answer.termMode) {
@@ -408,15 +427,21 @@
       const actual = parseList(raw, answer.values.length);
       if (!actual || actual.length !== answer.values.length) return false;
       const expected = [...answer.values].sort((a, b) => a - b);
-      return actual.sort((a, b) => a - b).every(
-        (value, index) => Math.abs(value - expected[index]) < NUMERIC_TOLERANCE,
-      );
+      return actual
+        .sort((a, b) => a - b)
+        .every(
+          (value, index) =>
+            Math.abs(value - expected[index]) < NUMERIC_TOLERANCE,
+        );
     }
 
-    const parsed = parseUserAnswer(answer.geometry ? geometryNumbers(raw) : raw);
+    const parsed = parseUserAnswer(
+      answer.geometry ? geometryNumbers(raw) : raw,
+    );
     if (!parsed) return false;
     const value = toComparableValue(parsed);
-    const matches = (expected) => Math.abs(value - expected) < NUMERIC_TOLERANCE;
+    const matches = (expected) =>
+      Math.abs(value - expected) < NUMERIC_TOLERANCE;
 
     if (parsed.unit === "%" && answer.percentValue !== undefined) {
       return matches(answer.percentValue);
@@ -433,7 +458,11 @@
       if (answer.exact || answer.requireReduced) {
         const num = parsed.num ?? parsed.value;
         const den = parsed.den ?? 1;
-        if (!Number.isSafeInteger(num) || !Number.isSafeInteger(den) || den <= 0) {
+        if (
+          !Number.isSafeInteger(num) ||
+          !Number.isSafeInteger(den) ||
+          den <= 0
+        ) {
           return false;
         }
         if (answer.exact) return num === answer.num && den === answer.den;

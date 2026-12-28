@@ -451,96 +451,159 @@
         <label><input type="checkbox" id="side" /> Nebeneinander</label>
         <label
           >Schrift
-          <select id="font"
-            ><option>100%</option
-            ><option>125%</option
-            ><option>150%</option
-            ><option>175%</option></select
-          ></label
+          <select id="font">
+            <option>100%</option>
+            <option>125%</option>
+            <option>150%</option>
+            <option>175%</option>
+          </select></label
         >
         <label
           >Nachkommastellen
-          <select id="digits"
-            ><option>0</option
-            ><option>1</option
-            ><option selected>2</option
-            ><option>3</option
-            ><option>4</option></select
-          ></label
+          <select id="digits">
+            <option>0</option>
+            <option>1</option>
+            <option selected>2</option>
+            <option>3</option>
+            <option>4</option>
+          </select></label
         >
       </header>
       <p id="input-error" role="status" hidden></p>
       <div class="workspace">
         <section class="panel" id="editor">
-          <h2>Daten eingeben</h2>
+          <h2>Datenquelle</h2>
           <select id="input-mode" aria-label="Datentyp">
             <option value="categories">Kategorien mit Anzahlen</option>
             <option value="numbers">Urliste</option>
             <option value="weighted">Werte mit Häufigkeiten</option>
+            <option value="simulation">Wahrscheinlichkeitssimulator</option>
           </select>
-          <div id="lists" class="spaced"></div>
-          <div id="raw" hidden>
-            <textarea
-              id="numbers"
-              aria-label="Urliste"
-              spellcheck="false"
-            ></textarea>
-            <p class="hint"
-              >Werte mit Leerzeichen, Semikolon oder Zeilenumbruch trennen. Ein
-              einzelnes Komma zwischen Ziffern ist ein Dezimalkomma. Für 1 und 2
-              schreibe 1; 2.</p
-            >
+          <div id="simulator" hidden>
+            <label class="field spaced"
+              >Zufallsversuch
+              <select id="trial">
+                <option value="coin">Münzwurf</option>
+                <option value="die">Würfelwurf</option>
+                <option value="urn">Urne mit Zurücklegen</option>
+              </select>
+            </label>
+            <div id="urn" hidden>
+              <p>Kugeln in der Urne</p>
+              <div class="controls">
+                <label class="field"
+                  >Rot<input type="number" min="0" max="999" value="3"
+                /></label>
+                <label class="field"
+                  >Blau<input type="number" min="0" max="999" value="2"
+                /></label>
+                <label class="field"
+                  >Gelb<input type="number" min="0" max="999" value="1"
+                /></label>
+              </div>
+              <p class="hint">Eine Änderung startet eine neue Versuchsreihe.</p>
+            </div>
+            <p id="trialStatus" role="status"></p>
+            <div class="controls" id="runs">
+              <button data-count="1">+1</button>
+              <button data-count="10">+10</button>
+              <button data-count="100">+100</button>
+              <button data-count="1000">+1.000</button>
+              <button id="restartTrial">Zurücksetzen</button>
+            </div>
+            <p class="hint">
+              Wie nah kommt die relative Häufigkeit der Wahrscheinlichkeit, wenn
+              du mehr Versuche machst?
+            </p>
           </div>
-          <div class="controls"
-            ><button id="add">+ Kategorie</button
-            ><button id="clear">Leeren</button></div
-          >
-          <details open
-            ><summary>Unterrichtsbeispiele</summary>
-            <div class="controls"
-              ><select id="example" aria-label="Beispiel"
-                ><option>Schulweg</option
-                ><option>Notenspiegel</option
-                ><option>Körpergrößen (cm)</option
-                ><option>Würfelergebnisse</option
-                ><option>Ausreißer</option></select
-              ><button id="load">Laden</button></div
-            >
-          </details>
-          <details
-            ><summary>Zufällige Urliste</summary>
+          <div id="manual">
+            <div id="lists" class="spaced"></div>
+            <div id="raw" hidden>
+              <textarea
+                id="numbers"
+                aria-label="Urliste"
+                spellcheck="false"
+              ></textarea>
+              <p class="hint">
+                Werte mit Leerzeichen, Semikolon oder Zeilenumbruch trennen. Ein
+                einzelnes Komma zwischen Ziffern ist ein Dezimalkomma. Für 1 und
+                2 schreibe 1; 2.
+              </p>
+            </div>
             <div class="controls">
-              <label
-                >Anzahl
-                <input id="amount" type="number" min="1" max="1000" value="20"
-              /></label>
-              <label>Von <input id="low" type="number" value="1" /></label>
-              <label>Bis <input id="high" type="number" value="6" /></label>
-              <button id="random">Erzeugen</button></div
-            >
-            <p class="hint" id="randomHint" role="status"
-              >1 bis 1.000 ganzzahlige Messwerte</p
-            >
-          </details>
+              <button id="add">+ Kategorie</button
+              ><button id="clear">Leeren</button>
+            </div>
+            <details open>
+              <summary>Unterrichtsbeispiele</summary>
+              <div class="controls">
+                <select id="example" aria-label="Beispiel">
+                  <option>Schulweg</option>
+                  <option>Notenspiegel</option>
+                  <option>Körpergrößen (cm)</option>
+                  <option>Würfelergebnisse</option>
+                  <option>Ausreißer</option></select
+                ><button id="load">Laden</button>
+              </div>
+            </details>
+            <details>
+              <summary>Zufällige Urliste</summary>
+              <div class="controls">
+                <label
+                  >Anzahl
+                  <input
+                    id="amount"
+                    type="number"
+                    min="1"
+                    max="1000"
+                    value="20"
+                /></label>
+                <label>Von <input id="low" type="number" value="1" /></label>
+                <label>Bis <input id="high" type="number" value="6" /></label>
+                <button id="random">Erzeugen</button>
+              </div>
+              <p class="hint" id="randomHint" role="status">
+                1 bis 1.000 ganzzahlige Messwerte
+              </p>
+            </details>
+          </div>
         </section>
         <div id="results">
           <section class="panel" id="diagram">
+            <div id="probabilities" hidden>
+              <h2 id="trialTitle"></h2>
+              <div class="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Ergebnis</th>
+                      <th>Anzahl</th>
+                      <th>Relative Häufigkeit</th>
+                      <th>Theoretische Wahrscheinlichkeit</th>
+                    </tr>
+                  </thead>
+                  <tbody id="trialRows"></tbody>
+                </table>
+              </div>
+              <p class="hint">
+                Relative Häufigkeit = Anzahl des Ergebnisses ÷ Anzahl aller
+                Versuche
+              </p>
+            </div>
             <div class="controls">
               <select id="diagram-type" aria-label="Diagrammtyp">
-                <option value="pie">Kreisdiagramm</option
-                ><option value="bars">Balkendiagramm</option
-                ><option value="columns">Säulendiagramm</option
-                ><option value="strip">Streifendiagramm</option>
+                <option value="pie">Kreisdiagramm</option>
+                <option value="bars">Balkendiagramm</option>
+                <option value="columns">Säulendiagramm</option>
+                <option value="strip">Streifendiagramm</option>
               </select>
-              <select id="diagram-unit" aria-label="Häufigkeit"
-                ><option value="absolute">Absolute Häufigkeit</option
-                ><option value="relative"
-                  >Relative Häufigkeit (%)</option
-                ></select
-              >
+              <select id="diagram-unit" aria-label="Häufigkeit">
+                <option value="absolute">Absolute Häufigkeit</option>
+                <option value="relative">Relative Häufigkeit (%)</option>
+              </select>
             </div>
-            <details id="settings"
-              ><summary>Diagramm einstellen</summary>
+            <details id="settings">
+              <summary>Diagramm einstellen</summary>
               <div class="controls" id="common"></div>
               <div id="parts">
                 <div class="controls" id="labels"></div>
@@ -590,87 +653,94 @@
                     <input type="range" min="0" max="80" value="10" id="gap"
                   /></label>
                 </div>
-                <div class="controls"
-                  ><label
+                <div class="controls">
+                  <label
                     >Merkmal
                     <input id="feature" placeholder="z. B. Note" /></label
                   ><label
                     >Häufigkeitsachse
                     <input id="axis" placeholder="Automatisch" /></label
                   ><label
-                    >Einheit
-                    <input id="unit" placeholder="z. B. Stimmen" /></label
-                ></div>
+                    >Einheit <input id="unit" placeholder="z. B. Stimmen"
+                  /></label>
+                </div>
                 <p class="hint" id="scaleHint"></p>
               </div>
             </details>
-            <div class="controls" id="build"
-              ><button id="restart">Kreis aufbauen</button
+            <div class="controls" id="build">
+              <button id="restart">Kreis aufbauen</button
               ><button id="next">Nächster Sektor</button
-              ><button id="all">Alle zeigen</button><span id="progress"></span
-            ></div>
+              ><button id="all">Alle zeigen</button><span id="progress"></span>
+            </div>
             <div id="chart" class="chart-scroll"></div>
             <div class="legend" id="legend"></div>
             <p id="selection" role="status" hidden></p>
           </section>
           <section class="panel" id="frequencies">
             <h2>Häufigkeitstabelle</h2>
-            <details
-              ><summary>Spalten und Aufgaben</summary>
+            <details>
+              <summary>Spalten und Aufgaben</summary>
               <div id="fields" class="controls"></div>
-              <div class="controls"
-                ><button id="cover">Ergebnisse verdecken</button
-                ><button id="reveal">Alle aufdecken</button></div
-              >
-              <p class="hint"
-                >Ein Klick auf eine Zahl verdeckt sie oder deckt sie wieder auf.
-                Ein Klick auf die Bezeichnung markiert die Gruppe.</p
-              >
+              <div class="controls">
+                <button id="cover">Ergebnisse verdecken</button
+                ><button id="reveal">Alle aufdecken</button>
+              </div>
+              <p class="hint">
+                Ein Klick auf eine Zahl verdeckt sie oder deckt sie wieder auf.
+                Ein Klick auf die Bezeichnung markiert die Gruppe.
+              </p>
             </details>
             <div
               class="table-scroll"
               tabindex="0"
               role="region"
               aria-label="Häufigkeitstabelle"
-              ><table><thead></thead><tbody></tbody><tfoot></tfoot></table
-            ></div>
+            >
+              <table>
+                <thead></thead>
+                <tbody></tbody>
+                <tfoot></tfoot>
+              </table>
+            </div>
           </section>
           <section class="panel" id="statistics">
             <h2>Statistische Kennwerte</h2>
             <dl class="stats" id="stats"></dl>
             <div class="controls">
-              <select id="method" aria-label="Kennwert untersuchen"
-                ><option value="median">Zentralwert (Median)</option
-                ><option value="mean">Arithmetisches Mittel</option
-                ><option value="range">Spannweite</option
-                ><option value="mode">Modalwert</option></select
-              >
+              <select id="method" aria-label="Kennwert untersuchen">
+                <option value="median">Zentralwert (Median)</option>
+                <option value="mean">Arithmetisches Mittel</option>
+                <option value="range">Spannweite</option>
+                <option value="mode">Modalwert</option>
+              </select>
               <button id="explain">Rechenweg zeigen</button>
             </div>
             <div id="work" hidden>
               <div id="ordered"></div>
               <div id="visual" class="chart-scroll"></div>
               <div id="steps"></div>
-              <div class="controls"
-                ><button id="back">Zurück</button
+              <div class="controls">
+                <button id="back">Zurück</button
                 ><button id="forward">Weiter</button
-                ><button id="finish">Alle Schritte</button></div
-              >
+                ><button id="finish">Alle Schritte</button>
+              </div>
             </div>
-            <details id="experiment"
-              ><summary>Ausreißer-Experiment</summary>
-              <div class="controls"
-                ><label
+            <details id="experiment">
+              <summary>Ausreißer-Experiment</summary>
+              <div class="controls">
+                <label
                   >Messwert Nr.
                   <input id="index" type="number" min="1" value="1" /></label
                 ><label>Neuer Wert <input id="slider" type="range" /></label
                 ><output id="changed"></output
-                ><button id="reset">Zurücksetzen</button></div
-              >
-              <p id="comparison"></p
-            ></details>
-          </section> </div></div
-    ></main>
+                ><button id="reset">Zurücksetzen</button>
+              </div>
+              <p id="comparison"></p>
+            </details>
+          </section>
+        </div>
+      </div>
+    </main>
     <script>
       const get = (id) => document.getElementById(id);
       const main = document.querySelector("main");
@@ -825,6 +895,9 @@
         switchMode();
       }
       function switchMode() {
+        const sim = mode.value === "simulation";
+        get("manual").hidden = sim;
+        get("simulator").hidden = get("probabilities").hidden = !sim;
         const raw = mode.value === "numbers";
         get("raw").hidden = !raw;
         get("add").hidden = raw;
@@ -844,7 +917,94 @@
           throw Error("Ungültiger Messwert „" + token + "“.");
         return value;
       }
+      const trial = get("trial");
+      let outcomes = [],
+        weightSum = 0,
+        lastOutcome;
+      function resetTrial() {
+        const urn = trial.value === "urn";
+        get("urn").hidden = !urn;
+        const labels = urn
+          ? ["Rot", "Blau", "Gelb"]
+          : trial.value === "die"
+            ? [1, 2, 3, 4, 5, 6]
+            : ["Kopf", "Zahl"];
+        const weights = urn
+          ? Array.from(get("urn").querySelectorAll("input"), (input) =>
+              input.validity.valid ? input.valueAsNumber : NaN,
+            )
+          : labels.map(() => 1);
+        weightSum = weights.reduce((sum, n) => sum + n, 0);
+        outcomes = weightSum
+          ? labels.map((key, i) => ({
+              key,
+              weight: weights[i],
+              count: 0,
+            }))
+          : [];
+        for (const button of get("runs").querySelectorAll("[data-count]"))
+          button.disabled = !weightSum;
+        lastOutcome = selected = null;
+        if (mode.value === "simulation") update();
+      }
+      trial.onchange =
+        get("urn").oninput =
+        get("restartTrial").onclick =
+          resetTrial;
+      get("runs").onclick = (event) => {
+        const n = Number(event.target.dataset.count);
+        if (!n || !weightSum) return;
+        for (let i = 0; i < n; i++) {
+          let ticket = Math.floor(Math.random() * weightSum);
+          for (const outcome of outcomes) {
+            if (ticket < outcome.weight) {
+              outcome.count++;
+              lastOutcome = outcome.key;
+              break;
+            }
+            ticket -= outcome.weight;
+          }
+        }
+        update();
+      };
+      function showProbabilities() {
+        const count = total.toLocaleString("de-DE");
+        get("trialTitle").textContent =
+          trial.selectedOptions[0].text +
+          " · " +
+          count +
+          (total === 1 ? " Versuch" : " Versuche");
+        get("trialStatus").textContent = !weightSum
+          ? "Gib je Farbe 0 bis 999 ganze Kugeln ein, insgesamt mindestens eine."
+          : total
+            ? "Letztes Ergebnis: " + lastOutcome
+            : "Wähle die Anzahl der Versuche.";
+        const body = get("trialRows");
+        body.replaceChildren();
+        for (const [i, row] of rows.entries()) {
+          const tr = node("tr", null, body);
+          node("th", row.label, tr).style.borderLeft = "4px solid " + row.color;
+          node("td", row.count, tr);
+          node("td", total ? format(100 * row.share) + " %" : "–", tr);
+          const w = outcomes[i].weight;
+          node(
+            "td",
+            w + "/" + weightSum + " (" + format((100 * w) / weightSum) + " %)",
+            tr,
+          );
+        }
+      }
       function read() {
+        if (mode.value === "simulation") {
+          dataKind = trial.value === "die" ? "weighted" : "categories";
+          original = [];
+          measured = [];
+          assign(
+            new Map(outcomes.map((o) => [o.key, o.count])),
+            outcomes.reduce((sum, o) => sum + o.count, 0),
+          );
+          return;
+        }
         const pairs = [];
         const values = [];
         if (mode.value === "numbers") {
@@ -994,7 +1154,7 @@
         const ordered = numeric()
           ? rows.slice().sort((a, b) => a.key - b.key)
           : rows;
-        const [head, body, foot] = document.querySelectorAll(
+        const [head, body, foot] = get("frequencies").querySelectorAll(
           "table>thead,table>tbody,table>tfoot",
         );
         for (const part of [head, body, foot]) part.replaceChildren();
@@ -1639,6 +1799,7 @@
               : "Weiter";
       }
       function render() {
+        if (mode.value === "simulation") showProbabilities();
         stats();
         table();
         draw();
@@ -1806,6 +1967,7 @@
       get("reset").onclick = () => adjust(true);
       for (const id of ["categories", "weighted"])
         node("div", null, get("lists")).id = id;
+      resetTrial();
       setData(...samples[1]);
       setData(...samples[2]);
       setData(...samples[0]);

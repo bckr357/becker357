@@ -1,7 +1,7 @@
 <!doctype html>
-<html lang="de"
-  ><head
-    ><meta charset="utf-8" />
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
@@ -303,32 +303,32 @@
     </style>
     <link rel="stylesheet" href="../../css/shell.css" />
     <script defer src="../tool-home.js"></script>
-  </head
-  ><body>
+  </head>
+  <body>
     <h1 data-tool-home="title">Prozentstreifen</h1>
     <div class="card">
-      <div class="row"
-        ><div class="modes" id="modes"
-          ><button data-m="W">Prozentwert gesucht</button
+      <div class="row">
+        <div class="modes" id="modes">
+          <button data-m="W">Prozentwert gesucht</button
           ><button data-m="P">Prozentsatz gesucht</button
           ><button data-m="G">Grundwert gesucht</button
           ><button data-m="Z">Zunahme</button
-          ><button data-m="D">Abnahme / Rabatt</button></div
-        ></div
-      >
+          ><button data-m="D">Abnahme / Rabatt</button>
+        </div>
+      </div>
       <div class="row" id="vrow" hidden style="margin-top: 10px">
         <label
-          >Angabe<select id="vf"
-            ><option value="um">um … %</option
-            ><option value="auf">auf … %</option></select
-          ></label
+          >Angabe<select id="vf">
+            <option value="um">um … %</option>
+            <option value="auf">auf … %</option>
+          </select></label
         >
         <label
-          >Gesucht<select id="vs"
-            ><option value="N">Neuer Wert</option
-            ><option value="A">Alter Wert</option
-            ><option value="Q">Prozentsatz</option></select
-          ></label
+          >Gesucht<select id="vs">
+            <option value="N">Neuer Wert</option>
+            <option value="A">Alter Wert</option>
+            <option value="Q">Prozentsatz</option>
+          </select></label
         >
       </div>
       <div class="row" style="margin-top: 10px">
@@ -360,10 +360,11 @@
         <label class="chk"
           ><input type="checkbox" id="cSol" />Lösung anzeigen</label
         >
-        <button class="ghost" id="rnd">Zufallsaufgabe</button> </div
-      ><details
-        ><summary>Aufgabentext und Darstellung</summary
-        ><div class="row">
+        <button class="ghost" id="rnd">Zufallsaufgabe</button>
+      </div>
+      <details>
+        <summary>Aufgabentext und Darstellung</summary>
+        <div class="row">
           <label class="chk"
             ><input type="checkbox" id="cTask" checked />Aufgabe anzeigen</label
           >
@@ -371,41 +372,42 @@
             ><input type="checkbox" id="cGrid" checked />Einteilung</label
           >
           <label
-            >Schrittweite<select id="step"
-              ><option>1</option
-              ><option>5</option
-              ><option selected>10</option
-              ><option>20</option
-              ><option>25</option
-              ><option>50</option></select
-            ></label
+            >Schrittweite<select id="step">
+              <option>1</option>
+              <option>5</option>
+              <option selected>10</option>
+              <option>20</option>
+              <option>25</option>
+              <option>50</option>
+            </select></label
           >
           <label
-            >Nachkommastellen<select id="dec"
-              ><option>0</option
-              ><option>1</option
-              ><option selected>2</option></select
-            ></label
+            >Nachkommastellen<select id="dec">
+              <option>0</option>
+              <option>1</option>
+              <option selected>2</option>
+            </select></label
           >
-          <div id="pw" class="row" style="gap: 8px"
-            ><button class="ghost" id="pb">Farben</button
+          <div id="pw" class="row" style="gap: 8px">
+            <button class="ghost" id="pb">Farben</button
             ><span
               class="sw"
               id="cur"
               style="width: 20px; height: 20px; cursor: default"
-            ></span
-            ><div id="pal" hidden></div
-          ></div> </div
-      ></details>
+            ></span>
+            <div id="pal" hidden></div>
+          </div>
+        </div>
+      </details>
     </div>
     <div class="card" id="taskCard"><div id="task"></div></div>
-    <div id="stage"
-      ><div id="wrap"><svg id="svg"></svg></div
-      ><div class="hint" id="hint" role="status"></div
-    ></div>
-    <div class="card" id="solCard" hidden
-      ><table class="dt" id="dt"></table
-    ></div>
+    <div id="stage">
+      <div id="wrap"><svg id="svg"></svg></div>
+      <div class="hint" id="hint" role="status"></div>
+    </div>
+    <div class="card" id="solCard" hidden>
+      <table class="dt" id="dt"></table>
+    </div>
     <script>
       const $ = (i) => document.getElementById(i);
       let mode = "W",
@@ -999,6 +1001,6 @@
       fit();
       pal(null);
       setMode("W");
-    </script></body
-  ></html
->
+    </script>
+  </body>
+</html>

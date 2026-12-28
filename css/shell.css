@@ -541,11 +541,23 @@ body:has(.presentation-view.dark-mode) .cookie-notice__text strong {
     border-color: #475569;
   }
 
-  :root[data-theme="dark"] :is(.site-header-brand, .site-nav-title, .site-nav-item, .cookie-notice__text strong) {
+  :root[data-theme="dark"]
+    :is(
+      .site-header-brand,
+      .site-nav-title,
+      .site-nav-item,
+      .cookie-notice__text strong
+    ) {
     color: #f1f5f9;
   }
 
-  :root[data-theme="dark"] :is(.site-header-page, .site-header-sep, .site-nav-item-text span, .site-nav-close) {
+  :root[data-theme="dark"]
+    :is(
+      .site-header-page,
+      .site-header-sep,
+      .site-nav-item-text span,
+      .site-nav-close
+    ) {
     color: #cbd5e1;
   }
 
@@ -553,11 +565,18 @@ body:has(.presentation-view.dark-mode) .cookie-notice__text strong {
     stroke: #f1f5f9;
   }
 
-  :root[data-theme="dark"] :is(.site-hamburger:hover, .site-nav-item:hover, .site-nav-close:hover, .site-nav-item.is-active) {
+  :root[data-theme="dark"]
+    :is(
+      .site-hamburger:hover,
+      .site-nav-item:hover,
+      .site-nav-close:hover,
+      .site-nav-item.is-active
+    ) {
     background: #334155;
   }
 
-  :root[data-theme="dark"] :is(.site-nav-item.is-active, .cookie-notice__privacy) {
+  :root[data-theme="dark"]
+    :is(.site-nav-item.is-active, .cookie-notice__privacy) {
     color: #7dd3fc;
   }
 

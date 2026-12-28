@@ -918,71 +918,71 @@
     </style>
     <link rel="stylesheet" href="../../css/shell.css" />
     <script defer src="../tool-home.js"></script>
-  </head
-  ><body
-    ><div class="wrap">
+  </head>
+  <body>
+    <div class="wrap">
       <header class="kopfzeile" data-tool-home="toolbar">
-        <div class="seg" id="modus"
-          ><button aria-pressed="true" id="student">Schüler</button
-          ><button aria-pressed="false" id="expert">Lehrer</button></div
-        >
+        <div class="seg" id="modus">
+          <button aria-pressed="true" id="student">Schüler</button
+          ><button aria-pressed="false" id="expert">Lehrer</button>
+        </div>
         <h1>Geometrie - Darstellung und Berechnungen</h1>
         <div class="tools">
           <button id="minus" aria-label="Schrift verkleinern">A−</button>
           <button id="plus" aria-label="Schrift vergrößern">A+</button>
           <button id="focus">⛶ Fokus</button>
-          <details class="view-menu" id="viewMenu"
-            ><summary>Ansicht</summary
-            ><div class="card view-options">
+          <details class="view-menu" id="viewMenu">
+            <summary>Ansicht</summary>
+            <div class="card view-options">
               <label class="l" for="zoom">Schriftgröße</label
               ><select id="zoom" aria-label="Schriftgröße"></select>
-              <select id="scope" aria-label="Vergrößern"
-                ><option value="work">Aufgabe und Lösung</option
-                ><option value="all">Ganze Seite</option
-                ><option value="steps">Lösungsweg</option
-                ><option value="drawing">Zeichnung</option></select
-              >
-              <select id="presentation" aria-label="Präsentationsvorgabe"
-                ><option value="">Ansicht …</option
-                ><option>Arbeitsplatz</option
-                ><option>Unterricht</option
-                ><option>Präsentation</option></select
-              >
+              <select id="scope" aria-label="Vergrößern">
+                <option value="work">Aufgabe und Lösung</option>
+                <option value="all">Ganze Seite</option>
+                <option value="steps">Lösungsweg</option>
+                <option value="drawing">Zeichnung</option>
+              </select>
+              <select id="presentation" aria-label="Präsentationsvorgabe">
+                <option value="">Ansicht …</option>
+                <option>Arbeitsplatz</option>
+                <option>Unterricht</option>
+                <option>Präsentation</option>
+              </select>
               <button id="print">Drucken</button>
-              <div id="layoutOptions" hidden
-                ><label class="l" for="layout">Zeichnung und Lösung</label>
-                <select id="layout"
-                  ><option value="row">Nebeneinander</option
-                  ><option value="column">Übereinander</option></select
-                >
+              <div id="layoutOptions" hidden>
+                <label class="l" for="layout">Zeichnung und Lösung</label>
+                <select id="layout">
+                  <option value="row">Nebeneinander</option>
+                  <option value="column">Übereinander</option>
+                </select>
                 <label class="l" for="split">Breite der Zeichnung</label
-                ><input type="range" min="25" max="75" value="45" id="split"
-              /></div>
-              <div id="stepOptions" hidden
-                ><label class="l" for="style">Schrittanzeige</label>
-                <select id="style"
-                  ><option>Schrittweise</option
-                  ><option>Fortlaufend</option
-                  ><option>Vollständig</option></select
-                ></div
-              >
-            </div></details
-          >
-        </div></header
-      >
+                ><input type="range" min="25" max="75" value="45" id="split" />
+              </div>
+              <div id="stepOptions" hidden>
+                <label class="l" for="style">Schrittanzeige</label>
+                <select id="style">
+                  <option>Schrittweise</option>
+                  <option>Fortlaufend</option>
+                  <option>Vollständig</option>
+                </select>
+              </div>
+            </div>
+          </details>
+        </div>
+      </header>
       <main class="grid">
         <aside id="sidebar" class="card">
-          <div class="seg" id="quelle"
-            ><button id="practice">Aufgaben üben</button
-            ><button id="own">Eigene Werte</button></div
-          >
+          <div class="seg" id="quelle">
+            <button id="practice">Aufgaben üben</button
+            ><button id="own">Eigene Werte</button>
+          </div>
           <div id="experte">
             <label class="l" for="figur">Figur</label
             ><select id="figur"></select>
-            <div id="gfW"
-              ><label class="l" for="gf">Grundfläche des Prismas</label
-              ><select id="gf"></select
-            ></div>
+            <div id="gfW">
+              <label class="l" for="gf">Grundfläche des Prismas</label
+              ><select id="gf"></select>
+            </div>
 
             <div id="training">
               <div id="dreieckThemaW" hidden>
@@ -991,20 +991,21 @@
               </div>
               <label class="l" for="goal">Gesucht</label>
               <select id="goal"></select>
-              <fieldset id="choices" hidden
-                ><legend>Gesuchte Größen</legend><div id="goalChecks"></div
-              ></fieldset>
+              <fieldset id="choices" hidden>
+                <legend>Gesuchte Größen</legend>
+                <div id="goalChecks"></div>
+              </fieldset>
               <label class="l" for="niveau" id="niveauLabel"
                 >Schwierigkeit</label
               >
-              <select id="niveau" aria-describedby="levelHint"
-                ><option>Normal</option
-                ><option>Fortgeschritten</option></select
-              >
+              <select id="niveau" aria-describedby="levelHint">
+                <option>Normal</option>
+                <option>Fortgeschritten</option>
+              </select>
               <p class="hint" id="levelHint" role="status"></p>
               <button id="neu" class="btn pri wide">Neue Aufgabe</button>
-              <details
-                ><summary>Mehr Optionen</summary>
+              <details>
+                <summary>Mehr Optionen</summary>
                 <label class="l" id="artW"
                   ><span id="artLabel">Aufgabenart</span
                   ><select id="art"></select
@@ -1022,174 +1023,172 @@
                     value="5"
                 /></label>
                 <button id="series">Serie erstellen</button>
-                <button id="random">Anderer Aufgabentyp</button></details
-              >
+                <button id="random">Anderer Aufgabentyp</button>
+              </details>
             </div>
             <div id="manual">
-              <div id="varW"
-                ><label class="l" for="var">Gegebene Größen</label
-                ><select id="var"></select
-              ></div>
-              <div id="diaW" class="advanced"
-                ><label class="l" for="dia"
+              <div id="varW">
+                <label class="l" for="var">Gegebene Größen</label
+                ><select id="var"></select>
+              </div>
+              <div id="diaW" class="advanced">
+                <label class="l" for="dia"
                   >Viereck teilen an der Diagonale</label
-                ><select id="dia"
-                  ><option value="auto">automatisch</option
-                  ><option value="AC">A–C (e): Dreiecke ABC und ACD</option
-                  ><option value="BD"
-                    >B–D (f): Dreiecke ABD und BCD</option
-                  ></select
-                ></div
-              >
+                ><select id="dia">
+                  <option value="auto">automatisch</option>
+                  <option value="AC">A–C (e): Dreiecke ABC und ACD</option>
+                  <option value="BD">B–D (f): Dreiecke ABD und BCD</option>
+                </select>
+              </div>
               <div class="f3" id="fields" style="margin-top: 12px"></div>
-              <div id="stoffW"
-                ><label class="l" for="stoff">Stoff (setzt die Dichte ρ)</label
-                ><select id="stoff"></select
-              ></div>
+              <div id="stoffW">
+                <label class="l" for="stoff">Stoff (setzt die Dichte ρ)</label
+                ><select id="stoff"></select>
+              </div>
               <label class="l" id="eigenesZielW" for="eigenesZiel" hidden
                 >Gesuchte Größe
-                <select id="eigenesZiel"
-                  ><option value="">Alle Ergebnisse</option></select
-                >
+                <select id="eigenesZiel">
+                  <option value="">Alle Ergebnisse</option>
+                </select>
               </label>
               <p class="hint" id="hint"></p>
               <div id="generatorExperte" class="advanced">
-                <div id="dreieckW"
-                  ><label class="l" for="dreieckArt">Aufgabenart</label
-                  ><select id="dreieckArt"></select
-                ></div>
-                <div class="bar"
-                  ><button class="btn pri" type="button" id="neuExperte"
-                    >Werte generieren</button
-                  ></div
-                >
+                <div id="dreieckW">
+                  <label class="l" for="dreieckArt">Aufgabenart</label
+                  ><select id="dreieckArt"></select>
+                </div>
+                <div class="bar">
+                  <button class="btn pri" type="button" id="neuExperte">
+                    Werte generieren
+                  </button>
+                </div>
                 <p class="hint" id="auftragExperte" role="status"></p>
               </div>
 
-              <div class="tools"
-                ><button id="solve" class="pri">Berechnen</button
-                ><button id="clear">Leeren</button></div
-              >
+              <div class="tools">
+                <button id="solve" class="pri">Berechnen</button
+                ><button id="clear">Leeren</button>
+              </div>
             </div>
-            <details id="options"
-              ><summary>Einheiten und Rundung</summary>
+            <details id="options">
+              <summary>Einheiten und Rundung</summary>
               <label class="l" for="rd">Runden</label>
-              <select id="rd"
-                ><option value="durchgehend" selected
-                  >Alles auf 2 Stellen, damit weiterrechnen</option
-                ><option value="zwischen"
-                  >Zwischenwerte 4 Stellen, Ergebnis 2 Stellen</option
-                ><option value="exakt"
-                  >Exakt rechnen, Anzeige auf 2 Stellen</option
-                ></select
-              >
-              <div id="duW"
-                ><label class="l" for="du">Einheit der Dichte</label
-                ><select id="du"
-                  ><option value="auto">passend zur Längeneinheit</option
-                  ><option>g/cm³</option
-                  ><option>kg/dm³</option
-                  ><option>kg/m³</option
-                  ><option>t/m³</option></select
-                ></div
-              >
+              <select id="rd">
+                <option value="durchgehend" selected>
+                  Alles auf 2 Stellen, damit weiterrechnen
+                </option>
+                <option value="zwischen">
+                  Zwischenwerte 4 Stellen, Ergebnis 2 Stellen
+                </option>
+                <option value="exakt">
+                  Exakt rechnen, Anzeige auf 2 Stellen
+                </option>
+              </select>
+              <div id="duW">
+                <label class="l" for="du">Einheit der Dichte</label
+                ><select id="du">
+                  <option value="auto">passend zur Längeneinheit</option>
+                  <option>g/cm³</option>
+                  <option>kg/dm³</option>
+                  <option>kg/m³</option>
+                  <option>t/m³</option>
+                </select>
+              </div>
               <label class="l" for="unit">Längeneinheit</label>
-              <select id="unit"
-                ><option>mm</option
-                ><option selected>cm</option
-                ><option>dm</option
-                ><option>m</option
-                ><option>km</option
-                ><option value="">ohne Einheit</option></select
-              >
-            </details></div
-          >
+              <select id="unit">
+                <option>mm</option>
+                <option selected>cm</option>
+                <option>dm</option>
+                <option>m</option>
+                <option>km</option>
+                <option value="">ohne Einheit</option>
+              </select>
+            </details>
+          </div>
 
-          <details class="advanced" id="templates"
-            ><summary>Vorlagen und Export</summary>
+          <details class="advanced" id="templates">
+            <summary>Vorlagen und Export</summary>
             <p class="hint" id="presetFigur"></p>
             <label class="l" for="pn">Name</label>
-            <div style="display: flex; gap: 6px"
-              ><input
+            <div style="display: flex; gap: 6px">
+              <input
                 type="text"
                 id="pn"
                 placeholder="z. B. Klassenarbeit Dreieck"
                 autocomplete="off"
-              /><button class="btn pri" id="psave" type="button"
-                >Speichern</button
-              ></div
-            >
+              /><button class="btn pri" id="psave" type="button">
+                Speichern
+              </button>
+            </div>
             <label style="display: block; font-size: 0.84rem; margin: 8px 0"
               ><input type="checkbox" id="pwerte" checked /> Eingegebene Werte
               mitspeichern</label
             >
             <label class="l" for="plist">Gespeichert</label>
             <select id="plist"></select>
-            <div class="bar" style="margin-bottom: 0"
-              ><button class="btn" id="pload" type="button">Laden</button
+            <div class="bar" style="margin-bottom: 0">
+              <button class="btn" id="pload" type="button">Laden</button
               ><button class="btn" id="pdel" type="button">Löschen</button
               ><span class="sp"></span
               ><button class="btn" id="pdef" type="button">Als Standard</button
-              ><button class="btn" id="pndef" type="button"
-                >Standard aufheben</button
-              ><button class="btn" id="pfile" type="button"
-                >Als Datei sichern</button
-              ><button class="btn" id="pimp" type="button"
-                >Datei laden</button
-              ></div
-            >
+              ><button class="btn" id="pndef" type="button">
+                Standard aufheben</button
+              ><button class="btn" id="pfile" type="button">
+                Als Datei sichern</button
+              ><button class="btn" id="pimp" type="button">Datei laden</button>
+            </div>
             <input
               type="file"
               id="pin"
               accept=".json,application/json"
               hidden
             />
-            <div class="bar" style="margin-bottom: 0"
-              ><button class="btn" id="alles" type="button"
-                >Alles zurücksetzen</button
-              ></div
-            >
-            <p class="hint"
-              >Der Standard (★) wird beim Öffnen der Seite und beim Wechsel zu
+            <div class="bar" style="margin-bottom: 0">
+              <button class="btn" id="alles" type="button">
+                Alles zurücksetzen
+              </button>
+            </div>
+            <p class="hint">
+              Der Standard (★) wird beim Öffnen der Seite und beim Wechsel zu
               dieser Figur geladen. Alle Prismen teilen sich dieselben
-              Voreinstellungen.</p
-            >
-            <p class="hint"
-              >Gespeichert werden Figur, Eingaben (optional) und alle
+              Voreinstellungen.
+            </p>
+            <p class="hint">
+              Gespeichert werden Figur, Eingaben (optional) und alle
               Einstellungen der Zeichnung. Im Browser liegen sie nur auf diesem
-              Gerät; die Datei lässt sich auch auf andere Rechner mitnehmen.</p
-            >
+              Gerät; die Datei lässt sich auch auf andere Rechner mitnehmen.
+            </p>
 
-            <button id="svg">SVG speichern</button></details
-          >
-          <details
-            ><summary>Hilfe und Tastenkürzel</summary>
-            <p
-              >← / → oder Leertaste für Schritte, Pos 1 und Ende für Anfang und
+            <button id="svg">SVG speichern</button>
+          </details>
+          <details>
+            <summary>Hilfe und Tastenkürzel</summary>
+            <p>
+              ← / → oder Leertaste für Schritte, Pos 1 und Ende für Anfang und
               Ende. Bild ↑ und Bild ↓ zum Blättern zwischen Aufgaben. F für
               Fokus, Esc zum Verlassen. T für Tabelle, Z für Zeichnung, + / −
-              und 0 für die Schriftgröße.</p
-            >
-            <p
-              >Flächen werden in Quadrateinheiten, Volumen in Kubikeinheiten
+              und 0 für die Schriftgröße.
+            </p>
+            <p>
+              Flächen werden in Quadrateinheiten, Volumen in Kubikeinheiten
               angegeben. Bei jedem Wechsel zwischen mm, cm, dm und m gilt pro
-              Stufe der Faktor 10, bei Flächen 100 und bei Volumen 1000.</p
-            >
-            <p
-              >Die Körperhöhe steht senkrecht zur Grundfläche. Die Seitenhöhe
+              Stufe der Faktor 10, bei Flächen 100 und bei Volumen 1000.
+            </p>
+            <p>
+              Die Körperhöhe steht senkrecht zur Grundfläche. Die Seitenhöhe
               liegt in einer Seitenfläche. Die Mantellinie eines Kegels
-              verbindet die Spitze mit dem Rand des Grundkreises.</p
-            >
+              verbindet die Spitze mit dem Rand des Grundkreises.
+            </p>
           </details>
         </aside>
         <section id="workspace">
-          <div class="tools" id="history"
-            ><button id="back">← Zurück</button><span id="counter"></span
+          <div class="tools" id="history">
+            <button id="back">← Zurück</button><span id="counter"></span
             ><button id="next">Weiter →</button
-            ><button id="again">Neue Aufgabe</button></div
-          >
-          <div id="message" role="status"></div
-          ><div id="out" role="status"></div>
+            ><button id="again">Neue Aufgabe</button>
+          </div>
+          <div id="message" role="status"></div>
+          <div id="out" role="status"></div>
           <div id="content" hidden>
             <section class="card" id="task"></section>
             <div class="tools" id="views">
@@ -1201,8 +1200,9 @@
                 id="editDrawing"
                 aria-controls="skW"
                 aria-pressed="false"
-                >Zeichnung bearbeiten</button
               >
+                Zeichnung bearbeiten
+              </button>
             </div>
             <div id="panels">
               <section class="card" id="picture">
@@ -1218,50 +1218,53 @@
                     data-drawing-mode="massstaeblich"
                     aria-pressed="true"
                     title="Proportionen nach den Aufgabenmaßen"
-                    >Maßstäblich</button
                   >
+                    Maßstäblich
+                  </button>
                   <button
                     type="button"
                     data-drawing-mode="standard"
                     aria-pressed="false"
                     title="Feste Proportionen, Beschriftung mit Aufgabenwerten"
-                    >Nicht maßstäblich</button
                   >
+                    Nicht maßstäblich
+                  </button>
                 </div>
-                <details class="drawing-options"
-                  ><summary>Zeichnungsansicht</summary
-                  ><div class="tools">
-                    <select id="pictureMode" aria-label="Zeichnung"
-                      ><option value="given">Aufgabenzeichnung</option
-                      ><option value="full">Lösungszeichnung</option
-                      ><option value="neutral">Neutral</option></select
-                    >
+                <details class="drawing-options">
+                  <summary>Zeichnungsansicht</summary>
+                  <div class="tools">
+                    <select id="pictureMode" aria-label="Zeichnung">
+                      <option value="given">Aufgabenzeichnung</option>
+                      <option value="full">Lösungszeichnung</option>
+                      <option value="neutral">Neutral</option>
+                    </select>
                     <label
                       ><input id="follow" type="checkbox" checked />Schritten
                       folgen</label
-                    ></div
-                  ></details
-                >
+                    >
+                  </div>
+                </details>
                 <p class="hint" id="bildHinweis" role="status" hidden></p>
-                <div id="skFehler" class="msg err" hidden></div
-                ><div id="skizze"></div>
+                <div id="skFehler" class="msg err" hidden></div>
+                <div id="skizze"></div>
               </section>
               <aside
                 class="card advanced"
                 id="skW"
                 hidden
                 aria-labelledby="skTitle"
-                ><h2 id="skTitle">Zeichnung bearbeiten</h2>
-                <div class="tools"
-                  ><button id="undo">Rückgängig</button
-                  ><button id="reset">Zeichnung zurücksetzen</button></div
-                >
+              >
+                <h2 id="skTitle">Zeichnung bearbeiten</h2>
+                <div class="tools">
+                  <button id="undo">Rückgängig</button
+                  ><button id="reset">Zeichnung zurücksetzen</button>
+                </div>
                 <div class="tabs" id="tabs"></div>
                 <div id="elements">
-                  <p class="hint"
-                    >Beschriftungen direkt in der Zeichnung verschieben. Ein
-                    Doppelklick setzt die Position zurück.</p
-                  >
+                  <p class="hint">
+                    Beschriftungen direkt in der Zeichnung verschieben. Ein
+                    Doppelklick setzt die Position zurück.
+                  </p>
                   <label class="l"
                     >Transparenz der Beschriftungshintergründe
                     <output id="opacityValue" for="labelOpacity"></output>
@@ -1273,54 +1276,59 @@
                       step="1"
                   /></label>
                   <button id="resetLabels">Verschiebungen zurücksetzen</button>
-                  <div class="tools" id="quick"></div><div id="rows"></div
-                ></div>
-                <div id="viewOptions"
-                  ><div class="tools" id="kopf"></div
-                  ><div class="tools"
-                    ><button id="rot"></button
-                    ><button id="vers">Zeichnung verziehen</button
-                    ><button id="neuVersatz">Neu verziehen</button></div
-                  ><div id="projection"></div
-                ></div>
-                <div id="design"></div
-              ></aside>
-              <section class="card" id="solution">
-                <div class="tools"
-                  ><div class="seg" id="detail"
-                    ><button id="short">Kurz</button
-                    ><button id="long">Ausführlich</button></div
-                  >
+                  <div class="tools" id="quick"></div>
+                  <div id="rows"></div>
                 </div>
-                <div class="tools" id="nav"
-                  ><button id="prevStep" aria-label="Vorheriger Schritt"
-                    >◀</button
+                <div id="viewOptions">
+                  <div class="tools" id="kopf"></div>
+                  <div class="tools">
+                    <button id="rot"></button
+                    ><button id="vers">Zeichnung verziehen</button
+                    ><button id="neuVersatz">Neu verziehen</button>
+                  </div>
+                  <div id="projection"></div>
+                </div>
+                <div id="design"></div>
+              </aside>
+              <section class="card" id="solution">
+                <div class="tools">
+                  <div class="seg" id="detail">
+                    <button id="short">Kurz</button
+                    ><button id="long">Ausführlich</button>
+                  </div>
+                </div>
+                <div class="tools" id="nav">
+                  <button id="prevStep" aria-label="Vorheriger Schritt">
+                    ◀</button
                   ><strong id="stepCount" aria-live="polite"></strong
-                  ><button id="nextStep" aria-label="Nächster Schritt"
-                    >▶</button
-                  >
-                  <button id="expand" aria-pressed="false"
-                    >Alle Schritte anzeigen</button
-                  ></div
-                >
+                  ><button id="nextStep" aria-label="Nächster Schritt">
+                    ▶
+                  </button>
+                  <button id="expand" aria-pressed="false">
+                    Alle Schritte anzeigen
+                  </button>
+                </div>
                 <p id="direktErgebnis" role="status" hidden></p>
-                <button id="returnPath" hidden>Gesamter Lösungsweg</button
-                ><div id="steps"></div
-              ></section>
+                <button id="returnPath" hidden>Gesamter Lösungsweg</button>
+                <div id="steps"></div>
+              </section>
             </div>
             <section class="card loesungstabelle" id="overview">
-              <div class="tools"
-                ><strong>Übersichtstabelle</strong>
-                <select id="columns" aria-label="Tabellenansicht"
-                  ><option>Kompakt</option
-                  ><option>Mit Formel</option
-                  ><option selected>Mit Kurzlösungsweg</option></select
-                >
-                <button id="complete">Gesamter Lösungsweg</button></div
-              >
-              <div id="table"></div></section
-          ></div> </section></main
-    ></div>
+              <div class="tools">
+                <strong>Übersichtstabelle</strong>
+                <select id="columns" aria-label="Tabellenansicht">
+                  <option>Kompakt</option>
+                  <option>Mit Formel</option>
+                  <option selected>Mit Kurzlösungsweg</option>
+                </select>
+                <button id="complete">Gesamter Lösungsweg</button>
+              </div>
+              <div id="table"></div>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
     <script src="../../js/solver/solver-base.js"></script>
     <script src="../../js/solver/triangle-solver.js"></script>
     <script src="../../js/solver/quadrilateral-solver.js"></script>
@@ -2078,11 +2086,13 @@
             const w = sk.wb[k];
             o.winkelbeschriftung[k] = {
               position: w.position === "" ? 0.5 : zahl(w.position),
-              abstand: w.abstand === ""
-                ? null
-                : w.abstand === "innen" || String(w.abstand).trim().endsWith("%")
-                  ? String(w.abstand).trim()
-                  : zahl(w.abstand),
+              abstand:
+                w.abstand === ""
+                  ? null
+                  : w.abstand === "innen" ||
+                      String(w.abstand).trim().endsWith("%")
+                    ? String(w.abstand).trim()
+                    : zahl(w.abstand),
             };
           }
           for (const k of linienRel()) {

@@ -110,41 +110,100 @@
         border: 1px solid var(--bd);
         border-radius: 8px;
       }
-      .col input[type=text] { flex: 1; min-width: 0; width: 0; }
-      .col input[type=number] {
+      .col input[type="text"] {
+        flex: 1;
+        min-width: 0;
+        width: 0;
+      }
+      .col input[type="number"] {
         width: 3em;
         text-align: center;
         appearance: textfield;
         padding-inline: 2px;
       }
-      .col input::-webkit-inner-spin-button { appearance: none; }
-      .col input[type=color] { width: 32px; cursor: pointer; }
-      .seg label { font-weight: 400; }
-      #out.fit > svg { max-width: 100%; height: auto; }
-      #fit { margin-left: auto; order: 1; }
-      #fit[aria-pressed=true] { background: var(--fg); color: var(--bg); }
-      #cols { gap: 6px; }
-      #cols button { padding: 4px 8px; min-width: 34px; }
-      .col[hidden] { display: none; }
-      #info { font-size: 0.9rem; }
-      [popover], button {
+      .col input::-webkit-inner-spin-button {
+        appearance: none;
+      }
+      .col input[type="color"] {
+        width: 32px;
+        cursor: pointer;
+      }
+      .seg label {
+        font-weight: 400;
+      }
+      #out.fit > svg {
+        max-width: 100%;
+        height: auto;
+      }
+      #fit {
+        margin-left: auto;
+        order: 1;
+      }
+      #fit[aria-pressed="true"] {
+        background: var(--fg);
+        color: var(--bg);
+      }
+      #cols {
+        gap: 6px;
+      }
+      #cols button {
+        padding: 4px 8px;
+        min-width: 34px;
+      }
+      .col[hidden] {
+        display: none;
+      }
+      #info {
+        font-size: 0.9rem;
+      }
+      [popover],
+      button {
         border: 1px solid var(--bd);
         border-radius: 8px;
         background: var(--card);
         color: var(--fg);
       }
-      [popover] { width: min(320px, 85vw); padding: 16px; }
-      [popover]::backdrop { background: #0005; }
-      [popover] label { display: block; margin-block: 12px; font-weight: 400; }
-      [popover] button:first-child { float: right; }
-      button:hover { background: var(--bg); }
+      [popover] {
+        width: min(320px, 85vw);
+        padding: 16px;
+      }
+      [popover]::backdrop {
+        background: #0005;
+      }
+      [popover] label {
+        display: block;
+        margin-block: 12px;
+        font-weight: 400;
+      }
+      [popover] button:first-child {
+        float: right;
+      }
+      button:hover {
+        background: var(--bg);
+      }
       @media (max-width: 600px) {
-        main { padding: 8px; }
-        .card { padding: 10px; margin-bottom: 8px; }
-        h1 { font-size: 1.15rem; }
-        .row { font-size: 14px; gap: 6px; }
-        button, select, .col input { min-height: 36px; }
-        .col { padding: 2px; }
+        main {
+          padding: 8px;
+        }
+        .card {
+          padding: 10px;
+          margin-bottom: 8px;
+        }
+        h1 {
+          font-size: 1.15rem;
+        }
+        .row {
+          font-size: 14px;
+          gap: 6px;
+        }
+        button,
+        select,
+        .col input {
+          min-height: 36px;
+        }
+        .col {
+          padding: 2px;
+        }
       }
       .scroll {
         overflow-x: auto;
@@ -215,16 +274,16 @@
       <div class="card">
         <div class="row" id="cols"></div>
         <div class="row">
-          <div
-            ><label for="nd">Züge</label>
-            <select id="nd"
-              ><option>1</option
-              ><option selected>2</option
-              ><option>3</option
-              ><option>4</option
-              ><option>5</option></select
-            ></div
-          >
+          <div>
+            <label for="nd">Züge</label>
+            <select id="nd">
+              <option>1</option>
+              <option selected>2</option>
+              <option>3</option>
+              <option>4</option>
+              <option>5</option>
+            </select>
+          </div>
           <select id="rep" aria-label="Zurücklegen">
             <option value="1">mit Zurücklegen</option>
             <option value="0">ohne Zurücklegen</option>
@@ -233,19 +292,29 @@
             <button popovertarget="display" aria-label="Schließen">×</button>
             <strong>Anzeige</strong>
             <label><input id="percent" type="checkbox" /> Prozentwerte</label>
-            <label><input type="checkbox" id="red" /> Gekürzte Endergebnisse anzeigen</label>
+            <label
+              ><input type="checkbox" id="red" /> Gekürzte Endergebnisse
+              anzeigen</label
+            >
             <label for="sp">Abstand der Endknoten</label>
-            <input type="range" id="sp" min="30" max="140" step="2" value="44" />
+            <input
+              type="range"
+              id="sp"
+              min="30"
+              max="140"
+              step="2"
+              value="44"
+            />
           </div>
           <label
             >Ereignis
             <select id="event">
-              <option value="">Alle Pfade</option
-              ><option value="genau">Genau</option>
-              <option value="mindestens">Mindestens</option
-              ><option value="hoechstens">Höchstens</option>
-              <option value="gleich">Alle gleich</option
-              ><option value="verschieden">Alle verschieden</option>
+              <option value="">Alle Pfade</option>
+              <option value="genau">Genau</option>
+              <option value="mindestens">Mindestens</option>
+              <option value="hoechstens">Höchstens</option>
+              <option value="gleich">Alle gleich</option>
+              <option value="verschieden">Alle verschieden</option>
               <option value="pfade">Endknoten auswählen</option>
             </select></label
           >
@@ -276,8 +345,8 @@
       </div>
     </main>
 
-    <script src="../../js/solver/probability-solver.js"></script
-    ><script src="../../js/renderer/tree-renderer.js"></script>
+    <script src="../../js/solver/probability-solver.js"></script>
+    <script src="../../js/renderer/tree-renderer.js"></script>
     <script>
       (function () {
         var DEF = [["#d62728"], ["#1f77b4"], ["#2ca02c"], ["#111111"]],
@@ -301,12 +370,12 @@
               d[0] +
               '" aria-label="Farbe"><input type="text" id="n' +
               i +
-              `" aria-label="Bezeichnung ${i+1}">
-              <button data-step="-1" aria-label="Anzahl ${i+1} verringern">−</button>
+              `" aria-label="Bezeichnung ${i + 1}">
+              <button data-step="-1" aria-label="Anzahl ${i + 1} verringern">−</button>
               <input type="number" id="k${i}" min="0" max="9" value="` +
               CNT[i] +
-              `" aria-label="Anzahl ${i+1}">
-              <button data-step="1" aria-label="Anzahl ${i+1} erhöhen">+</button></div>`;
+              `" aria-label="Anzahl ${i + 1}">
+              <button data-step="1" aria-label="Anzahl ${i + 1} erhöhen">+</button></div>`;
           });
           $("cols").innerHTML = h + '<button id="add"></button>';
           $("cols").onclick = (event) => {
@@ -317,7 +386,8 @@
               row.querySelector("input[type=number]").value = 1;
               row.querySelector("input[type=text]").select();
             } else if (step) {
-              const input = event.target.parentElement.querySelector("input[type=number]");
+              const input =
+                event.target.parentElement.querySelector("input[type=number]");
               input.stepUp(Number(step));
             } else return;
             updateRows();
@@ -369,8 +439,7 @@
             const zuege = Number($("nd").value);
             const eingabe = {
               zuege,
-              zuruecklegen:
-                $("rep").value === "1",
+              zuruecklegen: $("rep").value === "1",
               ergebnisse: DEF.map((_, i) => {
                 if (!$("k" + i).validity.valid)
                   throw new Error("Bitte ganze Anzahlen von 0 bis 9 eingeben.");

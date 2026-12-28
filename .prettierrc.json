@@ -1,5 +1,5 @@
 {
   "tabWidth": 2,
-  "htmlWhitespaceSensitivity": "strict",
+  "htmlWhitespaceSensitivity": "css",
   "endOfLine": "auto"
 }

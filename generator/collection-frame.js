@@ -25,7 +25,9 @@
 
   // Local files have opaque origins. The generator checks the sending window.
   const observer = new ResizeObserver(() => {
-    const collectionHeight = Math.ceil(document.body.getBoundingClientRect().height);
+    const collectionHeight = Math.ceil(
+      document.body.getBoundingClientRect().height,
+    );
     window.parent.postMessage({ collectionHeight }, "*");
   });
   observer.observe(document.body);

@@ -35,15 +35,31 @@
   </head>
   <body>
     <template id="variant-picker">
-      <button type="button" class="variant-toggle" :aria-expanded="expanded"
-        :aria-label="'Varianten für ' + label" @click="expanded = !expanded">
-        <small v-if="selected.length < Object.keys(choices).length">{{ selected.length }}/{{ Object.keys(choices).length }}</small>
+      <button
+        type="button"
+        class="variant-toggle"
+        :aria-expanded="expanded"
+        :aria-label="'Varianten für ' + label"
+        @click="expanded = !expanded"
+      >
+        <small v-if="selected.length < Object.keys(choices).length"
+          >{{ selected.length }}/{{ Object.keys(choices).length }}</small
+        >
         {{ expanded ? '▾' : '▸' }}
       </button>
-      <div v-if="expanded" class="variant-list" role="group" :aria-label="label">
+      <div
+        v-if="expanded"
+        class="variant-list"
+        role="group"
+        :aria-label="label"
+      >
         <label v-for="(name, id) in choices" :key="id">
-          <input type="checkbox" v-model="selected" :value="id"
-            :disabled="selected.length === 1 && selected.includes(id)" />
+          <input
+            type="checkbox"
+            v-model="selected"
+            :value="id"
+            :disabled="selected.length === 1 && selected.includes(id)"
+          />
           {{ name }}
         </label>
       </div>
@@ -69,8 +85,9 @@
           <button
             @click="closeSettingsSidebar"
             class="btn btn--back settings-drawer-close"
-            >Schließen</button
           >
+            Schließen
+          </button>
         </div>
 
         <div class="settings-drawer-section">
@@ -110,8 +127,9 @@
                     v-for="grade in gradeOptions"
                     :key="grade"
                     :value="grade"
-                    >{{ grade }}</option
                   >
+                    {{ grade }}
+                  </option>
                 </select>
               </label>
               <div class="settings-topbar-label settings-topbar-label--summary">
@@ -123,16 +141,18 @@
               <button
                 @click="selectAllTypes"
                 class="btn btn--export settings-compact-btn"
-                >Alle</button
               >
+                Alle
+              </button>
               <div class="random-selection-menu">
                 <button
                   @click.stop="toggleRandomSelectionMenu"
                   class="btn btn--export settings-compact-btn"
                   :disabled="randomSelectionOptions.length === 0"
                   :title="randomSelectionOptions.length ? 'Zufall' : 'Kein Zufallsmodus aktiv'"
-                  >Zufall</button
                 >
+                  Zufall
+                </button>
                 <div
                   v-if="randomSelectionMenuOpen && randomSelectionOptions.length > 1"
                   class="random-selection-menu-dropdown"
@@ -144,8 +164,9 @@
                     type="button"
                     :class="['random-selection-menu-item', { 'is-active': option.key === randomSelectionKey }]"
                     @click="chooseRandomSelection(option.key)"
-                    >{{ option.label }}</button
                   >
+                    {{ option.label }}
+                  </button>
                 </div>
               </div>
               <button
@@ -157,21 +178,46 @@
               </button>
             </div>
           </div>
-          <details class="story-builder" v-if="currentView !== 'quiz' && storyEntries.length">
+          <details
+            class="story-builder"
+            v-if="currentView !== 'quiz' && storyEntries.length"
+          >
             <summary><strong>Sachaufgaben-Baukasten</strong></summary>
             <div class="story-mode" role="group" aria-label="Mit Teilaufgaben">
               Mit Teilaufgaben
               <label v-for="multi in [false, true]" :key="multi">
-                <input type="radio" name="storyMode" :checked="storyMulti === multi"
-                  @change="changeStoryMode(multi)" /> {{ multi ? 'Ja' : 'Nein' }}
+                <input
+                  type="radio"
+                  name="storyMode"
+                  :checked="storyMulti === multi"
+                  @change="changeStoryMode(multi)"
+                />
+                {{ multi ? 'Ja' : 'Nein' }}
               </label>
             </div>
             <div class="type-grid settings-type-grid">
-              <label v-for="([key, story]) in storyEntries" :key="key" class="checkbox-label type-label">
-                <input type="checkbox" v-model="activeSelectedTypes" name="selectedTypes" :value="key" />
-                <input v-if="weights" type="number" v-model.number="activeTaskWeights[key]"
-                  name="taskWeight" min="0" max="9" step="1" class="weight-input"
-                  title="Gewichte (0 = einmal pro Satz)" />
+              <label
+                v-for="([key, story]) in storyEntries"
+                :key="key"
+                class="checkbox-label type-label"
+              >
+                <input
+                  type="checkbox"
+                  v-model="activeSelectedTypes"
+                  name="selectedTypes"
+                  :value="key"
+                />
+                <input
+                  v-if="weights"
+                  type="number"
+                  v-model.number="activeTaskWeights[key]"
+                  name="taskWeight"
+                  min="0"
+                  max="9"
+                  step="1"
+                  class="weight-input"
+                  title="Gewichte (0 = einmal pro Satz)"
+                />
                 <span>{{ story.label }}</span>
               </label>
             </div>
@@ -562,11 +608,11 @@
             </a>
           </div>
           <h1 class="home-title">Modus wählen</h1>
-          <p class="home-copy"
-            >Wähle zuerst den Arbeitsmodus. Die eigentliche Aufgabenauswahl
+          <p class="home-copy">
+            Wähle zuerst den Arbeitsmodus. Die eigentliche Aufgabenauswahl
             bearbeitest du anschließend direkt in der jeweiligen Ansicht über
-            die Seitenleiste.</p
-          >
+            die Seitenleiste.
+          </p>
         </div>
 
         <div class="mode-grid">
@@ -610,9 +656,9 @@
       <div v-else-if="currentView === 'worksheet'" class="worksheet-view">
         <div class="worksheet-toolbar no-print">
           <div class="toolbar-main-controls">
-            <button @click="toggleSettingsSidebar" class="btn btn--export"
-              >Aufgabenauswahl</button
-            >
+            <button @click="toggleSettingsSidebar" class="btn btn--export">
+              Aufgabenauswahl
+            </button>
             <h3 class="settings-drawer-section-title">Modul:</h3>
             <select
               :value="currentView"
@@ -625,8 +671,9 @@
                 v-for="tab in viewTabs"
                 :key="'worksheet-select-'+tab.key"
                 :value="tab.key"
-                >{{ tab.label }}</option
               >
+                {{ tab.label }}
+              </option>
             </select>
           </div>
           <div class="worksheet-toolbar-title">
@@ -686,7 +733,7 @@
                   name="worksheetGroupByType"
                   class="settings-input settings-select settings-topbar-select"
                 >
-                <option :value="true">Bündel</option>
+                  <option :value="true">Bündel</option>
                   <option :value="false">Einzeln</option>
                 </select>
               </label>
@@ -712,29 +759,32 @@
             <button @click="toggleWorksheetSolutions" class="btn btn--toggle">
               {{ showWorksheetSolutions ? 'Aufgaben' : 'Lösungen' }}
             </button>
-            <button @click="generateWorksheet" class="btn btn--primary"
-              >Erzeugen</button
-            >
+            <button @click="generateWorksheet" class="btn btn--primary">
+              Erzeugen
+            </button>
             <button
               @click="builderResortTasks"
               class="btn btn--export"
               :disabled="!canResortTasks"
-              >Anordnen</button
             >
+              Anordnen
+            </button>
             <button
               @click="openWorksheetImportDialog"
               class="btn btn--export worksheet-file-action"
               type="button"
               aria-label="Öffnen"
               title="Öffnen"
-              >📂</button
             >
+              📂
+            </button>
             <button
               @click="exportWorksheetJSON"
               class="btn btn--export worksheet-file-action"
               title="Speichern"
-              >💾</button
             >
+              💾
+            </button>
             <div class="worksheet-print-actions">
               <button
                 @click="printWorksheet"
@@ -742,8 +792,9 @@
                 type="button"
                 aria-label="Drucken"
                 title="Drucken"
-                >🖨️</button
               >
+                🖨️
+              </button>
               <a
                 class="site-home-button"
                 href="../index.html"
@@ -769,31 +820,38 @@
 
         <div v-if="!hasGeneratedTasks" class="empty-state">
           <h2>Noch keine Aufgaben erzeugt</h2>
-          <p
-            >Öffne die Aufgabenauswahl, wähle Aufgaben aus und erzeuge
-            anschließend das Arbeitsblatt.</p
-          >
+          <p>
+            Öffne die Aufgabenauswahl, wähle Aufgaben aus und erzeuge
+            anschließend das Arbeitsblatt.
+          </p>
           <div class="empty-state-actions">
-            <button @click="openSettingsSidebar" class="btn btn--export"
-              >Aufgabenauswahl</button
-            >
-            <button @click="openWorksheetImportDialog" class="btn btn--export"
-              >Datei öffnen</button
-            >
+            <button @click="openSettingsSidebar" class="btn btn--export">
+              Aufgabenauswahl
+            </button>
+            <button @click="openWorksheetImportDialog" class="btn btn--export">
+              Datei öffnen
+            </button>
             <button
               @click="hasSelectedTypes ? generateWorksheet() : generateRandomWorksheet()"
               :disabled="!hasSelectedTypes && randomSelectionOptions.length === 0"
               class="btn btn--primary"
             >
-              {{ hasSelectedTypes ? 'Arbeitsblatt erzeugen' :
-              'Zufälliges Arbeitsblatt erzeugen' }}
+              {{ hasSelectedTypes ? 'Arbeitsblatt erzeugen' : 'Zufälliges
+              Arbeitsblatt erzeugen' }}
             </button>
           </div>
         </div>
 
-        <section v-if="!hasGeneratedTasks" class="empty-state worksheet-collection">
+        <section
+          v-if="!hasGeneratedTasks"
+          class="empty-state worksheet-collection"
+        >
           <h2>Grundlagen-Training</h2>
-          <div class="collection-grades" role="group" aria-label="Klasse auswählen">
+          <div
+            class="collection-grades"
+            role="group"
+            aria-label="Klasse auswählen"
+          >
             <span>Klasse:</span>
             <button
               v-for="grade in [5, 6, 7, 8, 9, 10]"
@@ -802,7 +860,9 @@
               :aria-label="'Klasse ' + grade"
               :aria-pressed="collectionGrade === grade"
               @click="collectionGrade = grade"
-            >{{ grade }}</button>
+            >
+              {{ grade }}
+            </button>
           </div>
           <iframe
             v-if="collectionGrade"
@@ -858,9 +918,9 @@
                 >
                   <div class="worksheet-num">{{ entry.number }})</div>
                   <div class="worksheet-content">
-                    <div v-if="entry.subtasks" class="worksheet-group-title"
-                      >{{ entry.title }}</div
-                    >
+                    <div v-if="entry.subtasks" class="worksheet-group-title">
+                      {{ entry.title }}
+                    </div>
                     <div
                       v-else-if="showWorksheetSolutions"
                       class="worksheet-solution"
@@ -990,8 +1050,9 @@
                     v-for="grade in gradeOptions"
                     :key="'builder-grade-'+grade"
                     :value="grade"
-                    >{{ grade }}</option
                   >
+                    {{ grade }}
+                  </option>
                 </select>
               </label>
               <button
@@ -999,15 +1060,17 @@
                 class="btn btn--primary settings-compact-btn"
                 @click="builderStartEmptyTask"
                 :disabled="builderActiveEditIndex !== null"
-                >Neue leere Aufgabe</button
               >
+                Neue leere Aufgabe
+              </button>
               <button
                 v-if="builderReplaceIndex !== null"
                 @click="builderCancelReplaceTask"
                 class="btn btn--back settings-compact-btn"
                 type="button"
-                >Abbrechen</button
               >
+                Abbrechen
+              </button>
             </div>
 
             <div
@@ -1037,41 +1100,58 @@
                 <button
                   @click="builderGenerateTaskPreview(builderDraftType)"
                   class="btn btn--export settings-compact-btn"
-                  >Neu würfeln</button
                 >
+                  Neu würfeln
+                </button>
                 <button
                   @click="builderAddDraftTask"
                   class="btn btn--primary settings-compact-btn"
-                  >Hinzufügen</button
                 >
+                  Hinzufügen
+                </button>
                 <button
                   v-if="builderReplaceIndex !== null"
                   @click="builderApplyDraftReplacement"
                   class="btn btn--primary settings-compact-btn"
-                  >Ersetzen</button
                 >
+                  Ersetzen
+                </button>
                 <button
                   v-if="builderReplaceIndex !== null"
                   @click="builderCancelReplaceTask"
                   class="btn btn--back settings-compact-btn"
-                  >Abbrechen</button
                 >
+                  Abbrechen
+                </button>
               </div>
             </div>
           </div>
 
-          <details class="story-builder" v-if="currentView !== 'quiz' && storyEntries.length">
+          <details
+            class="story-builder"
+            v-if="currentView !== 'quiz' && storyEntries.length"
+          >
             <summary><strong>Sachaufgaben-Baukasten</strong></summary>
             <div class="story-mode" role="group" aria-label="Mit Teilaufgaben">
               Mit Teilaufgaben
               <label v-for="multi in [false, true]" :key="multi">
-                <input type="radio" name="storyModeBuilder" :checked="storyMulti === multi"
-                  @change="changeStoryMode(multi)" /> {{ multi ? 'Ja' : 'Nein' }}
+                <input
+                  type="radio"
+                  name="storyModeBuilder"
+                  :checked="storyMulti === multi"
+                  @change="changeStoryMode(multi)"
+                />
+                {{ multi ? 'Ja' : 'Nein' }}
               </label>
             </div>
             <div class="type-grid settings-type-grid builder-type-grid">
-              <button v-for="([key, story]) in storyEntries" :key="key"
-                class="builder-type-btn" type="button" @click="builderGenerateTaskPreview(key)">
+              <button
+                v-for="([key, story]) in storyEntries"
+                :key="key"
+                class="builder-type-btn"
+                type="button"
+                @click="builderGenerateTaskPreview(key)"
+              >
                 {{ story.label }}
               </button>
             </div>
@@ -1140,8 +1220,9 @@
                   v-for="tab in viewTabs"
                   :key="'builder-select-'+tab.key"
                   :value="tab.key"
-                  >{{ tab.label }}</option
                 >
+                  {{ tab.label }}
+                </option>
               </select>
             </div>
 
@@ -1191,23 +1272,26 @@
                 @click="builderResortTasks"
                 class="btn btn--export"
                 :disabled="!canResortTasks"
-                >Anordnen</button
               >
+                Anordnen
+              </button>
               <button
                 @click="openBuilderImportDialog"
                 class="btn btn--export"
                 type="button"
                 aria-label="Öffnen"
                 title="Öffnen"
-                >📂</button
               >
+                📂
+              </button>
               <button
                 @click="exportBuilderJSON"
                 class="btn btn--export"
                 :disabled="!hasGeneratedTasks"
                 title="Speichern"
-                >💾</button
               >
+                💾
+              </button>
               <!-- <button @click="builderClearTasks" class="btn btn--back" :disabled="!hasGeneratedTasks">Leeren</button> -->
               <!-- <button @click="switchView('worksheet')" class="btn btn--primary" :disabled="!hasGeneratedTasks">Arbeitsblatt öffnen</button> -->
               <input
@@ -1236,15 +1320,15 @@
             class="empty-state builder-empty-state"
           >
             <h2>Noch keine Aufgaben ausgewählt</h2>
-            <p
-              >Klicke links auf einen Aufgabentyp, prüfe die Vorschau und füge
+            <p>
+              Klicke links auf einen Aufgabentyp, prüfe die Vorschau und füge
               die Aufgabe dann deiner Liste hinzu. JSON-Sets kannst du jederzeit
-              importieren und danach einzeln bearbeiten.</p
-            >
+              importieren und danach einzeln bearbeiten.
+            </p>
             <div class="empty-state-actions">
-              <button @click="openBuilderImportDialog" class="btn btn--export"
-                >Öffnen</button
-              >
+              <button @click="openBuilderImportDialog" class="btn btn--export">
+                Öffnen
+              </button>
             </div>
           </div>
 
@@ -1285,35 +1369,41 @@
                       class="btn btn--toggle settings-compact-btn"
                       :aria-pressed="builderIsTaskSolutionVisible(task)"
                       :class="{ 'btn--active': builderIsTaskSolutionVisible(task) }"
-                      >Lösung</button
                     >
+                      Lösung
+                    </button>
                     <button
                       v-if="task.type"
                       @click="builderRerollTask(index)"
                       class="btn btn--export settings-compact-btn"
-                      >Neu</button
                     >
+                      Neu
+                    </button>
                     <button
                       @click="builderDuplicateTask(index)"
                       class="btn btn--export settings-compact-btn"
-                      >Duplizieren</button
                     >
+                      Duplizieren
+                    </button>
                     <button
                       @click="builderBeginInlineEdit(index)"
                       class="btn btn--export settings-compact-btn"
                       :disabled="!!builderNewTask"
-                      >Bearbeiten</button
                     >
+                      Bearbeiten
+                    </button>
                     <button
                       @click="builderStartReplaceTask(index)"
                       class="btn btn--back settings-compact-btn"
-                      >Ersetzen</button
                     >
+                      Ersetzen
+                    </button>
                     <button
                       @click="builderRemoveTask(index)"
                       class="btn btn--toggle settings-compact-btn"
-                      >Entfernen</button
                     >
+                      Entfernen
+                    </button>
                   </div>
                 </div>
 
@@ -1341,22 +1431,25 @@
                         class="btn btn--export settings-compact-btn builder-edit-tool"
                         :aria-label="'Buchstabenliste für ' + label"
                         @click="builderInsertEditorMarkup(field, 'list', $event)"
-                        >Liste a), b), c) …</button
                       >
+                        Liste a), b), c) …
+                      </button>
                       <button
                         type="button"
                         class="btn btn--export settings-compact-btn builder-edit-tool"
                         :aria-label="'Inline-Math für ' + label"
                         @click="builderInsertEditorMarkup(field, 'math', $event)"
-                        >Inline-Math</button
                       >
+                        Inline-Math
+                      </button>
                       <button
                         type="button"
                         class="btn btn--export settings-compact-btn builder-edit-tool"
                         @click="builderCopyPrompt(field, $event)"
                         :disabled="!builderCanCopyPrompt"
-                        >{{ builderPrompts[field].title }} erzeugen</button
                       >
+                        {{ builderPrompts[field].title }} erzeugen
+                      </button>
                       <span class="builder-prompt-status" role="status"
                         >{{ builderPromptFeedback?.field === field ?
                         builderPromptFeedback.status : '' }}</span
@@ -1432,8 +1525,9 @@
                       type="button"
                       class="btn btn--export settings-compact-btn"
                       @click="builderEditPoints = 1"
-                      >Punktzahl hinzufügen</button
                     >
+                      Punktzahl hinzufügen
+                    </button>
                     <template v-else>
                       <label class="builder-edit-label">
                         <span>Maximalpunktzahl</span>
@@ -1450,8 +1544,9 @@
                         type="button"
                         class="btn btn--back settings-compact-btn"
                         @click="builderEditPoints = null"
-                        >Punktzahl entfernen</button
                       >
+                        Punktzahl entfernen
+                      </button>
                     </template>
                     <button
                       type="button"
@@ -1459,31 +1554,34 @@
                       :aria-pressed="builderEditBonus"
                       :class="{ 'btn--active': builderEditBonus }"
                       @click="builderEditBonus = !builderEditBonus"
-                      >Zusatzaufgabe</button
                     >
+                      Zusatzaufgabe
+                    </button>
                   </div>
                   <p
                     v-if="!builderSpaceValid"
                     class="builder-space-error"
                     role="status"
                   >
-                    {{ builderEditSpace.kind === 'blank' ?
-                    'Gib eine Höhe größer als 0 cm ein.' :
-                    'Gib für Zeilen und Spalten ganze Zahlen von 1 bis 100 ein.' }}
+                    {{ builderEditSpace.kind === 'blank' ? 'Gib eine Höhe größer
+                    als 0 cm ein.' : 'Gib für Zeilen und Spalten ganze Zahlen
+                    von 1 bis 100 ein.' }}
                   </p>
                   <div class="builder-task-actions">
                     <button
                       type="submit"
                       class="btn btn--primary settings-compact-btn"
                       :disabled="!builderSpaceValid || !builderPointsValid || (!!builderNewTask && !builderEditTexts.task.trim())"
-                      >Speichern</button
                     >
+                      Speichern
+                    </button>
                     <button
                       type="button"
                       @click="builderCancelInlineEdit"
                       class="btn btn--back settings-compact-btn"
-                      >Abbrechen</button
                     >
+                      Abbrechen
+                    </button>
                   </div>
                 </form>
 
@@ -1535,9 +1633,9 @@
       <div v-else-if="currentView === 'quiz'" class="quiz-view">
         <div class="worksheet-toolbar no-print quiz-top-bar">
           <div class="toolbar-main-controls">
-            <button @click="toggleSettingsSidebar" class="btn btn--export"
-              >Aufgabenauswahl</button
-            >
+            <button @click="toggleSettingsSidebar" class="btn btn--export">
+              Aufgabenauswahl
+            </button>
             <h3 class="settings-drawer-section-title">Modul:</h3>
             <select
               :value="currentView"
@@ -1550,8 +1648,9 @@
                 v-for="tab in viewTabs"
                 :key="'quiz-select-'+tab.key"
                 :value="tab.key"
-                >{{ tab.label }}</option
               >
+                {{ tab.label }}
+              </option>
             </select>
           </div>
 
@@ -1606,29 +1705,33 @@
               @click="generateQuiz"
               class="btn btn--primary"
               :disabled="!hasSelectedTypes"
-              >Erzeugen</button
             >
+              Erzeugen
+            </button>
             <button
               @click="builderResortTasks"
               class="btn btn--export"
               :disabled="!canResortTasks"
-              >Anordnen</button
             >
+              Anordnen
+            </button>
             <button
               @click="openQuizImportDialog"
               class="btn btn--export"
               type="button"
               aria-label="Öffnen"
               title="Öffnen"
-              >📂</button
             >
+              📂
+            </button>
             <button
               @click="exportQuizJSON"
               class="btn btn--export"
               :disabled="!hasGeneratedTasks"
               title="Speichern"
-              >💾</button
             >
+              💾
+            </button>
             <input
               type="file"
               ref="quizImportInput"
@@ -1655,17 +1758,17 @@
           class="empty-state empty-state--presentation"
         >
           <h2>Noch keine Quiz-Aufgaben erzeugt</h2>
-          <p
-            >Wähle zuerst Aufgabentypen in der Aufgabenauswahl und erzeuge dann
-            das Quiz.</p
-          >
+          <p>
+            Wähle zuerst Aufgabentypen in der Aufgabenauswahl und erzeuge dann
+            das Quiz.
+          </p>
           <div class="empty-state-actions">
-            <button @click="openSettingsSidebar" class="btn btn--export"
-              >Aufgabenauswahl</button
-            >
-            <button @click="openQuizImportDialog" class="btn btn--export"
-              >Datei öffnen</button
-            >
+            <button @click="openSettingsSidebar" class="btn btn--export">
+              Aufgabenauswahl
+            </button>
+            <button @click="openQuizImportDialog" class="btn btn--export">
+              Datei öffnen
+            </button>
             <button
               @click="hasSelectedTypes ? generateQuiz() : (selectAllQuizTypes(), generateQuiz())"
               class="btn btn--primary"
@@ -1686,8 +1789,8 @@
               <div v-if="columnIndex === 0" class="quiz-row quiz-title-row">
                 <div class="quiz-num"></div>
                 <div class="quiz-content quiz-title-content">
-                  {{ (showQuizSolutions ? 'Quiz-Lösungen Nr. ' :
-                  'Quiz-Aufgaben Nr. ') + quizNumber }}
+                  {{ (showQuizSolutions ? 'Quiz-Lösungen Nr. ' : 'Quiz-Aufgaben
+                  Nr. ') + quizNumber }}
                 </div>
               </div>
               <div v-for="entry in column" :key="entry.key" class="quiz-row">
@@ -1716,9 +1819,9 @@
       >
         <div class="worksheet-toolbar no-print top-bar">
           <div class="toolbar-main-controls">
-            <button @click="toggleSettingsSidebar" class="btn btn--export"
-              >Aufgabenauswahl</button
-            >
+            <button @click="toggleSettingsSidebar" class="btn btn--export">
+              Aufgabenauswahl
+            </button>
             <h3 class="settings-drawer-section-title">Modul:</h3>
             <select
               :value="currentView"
@@ -1731,8 +1834,9 @@
                 v-for="tab in viewTabs"
                 :key="'presentation-select-'+tab.key"
                 :value="tab.key"
-                >{{ tab.label }}</option
               >
+                {{ tab.label }}
+              </option>
             </select>
           </div>
 
@@ -1794,29 +1898,32 @@
             >
               {{ showSolutions ? 'Aufgaben' : 'Lösungen' }}
             </button>
-            <button @click="generateAll" class="btn btn--primary"
-              >Erzeugen</button
-            >
+            <button @click="generateAll" class="btn btn--primary">
+              Erzeugen
+            </button>
             <button
               @click="builderResortTasks"
               class="btn btn--export"
               :disabled="!canResortTasks"
-              >Anordnen</button
             >
+              Anordnen
+            </button>
             <button
               @click="openPresentationImportDialog"
               class="btn btn--export"
               type="button"
               aria-label="Öffnen"
               title="Öffnen"
-              >📂</button
             >
+              📂
+            </button>
             <button
               @click="exportJSON"
               class="btn btn--export"
               title="Speichern"
-              >💾</button
             >
+              💾
+            </button>
             <input
               type="file"
               ref="presentationImportInput"
@@ -1882,26 +1989,27 @@
           class="empty-state empty-state--presentation"
         >
           <h2>Noch keine Aufgaben erzeugt</h2>
-          <p
-            >Öffne die Aufgabenauswahl, wähle Aufgaben aus und erzeuge
-            anschließend die Präsentation.</p
-          >
+          <p>
+            Öffne die Aufgabenauswahl, wähle Aufgaben aus und erzeuge
+            anschließend die Präsentation.
+          </p>
           <div class="empty-state-actions">
-            <button @click="openSettingsSidebar" class="btn btn--export"
-              >Aufgabenauswahl</button
-            >
+            <button @click="openSettingsSidebar" class="btn btn--export">
+              Aufgabenauswahl
+            </button>
             <button
               @click="openPresentationImportDialog"
               class="btn btn--export"
-              >Datei öffnen</button
             >
+              Datei öffnen
+            </button>
             <button
               @click="hasSelectedTypes ? generateAll() : generateRandomPresentation()"
               class="btn btn--primary"
               :disabled="!hasSelectedTypes && randomSelectionOptions.length === 0"
             >
-              {{ hasSelectedTypes ? 'Präsentation erzeugen' :
-              'Zufällige Präsentation erzeugen' }}
+              {{ hasSelectedTypes ? 'Präsentation erzeugen' : 'Zufällige
+              Präsentation erzeugen' }}
             </button>
           </div>
         </div>
@@ -1924,10 +2032,9 @@
                 :key="'presentation-'+columnIndex+'-'+entry.number"
                 class="task-row"
               >
-                <div class="task-num"
-                  >{{ entry.number }}{{ entry.task.zusatzaufgabe ? ')' : ''
-                  }}</div
-                >
+                <div class="task-num">
+                  {{ entry.number }}{{ entry.task.zusatzaufgabe ? ')' : '' }}
+                </div>
                 <div
                   class="content"
                   :class="{ 'content--schraegbild': entry.task.type === 'schraegbild' }"
@@ -1957,10 +2064,10 @@
         @close="taskOrderDragIndex = null"
       >
         <h2 id="taskOrderTitle">Reihenfolge der Aufgabentypen</h2>
-        <p id="taskOrderHelp"
-          >Ziehe die Typen an die gewünschte Stelle oder nutze die Pfeile neben
-          den Einträgen.</p
-        >
+        <p id="taskOrderHelp">
+          Ziehe die Typen an die gewünschte Stelle oder nutze die Pfeile neben
+          den Einträgen.
+        </p>
         <ol class="task-order-list">
           <li
             v-for="(type, index) in taskOrderDraft"
@@ -1980,16 +2087,18 @@
                 :aria-label="(typeLabels[type] || type || 'Eigene Aufgaben') + ' nach oben'"
                 :disabled="index === 0"
                 @click="moveTaskOrderType(index, index - 1)"
-                >↑</button
               >
+                ↑
+              </button>
               <button
                 type="button"
                 class="btn btn--back settings-compact-btn"
                 :aria-label="(typeLabels[type] || type || 'Eigene Aufgaben') + ' nach unten'"
                 :disabled="index === taskOrderDraft.length - 1"
                 @click="moveTaskOrderType(index, index + 1)"
-                >↓</button
               >
+                ↓
+              </button>
             </div>
           </li>
         </ol>
@@ -1998,11 +2107,16 @@
             type="button"
             class="btn btn--back"
             @click="taskOrderDialog.close()"
-            >Abbrechen</button
           >
-          <button type="button" class="btn btn--primary" @click="applyTaskOrder"
-            >Übernehmen</button
+            Abbrechen
+          </button>
+          <button
+            type="button"
+            class="btn btn--primary"
+            @click="applyTaskOrder"
           >
+            Übernehmen
+          </button>
         </div>
       </dialog>
     </div>

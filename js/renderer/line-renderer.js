@@ -44,8 +44,12 @@
   }
 
   function dreieck(laenge, alpha, beta, gamma) {
-    const seite = laenge * Math.sin(beta * R) / Math.sin(gamma * R);
-    return [[0, 0], [laenge, 0], [seite * Math.cos(alpha * R), seite * Math.sin(alpha * R)]];
+    const seite = (laenge * Math.sin(beta * R)) / Math.sin(gamma * R);
+    return [
+      [0, 0],
+      [laenge, 0],
+      [seite * Math.cos(alpha * R), seite * Math.sin(alpha * R)],
+    ];
   }
 
   function zeichnungsgeometrie(mode, m, svg, versatz, o) {
@@ -63,20 +67,29 @@
         : { P, t: winkel(P), hd: P.map((_, i) => svg.messeBogen(P, i).a1 / R) };
     }
     if (mode === "rays") {
-      const psi = Math.acos(Math.max(-1, Math.min(1,
-        (m.za ** 2 + m.zb ** 2 - m.ab ** 2) / (2 * m.za * m.zb),
-      )));
-      const original = [[0, 0], [m.za, 0], [m.zb * Math.cos(psi), m.zb * Math.sin(psi)]];
+      const psi = Math.acos(
+        Math.max(
+          -1,
+          Math.min(1, (m.za ** 2 + m.zb ** 2 - m.ab ** 2) / (2 * m.za * m.zb)),
+        ),
+      );
+      const original = [
+        [0, 0],
+        [m.za, 0],
+        [m.zb * Math.cos(psi), m.zb * Math.sin(psi)],
+      ];
       const P = versetze(original, "geraden");
-      const x1 = Math.hypot(...P[1]), y1 = Math.hypot(...P[2]);
+      const x1 = Math.hypot(...P[1]),
+        y1 = Math.hypot(...P[2]);
       const faktor = m.za2 / m.za;
       return P === original
         ? { x1: m.za, x2: m.za2, y1: m.zb, y2: m.zb2, psi: psi / R }
         : { x1, x2: x1 * faktor, y1, y2: y1 * faktor, psi: winkel(P)[0] };
     }
-    const t = mode === "triangle"
-      ? [m.alpha1, m.alpha2, m.alpha3]
-      : [m.alpha, m.beta, m.gamma];
+    const t =
+      mode === "triangle"
+        ? [m.alpha1, m.alpha2, m.alpha3]
+        : [m.alpha, m.beta, m.gamma];
     const original = dreieck(1, ...t);
     const P = versetze(original, "geraden");
     return { P, t: P === original ? t : winkel(P) };
@@ -86,7 +99,8 @@
     const { fs, rad, ctx, scale, ox, oy } = o;
     const halbeSchnittgerade = ctx.o.schnittgeradenlaenge / 2;
     const ueberstand = ctx.o.schnittgeradenueberstand;
-    const maxRadius = { cross: halbeSchnittgerade, parallel: ueberstand }[mode] ?? 200;
+    const maxRadius =
+      { cross: halbeSchnittgerade, parallel: ueberstand }[mode] ?? 200;
     const geraden = [];
     const ln = (a, b, c) =>
       '<line class="mtg-r-bogen" stroke-width="' +
@@ -102,7 +116,14 @@
       '"/>';
     function vt(text, x, y, tex) {
       if (ctx.o.zeige.ecken)
-        ctx.freitext(text, ox + x * scale, oy + y * scale, ctx.FS + 2, ctx.FW, tex);
+        ctx.freitext(
+          text,
+          ox + x * scale,
+          oy + y * scale,
+          ctx.FS + 2,
+          ctx.FW,
+          tex,
+        );
       return "";
     }
     const winkelTexte = [];
@@ -111,14 +132,15 @@
     function sichereSchenkel([x, y], [px, py]) {
       for (const g of geraden) {
         const [[ax, ay], [bx, by]] = g;
-        const dx = bx - ax, dy = by - ay;
+        const dx = bx - ax,
+          dy = by - ay;
         const len = Math.hypot(dx, dy);
         const aufGerade = (u, v) =>
           Math.abs((u - ax) * dy - (v - ay) * dx) <= 1e-7 * len;
         if (!len || !aufGerade(x, y) || !aufGerade(px, py)) continue;
         const t = ((px - ax) * dx + (py - ay) * dy) / len;
         if (t < -1e-7 || t > len + 1e-7) {
-          const rand = (t < 0 ? -1 : 1) * o.sw / len;
+          const rand = ((t < 0 ? -1 : 1) * o.sw) / len;
           g[t < 0 ? 0 : 1] = [px + rand * dx, py + rand * dy];
         }
         return;
@@ -128,7 +150,10 @@
       const lb = L[key];
       if (!lb || lb.hide) return "";
       const m = (a1 + sw * lb.p) * R;
-      rad = lb.radius ?? ctx.winkelradius(key, rad * scale, m, sw * R, maxRadius * scale) / scale;
+      rad =
+        lb.radius ??
+        ctx.winkelradius(key, rad * scale, m, sw * R, maxRadius * scale) /
+          scale;
       const punkt = (a) => {
         const p = [V[0] + rad * Math.cos(a * R), V[1] - rad * Math.sin(a * R)];
         sichereSchenkel(V, p);
@@ -139,12 +164,14 @@
       const w = o.svg.schaetzeTextbreite(lb.width, ctx.FS) / (2 * scale);
       let tx, ty;
       // Bei Kollisionen nur entlang des Bogens ausweichen.
-      const offsets = lb.distance == null && lb.p === 0.5
-        ? [0, 0.14, -0.14, 0.26, -0.26]
-        : [0];
+      const offsets =
+        lb.distance == null && lb.p === 0.5
+          ? [0, 0.14, -0.14, 0.26, -0.26]
+          : [0];
       for (const offset of offsets) {
         const a = m + offset * sw * R;
-        const ux = Math.cos(a), uy = -Math.sin(a);
+        const ux = Math.cos(a),
+          uy = -Math.sin(a);
         const lr = ctx.winkelabstand(key, rad * scale, ux, uy) / scale;
         const x = V[0] + lr * ux;
         const y = V[1] + lr * uy;
@@ -153,9 +180,12 @@
           ty = y;
         }
         if (x < w || x > W - w || y < fs || y > H - fs) continue;
-        if (winkelTexte.some((p) =>
-          Math.abs(x - p.x) < w + p.w && Math.abs(y - p.y) < fs * 1.4
-        )) continue;
+        if (
+          winkelTexte.some(
+            (p) => Math.abs(x - p.x) < w + p.w && Math.abs(y - p.y) < fs * 1.4,
+          )
+        )
+          continue;
         tx = x;
         ty = y;
         break;
@@ -225,7 +255,13 @@
         P = [cx + r * Math.cos(a * R), cy - r * Math.sin(a * R)],
         Q = [cx - r * Math.cos(a * R), cy + r * Math.sin(a * R)];
       const halbbreite = ctx.o.grundgeradenlaenge / 2;
-      geraden.push([[cx - halbbreite, cy], [cx + halbbreite, cy]], [P, Q]);
+      geraden.push(
+        [
+          [cx - halbbreite, cy],
+          [cx + halbbreite, cy],
+        ],
+        [P, Q],
+      );
       ["alpha", "beta", "gamma", "delta"].forEach((k, i) => {
         s += mark(
           [cx, cy],
@@ -249,15 +285,26 @@
         ey = ueberstand * Math.sin(a * R),
         hl = Math.min(305, Math.max((o.len || 580) / 2, Math.abs(dx) + 30));
       geraden.push(
-        [[320 - hl, y1], [320 + hl, y1]],
-        [[320 - hl, y2], [320 + hl, y2]],
-        [[Q[0] - ex, Q[1] + ey], [P[0] + ex, P[1] - ey]],
+        [
+          [320 - hl, y1],
+          [320 + hl, y1],
+        ],
+        [
+          [320 - hl, y2],
+          [320 + hl, y2],
+        ],
+        [
+          [Q[0] - ex, Q[1] + ey],
+          [P[0] + ex, P[1] - ey],
+        ],
       );
       s +=
         vt("g", 320 + hl - 8, y1 + 14, "g") +
         vt("h", 320 + hl - 8, y2 - 14, "h") +
         vt("g ∥ h", 320 - hl + 2 * fs, (y1 + y2) / 2, "g \\parallel h") +
-        (ctx.o.schnittgeradenbeschriftung ? vt("k", P[0] + ex + 12, P[1] - ey - 6, "k") : "");
+        (ctx.o.schnittgeradenbeschriftung
+          ? vt("k", P[0] + ex + 12, P[1] - ey - 6, "k")
+          : "");
       const st = [0, a, 180, 180 + a],
         sw = [a, 180 - a, a, 180 - a],
         bogenradius = Math.max(1, rad - 4);
@@ -270,12 +317,13 @@
         },
       );
     } else if (mode === "triangle") {
-      const Pm = disp.P, [A, B, C] = Pm;
+      const Pm = disp.P,
+        [A, B, C] = Pm;
       const segs = [
-          [A, B],
-          [B, C],
-          [C, A],
-        ].map(([U, V]) => extend(U, V, ctx.o.dreiecksueberstand));
+        [A, B],
+        [B, C],
+        [C, A],
+      ].map(([U, V]) => extend(U, V, ctx.o.dreiecksueberstand));
       const eckwinkel = Pm.map(([x, y], i) => {
         const [nx, ny] = Pm[(i + 1) % 3];
         const start = Math.atan2(ny - y, nx - x) / R;
@@ -295,7 +343,12 @@
           for (const { key, von, winkel } of boegen) {
             const label = L[key];
             if (!label || label.hide) continue;
-            label.radius = ctx.winkelradius(key, rad, (von + winkel * label.p) * R, winkel * R);
+            label.radius = ctx.winkelradius(
+              key,
+              rad,
+              (von + winkel * label.p) * R,
+              winkel * R,
+            );
             radius = Math.max(radius, label.radius);
           }
           return radius;
@@ -317,7 +370,10 @@
           ys.push(y * faktor - radien[i], y * faktor + radien[i]);
         });
         const rand = ctx.o.ansicht.rand;
-        const breite = Math.max(ctx.o.ansicht.breite, Math.ceil(Math.max(...xs) - Math.min(...xs) + 2 * rand));
+        const breite = Math.max(
+          ctx.o.ansicht.breite,
+          Math.ceil(Math.max(...xs) - Math.min(...xs) + 2 * rand),
+        );
         const hoehe = Math.ceil(Math.max(...ys) - Math.min(...ys) + 2 * rand);
         ctx.zeichenflaeche = { breite, hoehe };
         const dx = (breite - Math.min(...xs) - Math.max(...xs)) / 2 - ox;
@@ -326,7 +382,12 @@
       } else {
         T = o.proof
           ? fitter(segs, 85)
-          : fitter(segs, ctx.o.ansicht.rand, ctx.o.ansicht.breite, ctx.o.ansicht.hoehe);
+          : fitter(
+              segs,
+              ctx.o.ansicht.rand,
+              ctx.o.ansicht.breite,
+              ctx.o.ansicht.hoehe,
+            );
       }
       segs.forEach((g) => {
         geraden.push(g.map(T));
@@ -346,7 +407,10 @@
         // Die Parallele trennt die Außenwinkel. Ihre Gesamtbögen liegen außen.
         s += mark(CS, 360 - be, 180 - ga, rad + 2 * fs, "beta3", L, fs);
         s += mark(CS, 180 - be, 180 - ga, rad + 2 * fs, "delta3", L, fs);
-        geraden.push([[30, CS[1]], [610, CS[1]]]);
+        geraden.push([
+          [30, CS[1]],
+          [610, CS[1]],
+        ]);
         [
           ["epsilon", 180, al],
           ["alpha3", 180 + al, ga],
@@ -531,7 +595,8 @@
     if (mode === "cross") referenzhoehe = o.schnittgeradenlaenge + 14;
     if (mode === "parallel")
       referenzhoehe = o.parallelenabstand + 2 * o.schnittgeradenueberstand + 14;
-    const scale = typ === "dreieck" ? 1 : Math.min(breite / W, hoehe / referenzhoehe),
+    const scale =
+        typ === "dreieck" ? 1 : Math.min(breite / W, hoehe / referenzhoehe),
       ox = (breite - scale * W) / 2,
       oy = (hoehe - scale * H) / 2;
     const opt = {
@@ -584,9 +649,7 @@
       standard,
       pruefe(x, fehler) {
         if (!Number.isFinite(x) || x < min || x > max)
-          throw fehler(
-            `${name} muss zwischen ${min} und ${max} liegen.`,
-          );
+          throw fehler(`${name} muss zwischen ${min} und ${max} liegen.`);
         return x;
       },
     };
@@ -615,7 +678,8 @@
             throw fehler("winkelradien muss ein Objekt sein.");
           }
           for (const [key, wert] of Object.entries(werte)) {
-            if (!winkel.includes(key)) throw fehler(`Unbekannter Winkel: ${key}`);
+            if (!winkel.includes(key))
+              throw fehler(`Unbekannter Winkel: ${key}`);
             range(30, 5, 200, `winkelradien.${key}`).pruefe(wert, fehler);
           }
           return werte;
@@ -627,7 +691,8 @@
       schnittgeradenbeschriftung: {
         standard: true,
         pruefe(x, fehler) {
-          if (typeof x !== "boolean") throw fehler("schnittgeradenbeschriftung muss boolesch sein.");
+          if (typeof x !== "boolean")
+            throw fehler("schnittgeradenbeschriftung muss boolesch sein.");
           return x;
         },
       },

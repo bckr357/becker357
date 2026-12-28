@@ -681,12 +681,23 @@
             const abstand = q.abstand;
             if (abstand === "innen") {
               o.winkelbeschriftung[k].abstand = abstand;
-            } else if (typeof abstand === "string" && /^\d+(?:[.,]\d+)?%$/.test(abstand.trim())) {
-              const prozent = Number(abstand.trim().slice(0, -1).replace(",", "."));
-              if (!Number.isFinite(prozent)) throw fehler(`Ungültiger Prozentwert für „${pfad}.abstand“.`);
+            } else if (
+              typeof abstand === "string" &&
+              /^\d+(?:[.,]\d+)?%$/.test(abstand.trim())
+            ) {
+              const prozent = Number(
+                abstand.trim().slice(0, -1).replace(",", "."),
+              );
+              if (!Number.isFinite(prozent))
+                throw fehler(`Ungültiger Prozentwert für „${pfad}.abstand“.`);
               o.winkelbeschriftung[k].abstand = `${prozent}%`;
             } else {
-              o.winkelbeschriftung[k].abstand = zahlWert(abstand, `${pfad}.abstand`, 0, Number.MAX_VALUE);
+              o.winkelbeschriftung[k].abstand = zahlWert(
+                abstand,
+                `${pfad}.abstand`,
+                0,
+                Number.MAX_VALUE,
+              );
             }
           }
         }
@@ -1063,7 +1074,9 @@
     }
 
     function zeichnungsfaktor(versatz) {
-      return versatz?.aktiv ? 1 + abweichung(zufallsgenerator(versatz.seed)) / 100 : 1;
+      return versatz?.aktiv
+        ? 1 + abweichung(zufallsgenerator(versatz.seed)) / 100
+        : 1;
     }
 
     function schnittwinkel(winkel, versatz) {
@@ -1076,22 +1089,32 @@
     // Die Summe der Winkel bleibt konstant. Bei drei freien Winkeln
     // gleichen zwei kleinere Abweichungen die dritte genau aus.
     function winkelversatz(winkel, art, zufall) {
-      const frei = winkel.map((_, i) => i).filter(i => Math.abs(winkel[i] - 90) > 1e-6);
+      const frei = winkel
+        .map((_, i) => i)
+        .filter((i) => Math.abs(winkel[i] - 90) > 1e-6);
       const delta = winkel.map(() => 0);
       const d = abweichung(zufall);
       if (art === "drachen") {
         if (frei.length === 4) return [d, -d, d, -d];
         if (frei.length === 3) {
           const klein = Math.sign(d) * (3 + zufall() / 2);
-          return [frei.includes(0) ? -2 * klein : 0, klein,
-            frei.includes(2) ? -2 * klein : 0, klein];
+          return [
+            frei.includes(0) ? -2 * klein : 0,
+            klein,
+            frei.includes(2) ? -2 * klein : 0,
+            klein,
+          ];
         }
       }
       if (art === "trapez") return frei.length === 4 ? [d, d, -d, -d] : delta;
       if (art === "paralleltrapez") {
         const e = abweichung(zufall);
-        return [frei.includes(0) ? d : 0, frei.includes(1) ? e : 0,
-          frei.includes(2) ? -e : 0, frei.includes(3) ? -d : 0];
+        return [
+          frei.includes(0) ? d : 0,
+          frei.includes(1) ? e : 0,
+          frei.includes(2) ? -e : 0,
+          frei.includes(3) ? -d : 0,
+        ];
       }
       if (frei.length === 3) {
         const gross = frei.splice(Math.floor(zufall() * 3), 1)[0];
@@ -1114,8 +1137,12 @@
       if (!versatz?.aktiv || art === "ohne" || art === "groesse") return P;
       const zufall = zufallsgenerator(versatz.seed);
       const winkel = P.map((_, i) => messeBogen(P, i).it / RAD);
-      const laenge = ([x, y]) => Math.hypot(x, y) * (1 + abweichung(zufall) / 100);
-      const polar = (r, grad) => [r * Math.cos(grad * RAD), r * Math.sin(grad * RAD)];
+      const laenge = ([x, y]) =>
+        Math.hypot(x, y) * (1 + abweichung(zufall) / 100);
+      const polar = (r, grad) => [
+        r * Math.cos(grad * RAD),
+        r * Math.sin(grad * RAD),
+      ];
       const parallel = art === "parallelogramm" || art === "raute";
       const gleich = (a, b) => Math.abs(a - b) < 1e-6;
       for (let versuch = 0; versuch < 48; versuch++) {
@@ -1126,27 +1153,38 @@
         }
         if (P.length === 3 && art === "frei") {
           const spitze = winkel.findIndex((_, i) =>
-            gleich(winkel[(i + 1) % 3], winkel[(i + 2) % 3]));
+            gleich(winkel[(i + 1) % 3], winkel[(i + 2) % 3]),
+          );
           if (spitze >= 0) {
-            if (gleich(winkel[spitze], 90) || gleich(winkel[spitze], 60)) return P;
+            if (gleich(winkel[spitze], 90) || gleich(winkel[spitze], 60))
+              return P;
             const d = (zufall() < 0.5 ? -1 : 1) * (3 + zufall() / 2);
             delta.fill(d);
             delta[spitze] = -2 * d;
           }
         }
         const neu = winkel.map((w, i) => w + delta[i]);
-        if (neu.some((w, i) => Math.abs(delta[i]) > 7 || w <= 0 || w >= 360 ||
-          (w - 180) * (winkel[i] - 180) <= 0)) continue;
+        if (
+          neu.some(
+            (w, i) =>
+              Math.abs(delta[i]) > 7 ||
+              w <= 0 ||
+              w >= 360 ||
+              (w - 180) * (winkel[i] - 180) <= 0,
+          )
+        )
+          continue;
         const [alpha, beta, gamma] = neu;
         const a = laenge(P[1]);
-        const A = [0, 0], B = [a, 0];
+        const A = [0, 0],
+          B = [a, 0];
         if (P.length === 3) {
           // WSW auf der bereits eindeutig gelösten Figur, auch bei SSW-Eingaben.
-          const b = a * Math.sin(beta * RAD) / Math.sin(gamma * RAD);
+          const b = (a * Math.sin(beta * RAD)) / Math.sin(gamma * RAD);
           return [A, B, polar(b, alpha)];
         }
         if (art === "drachen") {
-          const e = a * Math.sin(beta * RAD) / Math.sin(gamma * RAD / 2);
+          const e = (a * Math.sin(beta * RAD)) / Math.sin((gamma * RAD) / 2);
           return [A, B, polar(e, alpha / 2), polar(a, alpha)];
         }
         const d = art === "raute" ? a : laenge(P[3]);
@@ -1247,14 +1285,22 @@
     let messKontext;
     function messeWinkeltext(sym, wert, groesse, gewicht) {
       const text = klartextVon(sym, wert);
-      if (typeof document !== "undefined" && typeof getComputedStyle === "function") {
+      if (
+        typeof document !== "undefined" &&
+        typeof getComputedStyle === "function"
+      ) {
         messKontext ??= document.createElement("canvas").getContext?.("2d");
       }
       if (messKontext) {
-        const familie = getComputedStyle(document.documentElement)
-          .getPropertyValue("--font-ui").trim() || '"Reddit Sans", system-ui, sans-serif';
-        let laufweite = 0, links = Infinity, rechts = -Infinity;
-        let oben = Infinity, unten = -Infinity;
+        const familie =
+          getComputedStyle(document.documentElement)
+            .getPropertyValue("--font-ui")
+            .trim() || '"Reddit Sans", system-ui, sans-serif';
+        let laufweite = 0,
+          links = Infinity,
+          rechts = -Infinity;
+        let oben = Infinity,
+          unten = -Infinity;
         function messen(inhalt, faktor = 1, versatz = 0) {
           messKontext.font = `${gewicht} ${groesse * faktor}px ${familie}`;
           const m = messKontext.measureText(inhalt);
@@ -1271,8 +1317,10 @@
         } else messen(text);
         if (rechts > links && unten > oben) {
           return {
-            breite: rechts - links, hoehe: unten - oben,
-            dx: (laufweite - links - rechts) / 2, dy: -(oben + unten) / 2,
+            breite: rechts - links,
+            hoehe: unten - oben,
+            dx: (laufweite - links - rechts) / 2,
+            dy: -(oben + unten) / 2,
           };
         }
       }
@@ -1280,29 +1328,43 @@
       return { breite: text.length * groesse * 0.53, hoehe: groesse * 0.75 };
     }
 
-    function innenposition(radius, ux, uy, winkel, position, text, randabstand) {
-      const b = text.breite / 2, h = text.hoehe / 2;
+    function innenposition(
+      radius,
+      ux,
+      uy,
+      winkel,
+      position,
+      text,
+      randabstand,
+    ) {
+      const b = text.breite / 2,
+        h = text.hoehe / 2;
       // Abstand des sichtbaren Textrechtecks zu jedem Schenkel.
       function schenkelluecke(drehung) {
-        const sin = Math.sin(drehung), cos = Math.cos(drehung);
-        const x = ux * cos + uy * sin, y = uy * cos - ux * sin;
+        const sin = Math.sin(drehung),
+          cos = Math.cos(drehung);
+        const x = ux * cos + uy * sin,
+          y = uy * cos - ux * sin;
         // Bei überstumpfen Winkeln kann der nächste Punkt der Scheitel sein.
         if (cos < 0 && Math.abs(drehung) <= 1.5 * Math.PI) {
-          return (r) => Math.hypot(
-            Math.max(0, r * Math.abs(ux) - b),
-            Math.max(0, r * Math.abs(uy) - h),
-          );
+          return (r) =>
+            Math.hypot(
+              Math.max(0, r * Math.abs(ux) - b),
+              Math.max(0, r * Math.abs(uy) - h),
+            );
         }
         const rand = Math.abs(y) * b + Math.abs(x) * h;
         return (r) => r * Math.abs(sin) - rand;
       }
       const erster = schenkelluecke(-winkel * position);
       const zweiter = schenkelluecke(winkel * (1 - position));
-      const aussenkante = (r) => Math.hypot(r * Math.abs(ux) + b, r * Math.abs(uy) + h);
+      const aussenkante = (r) =>
+        Math.hypot(r * Math.abs(ux) + b, r * Math.abs(uy) + h);
       const schenkellage = (r) => Math.min(erster(r), zweiter(r));
       if (randabstand !== null) {
         // Kleinster Abstand zum Scheitel, der beide Schenkel freihält.
-        let links = 0, rechts = radius;
+        let links = 0,
+          rechts = radius;
         while (rechts - links > 0.01) {
           const r = (links + rechts) / 2;
           if (schenkellage(r) < randabstand) links = r;
@@ -1310,7 +1372,8 @@
         }
         radius = Math.min(radius, Math.ceil(aussenkante(rechts) + randabstand));
       }
-      let unten = 0, oben = radius;
+      let unten = 0,
+        oben = radius;
       while (oben - unten > 0.01) {
         const r = (unten + oben) / 2;
         if (schenkellage(r) < radius - aussenkante(r)) unten = r;
@@ -1341,9 +1404,10 @@
       const oben = koord(L.y - bh / 2);
       let textanker = "";
       if (L.innen) {
-        textanker = L.innen.dy == null
-          ? "dominant-baseline:central;"
-          : "dominant-baseline:alphabetic;";
+        textanker =
+          L.innen.dy == null
+            ? "dominant-baseline:central;"
+            : "dominant-baseline:alphabetic;";
       } else if (faktor === 0) textanker = "text-anchor:start;";
       else if (faktor === 1) textanker = "text-anchor:end;";
       const drehen = (inhalt) =>
@@ -1502,12 +1566,18 @@
       const innenTexte = new Map();
       k.winkelradius = (key, standard, richtung, winkel, maximum = 200) => {
         const { abstand, position } = o.winkelbeschriftung[key];
-        const fest = o.winkelradien?.[key] ?? (o.winkelradiusVorgegeben ? k.AR : null);
+        const fest =
+          o.winkelradien?.[key] ?? (o.winkelradiusVorgegeben ? k.AR : null);
         if (abstand !== "innen") return o.winkelradien?.[key] ?? standard;
         const text = messeWinkeltext(k.symbol(key), k.wert(key), k.FS, k.FW);
         const lage = innenposition(
-          fest ?? Math.min(200, maximum), Math.cos(richtung), -Math.sin(richtung),
-          winkel, position, text, fest === null ? k.FS * 0.2 + k.SW / 2 : null,
+          fest ?? Math.min(200, maximum),
+          Math.cos(richtung),
+          -Math.sin(richtung),
+          winkel,
+          position,
+          text,
+          fest === null ? k.FS * 0.2 + k.SW / 2 : null,
         );
         innenTexte.set(key, { ...text, abstand: lage.abstand });
         return lage.radius;
@@ -1515,7 +1585,8 @@
       k.winkelabstand = (key, radius, ux, uy) => {
         const { abstand } = o.winkelbeschriftung[key];
         if (abstand === "innen") return innenTexte.get(key).abstand;
-        if (typeof abstand === "string") return (parseFloat(abstand) / 100) * radius;
+        if (typeof abstand === "string")
+          return (parseFloat(abstand) / 100) * radius;
         if (abstand !== null) return abstand;
 
         // Die nächste Kante des geschätzten Textfelds soll 5 % Abstand haben.
@@ -1693,11 +1764,17 @@
       const versatz = o.zeichnungsversatz;
       const original = symmetrisch ? punkte : P0;
       const versetzt = zeichnungsversatzPunkte(original, versatz, art);
-      const P = versetzt === original
-        ? P0
-        : symmetrisch ? ordneEcken(versetzt, o.eckendrehung || n) : versetzt;
+      const P =
+        versetzt === original
+          ? P0
+          : symmetrisch
+            ? ordneEcken(versetzt, o.eckendrehung || n)
+            : versetzt;
       const S = abbildung(P, o.ansicht);
-      if (versatz.aktiv && (art === "groesse" || (P === P0 && art !== "ohne"))) {
+      if (
+        versatz.aktiv &&
+        (art === "groesse" || (P === P0 && art !== "ohne"))
+      ) {
         const f = zeichnungsfaktor(versatz);
         const mitte = [o.ansicht.breite / 2, o.ansicht.hoehe / 2];
         for (const punkt of S)
@@ -1747,7 +1824,13 @@
         const wb = o.winkelbeschriftung[wk];
         const mp = a1 + wb.position * it;
         const maximum = 0.45 * Math.min(lu, lp);
-        const r = k.winkelradius(wk, Math.max(8, Math.min(AR, maximum)), mp, it, maximum);
+        const r = k.winkelradius(
+          wk,
+          Math.max(8, Math.min(AR, maximum)),
+          mp,
+          it,
+          maximum,
+        );
 
         if (o.zeige.winkel && k.sichtbar(wk)) {
           const linie = ws.linie ? `;stroke:${ws.linie}` : "";

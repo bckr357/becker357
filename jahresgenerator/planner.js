@@ -17,7 +17,9 @@ function planYear(config, available, releases = {}) {
     throw Error(
       "Für diese Aufgabenstufe sind in diesem Modus keine regulären Typen verfügbar.",
     );
-  const firstPoolSize = earlierCount + Object.values(releases).filter(number => number === 1).length;
+  const firstPoolSize =
+    earlierCount +
+    Object.values(releases).filter((number) => number === 1).length;
   if (slots > firstPoolSize)
     throw Error(
       "Nur " +
@@ -37,41 +39,64 @@ function planYear(config, available, releases = {}) {
   const byType = new Map();
   const required = [];
   for (const group of groups) {
-    const members = pool.filter(k => group.types.includes(k));
+    const members = pool.filter((k) => group.types.includes(k));
     if (!members.length) {
       if (group.exact && group.types.length)
-        throw Error('In „' + group.name + '“ ist kein Typ für diese Stufe verfügbar.');
+        throw Error(
+          "In „" + group.name + "“ ist kein Typ für diese Stufe verfügbar.",
+        );
       continue;
     }
     const unit = { members, next: 0 };
     for (const k of members) byType.set(k, unit);
     if (group.exact) required.push(unit);
   }
-  const units = [...new Set(pool.map(k => byType.get(k) ?? k))].filter(
-    unit => !required.includes(unit),
+  const units = [...new Set(pool.map((k) => byType.get(k) ?? k))].filter(
+    (unit) => !required.includes(unit),
   );
   const free = slots - required.length;
   if (free < 0)
-    throw Error("Standardtypen und Pflichtgruppen brauchen mindestens " +
-      (fixed.length + required.length) + " Typen je Blatt.");
-  const firstUnits = units.filter(unit => typeof unit !== "string" || (releases[unit] ?? 1) === 1);
-  if (free > firstUnits.length)
-    throw Error("Mit diesen Gruppen sind höchstens " +
-      (size - free + firstUnits.length) + " Typen ab Nummer 1 möglich.");
-  const staggered = firstUnits.length !== units.length;
-  const rows = staggered ? releaseRows(units, releases, free, sheets) : Array.from({ length: sheets }, (_, i) =>
-    Array.from({ length: free }, (_, j) => (i * free + j) % units.length),
+    throw Error(
+      "Standardtypen und Pflichtgruppen brauchen mindestens " +
+        (fixed.length + required.length) +
+        " Typen je Blatt.",
+    );
+  const firstUnits = units.filter(
+    (unit) => typeof unit !== "string" || (releases[unit] ?? 1) === 1,
   );
+  if (free > firstUnits.length)
+    throw Error(
+      "Mit diesen Gruppen sind höchstens " +
+        (size - free + firstUnits.length) +
+        " Typen ab Nummer 1 möglich.",
+    );
+  const staggered = firstUnits.length !== units.length;
+  const rows = staggered
+    ? releaseRows(units, releases, free, sheets)
+    : Array.from({ length: sheets }, (_, i) =>
+        Array.from({ length: free }, (_, j) => (i * free + j) % units.length),
+      );
   if (!staggered && free > 1 && free < units.length && sheets > 1)
     diversify(rows, units.length, state);
-  const pages = rows.map(row => {
-    const picks = required.concat(row.map(i => units[i]));
-    const page = fixed.concat(picks.map(unit => unit.members
-      ? unit.members[unit.next++ % unit.members.length] : unit));
-    if (count > size && page.some(k => byType.has(k)) &&
-        !page.some(k => !byType.has(k) &&
-          (config.weightsEnabled === false || (config.weights?.[k] ?? 1) > 0)))
-      throw Error("Für Zusatzaufgaben braucht jedes Gruppenblatt einen Typ mit Gewicht über 0. Bitte einen solchen Standardtyp wählen oder die Aufgabenanzahl senken.");
+  const pages = rows.map((row) => {
+    const picks = required.concat(row.map((i) => units[i]));
+    const page = fixed.concat(
+      picks.map((unit) =>
+        unit.members ? unit.members[unit.next++ % unit.members.length] : unit,
+      ),
+    );
+    if (
+      count > size &&
+      page.some((k) => byType.has(k)) &&
+      !page.some(
+        (k) =>
+          !byType.has(k) &&
+          (config.weightsEnabled === false || (config.weights?.[k] ?? 1) > 0),
+      )
+    )
+      throw Error(
+        "Für Zusatzaufgaben braucht jedes Gruppenblatt einen Typ mit Gewicht über 0. Bitte einen solchen Standardtyp wählen oder die Aufgabenanzahl senken.",
+      );
     return page;
   });
   return { pages, fixed, pool, slots: free };
@@ -79,16 +104,20 @@ function planYear(config, available, releases = {}) {
 
 function releaseRows(units, releases, slots, sheets) {
   const queue = units.map((unit, index) => ({
-    index, start: typeof unit === "string" ? releases[unit] ?? 1 : 1, credit: 0,
+    index,
+    start: typeof unit === "string" ? (releases[unit] ?? 1) : 1,
+    credit: 0,
   }));
   return Array.from({ length: sheets }, (_, i) => {
-    const active = queue.filter(unit => unit.start <= i + 1);
+    const active = queue.filter((unit) => unit.start <= i + 1);
     if (!slots) return [];
     for (const unit of active) unit.credit += slots / active.length;
-    active.sort((a, b) => b.credit - a.credit || b.start - a.start || a.index - b.index);
+    active.sort(
+      (a, b) => b.credit - a.credit || b.start - a.start || a.index - b.index,
+    );
     const selected = active.slice(0, slots);
     for (const unit of selected) unit.credit--;
-    return selected.map(unit => unit.index);
+    return selected.map((unit) => unit.index);
   });
 }
 

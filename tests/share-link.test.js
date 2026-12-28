@@ -5,7 +5,10 @@ import vm from "node:vm";
 
 const window = { location: { href: "https://example.org/generator/" } };
 vm.runInNewContext(readFileSync("js/modules/share-link.js", "utf8"), {
-  window, URL, atob, btoa,
+  window,
+  URL,
+  atob,
+  btoa,
 });
 const keys = Array.from({ length: 120 }, (_, i) => "type" + i);
 const codec = window.MTGShareLinkModule.createCodec(keys);
@@ -19,7 +22,8 @@ test("Gewichte folgen t bei Bitfeld und ID-Liste", () => {
     assert.ok(url.searchParams.get("w").startsWith("*"));
     if (types.length === 10) assert.equal(url.searchParams.get("w").length, 8);
     const result = codec.read(url);
-    for (const key of types) assert.equal(result.weights[key] ?? 1, weights[key]);
+    for (const key of types)
+      assert.equal(result.weights[key] ?? 1, weights[key]);
   }
 });
 

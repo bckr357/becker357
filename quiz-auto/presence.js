@@ -1,6 +1,7 @@
 import { buildClassLeaderboard } from "./leaderboard.js?v=assignment-streak";
 import {
-  assignmentGroups, groupChanges,
+  assignmentGroups,
+  groupChanges,
   assignmentTargetMode,
   assignmentGoalProgress,
   assignmentGoalPercent,
@@ -56,8 +57,14 @@ const persistenceReady = setPersistence(auth, browserLocalPersistence).catch(
 const SCHOOL_ID = "default-schule";
 
 async function validateClassTaskType(classId, taskType) {
-  const profile = await get(ref(db, `institutions/${SCHOOL_ID}/classes/${classId}/profile`));
-  return window.MTGTaskTypes.validateQuizAssignment(taskType, profile.val()?.grade, classId);
+  const profile = await get(
+    ref(db, `institutions/${SCHOOL_ID}/classes/${classId}/profile`),
+  );
+  return window.MTGTaskTypes.validateQuizAssignment(
+    taskType,
+    profile.val()?.grade,
+    classId,
+  );
 }
 
 function assignmentAvailable(taskType, classId, grade, minimumGrade) {
@@ -66,8 +73,10 @@ function assignmentAvailable(taskType, classId, grade, minimumGrade) {
   if (!catalog.isAvailable(taskType, "quiz", gradeKey)) return false;
   if (minimumGrade == null) return true;
   const minimumKey = catalog.quizGradeKey(minimumGrade, classId);
-  return catalog.isAvailable(taskType, "quiz", minimumKey) &&
-    (minimumKey === "grundschule" || Number(grade) >= Number(minimumGrade));
+  return (
+    catalog.isAvailable(taskType, "quiz", minimumKey) &&
+    (minimumKey === "grundschule" || Number(grade) >= Number(minimumGrade))
+  );
 }
 
 const CODE_DOMAIN = "default-schule.local";
@@ -411,16 +420,23 @@ export async function recordResult(
   const studentGrade = session.profile?.grade;
   const gradeMatchesAssignment =
     assignmentAvailable(taskType, classId, studentGrade, minimumGrade) &&
-    assignmentAvailable(taskType, classId, workedGrade ?? studentGrade, minimumGrade);
+    assignmentAvailable(
+      taskType,
+      classId,
+      workedGrade ?? studentGrade,
+      minimumGrade,
+    );
   const assignedAt = effective.assignedAt || now;
   const effectiveUntil = effective.effectiveUntil || effective.dueAt || null;
   const restrictedAssignment = classSettings.variants?.length > 0;
   const matchesPracticeMode = restrictedAssignment
     ? hasVariantFilter && startedAssignmentId === effective.assignmentId
-    : !hasVariantFilter && (!startedAssignmentId || startedAssignmentId === effective.assignmentId);
+    : !hasVariantFilter &&
+      (!startedAssignmentId || startedAssignmentId === effective.assignmentId);
   const countsForAssignment =
     (!classSettings.helpDisabled || helpDisabled) &&
-    (!(classSettings.groupId || classSettings.helpDisabled) || startedAssignmentId === effective.assignmentId) &&
+    (!(classSettings.groupId || classSettings.helpDisabled) ||
+      startedAssignmentId === effective.assignmentId) &&
     matchesPracticeMode &&
     effective.enabled &&
     gradeMatchesAssignment &&
@@ -580,7 +596,12 @@ export async function getStudentDashboard() {
         groupId: classSetting.groupId || null,
         helpDisabled: !!classSetting.helpDisabled,
         variants: classSetting.variants ?? [],
-        canPractice: assignmentAvailable(taskType, classId, session.profile?.grade, classSetting.minimumGrade),
+        canPractice: assignmentAvailable(
+          taskType,
+          classId,
+          session.profile?.grade,
+          classSetting.minimumGrade,
+        ),
         target,
         targetMode: setting.targetMode,
         goalProgress,
@@ -595,16 +616,37 @@ export async function getStudentDashboard() {
       };
     })
     .filter(Boolean);
-  return assignmentGroups(Object.fromEntries(rows.map(row => [row.taskType, row]))).map(parts => {
+  return assignmentGroups(
+    Object.fromEntries(rows.map((row) => [row.taskType, row])),
+  ).map((parts) => {
     const first = parts[0];
     if (!first.groupId) return first;
-    const target = parts.reduce((n,p) => n + p.target, 0);
-    const goalProgress = parts.reduce((n,p) => n + Math.min(p.target,p.goalProgress), 0);
-    const completedAt = goalProgress === target ? Math.max(...parts.map(p => p.completedAt || 0)) || null : null;
-    const status = parts.some(p => p.status === "late") ? "late" : goalProgress === target ? "complete" : "active";
-    return { ...first, completedAt, status, parts, target, goalProgress, targetMode: "group", variants: [],
+    const target = parts.reduce((n, p) => n + p.target, 0);
+    const goalProgress = parts.reduce(
+      (n, p) => n + Math.min(p.target, p.goalProgress),
+      0,
+    );
+    const completedAt =
+      goalProgress === target
+        ? Math.max(...parts.map((p) => p.completedAt || 0)) || null
+        : null;
+    const status = parts.some((p) => p.status === "late")
+      ? "late"
+      : goalProgress === target
+        ? "complete"
+        : "active";
+    return {
+      ...first,
+      completedAt,
+      status,
+      parts,
+      target,
+      goalProgress,
+      targetMode: "group",
+      variants: [],
       percent: assignmentGoalPercent(goalProgress, target),
-      canPractice: parts.every(p => p.canPractice) && goalProgress < target };
+      canPractice: parts.every((p) => p.canPractice) && goalProgress < target,
+    };
   });
 }
 
@@ -947,19 +989,32 @@ export async function setClassTaskSetting(classId, taskType, setting) {
   if (setting.parts?.length || setting.groupId) {
     const grades = { [taskType]: minimumGrade };
     for (const part of setting.parts)
-      grades[part.taskType] = await validateClassTaskType(classId, part.taskType);
+      grades[part.taskType] = await validateClassTaskType(
+        classId,
+        part.taskType,
+      );
     const input = { ...setting, taskType, studentIds: recipientIds };
-    const path = ref(db, `institutions/${SCHOOL_ID}/classTaskSettings/${classId}`);
+    const path = ref(
+      db,
+      `institutions/${SCHOOL_ID}/classTaskSettings/${classId}`,
+    );
     await get(path);
-    const result = await runTransaction(path, current => {
+    const result = await runTransaction(path, (current) => {
       // Firebase can start a transaction with an empty local cache.
       if (!current && input.groupId) return {};
       const settings = current ?? {};
-      const changes = groupChanges(settings, input, grades, () => crypto.randomUUID(),
-        now, window.MTGTaskTypes.quizVariantChoices);
+      const changes = groupChanges(
+        settings,
+        input,
+        grades,
+        () => crypto.randomUUID(),
+        now,
+        window.MTGTaskTypes.quizVariantChoices,
+      );
       return { ...settings, ...changes };
     });
-    if (!result.committed || !result.snapshot.child(taskType).exists()) throw new Error("Sammelauftrag konnte nicht gespeichert werden.");
+    if (!result.committed || !result.snapshot.child(taskType).exists())
+      throw new Error("Sammelauftrag konnte nicht gespeichert werden.");
     return;
   }
   if (oldSetting.groupId) throw new Error("Bitte Sammelauftrag neu laden.");
@@ -968,12 +1023,15 @@ export async function setClassTaskSetting(classId, taskType, setting) {
   );
   const modeChanged =
     oldSettingSnap.exists() && targetMode !== assignmentTargetMode(oldSetting);
-  const choices = Object.keys(window.MTGTaskTypes?.quizVariantChoices?.[taskType] ?? {});
+  const choices = Object.keys(
+    window.MTGTaskTypes?.quizVariantChoices?.[taskType] ?? {},
+  );
   const selectedVariants = setting.variants;
   let variants = oldSetting.variants ?? null;
   if (selectedVariants != null && choices.length) {
     const selected = choices.filter((id) => selectedVariants.includes(id));
-    if (!selected.length) throw new Error("Bitte mindestens einen Untertyp auswählen.");
+    if (!selected.length)
+      throw new Error("Bitte mindestens einen Untertyp auswählen.");
     variants = selected.length < choices.length ? selected : null;
   }
   const variantsChanged =
@@ -1097,7 +1155,9 @@ export async function clearClassTaskSetting(classId, taskType) {
       if (part.groupId !== setting.groupId) continue;
       removals[`classTaskSettings/${classId}/${type}`] = null;
       for (const id of memberIds) {
-        removals[`students/${id}/assignmentProgress/${part.assignmentId}/${type}`] = null;
+        removals[
+          `students/${id}/assignmentProgress/${part.assignmentId}/${type}`
+        ] = null;
         removals[`students/${id}/progress/${type}`] = null;
         removals[`studentTaskSettings/${id}/${type}`] = null;
       }
@@ -1247,14 +1307,22 @@ export async function updateStudentProfile(studentId, classId, profile) {
 
 if (typeof window !== "undefined") {
   function liveClass(classId) {
-    const path = (child) => ref(db, `institutions/${SCHOOL_ID}/liveQuizzes/${classId}${child ? "/" + child : ""}`);
+    const path = (child) =>
+      ref(
+        db,
+        `institutions/${SCHOOL_ID}/liveQuizzes/${classId}${child ? "/" + child : ""}`,
+      );
     return {
-      connected: (cb) => onValue(ref(db, ".info/connected"), snap => cb(snap.val())),
-      listen: (child, cb, fail) => onValue(path(child), snap => cb(snap.val()), fail),
+      connected: (cb) =>
+        onValue(ref(db, ".info/connected"), (snap) => cb(snap.val())),
+      listen: (child, cb, fail) =>
+        onValue(path(child), (snap) => cb(snap.val()), fail),
       write: (child, value) => set(path(child), value),
       read: async (child) => (await get(path(child))).val(),
       async change(transform) {
-        const result = await runTransaction(path(""), transform, { applyLocally: false });
+        const result = await runTransaction(path(""), transform, {
+          applyLocally: false,
+        });
         return result.committed;
       },
     };

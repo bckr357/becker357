@@ -264,9 +264,10 @@ window.MTGShareLinkModule = {
           if (tail) {
             const [, count, group, grading] = tail;
             worksheetGroupByType ||= group === "g";
-            worksheetGrading = Object.keys(gradingCodes).find(
-              (key) => gradingCodes[key] === grading,
-            ) ?? "none";
+            worksheetGrading =
+              Object.keys(gradingCodes).find(
+                (key) => gradingCodes[key] === grading,
+              ) ?? "none";
             const tc = Number(count);
             if (Number.isInteger(tc) && tc >= 1 && tc <= 300) taskCount = tc;
           }
@@ -373,7 +374,8 @@ window.MTGShareLinkModule = {
           ? String(taskCount)
           : "";
       const worksheetOptions =
-        (worksheetGroupByType ? "g" : "") + (gradingCodes[worksheetGrading] ?? "");
+        (worksheetGroupByType ? "g" : "") +
+        (gradingCodes[worksheetGrading] ?? "");
       const allDefault =
         isDefaultGrade &&
         arrChar === "o" &&
@@ -384,7 +386,12 @@ window.MTGShareLinkModule = {
       if (!allDefault) {
         url.searchParams.set(
           "m",
-          gradeChar + arrChar + pagesChar + colsChar + taskCountTail + worksheetOptions,
+          gradeChar +
+            arrChar +
+            pagesChar +
+            colsChar +
+            taskCountTail +
+            worksheetOptions,
         );
       }
 

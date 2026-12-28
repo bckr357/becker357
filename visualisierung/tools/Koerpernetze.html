@@ -1,0 +1,177 @@
+﻿<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Körpernetze</title>
+    <script src="../../js/modules/site-theme.js"></script>
+    <link rel="stylesheet" href="../../css/typography.css" />
+    <link rel="stylesheet" href="../../css/shell.css" />
+    <script defer src="../tool-home.js"></script>
+    <script defer src="koerpernetze.js"></script>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        --bg: #eff5fa;
+        --card: white;
+        --line: #cbd9e7;
+        --ink: #16344d;
+        --blue: #1367b2;
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --bg: #101926;
+        --card: #1b2b40;
+        --line: #465d77;
+        --ink: #edf5ff;
+        --blue: #216cbf;
+      }
+      body {
+        margin: auto;
+        padding: 12px;
+        max-width: 1180px;
+        background: var(--bg);
+        color: var(--ink);
+        font: 16px/1.4 var(--font-ui);
+      }
+      header,
+      section,
+      nav,
+      footer,
+      #fields,
+      label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      h1 {
+        font-size: 1.45rem;
+        margin: 0 auto 0 0;
+      }
+      main {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        margin-top: 12px;
+        padding: 14px;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+        background: var(--card);
+        border: 1px solid var(--line);
+        padding: 7px;
+        border-radius: 8px;
+      }
+      button,
+      select,
+      input[type="range"] {
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--blue);
+      }
+      button[aria-pressed="true"],
+      #random {
+        background: var(--blue);
+        color: white;
+      }
+      input[type="number"] {
+        width: 5em;
+      }
+      nav {
+        margin-top: 12px;
+        gap: 5px;
+      }
+      nav:empty,
+      p:empty {
+        display: none;
+      }
+      nav button {
+        padding: 5px 11px;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: clamp(240px, calc(100dvh - 260px), 800px);
+      }
+      footer {
+        flex-wrap: nowrap;
+        font-weight: 600;
+      }
+      input[type="range"] {
+        flex: 1;
+        min-width: 0;
+        accent-color: var(--blue);
+        padding: 0;
+        height: 36px;
+      }
+      p {
+        margin: 8px 0;
+        font-size: 0.92rem;
+      }
+      [hidden] {
+        display: none;
+      }
+      @media (max-width: 600px) {
+        body,
+        main {
+          padding: 8px;
+        }
+        body {
+          font-size: 14px;
+        }
+        canvas {
+          height: 42dvh;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header data-tool-home="toolbar"><h1>Körpernetze</h1></header>
+    <main>
+      <section>
+        <select id="solid" aria-label="Körper"></select>
+        <select id="base" aria-label="Grundfläche"></select>
+        <select id="pyramid" aria-label="Pyramidenmaß" hidden>
+          <option value="h">Höhe h</option>
+          <option value="s">Seitenkante s</option>
+        </select>
+        <div id="fields"></div>
+        <button id="random">Zufallsmaße</button>
+        <label
+          >Ansicht<select id="view">
+            <option value="normal">Standard</option>
+            <option value="cavalier">Schrägbild (45°, 0,5)</option>
+          </select></label
+        >
+        <label
+          >Beschriftung
+          <select id="labels">
+            <option value="none">Keine</option>
+            <option value="key">Bezeichnung</option>
+            <option value="value">Wert</option>
+            <option value="both" selected>Beides</option>
+          </select>
+        </label>
+      </section>
+      <nav aria-label="Netzvarianten"></nav>
+      <p id="note" role="status"></p>
+      <canvas aria-label="Aufklappbares Körpernetz"></canvas>
+      <footer>
+        Körper<input
+          type="range"
+          min="0"
+          max="1000"
+          value="0"
+          aria-label="Aufklappen"
+        />Netz
+      </footer>
+    </main>
+  </body>
+</html>

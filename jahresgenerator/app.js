@@ -48,7 +48,7 @@
     urls = [];
   const config = () => ({
     ...rules,
-    pdf: pdfOptions.filter(box => box.checked).map(box => box.value),
+    pdf: pdfOptions.filter((box) => box.checked).map((box) => box.value),
     weightsEnabled: el("weightsEnabled").checked,
     ...Object.fromEntries(
       fields.map((k) => [
@@ -59,12 +59,20 @@
   });
   function validate(c) {
     const groups = c?.groups === undefined ? [] : c.groups;
-    if (!Array.isArray(groups) || groups.some(g =>
-      !g || typeof g.name !== "string" || !g.name.trim() ||
-      typeof g.exact !== "boolean" || !Array.isArray(g.types)) ||
-      new Set(groups.map(g => g.name)).size !== groups.length)
+    if (
+      !Array.isArray(groups) ||
+      groups.some(
+        (g) =>
+          !g ||
+          typeof g.name !== "string" ||
+          !g.name.trim() ||
+          typeof g.exact !== "boolean" ||
+          !Array.isArray(g.types),
+      ) ||
+      new Set(groups.map((g) => g.name)).size !== groups.length
+    )
       throw Error("Ungültige Aufgabengruppen.");
-    const grouped = groups.flatMap(g => g.types);
+    const grouped = groups.flatMap((g) => g.types);
     if (
       !c ||
       !["standard", "calculator"].includes(c.mode) ||
@@ -73,7 +81,7 @@
       typeof c.foldername !== "string" ||
       !c.foldername.trim() ||
       !Array.isArray(c.pdf) ||
-      c.pdf.some(value => !pdfOptions.some(box => box.value === value)) ||
+      c.pdf.some((value) => !pdfOptions.some((box) => box.value === value)) ||
       !["auto", "1", "2"].includes(c.pdfFormat) ||
       !["1", "2"].includes(c.format) ||
       !["grouped", "single"].includes(c.numbering) ||
@@ -86,15 +94,21 @@
           c[k] > Number(el(k).max || 10),
       ) ||
       !Number.isInteger(c.seed) ||
-      (c.weightsEnabled !== undefined && typeof c.weightsEnabled !== "boolean") ||
+      (c.weightsEnabled !== undefined &&
+        typeof c.weightsEnabled !== "boolean") ||
       !c.weights ||
       Array.isArray(c.weights) ||
       typeof c.weights !== "object" ||
       !c.startNumbers ||
       Array.isArray(c.startNumbers) ||
       typeof c.startNumbers !== "object" ||
-      Object.entries(c.startNumbers).some(([k, number]) =>
-        !Object.hasOwn(catalog.definitions, k) || !Number.isInteger(number) || number < 1 || number > 300) ||
+      Object.entries(c.startNumbers).some(
+        ([k, number]) =>
+          !Object.hasOwn(catalog.definitions, k) ||
+          !Number.isInteger(number) ||
+          number < 1 ||
+          number > 300,
+      ) ||
       ![c.standard, c.excluded, grouped].every(
         (a) =>
           Array.isArray(a) &&
@@ -104,7 +118,7 @@
           ),
       ) ||
       new Set(grouped).size !== grouped.length ||
-      grouped.some(k => c.standard.includes(k) || c.excluded.includes(k)) ||
+      grouped.some((k) => c.standard.includes(k) || c.excluded.includes(k)) ||
       c.standard.some((k) => c.excluded.includes(k)) ||
       Object.entries(c.weights).some(
         ([k, w]) =>
@@ -127,16 +141,20 @@
   el("addGroup").onclick = () => {
     const input = el("groupName");
     const name = input.value.trim();
-    if (!name || rules.groups.some(g => g.name === name)) {
+    if (!name || rules.groups.some((g) => g.name === name)) {
       input.setCustomValidity("Bitte einen eindeutigen Gruppennamen eingeben.");
       input.reportValidity();
       return;
     }
-    rules.groups.push({ name, exact: el("groupRule").value === "exact", types: [] });
+    rules.groups.push({
+      name,
+      exact: el("groupRule").value === "exact",
+      types: [],
+    });
     input.value = "";
     refresh(true);
   };
-  el("groupName").oninput = e => e.target.setCustomValidity("");
+  el("groupName").oninput = (e) => e.target.setCustomValidity("");
   function drawGroups() {
     const list = el("groups");
     list.replaceChildren();
@@ -153,10 +171,18 @@
       };
       const label = node(row, "span");
       node(label, "strong", group.name);
-      label.append(" · " + (group.types.map(k => catalog.label(k) +
-        (available.includes(k) ? "" : " (nicht verfügbar)")).join(", ") || "leer"));
+      label.append(
+        " · " +
+          (group.types
+            .map(
+              (k) =>
+                catalog.label(k) +
+                (available.includes(k) ? "" : " (nicht verfügbar)"),
+            )
+            .join(", ") || "leer"),
+      );
       node(row, "button", "Auflösen").onclick = () => {
-        rules.groups = rules.groups.filter(g => g !== group);
+        rules.groups = rules.groups.filter((g) => g !== group);
         refresh(true);
       };
     }
@@ -186,13 +212,18 @@
         ["excluded", "Ausgeschlossen"],
       ])
         select.add(new Option(text, key));
-      rules.groups.forEach((g, i) => select.add(new Option("Gruppe · " + g.name, "g" + i)));
-      const index = rules.groups.findIndex(g => g.types.includes(k));
-      select.value = index >= 0 ? "g" + index : rules.standard.includes(k)
-        ? "standard"
-        : rules.excluded.includes(k)
-          ? "excluded"
-          : "";
+      rules.groups.forEach((g, i) =>
+        select.add(new Option("Gruppe · " + g.name, "g" + i)),
+      );
+      const index = rules.groups.findIndex((g) => g.types.includes(k));
+      select.value =
+        index >= 0
+          ? "g" + index
+          : rules.standard.includes(k)
+            ? "standard"
+            : rules.excluded.includes(k)
+              ? "excluded"
+              : "";
       const w = node(row, "input");
       w.hidden = !el("weightsEnabled").checked;
       Object.assign(w, {
@@ -212,14 +243,14 @@
           row.classList.add(group.exact ? "exact" : "at-most-one");
         }
         w.disabled = grouped || select.value === "excluded";
-        w.value = grouped ? 0 : rules.weights[k] ?? 1;
+        w.value = grouped ? 0 : (rules.weights[k] ?? 1);
       }
       style();
       select.onchange = () => {
         for (const category of ["standard", "excluded"])
           rules[category] = rules[category].filter((id) => id !== k);
         for (const group of rules.groups)
-          group.types = group.types.filter(id => id !== k);
+          group.types = group.types.filter((id) => id !== k);
         if (select.value.startsWith("g"))
           rules.groups[Number(select.value.slice(1))].types.push(k);
         else if (select.value) rules[select.value].push(k);
@@ -237,7 +268,8 @@
       if (!name.toLowerCase().includes(query)) continue;
       const row = node(later, "div");
       const start = rules.startNumbers[k] ?? 0;
-      row.className = start > 0 && start <= Number(el("sheets").value) ? "row" : "row off";
+      row.className =
+        start > 0 && start <= Number(el("sheets").value) ? "row" : "row off";
       node(row, "span", name);
       const select = node(row, "select");
       select.setAttribute("aria-label", name + " · ab Nummer");
@@ -245,7 +277,12 @@
       for (let i = 1; i <= Math.min(300, Number(el("sheets").value)); i++)
         select.add(new Option("Ab Nummer " + i, String(i)));
       if (start >= select.options.length)
-        select.add(new Option("Ab Nummer " + start + " (außerhalb der Serie)", String(start)));
+        select.add(
+          new Option(
+            "Ab Nummer " + start + " (außerhalb der Serie)",
+            String(start),
+          ),
+        );
       select.value = String(start);
       select.onchange = () => {
         if (select.value === "0") delete rules.startNumbers[k];
@@ -264,13 +301,20 @@
   }
   function getYearTypes(c) {
     const earlier = getTypes(c, c.grade - 1);
-    const current = getTypes(c, c.grade).filter(k => !earlier.includes(k));
-    const releases = Object.fromEntries(current.map(k => [k, c.startNumbers[k] ?? 0]));
+    const current = getTypes(c, c.grade).filter((k) => !earlier.includes(k));
+    const releases = Object.fromEntries(
+      current.map((k) => [k, c.startNumbers[k] ?? 0]),
+    );
     return { earlier, current, releases };
   }
   function planConfig(c, current) {
-    const weights = Object.fromEntries(Object.entries(c.weights).filter(([k]) => !current.includes(k)));
-    const groups = c.groups.map(g => ({ ...g, types: g.types.filter(k => !current.includes(k)) }));
+    const weights = Object.fromEntries(
+      Object.entries(c.weights).filter(([k]) => !current.includes(k)),
+    );
+    const groups = c.groups.map((g) => ({
+      ...g,
+      types: g.types.filter((k) => !current.includes(k)),
+    }));
     return { ...c, groups, weights };
   }
   function makeLinks(c, pages) {
@@ -285,7 +329,9 @@
         worksheetGroupByType: c.numbering === "grouped",
         worksheetGrading: c.worksheetGrading,
         taskMode: c.mode,
-        weightsEnabled: c.weightsEnabled || (c.count > c.size && types.some(k => weights[k] === 0)),
+        weightsEnabled:
+          c.weightsEnabled ||
+          (c.count > c.size && types.some((k) => weights[k] === 0)),
         weights,
         worksheetTitle: c.title
           .replaceAll("{Klasse}", String(c.grade))
@@ -296,23 +342,41 @@
   }
   function effectiveWeights(c) {
     const weights = c.weightsEnabled ? { ...c.weights } : {};
-    for (const group of c.groups)
-      for (const k of group.types) weights[k] = 0;
+    for (const group of c.groups) for (const k of group.types) weights[k] = 0;
     return weights;
   }
   function matrixGroups(c, earlier, current, releases, planning) {
-    const required = new Set(planning.groups.filter(g => g.exact).flatMap(g => g.types));
-    const optional = new Set(planning.groups.filter(g => !g.exact).flatMap(g => g.types));
-    const locked = k => releases[k] === 0 || releases[k] > c.sheets;
+    const required = new Set(
+      planning.groups.filter((g) => g.exact).flatMap((g) => g.types),
+    );
+    const optional = new Set(
+      planning.groups.filter((g) => !g.exact).flatMap((g) => g.types),
+    );
+    const locked = (k) => releases[k] === 0 || releases[k] > c.sheets;
     const categories = [
-      ["standard", k => earlier.includes(k) && c.standard.includes(k)],
-      ["exact", k => required.has(k)],
-      ["at-most-one", k => optional.has(k)],
-      ["rotating", k => Object.hasOwn(releases, k) ? !locked(k) :
-        !c.standard.includes(k) && !required.has(k) && !optional.has(k) && !c.excluded.includes(k)],
-      ["excluded", k => Object.hasOwn(releases, k) ? locked(k) : c.excluded.includes(k)],
+      ["standard", (k) => earlier.includes(k) && c.standard.includes(k)],
+      ["exact", (k) => required.has(k)],
+      ["at-most-one", (k) => optional.has(k)],
+      [
+        "rotating",
+        (k) =>
+          Object.hasOwn(releases, k)
+            ? !locked(k)
+            : !c.standard.includes(k) &&
+              !required.has(k) &&
+              !optional.has(k) &&
+              !c.excluded.includes(k),
+      ],
+      [
+        "excluded",
+        (k) =>
+          Object.hasOwn(releases, k) ? locked(k) : c.excluded.includes(k),
+      ],
     ];
-    return categories.map(([category, matches]) => [category, earlier.concat(current).filter(matches)]);
+    return categories.map(([category, matches]) => [
+      category,
+      earlier.concat(current).filter(matches),
+    ]);
   }
   async function loadMatrixResults(table, job) {
     if (!window.localMatrixResults) return;
@@ -328,7 +392,8 @@
         let total = Number(row.cells[1].textContent);
         bySheet.forEach((omitted, i) => {
           const cell = row.cells[i + 2];
-          if (!omitted.has(row.dataset.type) || !cell.classList.contains("hit")) return;
+          if (!omitted.has(row.dataset.type) || !cell.classList.contains("hit"))
+            return;
           cell.className = "omitted";
           cell.title = "Bei der Druckanpassung entfallen";
           cell.textContent = "○";
@@ -354,13 +419,22 @@
     el("rows").replaceChildren();
     urls = [];
     el("links").disabled = true;
-    const locked = k => releases[k] === 0 || releases[k] > c.sheets;
-    const fixedCount = earlier.filter(k => c.standard.includes(k)).length;
-    const off = earlier.filter(k => c.excluded.includes(k)).length + current.filter(locked).length;
-    const required = planning.groups.filter(g => g.exact && g.types.some(k => available.includes(k)));
-    const requiredTypes = new Set(required.flatMap(g => g.types.filter(k => available.includes(k))));
-    const optionalTypes = new Set(planning.groups.filter(g => !g.exact).flatMap(g => g.types));
-    const rotating = earlier.length + current.length - fixedCount - off - requiredTypes.size;
+    const locked = (k) => releases[k] === 0 || releases[k] > c.sheets;
+    const fixedCount = earlier.filter((k) => c.standard.includes(k)).length;
+    const off =
+      earlier.filter((k) => c.excluded.includes(k)).length +
+      current.filter(locked).length;
+    const required = planning.groups.filter(
+      (g) => g.exact && g.types.some((k) => available.includes(k)),
+    );
+    const requiredTypes = new Set(
+      required.flatMap((g) => g.types.filter((k) => available.includes(k))),
+    );
+    const optionalTypes = new Set(
+      planning.groups.filter((g) => !g.exact).flatMap((g) => g.types),
+    );
+    const rotating =
+      earlier.length + current.length - fixedCount - off - requiredTypes.size;
     const info = el("info");
     info.textContent = fixedCount + " Standard · ";
     if (required.length) {
@@ -375,10 +449,9 @@
       const { pages, pool, slots } = planYear(planning, earlier, releases);
       const weights = effectiveWeights(planning);
       const used = new Set(pages.flat());
-      const missing = pool.filter(k => !used.has(k)).length;
+      const missing = pool.filter((k) => !used.has(k)).length;
       const notes = [];
-      if (missing)
-        notes.push(missing + " Aufgabentypen finden keinen Platz.");
+      if (missing) notes.push(missing + " Aufgabentypen finden keinen Platz.");
       if (
         pages.some(
           (page) =>
@@ -390,7 +463,12 @@
           "Gewichte übersteigen die Aufgabenanzahl. Beim Erzeugen können geplante Typen entfallen.",
         );
       el("error").textContent = notes.join(" ");
-      info.append(" · " + slots + (slots === 1 ? " Wechselplatz" : " Wechselplätze") + " je Blatt");
+      info.append(
+        " · " +
+          slots +
+          (slots === 1 ? " Wechselplatz" : " Wechselplätze") +
+          " je Blatt",
+      );
       if (tab === "types") return;
       urls = makeLinks(planning, pages);
       el("links").disabled = false;
@@ -405,7 +483,8 @@
           const labels = node(row, "span");
           page.forEach((k, index) => {
             if (index) labels.append(" · ");
-            if (optionalTypes.has(k)) node(labels, "span", catalog.label(k)).className = "at-most-one";
+            if (optionalTypes.has(k))
+              node(labels, "span", catalog.label(k)).className = "at-most-one";
             else labels.append(catalog.label(k));
           });
         });
@@ -418,7 +497,13 @@
         node(head, "th", label);
       const body = node(table, "tbody"),
         sets = pages.map((p) => new Set(p));
-      for (const [category, keys] of matrixGroups(c, earlier, current, releases, planning)) {
+      for (const [category, keys] of matrixGroups(
+        c,
+        earlier,
+        current,
+        releases,
+        planning,
+      )) {
         for (const k of keys) {
           const row = node(body, "tr");
           row.className = category;
@@ -454,15 +539,28 @@
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
-  el("links").onclick = () => download("URLs.txt", urls.map((url, i) => {
-    const source = new URL(url);
-    const quiz = new URL(window.MTGQuizUrl);
-    const format = source.searchParams.get("m");
-    const types = source.searchParams.get("t");
-    if (format) quiz.searchParams.set("m", format[0] + "o22");
-    if (types) quiz.searchParams.set("t", types);
-    return "Nummer " + String(i + 1).padStart(2, "0") + "\nGenerator: " + url + "\nQuiz-Auto: " + quiz.href;
-  }).join("\n\n") + "\n");
+  el("links").onclick = () =>
+    download(
+      "URLs.txt",
+      urls
+        .map((url, i) => {
+          const source = new URL(url);
+          const quiz = new URL(window.MTGQuizUrl);
+          const format = source.searchParams.get("m");
+          const types = source.searchParams.get("t");
+          if (format) quiz.searchParams.set("m", format[0] + "o22");
+          if (types) quiz.searchParams.set("t", types);
+          return (
+            "Nummer " +
+            String(i + 1).padStart(2, "0") +
+            "\nGenerator: " +
+            url +
+            "\nQuiz-Auto: " +
+            quiz.href
+          );
+        })
+        .join("\n\n") + "\n",
+    );
   const profiles = new Map();
   const profileStatus = el("profileStatus");
   el("save").onclick = async () => {
@@ -486,12 +584,23 @@
     c.worksheetGrading ??= "header";
     c.foldername ??= "{Nr}";
     c.startNumbers ??= {};
-    const previous = { off: [], tasks: ["tasks"], solutions: ["tasks", "solutions"] };
+    const previous = {
+      off: [],
+      tasks: ["tasks"],
+      solutions: ["tasks", "solutions"],
+    };
     if (typeof c.pdf === "string") c.pdf = previous[c.pdf];
     validate(c);
     for (const box of pdfOptions) box.checked = c.pdf.includes(box.value);
     const { standard, excluded, weights, seed } = c;
-    rules = { standard, excluded, weights, seed, groups: c.groups ?? [], startNumbers: c.startNumbers };
+    rules = {
+      standard,
+      excluded,
+      weights,
+      seed,
+      groups: c.groups ?? [],
+      startNumbers: c.startNumbers,
+    };
     el("weightsEnabled").checked = c.weightsEnabled ?? false;
     fields.forEach((k) => (el(k).value = c[k]));
     el("search").value = "";
@@ -505,11 +614,13 @@
     try {
       if (profile.error) throw Error(profile.error);
       const c = JSON.parse(profile.data);
-      if (c.grade !== grade) throw Error("Die Zielklasse passt nicht zum Dateinamen.");
+      if (c.grade !== grade)
+        throw Error("Die Zielklasse passt nicht zum Dateinamen.");
       applyConfig(c);
       profileStatus.textContent = "Klasse " + grade + " geladen";
     } catch (e) {
-      profileStatus.textContent = grade + "-config.json konnte nicht geladen werden. " + e.message;
+      profileStatus.textContent =
+        grade + "-config.json konnte nicht geladen werden. " + e.message;
     }
   }
   el("load").onclick = () => el("file").click();
@@ -531,7 +642,8 @@
   el("search").oninput = drawList;
   el("weightsEnabled").onchange = () => refresh(true);
   el("grade").addEventListener("input", loadProfile);
-  el("form").oninput = (e) => refresh(["grade", "mode", "sheets"].includes(e.target.id));
+  el("form").oninput = (e) =>
+    refresh(["grade", "mode", "sheets"].includes(e.target.id));
   const buttons = document.querySelectorAll("[data-tab]");
   buttons.forEach(
     (b) =>
@@ -553,17 +665,23 @@
     el("weekPath").textContent = el("path").textContent;
     grades.replaceChildren();
     list.replaceChildren();
-    for (const id of ["detailHtml", "practiceHtml", "matrixHtml"]) el(id).hidden = true;
+    for (const id of ["detailHtml", "practiceHtml", "matrixHtml"])
+      el(id).hidden = true;
     status.textContent = "Dateien werden gesucht …";
     try {
       const { classes, detail, collection, matrix } = await window.localWeeks();
-      for (const [id, url] of [["detailHtml", detail], ["practiceHtml", collection], ["matrixHtml", matrix]]) {
+      for (const [id, url] of [
+        ["detailHtml", detail],
+        ["practiceHtml", collection],
+        ["matrixHtml", matrix],
+      ]) {
         const link = el(id);
         if (url) link.href = url;
         link.hidden = !url;
       }
       if (!classes.length) {
-        status.textContent = "Wähle den Ausgabeordner der Klasse oder den gemeinsamen Ausgabeordner mehrerer Klassen.";
+        status.textContent =
+          "Wähle den Ausgabeordner der Klasse oder den gemeinsamen Ausgabeordner mehrerer Klassen.";
         return;
       }
       for (const entry of classes) {
@@ -577,16 +695,31 @@
           list.replaceChildren();
           list.scrollTop = 0;
           const rows = entry.rows;
-          status.textContent = entry.error || [
-            rows.length + " Nummern",
-            rows.filter(r => r.json).length + " JSON",
-            rows.reduce((n, r) => n + [r.pdf, r.solution, r.practice].filter(Boolean).length, 0) + " PDF",
-            "Quiz-Auto übernimmt nur verfügbare Typen ohne Gewichte.",
-          ].join(" · ");
+          status.textContent =
+            entry.error ||
+            [
+              rows.length + " Nummern",
+              rows.filter((r) => r.json).length + " JSON",
+              rows.reduce(
+                (n, r) =>
+                  n + [r.pdf, r.solution, r.practice].filter(Boolean).length,
+                0,
+              ) + " PDF",
+              "Quiz-Auto übernimmt nur verfügbare Typen ohne Gewichte.",
+            ].join(" · ");
           if (entry.error) return;
           const table = node(list, "table");
           const header = node(node(table, "thead"), "tr");
-          for (const title of ["Nummer", "JSON-Datei", "Arbeitsblatt", "PDF", "Lösungen", "Übung mit Lösung", "Generator-URL", "Quiz-Auto-URL"])
+          for (const title of [
+            "Nummer",
+            "JSON-Datei",
+            "Arbeitsblatt",
+            "PDF",
+            "Lösungen",
+            "Übung mit Lösung",
+            "Generator-URL",
+            "Quiz-Auto-URL",
+          ])
             node(header, "th", title);
           const body = node(table, "tbody");
           for (const row of rows) {
@@ -595,9 +728,13 @@
             const link = (url, label) => {
               const cell = node(tr, "td");
               if (!url) cell.textContent = "–";
-              else Object.assign(node(cell, "a", label + " ↗"), {
-                href: url, target: "_blank", rel: "noopener", title: url,
-              });
+              else
+                Object.assign(node(cell, "a", label + " ↗"), {
+                  href: url,
+                  target: "_blank",
+                  rel: "noopener",
+                  title: url,
+                });
             };
             const sheet = (solutions) => {
               const cell = node(tr, "td");
@@ -605,13 +742,18 @@
                 cell.textContent = "–";
                 return;
               }
-              const open = node(cell, "button", solutions ? "Lösungen" : "Blatt öffnen");
+              const open = node(
+                cell,
+                "button",
+                solutions ? "Lösungen" : "Blatt öffnen",
+              );
               open.onclick = async () => {
                 open.disabled = true;
                 try {
                   await window.localSheet(entry.grade, row.number, solutions);
                 } catch (e) {
-                  status.textContent = "Nummer " + row.number + " · " + e.message;
+                  status.textContent =
+                    "Nummer " + row.number + " · " + e.message;
                 } finally {
                   open.disabled = false;
                 }
@@ -623,8 +765,12 @@
             sheet(true);
             if (row.solution) {
               const pdf = node(tr.lastElementChild, "a", "PDF ↗");
-              Object.assign(pdf, { href: row.solution, target: "_blank", rel: "noopener",
-                title: "Lösungs-PDF öffnen" });
+              Object.assign(pdf, {
+                href: row.solution,
+                target: "_blank",
+                rel: "noopener",
+                title: "Lösungs-PDF öffnen",
+              });
               pdf.style.marginLeft = "8px";
             }
             link(row.practice, "PDF");
@@ -633,7 +779,9 @@
           }
         };
       }
-      const index = classes.findIndex(c => c.grade === (weekGrade ?? Number(el("grade").value)));
+      const index = classes.findIndex(
+        (c) => c.grade === (weekGrade ?? Number(el("grade").value)),
+      );
       grades.children[Math.max(0, index)].click();
     } catch (e) {
       status.textContent = e.message;
@@ -661,8 +809,12 @@
       names,
       pages,
       urls: makeLinks(planning, pages),
-      practiceUrls: c.pdf.includes("practice") ? makeLinks({ ...planning, format: "1" }, pages) : [],
-      labels: Object.fromEntries(earlier.concat(current).map((k) => [k, catalog.label(k)])),
+      practiceUrls: c.pdf.includes("practice")
+        ? makeLinks({ ...planning, format: "1" }, pages)
+        : [],
+      labels: Object.fromEntries(
+        earlier.concat(current).map((k) => [k, catalog.label(k)]),
+      ),
       matrixGroups: matrixGroups(c, earlier, current, releases, planning),
     };
   }
@@ -719,15 +871,19 @@
   }
   refresh(true);
   buttons[0].click();
-  window.profilesReady = window.localProfiles().then(entries => {
-    for (const entry of entries) profiles.set(entry.grade, entry);
-    if (entries.length) {
-      el("grade").value = entries[0].grade;
-      refresh(true);
-      loadProfile();
-      el("grade").dispatchEvent(new Event("change"));
-    }
-  }).catch(e => {
-    profileStatus.textContent = "Laden der Klassen fehlgeschlagen. " + e.message;
-  });
+  window.profilesReady = window
+    .localProfiles()
+    .then((entries) => {
+      for (const entry of entries) profiles.set(entry.grade, entry);
+      if (entries.length) {
+        el("grade").value = entries[0].grade;
+        refresh(true);
+        loadProfile();
+        el("grade").dispatchEvent(new Event("change"));
+      }
+    })
+    .catch((e) => {
+      profileStatus.textContent =
+        "Laden der Klassen fehlgeschlagen. " + e.message;
+    });
 })();

@@ -52,7 +52,9 @@
       activeKeyRows() {
         if (this.variableMode) return KEY_ROWS_VARIABLES;
         if (this.mode === "geometry") {
-          return KEY_ROWS.map((row) => row.map((key) => key === "π" ? ";" : key));
+          return KEY_ROWS.map((row) =>
+            row.map((key) => (key === "π" ? ";" : key)),
+          );
         }
         return this.mode === "equation" ? KEY_ROWS_EQUATION : KEY_ROWS;
       },

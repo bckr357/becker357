@@ -275,7 +275,8 @@ button[aria-pressed="true"] {
   background: #1e293b;
 }
 
-:root[data-theme="dark"] :is(.track, .readouts div, button:hover, button[aria-pressed="true"]) {
+:root[data-theme="dark"]
+  :is(.track, .readouts div, button:hover, button[aria-pressed="true"]) {
   background: #334155;
 }
 

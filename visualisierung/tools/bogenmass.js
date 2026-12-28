@@ -146,15 +146,21 @@
     const exact = exactRadians();
     const decimal = angle / degreesPerRadian;
     const oneRadian = angle === degreesPerRadian;
-    const degreeText = valueFormat.format(angle).replace(",", "{,}") + "^\\circ";
+    const degreeText =
+      valueFormat.format(angle).replace(",", "{,}") + "^\\circ";
     const degreeInput = oneRadian ? "\\frac{180^\\circ}{\\pi}" : degreeText;
     const radianText = valueFormat.format(decimal).replace(",", "{,}");
     let radianInput = radianText;
     let radianResult = "\\approx " + radianText;
     let degreeResult = "\\approx " + degreeText;
     if (exact !== null) {
-      const [multiple, denominator] = exact.replace(",", "{,}").replace("π", "\\pi").split("/");
-      radianInput = (denominator ? "\\frac{" + multiple + "}{" + denominator + "}" : multiple);
+      const [multiple, denominator] = exact
+        .replace(",", "{,}")
+        .replace("π", "\\pi")
+        .split("/");
+      radianInput = denominator
+        ? "\\frac{" + multiple + "}{" + denominator + "}"
+        : multiple;
       radianResult = "= " + radianInput;
       if (exact.includes("π")) radianResult += "\\approx " + radianText;
       degreeResult = "= " + degreeInput;
@@ -169,8 +175,14 @@
     typeset(document.querySelector("#half-pi"), "\\frac{1}{2}\\,\\pi");
     typeset(document.querySelector("#three-halves-pi"), "\\frac{3}{2}\\,\\pi");
     typeset(document.querySelector("#ratio"), "\\frac{b}{r}");
-    typeset(document.querySelector("#general-radians"), "b = " + toRadianFormula("\\alpha"));
-    typeset(document.querySelector("#general-degrees"), "\\alpha = " + toDegreeFormula("b"));
+    typeset(
+      document.querySelector("#general-radians"),
+      "b = " + toRadianFormula("\\alpha"),
+    );
+    typeset(
+      document.querySelector("#general-degrees"),
+      "\\alpha = " + toDegreeFormula("b"),
+    );
     mathReady = true;
     renderConversions();
   });
@@ -182,9 +194,10 @@
     const approximateDegrees = angle === degreesPerRadian ? "≈ " : "";
     const approximateRadians = "≈ " + valueFormat.format(radianValue) + " rad";
     degrees.value = approximateDegrees + degreeValue;
-    radians.value = exactRadianValue === null
-      ? approximateRadians
-      : exactRadianValue + " rad";
+    radians.value =
+      exactRadianValue === null
+        ? approximateRadians
+        : exactRadianValue + " rad";
     if (exactRadianValue?.includes("π")) {
       radians.value += " " + approximateRadians;
     }

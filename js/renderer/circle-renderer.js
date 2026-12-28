@@ -20,10 +20,9 @@
   function zeichne(k, svg) {
     const { breite, hoehe, rand } = k.o.ansicht;
     const mitte = [breite / 2, hoehe / 2];
-    const radius = Math.max(
-      1,
-      Math.min(breite, hoehe) / 2 - Math.max(rand, 3 * k.FS),
-    ) * svg.zeichnungsfaktor(k.o.zeichnungsversatz);
+    const radius =
+      Math.max(1, Math.min(breite, hoehe) / 2 - Math.max(rand, 3 * k.FS)) *
+      svg.zeichnungsfaktor(k.o.zeichnungsversatz);
     const punkt = (r, grad) => {
       const winkel = (grad * Math.PI) / 180;
       return [mitte[0] + r * Math.sin(winkel), mitte[1] - r * Math.cos(winkel)];
@@ -139,9 +138,16 @@
         label("bogenlaenge", radius + p.abstand, start + (ende - start) * p.t);
       }
       if (k.o.zeige.winkel) {
-        const grad = start + (ende - start) * k.o.winkelbeschriftung.alpha.position;
-        const winkel = (start - ende) * Math.PI / 180;
-        const r = k.winkelradius("alpha", radius * 0.25, (90 - grad) * Math.PI / 180, winkel, radius);
+        const grad =
+          start + (ende - start) * k.o.winkelbeschriftung.alpha.position;
+        const winkel = ((start - ende) * Math.PI) / 180;
+        const r = k.winkelradius(
+          "alpha",
+          radius * 0.25,
+          ((90 - grad) * Math.PI) / 180,
+          winkel,
+          radius,
+        );
         bild += path(
           `M${punkt(r, start).join(" ")}${bogen(r, start, ende)}`,
           `fill:none;stroke:${k.spec("alpha").linie || "currentColor"};stroke-width:${k.SW}`,

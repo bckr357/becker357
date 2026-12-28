@@ -1848,8 +1848,14 @@ ol.task-letter-list {
 }
 
 @media screen {
-  :is(.presentation-view, .builder-task-item--presentation, .worksheet-sheet--solutions)
-    :is(.math-q, .math-a) .op-table :is(th, td) {
+  :is(
+      .presentation-view,
+      .builder-task-item--presentation,
+      .worksheet-sheet--solutions
+    )
+    :is(.math-q, .math-a)
+    .op-table
+    :is(th, td) {
     font-size: min(1em, 1.8rem);
   }
 
@@ -1861,9 +1867,14 @@ ol.task-letter-list {
     padding-inline: 0.2em;
   }
 
-  :is(.presentation-view, .builder-task-item--presentation, .worksheet-sheet--solutions)
+  :is(
+      .presentation-view,
+      .builder-task-item--presentation,
+      .worksheet-sheet--solutions
+    )
     :is(.math-q, .math-a)
-    .op-table-wrap--adaptive :is(th, td) {
+    .op-table-wrap--adaptive
+    :is(th, td) {
     font-size: min(1em, clamp(0.9rem, 5cqi, 1.8rem));
   }
 }
@@ -2998,7 +3009,8 @@ ol.task-letter-list {
   }
 }
 
-:root[data-theme="dark"] :is(.worksheet-sheet, .builder-task-sheet, .quiz-sheet) {
+:root[data-theme="dark"]
+  :is(.worksheet-sheet, .builder-task-sheet, .quiz-sheet) {
   color-scheme: light;
   --mtg-text: #1d2433;
   --mtg-linie: #1d2433;
@@ -3013,23 +3025,55 @@ ol.task-letter-list {
     background: #0f172a;
   }
 
-  :root[data-theme="dark"] :is(.home-view, .worksheet-view, .worksheet-builder-view, .quiz-view, .settings-drawer) {
+  :root[data-theme="dark"]
+    :is(
+      .home-view,
+      .worksheet-view,
+      .worksheet-builder-view,
+      .quiz-view,
+      .settings-drawer
+    ) {
     color: #f1f5f9;
     background: #0f172a;
     color-scheme: dark;
   }
 
-  :root[data-theme="dark"] :is(.mode-card, .empty-state, .builder-sidebar, .settings-selection-bar, .settings-topbar-label, .view-switch-select, .settings-input, .builder-type-btn, .builder-draft-card, .builder-draft-math) {
+  :root[data-theme="dark"]
+    :is(
+      .mode-card,
+      .empty-state,
+      .builder-sidebar,
+      .settings-selection-bar,
+      .settings-topbar-label,
+      .view-switch-select,
+      .settings-input,
+      .builder-type-btn,
+      .builder-draft-card,
+      .builder-draft-math
+    ) {
     color: #e2e8f0;
     background: #1e293b;
     border-color: #475569;
   }
 
-  :root[data-theme="dark"] :is(.home-copy, .mode-card span:last-child, .empty-state p, .worksheet-toolbar-title, .settings-drawer-title, .settings-drawer-section-title, .settings-type-heading, .builder-stat-name, .builder-draft-header, .builder-draft-header strong) {
+  :root[data-theme="dark"]
+    :is(
+      .home-copy,
+      .mode-card span:last-child,
+      .empty-state p,
+      .worksheet-toolbar-title,
+      .settings-drawer-title,
+      .settings-drawer-section-title,
+      .settings-type-heading,
+      .builder-stat-name,
+      .builder-draft-header,
+      .builder-draft-header strong
+    ) {
     color: #cbd5e1;
   }
 
-  :root[data-theme="dark"] :is(.home-eyebrow, .mode-card-kicker, .builder-draft-math.is-solution) {
+  :root[data-theme="dark"]
+    :is(.home-eyebrow, .mode-card-kicker, .builder-draft-math.is-solution) {
     color: var(--primary-dark);
   }
 
@@ -3042,7 +3086,8 @@ ol.task-letter-list {
     color-scheme: dark;
   }
 
-  :root[data-theme="dark"] :is(.worksheet-sheet, .builder-task-sheet, .quiz-sheet) {
+  :root[data-theme="dark"]
+    :is(.worksheet-sheet, .builder-task-sheet, .quiz-sheet) {
     background: #fff;
     color: var(--slate-800);
   }

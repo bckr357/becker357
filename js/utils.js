@@ -1012,9 +1012,10 @@ const createNumberLineHelp = (
     const sign = second < 0 ? "Negative" : "Positive";
     const direction = movement < 0 ? "links" : "rechts";
     const rule = operation === "+" ? "a + (−b) = a − b" : "a − (−b) = a + b";
-    help.text = movement === 0
-      ? "Bei 0 bleibst du am Startpunkt."
-      : `${sign} Zahl ${action} → nach ${direction}${second < 0 ? " (" + rule + ")" : ""}`;
+    help.text =
+      movement === 0
+        ? "Bei 0 bleibst du am Startpunkt."
+        : `${sign} Zahl ${action} → nach ${direction}${second < 0 ? " (" + rule + ")" : ""}`;
   }
   return help;
 };

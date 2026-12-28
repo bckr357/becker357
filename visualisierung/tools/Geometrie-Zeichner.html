@@ -1,7 +1,7 @@
 <!doctype html>
-<html lang="de"
-  ><head
-    ><meta charset="utf-8" />
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
@@ -742,22 +742,21 @@
     ></script>
     <link rel="stylesheet" href="../../css/shell.css" />
     <script defer src="../tool-home.js"></script>
-  </head
-  ><body>
+  </head>
+  <body>
     <div id="app">
       <nav id="side" aria-label="Werkzeuge">
         <div class="g" id="sidetop">
-          <button id="tog" class="cat-act" title="Kartenleiste oben ausblenden"
-            ><span class="ic">▲</span
-            ><span class="lb">Karten ausblenden</span></button
-          >
+          <button id="tog" class="cat-act" title="Kartenleiste oben ausblenden">
+            <span class="ic">▲</span><span class="lb">Karten ausblenden</span>
+          </button>
           <button
             id="sideMin"
             class="cat-act"
             title="Menü auf Symbole reduzieren"
-            ><span class="ic">«</span
-            ><span class="lb">Menü verkleinern</span></button
           >
+            <span class="ic">«</span><span class="lb">Menü verkleinern</span>
+          </button>
         </div>
         <hr />
         <span class="sh">Werkzeuge</span>
@@ -765,33 +764,35 @@
         <hr />
         <span class="sh">Aktionen</span>
         <div class="g" id="acts">
-          <button id="clr" class="cat-act" title="Alles löschen"
-            ><span class="ic">🗑</span
-            ><span class="lb">Alles löschen</span></button
-          >
-          <button id="fit" class="cat-act" title="Zeichnung einpassen"
-            ><span class="ic">⤢</span><span class="lb">Einpassen</span></button
-          >
+          <button id="clr" class="cat-act" title="Alles löschen">
+            <span class="ic">🗑</span><span class="lb">Alles löschen</span>
+          </button>
+          <button id="fit" class="cat-act" title="Zeichnung einpassen">
+            <span class="ic">⤢</span><span class="lb">Einpassen</span>
+          </button>
           <button
             id="docLoad"
             class="cat-act"
             title="Konstruktion aus Datei öffnen"
-            ><span class="ic">📂</span><span class="lb">Öffnen</span></button
           >
+            <span class="ic">📂</span><span class="lb">Öffnen</span>
+          </button>
           <button
             id="docSave"
             class="cat-act"
             title="Konstruktion samt allen Einstellungen als Datei speichern"
-            ><span class="ic">💾</span><span class="lb">Speichern</span></button
           >
+            <span class="ic">💾</span><span class="lb">Speichern</span>
+          </button>
           <button
             id="protoBtn"
             class="cat-act"
             title="Konstruktionsprotokoll ein-/ausblenden"
             aria-controls="proto"
             aria-expanded="false"
-            ><span class="ic">📋</span><span class="lb">Protokoll</span></button
           >
+            <span class="ic">📋</span><span class="lb">Protokoll</span>
+          </button>
           <input
             type="file"
             id="docFile"
@@ -810,37 +811,39 @@
             type="button"
             title="Hell/Dunkel wechseln"
             aria-label="Hell/Dunkel wechseln"
-            ><span class="ic">☾</span
-            ><span class="lb">Dunkelmodus</span></button
           >
+            <span class="ic">☾</span><span class="lb">Dunkelmodus</span>
+          </button>
         </div>
       </nav>
       <div id="main">
         <div id="opts" data-tool-home="toolbar">
-          <div class="grp"
-            ><b>Raster</b><div class="g" id="grids"></div
-            ><label
+          <div class="grp">
+            <b>Raster</b>
+            <div class="g" id="grids"></div>
+            <label
               >Größe <input type="range" id="sz" min="20" max="150" value="100"
             /></label>
             <label
               >Schrittweite
-              <select id="step"
-                ><option value="1">1</option
-                ><option value="0.5" selected>0,5</option
-                ><option value="0.25">0,25</option
-                ><option value="0.2">0,2</option
-                ><option value="0.1">0,1</option></select
-              ></label
+              <select id="step">
+                <option value="1">1</option>
+                <option value="0.5" selected>0,5</option>
+                <option value="0.25">0,25</option>
+                <option value="0.2">0,2</option>
+                <option value="0.1">0,1</option>
+              </select></label
             >
             <button
               type="button"
               id="coordsBtn"
               title="Koordinatensystem durchschalten: aus, erster Quadrant, positive Achsen, vollständig"
-              >Koordinatensystem: aus</button
-            ></div
-          >
-          <div class="grp"
-            ><b>Zeichnen</b>
+            >
+              Koordinatensystem: aus
+            </button>
+          </div>
+          <div class="grp">
+            <b>Zeichnen</b>
             <label title="Umschalttaste kehrt das Rasterfangen vorübergehend um"
               ><input type="checkbox" id="ras" checked /> am Raster
               fangen</label
@@ -872,10 +875,10 @@
                 <option value="plus">Strich</option>
                 <option value="none">Ausblenden</option>
               </select></label
-            ></div
-          >
-          <div class="grp"
-            ><b>Anzeige</b>
+            >
+          </div>
+          <div class="grp">
+            <b>Anzeige</b>
             <div class="pop-wrap" id="labPopWrap">
               <button type="button" id="labBtn">Bezeichnungen ▾</button>
               <div class="pop-menu" id="labMenu">
@@ -905,31 +908,33 @@
               title="Einheiten auch an den Längen in der Zeichnung anzeigen, nicht nur in der Legende"
               ><input type="checkbox" id="unitsDraw" /> Einheiten in
               Zeichnung</label
-            ></div
-          >
-          <div class="grp"
-            ><b>Darstellung</b>
+            >
+          </div>
+          <div class="grp">
+            <b>Darstellung</b>
             <label
               >Schriftgröße
               <input type="range" id="fs" min="12" max="36" value="20"
             /></label>
             <label
               >Einheit
-              <select id="unit"
-                ><option value="mm">mm</option
-                ><option value="cm" selected>cm</option
-                ><option value="dm">dm</option
-                ><option value="m">m</option
-                ><option value="km">km</option></select
-              ></label
+              <select id="unit">
+                <option value="mm">mm</option>
+                <option value="cm" selected>cm</option>
+                <option value="dm">dm</option>
+                <option value="m">m</option>
+                <option value="km">km</option>
+              </select></label
             >
-            <div class="pal-row"
-              ><span>Farbe</span><span id="mainSwatches" class="pal-row"></span
+            <div class="pal-row">
+              <span>Farbe</span><span id="mainSwatches" class="pal-row"></span
               ><span class="rainbow-pick" title="Eigene Farbe wählen"
-                ><input type="color" id="fc" value="#1a1a1a" /></span></div
-          ></div>
-          <div class="grp"
-            ><b>Berechnungen</b>
+                ><input type="color" id="fc" value="#1a1a1a"
+              /></span>
+            </div>
+          </div>
+          <div class="grp">
+            <b>Berechnungen</b>
             <label
               ><input type="checkbox" id="d3" /> Winkel und Längen in 3D</label
             >
@@ -939,10 +944,10 @@
             >
             <label title="Nur mit eingeschalteter Legende"
               ><input type="checkbox" id="sol" /> Lösungswege</label
-            ></div
-          >
-          <div class="grp"
-            ><b>Geodreieck</b>
+            >
+          </div>
+          <div class="grp">
+            <b>Geodreieck</b>
             <label
               ><input type="checkbox" id="geo" /> Geodreieck anzeigen</label
             >
@@ -951,47 +956,53 @@
               id="georaster"
               type="button"
               title="Skaliert das Geodreieck einmalig so, dass der Abstand 0 bis 1 dem Raster entspricht"
-              >An Raster anpassen</button
             >
+              An Raster anpassen
+            </button>
             <button
               id="geofix"
               type="button"
               title="Hält das Geodreieck an dieser Position als Schritt der Konstruktion fest. Es erscheint beim Abspielen an dieser Stelle und verschwindet mit dem nächsten Schritt."
-              >Als Schritt festhalten</button
-            ></div
-          >
-          <div class="grp"
-            ><b>Schritte</b>
-            <div class="g"
-              ><button id="undo" class="cat-act" title="Rückgängig (Strg+Z)"
-                >↶ Zurück</button
-              ><button id="redo" class="cat-act" title="Wiederholen (Strg+Y)"
-                >↷ Wiederholen</button
-              ></div
             >
-            <div class="g"
-              ><button
+              Als Schritt festhalten
+            </button>
+          </div>
+          <div class="grp">
+            <b>Schritte</b>
+            <div class="g">
+              <button id="undo" class="cat-act" title="Rückgängig (Strg+Z)">
+                ↶ Zurück</button
+              ><button id="redo" class="cat-act" title="Wiederholen (Strg+Y)">
+                ↷ Wiederholen
+              </button>
+            </div>
+            <div class="g">
+              <button
                 id="bplay"
                 title="Alle bisherigen Schritte der Konstruktion nacheinander und in Schleife abspielen"
-                >▶ Abspielen</button
+              >
+                ▶ Abspielen</button
               ><button
                 id="bstop"
                 style="display: none"
                 title="Wiedergabe beenden und zur aktuellen Konstruktion zurückkehren"
-                >■ Stopp</button
-              ></div
-            >
-            <div class="g"
-              ><button
+              >
+                ■ Stopp
+              </button>
+            </div>
+            <div class="g">
+              <button
                 id="bprev"
                 title="Wiedergabe: einen Schritt zurück (Pfeiltaste links)"
-                >◀ Schritt</button
+              >
+                ◀ Schritt</button
               ><button
                 id="bnext"
                 title="Wiedergabe: einen Schritt vor (Pfeiltaste rechts)"
-                >Schritt ▶</button
-              ></div
-            >
+              >
+                Schritt ▶
+              </button>
+            </div>
             <label
               >Geschwindigkeit
               <input
@@ -1002,52 +1013,55 @@
                 step="0.1"
                 value="1"
             /></label>
-            <span id="rinfo" style="font-size: 12px; opacity: 0.75"></span
-          ></div>
+            <span id="rinfo" style="font-size: 12px; opacity: 0.75"></span>
+          </div>
         </div>
-        <div id="rot" role="note"
-          ><span>Tipp: Für die Bedienung das Gerät quer halten.</span
-          ><button type="button" id="rotX">OK</button></div
-        >
-        <div id="w"
-          ><canvas id="c"></canvas>
-          <div id="inpBox"
-            ><input id="inp" maxlength="100" /><button id="inpOk" type="button"
-              >OK</button
-            ></div
-          >
+        <div id="rot" role="note">
+          <span>Tipp: Für die Bedienung das Gerät quer halten.</span
+          ><button type="button" id="rotX">OK</button>
+        </div>
+        <div id="w">
+          <canvas id="c"></canvas>
+          <div id="inpBox">
+            <input id="inp" maxlength="100" /><button id="inpOk" type="button">
+              OK
+            </button>
+          </div>
           <div id="ctxMenu" role="dialog" aria-label="Objekt-Inspector"></div>
         </div>
         <div id="hint"></div>
       </div>
       <aside id="proto" aria-label="Konstruktionsprotokoll">
-        <div class="ph"
-          ><span>Konstruktionsprotokoll</span
+        <div class="ph">
+          <span>Konstruktionsprotokoll</span
           ><button
             type="button"
             id="protoX"
             title="Protokoll ausblenden"
             aria-label="Protokoll ausblenden"
-            >✕</button
-          ></div
-        >
-        <div id="protoEmpty"
-          >Noch keine Schritte. Jede Konstruktionshandlung wird hier in
+          >
+            ✕
+          </button>
+        </div>
+        <div id="protoEmpty">
+          Noch keine Schritte. Jede Konstruktionshandlung wird hier in
           Fachsprache festgehalten; ein Klick auf einen Schritt hebt die
-          zugehörigen Objekte hervor.</div
-        >
+          zugehörigen Objekte hervor.
+        </div>
         <ol id="protoList"></ol>
       </aside>
     </div>
     <div id="dropOv">Datei hier ablegen, um sie zu öffnen</div>
-    <div id="restoreBox" role="dialog" aria-modal="true"
-      ><div class="card"
-        ><div id="rbTitle" style="font-weight: 700; font-size: 16px"></div
-        ><div id="rbText" style="margin-top: 6px; opacity: 0.8"></div
-        ><div class="row"
-          ><button id="rbNo" type="button"></button
-          ><button id="rbYes" type="button" class="on"></button></div></div
-    ></div>
+    <div id="restoreBox" role="dialog" aria-modal="true">
+      <div class="card">
+        <div id="rbTitle" style="font-weight: 700; font-size: 16px"></div>
+        <div id="rbText" style="margin-top: 6px; opacity: 0.8"></div>
+        <div class="row">
+          <button id="rbNo" type="button"></button
+          ><button id="rbYes" type="button" class="on"></button>
+        </div>
+      </div>
+    </div>
     <script>
       const canvasFont = getComputedStyle(document.documentElement)
         .getPropertyValue("--font-ui")
@@ -1202,7 +1216,8 @@
         select:
           "Objekt anklicken und ziehen zum Verschieben (Shift kehrt das Rasterfangen um). Strg+Klick wählt mehrere Objekte für gemeinsames Verschieben oder Formatieren per Rechtsklick.",
         line: "Punkt anklicken/antippen, Maus bewegen und erneut klicken (Shift kehrt das Rasterfangen um). Rechtsklick ziehen: Zeichenfläche verschieben.",
-        infline: "Zwei Punkte auf der Geraden festlegen (Shift kehrt das Rasterfangen um).",
+        infline:
+          "Zwei Punkte auf der Geraden festlegen (Shift kehrt das Rasterfangen um).",
         ray: "Anfangspunkt des Strahls, dann einen zweiten Punkt auf dem Strahl festlegen (Shift kehrt das Rasterfangen um).",
         point:
           "Klick oder Tippen setzt einen Punkt. Punkte rasten an Schnittpunkten ein. Shift kehrt das Rasterfangen um.",
@@ -8478,6 +8493,6 @@ $('docPng').onclick=e=>{
         document.fonts.load("400 14px " + canvasFont),
         document.fonts.load("700 14px " + canvasFont),
       ]).then(draw, () => {});
-    </script></body
-  ></html
->
+    </script>
+  </body>
+</html>

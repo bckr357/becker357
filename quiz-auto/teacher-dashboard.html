@@ -9,18 +9,54 @@
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
     <script src="../generator/task-types.js?v=assignment-grade"></script>
     <link rel="stylesheet" href="../css/base.css" />
-    <link
-      rel="stylesheet"
-      href="./teacher-dashboard.css?v=mobile-quiz"
-    />
-  <style>.set-picker { margin: .6rem 0; font-size: .9rem; }
-.set-picker summary { cursor:pointer; font-weight:600 }
-.set-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr)); gap:.35rem 1rem; max-height:16rem; overflow:auto; padding:.5rem 0 }
-.set-list > div, .set-list label { display:flex; align-items:center; gap:.35rem; margin:0; font-size:.875rem; }
-.set-list > div { justify-content:space-between; border-bottom:1px solid #8883; padding:.25rem }
-.set-list input[type=number] { width:4rem; min-width:0; padding:.25rem; height:2rem }
-.set-list input[type=checkbox] { width:1rem; height:1rem; margin:0; flex:none }
-.set-list label:last-child { white-space:nowrap }</style></head>
+    <link rel="stylesheet" href="./teacher-dashboard.css?v=mobile-quiz" />
+    <style>
+      .set-picker {
+        margin: 0.6rem 0;
+        font-size: 0.9rem;
+      }
+      .set-picker summary {
+        cursor: pointer;
+        font-weight: 600;
+      }
+      .set-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+        gap: 0.35rem 1rem;
+        max-height: 16rem;
+        overflow: auto;
+        padding: 0.5rem 0;
+      }
+      .set-list > div,
+      .set-list label {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        margin: 0;
+        font-size: 0.875rem;
+      }
+      .set-list > div {
+        justify-content: space-between;
+        border-bottom: 1px solid #8883;
+        padding: 0.25rem;
+      }
+      .set-list input[type="number"] {
+        width: 4rem;
+        min-width: 0;
+        padding: 0.25rem;
+        height: 2rem;
+      }
+      .set-list input[type="checkbox"] {
+        width: 1rem;
+        height: 1rem;
+        margin: 0;
+        flex: none;
+      }
+      .set-list label:last-child {
+        white-space: nowrap;
+      }
+    </style>
+  </head>
   <body>
     <div id="app" class="wrap" v-cloak>
       <header class="dashboard-header">
@@ -35,9 +71,9 @@
           >
             <span aria-hidden="true">{{ isDarkMode ? '☀️' : '🌙' }}</span>
           </button>
-          <button v-if="loggedIn" type="button" @click="logout"
-            >Abmelden</button
-          >
+          <button v-if="loggedIn" type="button" @click="logout">
+            Abmelden
+          </button>
         </div>
       </header>
 
@@ -67,44 +103,62 @@
             type="button"
             :aria-pressed="activeTab==='overview'"
             @click="activeTab='overview'"
-            >Übersicht</button
           >
+            Übersicht
+          </button>
           <button
             type="button"
             :aria-pressed="activeTab==='practice'"
             @click="openPracticeStats"
-            >Übungsstatistik</button
           >
+            Übungsstatistik
+          </button>
           <button
             type="button"
             :aria-pressed="activeTab==='leaderboard'"
             @click="openLeaderboard"
-            >Leaderboard</button
           >
+            Leaderboard
+          </button>
           <button
             type="button"
             :aria-pressed="activeTab==='tasks'"
             @click="activeTab='tasks'"
-            >Aufgaben</button
           >
+            Aufgaben
+          </button>
           <button
             type="button"
             :aria-pressed="activeTab==='students'"
             @click="activeTab='students'"
-            >Schüler bearbeiten</button
           >
-          <button type="button" :aria-pressed="activeTab==='live'" @click="activeTab='live'">Live-Quiz</button>
+            Schüler bearbeiten
+          </button>
+          <button
+            type="button"
+            :aria-pressed="activeTab==='live'"
+            @click="activeTab='live'"
+          >
+            Live-Quiz
+          </button>
         </nav>
         <div v-if="activeTab==='live'" class="panel">
-          <label class="field">Klasse
+          <label class="field"
+            >Klasse
             <select v-model="selectedClassId" @change="changeOverviewClass">
               <option value="" disabled>Klasse auswählen</option>
-              <option v-for="c in classes" :key="c.classId" :value="c.classId">{{c.name || c.classId}}</option>
+              <option v-for="c in classes" :key="c.classId" :value="c.classId">
+                {{c.name || c.classId}}
+              </option>
             </select>
           </label>
-          <iframe v-if="selectedClassId" title="Live-Quiz" allowfullscreen
-            style="width:100%;height:80dvh;border:0"
-            :src="'./index.html?liveTeacher='+encodeURIComponent(selectedClassId)+'&level='+encodeURIComponent(classes.find(c=>c.classId===selectedClassId)?.grade||10)"></iframe>
+          <iframe
+            v-if="selectedClassId"
+            title="Live-Quiz"
+            allowfullscreen
+            style="width: 100%; height: 80dvh; border: 0"
+            :src="'./index.html?liveTeacher='+encodeURIComponent(selectedClassId)+'&level='+encodeURIComponent(classes.find(c=>c.classId===selectedClassId)?.grade||10)"
+          ></iframe>
         </div>
 
         <div v-if="activeTab==='students'" class="panel">
@@ -170,19 +224,19 @@
             </label>
           </div>
           <div class="form-actions">
-            <button class="primary" type="button" @click="saveManagedStudent"
-              >Schüler speichern</button
-            >
+            <button class="primary" type="button" @click="saveManagedStudent">
+              Schüler speichern
+            </button>
             <span
               v-if="studentMessage"
               :class="studentMessageError ? 'error' : 'success'"
               >{{ studentMessage }}</span
             >
           </div>
-          <p class="empty"
-            >Hinweis: Neue Schüler, Löschungen und Code zurücksetzen erfolgen
-            ausschließlich in der lokalen Admin-Webseite.</p
-          >
+          <p class="empty">
+            Hinweis: Neue Schüler, Löschungen und Code zurücksetzen erfolgen
+            ausschließlich in der lokalen Admin-Webseite.
+          </p>
         </div>
         <div v-if="activeTab==='overview'" class="panel">
           <h2>Schülerübersicht</h2>
@@ -218,20 +272,21 @@
               <button type="button" @click="printView">Drucken</button>
             </div>
           </div>
-          <div class="table-wrap"
-            ><table>
-              <thead
-                ><tr>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
                   <th
                     class="sortable"
                     role="button"
                     tabindex="0"
                     @click="sortRows('name')"
                     @keyup.enter="sortRows('name')"
-                    >Schüler<span class="sort-indicator"
-                      >{{ sortIndicator('name') }}</span
-                    ></th
                   >
+                    Schüler<span class="sort-indicator"
+                      >{{ sortIndicator('name') }}</span
+                    >
+                  </th>
                   <th
                     v-if="showPersonalCodes"
                     class="sortable"
@@ -239,76 +294,80 @@
                     tabindex="0"
                     @click="sortRows('personalCode')"
                     @keyup.enter="sortRows('personalCode')"
-                    >Persönlicher Code<span class="sort-indicator"
-                      >{{ sortIndicator('personalCode') }}</span
-                    ></th
                   >
+                    Persönlicher Code<span class="sort-indicator"
+                      >{{ sortIndicator('personalCode') }}</span
+                    >
+                  </th>
                   <th
                     class="sortable"
                     role="button"
                     tabindex="0"
                     @click="sortRows('online')"
                     @keyup.enter="sortRows('online')"
-                    >Status<span class="sort-indicator"
-                      >{{ sortIndicator('online') }}</span
-                    ></th
                   >
+                    Status<span class="sort-indicator"
+                      >{{ sortIndicator('online') }}</span
+                    >
+                  </th>
                   <th
                     class="sortable"
                     role="button"
                     tabindex="0"
                     @click="sortRows('currentTaskTypeLabel')"
                     @keyup.enter="sortRows('currentTaskTypeLabel')"
-                    >Aktuelle Aufgabe<span class="sort-indicator"
-                      >{{ sortIndicator('currentTaskTypeLabel') }}</span
-                    ></th
                   >
+                    Aktuelle Aufgabe<span class="sort-indicator"
+                      >{{ sortIndicator('currentTaskTypeLabel') }}</span
+                    >
+                  </th>
                   <th
                     class="sortable"
                     role="button"
                     tabindex="0"
                     @click="sortRows('lastSeen')"
                     @keyup.enter="sortRows('lastSeen')"
-                    >Letzte Aktivität<span class="sort-indicator"
-                      >{{ sortIndicator('lastSeen') }}</span
-                    ></th
                   >
+                    Letzte Aktivität<span class="sort-indicator"
+                      >{{ sortIndicator('lastSeen') }}</span
+                    >
+                  </th>
                   <th
                     class="sortable"
                     role="button"
                     tabindex="0"
                     @click="sortRows('classId')"
                     @keyup.enter="sortRows('classId')"
-                    >Klasse<span class="sort-indicator"
-                      >{{ sortIndicator('classId') }}</span
-                    ></th
                   >
-                </tr></thead
-              >
+                    Klasse<span class="sort-indicator"
+                      >{{ sortIndicator('classId') }}</span
+                    >
+                  </th>
+                </tr>
+              </thead>
               <tbody>
                 <tr v-if="rows.length === 0">
-                  <td :colspan="showPersonalCodes ? 6 : 5" class="empty"
-                    >Keine Schüler gefunden.</td
-                  >
+                  <td :colspan="showPersonalCodes ? 6 : 5" class="empty">
+                    Keine Schüler gefunden.
+                  </td>
                 </tr>
                 <tr v-for="row in visibleRows" :key="row.key">
                   <td>{{ row.name }}</td>
-                  <td v-if="showPersonalCodes"
-                    ><code>{{ row.personalCode || '-' }}</code></td
-                  >
+                  <td v-if="showPersonalCodes">
+                    <code>{{ row.personalCode || '-' }}</code>
+                  </td>
                   <td :class="row.online ? 'online' : 'offline'">
                     {{ row.online ? 'Online' : 'Offline' }}
                   </td>
-                  <td
-                    >{{ row.currentTaskTypeLabel || row.currentTaskType || '-'
-                    }}</td
-                  >
+                  <td>
+                    {{ row.currentTaskTypeLabel || row.currentTaskType || '-' }}
+                  </td>
                   <td>{{ row.lastSeen ? formatDate(row.lastSeen) : '-' }}</td>
                   <td>{{ row.classId }}</td>
                 </tr>
               </tbody>
-            </table></div
-          >
+            </table>
+          </div>
         </div>
         <div v-if="activeTab==='practice'" class="panel">
           <h2>Übungsstatistik</h2>
@@ -320,9 +379,9 @@
                 @change="practiceStudentId=''"
                 :disabled="!classes.length"
               >
-                <option v-if="!classes.length" value=""
-                  >Keine freigegebene Klasse</option
-                >
+                <option v-if="!classes.length" value="">
+                  Keine freigegebene Klasse
+                </option>
                 <option
                   v-for="classItem in classes"
                   :key="classItem.classId"
@@ -376,15 +435,16 @@
               {{ practiceLoading ? 'Lädt …' : 'Aktualisieren' }}
             </button>
           </div>
-          <p v-if="practiceError" class="error" role="alert"
-            >{{ practiceError }}</p
-          >
+          <p v-if="practiceError" class="error" role="alert">
+            {{ practiceError }}
+          </p>
           <p
             v-if="!practiceDetailType && practiceResetMessage"
             :class="practiceResetMessageClass"
             role="status"
-            >{{ practiceResetMessage }}</p
           >
+            {{ practiceResetMessage }}
+          </p>
           <p v-if="practiceTotals.attempted" class="practice-summary">
             <strong>Gesamter Übungszeitraum</strong> - {{ practiceTotals.correct
             }} von {{ practiceTotals.attempted }} richtig ({{
@@ -393,22 +453,22 @@
           </p>
           <div v-if="practiceRows.length" class="table-wrap">
             <table class="practice-table">
-              <thead
-                ><tr>
+              <thead>
+                <tr>
                   <th scope="col">Aufgabentyp</th>
                   <th scope="col">Versuche</th>
                   <th scope="col">Richtig</th>
                   <th scope="col">Falsch</th>
                   <th scope="col">Trefferquote</th>
-                  <th v-if="!practiceStudentId" scope="col"
-                    >Kinder mit Versuchen</th
-                  >
-                  <th v-if="!practiceStudentId" scope="col"
-                    >Davon mit Fehlern</th
-                  >
+                  <th v-if="!practiceStudentId" scope="col">
+                    Kinder mit Versuchen
+                  </th>
+                  <th v-if="!practiceStudentId" scope="col">
+                    Davon mit Fehlern
+                  </th>
                   <th v-else scope="col">Aktion</th>
-                </tr></thead
-              >
+                </tr>
+              </thead>
               <tbody>
                 <tr v-for="row in practiceRows" :key="row.taskType">
                   <td>
@@ -425,13 +485,13 @@
                   <td>{{ row.attempted }}</td>
                   <td>{{ row.correct }}</td>
                   <td>{{ row.attempted - row.correct }}</td>
-                  <td
-                    >{{ formatPracticePercent(row.correct, row.attempted) }}</td
-                  >
+                  <td>
+                    {{ formatPracticePercent(row.correct, row.attempted) }}
+                  </td>
                   <td v-if="!practiceStudentId">{{ row.students }}</td>
-                  <td v-if="!practiceStudentId"
-                    >{{ row.studentsWithErrors }}</td
-                  >
+                  <td v-if="!practiceStudentId">
+                    {{ row.studentsWithErrors }}
+                  </td>
                   <td v-else>
                     <button
                       type="button"
@@ -450,9 +510,8 @@
             v-else-if="practiceClassId && !practiceLoading && !practiceError"
             class="empty"
           >
-            {{ practiceTotals.attempted
-              ? 'Kein Aufgabentyp wurde von so vielen Kindern geübt.'
-              : 'Noch keine gespeicherten Übungsversuche.' }}
+            {{ practiceTotals.attempted ? 'Kein Aufgabentyp wurde von so vielen
+            Kindern geübt.' : 'Noch keine gespeicherten Übungsversuche.' }}
           </p>
         </div>
         <div v-if="activeTab==='leaderboard'" class="panel">
@@ -504,9 +563,9 @@
               </label>
             </div>
             <p v-if="leaderboardError" class="error">{{ leaderboardError }}</p>
-            <div v-if="leaderboard.length === 0" class="empty"
-              >An diesem Tag gibt es noch keine gewerteten Ergebnisse.</div
-            >
+            <div v-if="leaderboard.length === 0" class="empty">
+              An diesem Tag gibt es noch keine gewerteten Ergebnisse.
+            </div>
             <transition-group
               v-else
               name="leaderboard"
@@ -535,9 +594,9 @@
                 </summary>
                 <div class="leaderboard-breakdown">
                   <template v-if="entry.assignments?.length">
-                    <p class="leaderboard-breakdown-heading"
-                      >Zielerreichung + Trefferquote + Serie</p
-                    >
+                    <p class="leaderboard-breakdown-heading">
+                      Zielerreichung + Trefferquote + Serie
+                    </p>
                     <ul>
                       <li
                         v-for="assignment in entry.assignments"
@@ -595,8 +654,9 @@
                   v-for="type in availableTaskTypes"
                   :key="type.key"
                   :value="type.key"
-                  >{{ type.label }}</option
                 >
+                  {{ type.label }}
+                </option>
               </select>
             </label>
             <label class="field"
@@ -615,35 +675,84 @@
               <input type="datetime-local" v-model="classTask.dueLocal" />
             </label>
           </div>
-          <label class="checkbox-label"><input type="checkbox" v-model="classTask.helpDisabled"> Ohne Hilfestellungen</label>
-          <small v-if="classTask.singleExists">Dieser Typ ist bereits einzeln vergeben. Für einen neuen Sammelauftrag einen freien Typ wählen.</small>
-          <details v-else class="set-picker" :key="'set-'+classTask.taskType" :open="!!classTask.groupId">
-            <summary>Sammelauftrag · {{ 1 + extraTypes.filter(p => p.selected).length }} Typen</summary>
-            <small>Weitere freie Typen auswählen. Ohne Haken bei „in Folge“ zählt die Gesamtzahl. Ein Wechsel der Zielart startet das jeweilige Teilziel neu.</small>
+          <label class="checkbox-label"
+            ><input type="checkbox" v-model="classTask.helpDisabled" /> Ohne
+            Hilfestellungen</label
+          >
+          <small v-if="classTask.singleExists"
+            >Dieser Typ ist bereits einzeln vergeben. Für einen neuen
+            Sammelauftrag einen freien Typ wählen.</small
+          >
+          <details
+            v-else
+            class="set-picker"
+            :key="'set-'+classTask.taskType"
+            :open="!!classTask.groupId"
+          >
+            <summary>
+              Sammelauftrag · {{ 1 + extraTypes.filter(p => p.selected).length
+              }} Typen
+            </summary>
+            <small
+              >Weitere freie Typen auswählen. Ohne Haken bei „in Folge“ zählt
+              die Gesamtzahl. Ein Wechsel der Zielart startet das jeweilige
+              Teilziel neu.</small
+            >
             <div class="set-list">
               <div v-for="p in extraTypes" :key="p.taskType">
-                <label><input type="checkbox" v-model="p.selected">{{ p.label }}</label>
+                <label
+                  ><input type="checkbox" v-model="p.selected" />{{ p.label
+                  }}</label
+                >
                 <template v-if="p.selected">
-                  <input type="number" min="1" aria-label="Anzahl" v-model.number="p.target">
-                  <label><input type="checkbox" v-model="p.targetMode" true-value="streak" false-value="correct">in Folge</label>
+                  <input
+                    type="number"
+                    min="1"
+                    aria-label="Anzahl"
+                    v-model.number="p.target"
+                  />
+                  <label
+                    ><input
+                      type="checkbox"
+                      v-model="p.targetMode"
+                      true-value="streak"
+                      false-value="correct"
+                    />in Folge</label
+                  >
                 </template>
               </div>
             </div>
           </details>
-          <details v-if="assignmentVariantChoices" :key="classTask.taskType" class="assignment-variants">
+          <details
+            v-if="assignmentVariantChoices"
+            :key="classTask.taskType"
+            class="assignment-variants"
+          >
             <summary>
-              Untertypen · {{ classTask.variants.length === Object.keys(assignmentVariantChoices).length
-                ? 'Alle' : classTask.variants.length + '/' + Object.keys(assignmentVariantChoices).length }}
+              Untertypen · {{ classTask.variants.length ===
+              Object.keys(assignmentVariantChoices).length ? 'Alle' :
+              classTask.variants.length + '/' +
+              Object.keys(assignmentVariantChoices).length }}
             </summary>
             <div class="assignment-variant-list">
-              <label v-for="(label, id) in assignmentVariantChoices" :key="id" class="checkbox-label">
-                <input type="checkbox" v-model="classTask.variants" :value="id"
-                  :disabled="classTask.variants.length === 1 && classTask.variants.includes(id)" />
+              <label
+                v-for="(label, id) in assignmentVariantChoices"
+                :key="id"
+                class="checkbox-label"
+              >
+                <input
+                  type="checkbox"
+                  v-model="classTask.variants"
+                  :value="id"
+                  :disabled="classTask.variants.length === 1 && classTask.variants.includes(id)"
+                />
                 {{ label }}
               </label>
             </div>
           </details>
-          <p v-if="assignmentGoalChanged">Mit dieser Änderung beginnt der Fortschritt wieder bei null.</p>
+          <p v-if="assignmentGoalChanged">
+            Mit dieser Änderung beginnt der Fortschritt wieder bei null.
+          </p>
           <div class="task-options">
             <details class="student-picker">
               <summary>{{ taskRecipientLabel }}</summary>
@@ -653,11 +762,12 @@
                     type="button"
                     class="secondary"
                     @click="selectAllTaskRecipients"
-                    >Alle auswählen</button
                   >
-                  <button type="button" @click="selectNoTaskRecipients"
-                    >Keine auswählen</button
-                  >
+                    Alle auswählen
+                  </button>
+                  <button type="button" @click="selectNoTaskRecipients">
+                    Keine auswählen
+                  </button>
                 </div>
                 <div class="student-picker-list">
                   <label
@@ -681,9 +791,14 @@
             </label>
           </div>
           <div class="form-actions">
-            <button class="primary" type="button" :disabled="!taskSettingsReady || !classTask.taskType" @click="saveClassTask"
-              >Für ausgewählte Schüler speichern</button
+            <button
+              class="primary"
+              type="button"
+              :disabled="!taskSettingsReady || !classTask.taskType"
+              @click="saveClassTask"
             >
+              Für ausgewählte Schüler speichern
+            </button>
             <span
               v-if="settingsMessage"
               :class="settingsMessageError ? 'error' : 'success'"
@@ -691,56 +806,69 @@
             >
           </div>
 
-          <p v-if="selectedClassId && !selectedClassGradeKey">Bitte die Klassenstufe und die Klassen-ID im Klassenprofil prüfen.</p>
+          <p v-if="selectedClassId && !selectedClassGradeKey">
+            Bitte die Klassenstufe und die Klassen-ID im Klassenprofil prüfen.
+          </p>
 
           <h3 class="section-heading">Erteilte Aufträge dieser Klasse</h3>
-          <div class="table-wrap"
-            ><table>
-              <thead
-                ><tr
-                  ><th>Aufgabentyp</th><th>Status</th><th>Ziel</th
-                  ><th>Abgabedatum</th><th>Klassenfortschritt</th
-                  ><th>Aktionen</th></tr
-                ></thead
-              >
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Aufgabentyp</th>
+                  <th>Status</th>
+                  <th>Ziel</th>
+                  <th>Abgabedatum</th>
+                  <th>Klassenfortschritt</th>
+                  <th>Aktionen</th>
+                </tr>
+              </thead>
               <tbody>
                 <tr v-if="assignedClassTasks.length === 0">
-                  <td colspan="6" class="empty"
-                    >Für diese Klasse wurden noch keine Aufträge erteilt.</td
-                  >
+                  <td colspan="6" class="empty">
+                    Für diese Klasse wurden noch keine Aufträge erteilt.
+                  </td>
                 </tr>
                 <tr v-for="task in assignedClassTasks" :key="task.taskType">
                   <td>
                     {{ task.label }}
-                    <small v-if="!task.available" class="assignment-variant-label">Für diese Klasse nicht verfügbar</small>
+                    <small
+                      v-if="!task.available"
+                      class="assignment-variant-label"
+                      >Für diese Klasse nicht verfügbar</small
+                    >
                     <small v-if="task.helpDisabled"> · Ohne Hilfen</small>
-                    <details v-if="task.details.length"><summary>{{ task.details.length }} Teilziele</summary>
+                    <details v-if="task.details.length">
+                      <summary>{{ task.details.length }} Teilziele</summary>
                       <div v-for="d in task.details">{{ d }}</div>
                     </details>
-                    <small v-else-if="task.variantLabel" class="assignment-variant-label">{{ task.variantLabel }}</small>
+                    <small
+                      v-else-if="task.variantLabel"
+                      class="assignment-variant-label"
+                      >{{ task.variantLabel }}</small
+                    >
                   </td>
-                  <td :class="task.enabled ? 'online' : 'offline'"
-                    >{{ task.enabled ? 'Aktiv' : 'Inaktiv' }}</td
-                  >
-                  <td
-                    >{{ task.target }}
-                    {{ task.targetMode === 'streak' ? 'in Folge' : 'insgesamt' }}</td
-                  >
-                  <td
-                    >{{ task.dueAt ? formatDate(task.dueAt) : 'Kein Termin'
-                    }}</td
-                  >
+                  <td :class="task.enabled ? 'online' : 'offline'">
+                    {{ task.enabled ? 'Aktiv' : 'Inaktiv' }}
+                  </td>
+                  <td>
+                    {{ task.target }} {{ task.targetMode === 'streak' ? 'in
+                    Folge' : 'insgesamt' }}
+                  </td>
+                  <td>
+                    {{ task.dueAt ? formatDate(task.dueAt) : 'Kein Termin' }}
+                  </td>
                   <td>
                     <strong
                       >{{ task.goalProgress }} / {{ task.totalTarget }}{{
                       task.targetMode === 'correct' ? ' richtig' : '' }}</strong
                     >
-                    <div class="progress-bar"
-                      ><div
+                    <div class="progress-bar">
+                      <div
                         class="progress-fill"
                         :style="{width: task.percent + '%'}"
-                      ></div
-                    ></div>
+                      ></div>
+                    </div>
                     <strong>{{ task.percent }} %</strong>
                   </td>
                   <td>
@@ -749,26 +877,29 @@
                         type="button"
                         class="secondary"
                         @click="openProgress(task.taskType)"
-                        >Fortschritt</button
                       >
+                        Fortschritt
+                      </button>
                       <button
                         type="button"
                         :disabled="!task.available"
                         @click="editClassTask(task.taskType)"
-                        >Bearbeiten</button
                       >
+                        Bearbeiten
+                      </button>
                       <button
                         class="danger"
                         type="button"
                         @click="deleteClassTask(task.taskType)"
-                        >Löschen</button
                       >
+                        Löschen
+                      </button>
                     </div>
                   </td>
                 </tr>
               </tbody>
-            </table></div
-          >
+            </table>
+          </div>
         </div>
       </section>
       <dialog
@@ -778,48 +909,54 @@
         @close="practiceDetailType=''"
       >
         <header class="panel-header">
-          <h2 id="practice-dialog-title"
-            >Übungsstatistik: {{ taskTypeLabel(practiceDetailType) }}</h2
-          >
+          <h2 id="practice-dialog-title">
+            Übungsstatistik: {{ taskTypeLabel(practiceDetailType) }}
+          </h2>
           <button
             type="button"
             class="secondary"
             autofocus
             @click="practiceDialog.close()"
-            >Schließen</button
           >
+            Schließen
+          </button>
         </header>
         <p
           v-if="practiceResetMessage"
           :class="practiceResetMessageClass"
           role="status"
-          >{{ practiceResetMessage }}</p
         >
-        <div class="table-wrap"
-          ><table class="practice-table">
-            <thead
-              ><tr>
-                <th scope="col">Schüler</th><th scope="col">Versuche</th
-                ><th scope="col">Richtig</th> <th scope="col">Falsch</th
-                ><th scope="col">Trefferquote</th><th scope="col">Aktion</th>
-              </tr></thead
-            >
+          {{ practiceResetMessage }}
+        </p>
+        <div class="table-wrap">
+          <table class="practice-table">
+            <thead>
+              <tr>
+                <th scope="col">Schüler</th>
+                <th scope="col">Versuche</th>
+                <th scope="col">Richtig</th>
+                <th scope="col">Falsch</th>
+                <th scope="col">Trefferquote</th>
+                <th scope="col">Aktion</th>
+              </tr>
+            </thead>
             <tbody>
               <tr
                 v-for="student in practiceDetailRows"
                 :key="student.studentId"
               >
-                <td>{{ student.name }}</td><td>{{ student.attempted }}</td
-                ><td>{{ student.correct }}</td>
+                <td>{{ student.name }}</td>
+                <td>{{ student.attempted }}</td>
+                <td>{{ student.correct }}</td>
                 <td>{{ student.attempted - student.correct }}</td>
                 <td v-if="student.attempted" class="practice-detail-percent">
-                  <div class="progress-bar" aria-hidden="true"
-                    ><div
+                  <div class="progress-bar" aria-hidden="true">
+                    <div
                       class="progress-fill"
                       :class="{complete: student.accuracy === 1}"
                       :style="{width: student.accuracy * 100 + '%'}"
-                    ></div
-                  ></div>
+                    ></div>
+                  </div>
                   <strong
                     >{{ formatPracticePercent(student.correct,
                     student.attempted) }}</strong
@@ -839,8 +976,8 @@
                 </td>
               </tr>
             </tbody>
-          </table></div
-        >
+          </table>
+        </div>
       </dialog>
       <div
         v-if="progressTask"
@@ -855,60 +992,67 @@
         >
           <header class="panel-header">
             <h2>Fortschritt: {{ progressTask.label }}</h2>
-            <button type="button" class="secondary" @click="closeProgress"
-              >Schließen</button
-            >
+            <button type="button" class="secondary" @click="closeProgress">
+              Schließen
+            </button>
           </header>
           <div class="card-grid">
-            <div class="metric"
-              >Klasse: {{ progressTask.goalProgress }} / {{
+            <div class="metric">
+              Klasse: {{ progressTask.goalProgress }} / {{
               progressTask.totalTarget }}{{ progressTask.targetMode ===
-              'correct' ? ' richtig' : '' }}</div
-            >
-            <div class="metric"
-              >Gesamtfortschritt: {{ progressTask.percent }} %</div
-            >
-            <div class="metric"
-              >{{ progressTask.students.length }} beteiligte Schüler</div
-            >
+              'correct' ? ' richtig' : '' }}
+            </div>
+            <div class="metric">
+              Gesamtfortschritt: {{ progressTask.percent }} %
+            </div>
+            <div class="metric">
+              {{ progressTask.students.length }} beteiligte Schüler
+            </div>
           </div>
-          <div v-if="progressTask.students.length === 0" class="empty"
-            >Keine Schüler mit diesem Auftrag gefunden.</div
-          >
-          <div v-else class="table-wrap"
-            ><table>
-              <thead
-                ><tr
-                  ><th>Schüler</th
-                  ><th
-                    >{{ progressTask.targetMode === 'streak'
-                      ? 'Richtige in Folge'
-                      : 'Richtige Aufgaben' }}</th
-                  ><th>Ziel</th><th>Fortschritt</th></tr
-                ></thead
-              >
+          <div v-if="progressTask.students.length === 0" class="empty">
+            Keine Schüler mit diesem Auftrag gefunden.
+          </div>
+          <div v-else class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Schüler</th>
+                  <th>
+                    {{ progressTask.targetMode === 'streak' ? 'Richtige in
+                    Folge' : 'Richtige Aufgaben' }}
+                  </th>
+                  <th>Ziel</th>
+                  <th>Fortschritt</th>
+                </tr>
+              </thead>
               <tbody>
                 <tr
                   v-for="student in progressTask.students"
                   :key="student.studentId"
                 >
-                  <td>{{ student.name }}<details v-if="student.breakdown.length"><summary>Teilziele</summary><div v-for="d in student.breakdown">{{ d }}</div></details></td>
+                  <td>
+                    {{ student.name }}
+                    <details v-if="student.breakdown.length">
+                      <summary>Teilziele</summary>
+                      <div v-for="d in student.breakdown">{{ d }}</div>
+                    </details>
+                  </td>
                   <td>{{ student.goalProgress }}</td>
                   <td>{{ student.target }}</td>
                   <td>
-                    <div class="progress-bar"
-                      ><div
+                    <div class="progress-bar">
+                      <div
                         class="progress-fill"
                         :class="{complete: student.percent >= 100}"
                         :style="{width: student.percent + '%'}"
-                      ></div
-                    ></div>
+                      ></div>
+                    </div>
                     <strong>{{ student.percent }} %</strong>
                   </td>
                 </tr>
               </tbody>
-            </table></div
-          >
+            </table>
+          </div>
         </div>
       </div>
     </div>
@@ -919,7 +1063,9 @@
       createApp({
         setup() {
           const isDarkMode = ref(window.MTGSiteTheme.isDark());
-          window.MTGSiteTheme.onChange((dark) => { isDarkMode.value = dark; });
+          window.MTGSiteTheme.onChange((dark) => {
+            isDarkMode.value = dark;
+          });
           const themeToggleLabel = computed(() =>
             isDarkMode.value
               ? "Hellen Modus aktivieren"
@@ -949,7 +1095,9 @@
           const settingsMessageError = ref(false);
           const classTaskSettings = ref({});
           const loadedTaskClassId = ref(null);
-          const taskSettingsReady = computed(() => loadedTaskClassId.value === selectedClassId.value);
+          const taskSettingsReady = computed(
+            () => loadedTaskClassId.value === selectedClassId.value,
+          );
           const availableTaskTypes = ref([]);
           const extraTypes = ref([]);
           const classTask = ref({
@@ -967,11 +1115,13 @@
             () => quizVariantChoices[classTask.value.taskType],
           );
           const assignmentGoalChanged = computed(() => {
-            const { savedTargetMode, targetMode, savedVariants, variants } = classTask.value;
-            return !!savedTargetMode && (
-              targetMode !== savedTargetMode ||
-              variants.length !== savedVariants.length ||
-              variants.some((id) => !savedVariants.includes(id))
+            const { savedTargetMode, targetMode, savedVariants, variants } =
+              classTask.value;
+            return (
+              !!savedTargetMode &&
+              (targetMode !== savedTargetMode ||
+                variants.length !== savedVariants.length ||
+                variants.some((id) => !savedVariants.includes(id)))
             );
           });
           const taskRecipients = ref([]);
@@ -1260,14 +1410,20 @@
               timeStyle: "short",
             });
           const selectedClassGradeKey = computed(() => {
-            const profile = classes.value.find((item) => item.classId === selectedClassId.value);
-            return window.MTGTaskTypes.quizGradeKey(profile?.grade, selectedClassId.value);
+            const profile = classes.value.find(
+              (item) => item.classId === selectedClassId.value,
+            );
+            return window.MTGTaskTypes.quizGradeKey(
+              profile?.grade,
+              selectedClassId.value,
+            );
           });
 
           function refreshAvailableTaskTypes() {
-            availableTaskTypes.value = window.MTGTaskTypes
-              .forGrade("quiz", selectedClassGradeKey.value)
-              .map((key) => ({ key, label: taskTypeLabel(key) }));
+            availableTaskTypes.value = window.MTGTaskTypes.forGrade(
+              "quiz",
+              selectedClassGradeKey.value,
+            ).map((key) => ({ key, label: taskTypeLabel(key) }));
             if (
               !availableTaskTypes.value.some(
                 (type) => type.key === classTask.value.taskType,
@@ -1278,19 +1434,34 @@
           }
           const assignedClassTasks = computed(() =>
             window.MTGPresence.assignmentGroups(classTaskSettings.value).map(
-              parts => {
+              (parts) => {
                 const setting = parts[0];
-                const {taskType,groupId} = setting;
-                const details = parts.map(p => taskTypeLabel(p.taskType) + " · " + p.target +
-                  (p.targetMode === "streak" ? " in Folge" : " insgesamt") +
-                  (p.variants ?? []).map(id => " · " + (quizVariantChoices[p.taskType]?.[id] ?? id)).join(""));
+                const { taskType, groupId } = setting;
+                const details = parts.map(
+                  (p) =>
+                    taskTypeLabel(p.taskType) +
+                    " · " +
+                    p.target +
+                    (p.targetMode === "streak" ? " in Folge" : " insgesamt") +
+                    (p.variants ?? [])
+                      .map(
+                        (id) =>
+                          " · " + (quizVariantChoices[p.taskType]?.[id] ?? id),
+                      )
+                      .join(""),
+                );
                 const {
                   assignmentTargetMode,
                   assignmentGoalProgress,
                   assignmentGoalPercent,
                 } = window.MTGPresence;
-                const targetMode = groupId ? "group" : assignmentTargetMode(setting);
-                const target = parts.reduce((sum,p) => sum + (p.target || 0), 0);
+                const targetMode = groupId
+                  ? "group"
+                  : assignmentTargetMode(setting);
+                const target = parts.reduce(
+                  (sum, p) => sum + (p.target || 0),
+                  0,
+                );
                 const recipientIds = setting.assignedStudentIds;
                 const students = classStudents.value
                   .filter(
@@ -1302,11 +1473,24 @@
                   )
                   .map((student) => {
                     const enabled = setting.enabled ?? false;
-                    const scores = parts.map(p => assignmentGoalProgress(p,
-                      student.assignmentProgress?.[p.assignmentId ?? "legacy-"+p.taskType]?.[p.taskType] || {}));
-                    const goalProgress = groupId ? scores.reduce((sum,n,i) => sum + Math.min(n,parts[i].target),0) : scores[0];
+                    const scores = parts.map((p) =>
+                      assignmentGoalProgress(
+                        p,
+                        student.assignmentProgress?.[
+                          p.assignmentId ?? "legacy-" + p.taskType
+                        ]?.[p.taskType] || {},
+                      ),
+                    );
+                    const goalProgress = groupId
+                      ? scores.reduce(
+                          (sum, n, i) => sum + Math.min(n, parts[i].target),
+                          0,
+                        )
+                      : scores[0];
                     return {
-                      breakdown: groupId ? details.map((d,i) => d + " · erreicht " + scores[i]) : [],
+                      breakdown: groupId
+                        ? details.map((d, i) => d + " · erreicht " + scores[i])
+                        : [],
                       studentId: student.studentId,
                       name: student.profile?.displayName || student.studentId,
                       enabled,
@@ -1319,15 +1503,23 @@
                   (student) => student.enabled,
                 );
                 const goalProgress = participatingStudents.reduce(
-                  (sum, student) => sum + Math.min(student.goalProgress, target),
+                  (sum, student) =>
+                    sum + Math.min(student.goalProgress, target),
                   0,
                 );
                 const totalTarget = participatingStudents.length * target;
                 return {
                   taskType,
                   label: groupId ? "Sammelauftrag" : taskTypeLabel(taskType),
-                  details: groupId ? details : [], helpDisabled: setting.helpDisabled,
-                  available: parts.every(p => window.MTGTaskTypes.isAvailable(p.taskType, "quiz", selectedClassGradeKey.value)),
+                  details: groupId ? details : [],
+                  helpDisabled: setting.helpDisabled,
+                  available: parts.every((p) =>
+                    window.MTGTaskTypes.isAvailable(
+                      p.taskType,
+                      "quiz",
+                      selectedClassGradeKey.value,
+                    ),
+                  ),
                   enabled: !!setting.enabled,
                   variantLabel: (setting.variants ?? [])
                     .map((id) => quizVariantChoices[taskType]?.[id] ?? id)
@@ -1562,13 +1754,15 @@
             const classId = selectedClassId.value;
             if (!classId) return;
             refreshAvailableTaskTypes();
-            const settings = await window.MTGPresence.getClassTaskSettings(classId);
+            const settings =
+              await window.MTGPresence.getClassTaskSettings(classId);
             if (selectedClassId.value !== classId) return;
             classTaskSettings.value = settings;
             await loadClassStudents();
             if (selectedClassId.value !== classId) return;
             await loadSelectedClassTask();
-            if (selectedClassId.value === classId) loadedTaskClassId.value = classId;
+            if (selectedClassId.value === classId)
+              loadedTaskClassId.value = classId;
           }
 
           async function loadSelectedClassTask() {
@@ -1576,19 +1770,34 @@
             classTask.value.singleExists = !!setting && !setting.groupId;
             classTask.value.groupId = setting?.groupId || null;
             classTask.value.helpDisabled = !!setting?.helpDisabled;
-            extraTypes.value = availableTaskTypes.value.flatMap(({key, label}) => {
-              const item = classTaskSettings.value[key];
-              if (key === classTask.value.taskType || (item && !(item.groupId && item.groupId === setting?.groupId))) return [];
-              return [{ taskType:key, label, selected:!!item, variants:item?.variants ?? null,
-                target:item?.target ?? 10, targetMode:item?.targetMode ?? "correct" }];
-            });
+            extraTypes.value = availableTaskTypes.value.flatMap(
+              ({ key, label }) => {
+                const item = classTaskSettings.value[key];
+                if (
+                  key === classTask.value.taskType ||
+                  (item && !(item.groupId && item.groupId === setting?.groupId))
+                )
+                  return [];
+                return [
+                  {
+                    taskType: key,
+                    label,
+                    selected: !!item,
+                    variants: item?.variants ?? null,
+                    target: item?.target ?? 10,
+                    targetMode: item?.targetMode ?? "correct",
+                  },
+                ];
+              },
+            );
             classTask.value.savedTargetMode = setting
               ? window.MTGPresence.assignmentTargetMode(setting)
               : null;
             classTask.value.targetMode =
               classTask.value.savedTargetMode || "correct";
             classTask.value.variants = [
-              ...(setting?.variants ?? Object.keys(assignmentVariantChoices.value ?? {})),
+              ...(setting?.variants ??
+                Object.keys(assignmentVariantChoices.value ?? {})),
             ];
             classTask.value.savedVariants = [...classTask.value.variants];
             if (setting) {
@@ -1649,7 +1858,7 @@
                   target: classTask.value.target,
                   targetMode: classTask.value.targetMode,
                   variants: classTask.value.variants,
-                  parts: extraTypes.value.filter(p => p.selected),
+                  parts: extraTypes.value.filter((p) => p.selected),
                   groupId: classTask.value.groupId,
                   helpDisabled: classTask.value.helpDisabled,
                   dueAt: fromLocalInput(classTask.value.dueLocal),
@@ -1947,7 +2156,8 @@
             taskRecipients,
             taskRecipientLabel,
             settingsMessage,
-            availableTaskTypes, extraTypes,
+            availableTaskTypes,
+            extraTypes,
             classTask,
             assignmentVariantChoices,
             assignmentGoalChanged,

@@ -271,7 +271,8 @@ body {
   color: var(--slate-800);
 }
 
-:root[data-theme="dark"] :is(.file-input, .task-area, .back-link, .btn-shuffle, .btn-sol) {
+:root[data-theme="dark"]
+  :is(.file-input, .task-area, .back-link, .btn-shuffle, .btn-sol) {
   background: #1e293b;
   color: var(--slate-800);
 }

@@ -1,7 +1,7 @@
 <!doctype html>
-<html lang="de"
-  ><head
-    ><meta charset="utf-8" />
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
@@ -104,12 +104,32 @@
         background: var(--card);
         color: var(--tx);
       }
-      #terms { width: 100%; text-align: center; font-size: 14px; }
-      #terms td, #terms th { padding: 5px; }
-      #terms input { width: 18px; height: 18px; cursor: pointer; }
-      #settings::backdrop { background: #0005; }
-      #settings label:not([hidden]) { margin: 12px 0; display: block; }
-      #ctl summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+      #terms {
+        width: 100%;
+        text-align: center;
+        font-size: 14px;
+      }
+      #terms td,
+      #terms th {
+        padding: 5px;
+      }
+      #terms input {
+        width: 18px;
+        height: 18px;
+        cursor: pointer;
+      }
+      #settings::backdrop {
+        background: #0005;
+      }
+      #settings label:not([hidden]) {
+        margin: 12px 0;
+        display: block;
+      }
+      #ctl summary {
+        cursor: pointer;
+        font-weight: 600;
+        padding: 4px 0;
+      }
       #ctl button {
         cursor: pointer;
         color: var(--tx);
@@ -119,17 +139,44 @@
         font: inherit;
         padding: 5px 10px;
       }
-      #ctl .remove { float: right; margin-left: 6px; }
-      #ctl #addFunction { width: 100%; margin-bottom: 10px; padding: 8px; }
-      #ctl .card { display: flow-root; }
-      #ctl .card[hidden], #snapLabel[hidden] { display: none; }
+      #ctl .remove {
+        float: right;
+        margin-left: 6px;
+      }
+      #ctl #addFunction {
+        width: 100%;
+        margin-bottom: 10px;
+        padding: 8px;
+      }
+      #ctl .card {
+        display: flow-root;
+      }
+      #ctl .card[hidden],
+      #snapLabel[hidden] {
+        display: none;
+      }
       @media (max-width: 540px) {
-        .top { gap: 6px; }
-        .top #mode { flex: 1; min-width: 0; }
-        .top #rb { order: 2; }
-        .top #mb { order: 3; }
-        .top #preferences { order: 4; }
-        .top::before { content: ""; order: 1; flex-basis: 100%; }
+        .top {
+          gap: 6px;
+        }
+        .top #mode {
+          flex: 1;
+          min-width: 0;
+        }
+        .top #rb {
+          order: 2;
+        }
+        .top #mb {
+          order: 3;
+        }
+        .top #preferences {
+          order: 4;
+        }
+        .top::before {
+          content: "";
+          order: 1;
+          flex-basis: 100%;
+        }
       }
       .top button {
         padding: 7px 12px;
@@ -437,8 +484,8 @@
     </style>
     <link rel="stylesheet" href="../../css/shell.css" />
     <script defer src="../tool-home.js"></script>
-  </head
-  ><body>
+  </head>
+  <body>
     <div class="top" data-tool-home="toolbar">
       <select id="mode" aria-label="Funktionsart">
         <option value="l">Lineare Funktionen</option>
@@ -450,52 +497,70 @@
       </select>
       <button id="rb">🎲 Zufallsaufgabe</button>
       <button id="mb">Fokus</button>
-      <button id="preferences" popovertarget="settings" aria-label="Einstellungen" title="Einstellungen">⚙</button>
+      <button
+        id="preferences"
+        popovertarget="settings"
+        aria-label="Einstellungen"
+        title="Einstellungen"
+      >
+        ⚙
+      </button>
       <div id="settings" popover>
-        <div class="hd"><strong>Einstellungen</strong>
+        <div class="hd">
+          <strong>Einstellungen</strong>
           <button popovertarget="settings" aria-label="Schließen">×</button>
         </div>
         <label class="chk" style="margin: 0 0 0 6px"
-        ><input type="checkbox" data-act="dec" checked /> Dezimalbrüche (2
-        Stellen)</label
-      ><label
-        >Rechenweg
-        <select id="rd" style="width: auto; max-width: 100%; margin: 0"
-          ><option value="durchgehend">Mit 2 Stellen weiterrechnen</option
-          ><option value="exakt"
-            >Exakt rechnen, Anzeige auf 2 Stellen</option
-          ></select
-        ></label
-      >
+          ><input type="checkbox" data-act="dec" checked /> Dezimalbrüche (2
+          Stellen)</label
+        ><label
+          >Rechenweg
+          <select id="rd" style="width: auto; max-width: 100%; margin: 0">
+            <option value="durchgehend">Mit 2 Stellen weiterrechnen</option>
+            <option value="exakt">Exakt rechnen, Anzeige auf 2 Stellen</option>
+          </select></label
+        >
         <table id="terms">
-          <thead><tr><th>Funktion</th><th>Aktiv</th><th>Term am Graphen</th></tr></thead>
+          <thead>
+            <tr>
+              <th>Funktion</th>
+              <th>Aktiv</th>
+              <th>Term am Graphen</th>
+            </tr>
+          </thead>
           <tbody></tbody>
         </table>
       </div>
     </div>
     <div class="app">
-      <div id="ctl"
-        ><div id="ctl-l"></div><div id="ctl-q"></div><div id="ctl-p"></div
-        ><div id="ctl-e"></div><div id="ctl-s"></div><div id="ctl-z"></div>
+      <div id="ctl">
+        <div id="ctl-l"></div>
+        <div id="ctl-q"></div>
+        <div id="ctl-p"></div>
+        <div id="ctl-e"></div>
+        <div id="ctl-s"></div>
+        <div id="ctl-z"></div>
         <button id="addFunction">+ Funktion hinzufügen</button>
-        <div class="opts"
-          ><label class="chk" id="trw"
+        <div class="opts">
+          <label class="chk" id="trw"
             ><input type="checkbox" data-act="tri" /> Steigungsdreieck
             anzeigen</label
           ><label class="chk" id="parw"
             ><input type="checkbox" data-act="par" />
             <span id="parl">Parameter einzeichnen</span></label
-          ><div id="sopts"
-            ><label class="chk"
-              >Winkelmaß:&nbsp;<select id="unit" style="margin: 0; width: auto"
-                ><option value="rad">Bogenmaß (rad)</option
-                ><option value="deg">Gradmaß (°)</option></select
-              ></label
+          >
+          <div id="sopts">
+            <label class="chk"
+              >Winkelmaß:&nbsp;<select id="unit" style="margin: 0; width: auto">
+                <option value="rad">Bogenmaß (rad)</option>
+                <option value="deg">Gradmaß (°)</option>
+              </select></label
             ><label class="chk"
               ><input type="checkbox" data-act="anim" /> Einheitskreis-Animation
               (Kreispunkt ziehen)</label
-            ><div class="row"
-              ><button id="ap" class="sb">⏸ Pause</button
+            >
+            <div class="row">
+              <button id="ap" class="sb">⏸ Pause</button
               ><button id="ar" class="sb">↺ Neu</button
               ><label style="width: auto">Tempo</label
               ><input
@@ -505,15 +570,18 @@
                 max="3"
                 step="0.1"
                 value="1"
-                style="flex: 1" /></div></div
-          ><div class="hint"
-            >Ziehen = Ausschnitt verschieben - Mausrad oder +/− = Zoom</div
-          ></div
-        ></div
-      >
+                style="flex: 1"
+              />
+            </div>
+          </div>
+          <div class="hint">
+            Ziehen = Ausschnitt verschieben - Mausrad oder +/− = Zoom
+          </div>
+        </div>
+      </div>
       <div>
-        <div class="tools task" id="task" hidden
-          ><b>Aufgabe:</b
+        <div class="tools task" id="task" hidden>
+          <b>Aufgabe:</b
           ><span>Bestimme die Funktionsvorschrift von <b id="tname">f</b>.</span
           ><label class="chk" style="margin: 0"
             ><span id="tfx">f(x) =</span
@@ -525,10 +593,10 @@
           ><button id="tchk">Prüfen</button
           ><button id="tsol">Lösung zeigen</button
           ><button id="tend">✕ Beenden</button
-          ><span id="tmsg" aria-live="polite"></span
-        ></div>
-        <div class="tools" id="tools"
-          ><b>Ablesen:</b
+          ><span id="tmsg" aria-live="polite"></span>
+        </div>
+        <div class="tools" id="tools">
+          <b>Ablesen:</b
           ><button data-tool="pan" class="on">Verschieben / Zoom</button
           ><button data-tool="pt">Punkt auf dem Graphen</button
           ><button data-tool="set">Punkte setzen</button
@@ -537,16 +605,16 @@
             <select id="ptsel"></select></span
           ><label id="snapLabel" class="chk" style="margin: 0"
             >Fangen:
-            <select id="snap"
-              ><option value="0">frei</option
-              ><option value="1">ganze</option
-              ><option value="0.5">halbe</option
-              ><option value="0.25" selected>Viertel</option></select
-            ></label
-          ><button id="pclr" hidden>Punkte löschen</button></div
-        >
-        <div class="tools" id="trow" hidden
-          ><label class="chk" style="margin: 0"
+            <select id="snap">
+              <option value="0">frei</option>
+              <option value="1">ganze</option>
+              <option value="0.5">halbe</option>
+              <option value="0.25" selected>Viertel</option>
+            </select></label
+          ><button id="pclr" hidden>Punkte löschen</button>
+        </div>
+        <div class="tools" id="trow" hidden>
+          <label class="chk" style="margin: 0"
             ><input type="checkbox" id="trc" />
             <b>Transformation:</b> Normalparabel → f</label
           ><span id="trctl" hidden
@@ -560,25 +628,27 @@
               aria-label="Parabeltransformation"
             />
             <button id="trp">▶ Abspielen</button></span
-          ></div
-        >
+          >
+        </div>
         <div class="tbl" id="trbox" hidden style="margin: 0 0 8px"></div>
-        <div class="wrap"
-          ><canvas id="cv"></canvas
-          ><div class="zb"
-            ><button id="zi" title="Vergrößern">+</button
+        <div class="wrap">
+          <canvas id="cv"></canvas>
+          <div class="zb">
+            <button id="zi" title="Vergrößern">+</button
             ><button id="zo" title="Verkleinern">−</button
-            ><button id="zr" title="Zurücksetzen">⌂</button></div
-          ></div
-        >
-        <div class="tbl" id="ptbox" hidden
-          ><b>Punktprobe</b><div id="ptlist"></div
-        ></div>
-        <div class="tbl" id="table"
-          ><label class="chk" style="margin-top: 4px"
+            ><button id="zr" title="Zurücksetzen">⌂</button>
+          </div>
+        </div>
+        <div class="tbl" id="ptbox" hidden>
+          <b>Punktprobe</b>
+          <div id="ptlist"></div>
+        </div>
+        <div class="tbl" id="table">
+          <label class="chk" style="margin-top: 4px"
             ><input type="checkbox" data-act="tbl" /> <b>Wertetabelle</b></label
-          ><div id="tset" class="tset" hidden
-            ><span
+          >
+          <div id="tset" class="tset" hidden>
+            <span
               >von <input type="number" class="num" step="any" id="tlo" /></span
             ><span
               >bis <input type="number" class="num" step="any" id="thi" /></span
@@ -592,14 +662,16 @@
                 id="tst" /></span
             ><label class="chk" style="margin: 0"
               ><input type="checkbox" data-act="tfill" /> Werte ausfüllen</label
-            ></div
-          ><div id="tbody" style="overflow-x: auto"></div
-        ></div>
-        <div class="calc" id="calculation"
-          ><label class="chk" style="margin-top: 4px"
-            ><input type="checkbox" data-act="zero" /> <b id="zl"></b></label
-          ><div id="cb"></div
-          ><div
+            >
+          </div>
+          <div id="tbody" style="overflow-x: auto"></div>
+        </div>
+        <div class="calc" id="calculation">
+          <label class="chk" style="margin-top: 4px"
+            ><input type="checkbox" data-act="zero" /> <b id="zl"></b
+          ></label>
+          <div id="cb"></div>
+          <div
             id="cbuf"
             style="
               position: absolute;
@@ -609,8 +681,8 @@
               visibility: hidden;
               pointer-events: none;
             "
-          ></div
-        ></div>
+          ></div>
+        </div>
       </div>
     </div>
     <script>
@@ -1025,12 +1097,14 @@
         functions.forEach((f, i) => {
           const checkbox = (action, label) =>
             `<input type="checkbox" aria-label="${NM[i]} ${label}" data-act="${action}" data-m="${m}" data-i="${i}">`;
-          $("#terms tbody").insertAdjacentHTML("beforeend",
+          $("#terms tbody").insertAdjacentHTML(
+            "beforeend",
             `<tr id="${m}${i}show">
               <th scope="row">${NM[i]}(x)</th>
               <td>${i ? checkbox("on", "aktiv") : "✓"}</td>
               <td>${checkbox("show", "am Graphen anzeigen")}</td>
-            </tr>`);
+            </tr>`,
+          );
         });
       }
       $("#addFunction").onclick = () => {
@@ -3547,6 +3621,6 @@
         document.fonts.load("700 14px " + canvasFont),
         document.fonts.load("italic 700 16px " + canvasFont),
       ]).then(draw, () => {});
-    </script></body
-  ></html
->
+    </script>
+  </body>
+</html>

@@ -57,7 +57,12 @@
 
   function rechnung(
     pfad,
-    { formelsatz = "html", gekuerzt = false, prozent = false, dezimal = false } = {},
+    {
+      formelsatz = "html",
+      gekuerzt = false,
+      prozent = false,
+      dezimal = false,
+    } = {},
   ) {
     const tex = formelsatz === "tex";
     const teile = [
@@ -70,8 +75,11 @@
     if (dezimal) {
       const { n, d } = pfad.bruch;
       const hundredths = Math.round((100 * n) / d);
-      const value = (hundredths / 100).toFixed(2).replace(".", tex ? "{,}" : ",");
-      const operator = hundredths * d === 100 * n ? " = " : tex ? " \\approx " : " ≈ ";
+      const value = (hundredths / 100)
+        .toFixed(2)
+        .replace(".", tex ? "{,}" : ",");
+      const operator =
+        hundredths * d === 100 * n ? " = " : tex ? " \\approx " : " ≈ ";
       return teile.join(" = ") + operator + value;
     }
     return teile.join(" = ") + (prozent ? prozentText(pfad.bruch, tex) : "");

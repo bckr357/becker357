@@ -12,6 +12,11 @@ container.innerHTML = svg;
 - `model` wählt `streifen` (Standard), `rechteck` (Raster), `kreis` oder `strecke`.
 - `first` gibt an, wie viele der markierten Teile blau erscheinen. Die übrigen markierten Teile sind orange. Standardmäßig sind alle blau.
 - `orange: true` färbt alle markierten Teile orange.
+- `columns` legt beim Rechteck die Spaltenzahl fest. Sie muss den Nenner teilen.
+- `group: 3` lässt jede dritte Trennlinie durchgezogen und zeichnet die beiden Zwischenlinien gestrichelt. Die Gruppengröße muss den Nenner teilen.
+- `crossFrom` streicht alle markierten Teile ab diesem Index durch. Die Zählung beginnt bei 0.
+- `alternate` wechselt nach der angegebenen Anzahl Teile zwischen Blau und Orange.
+- `marked` nimmt ein Set mit den Indizes der markierten Teile entgegen. Für interaktive Aufgaben erhalten die Teile ein `data-part`-Attribut. Als Zähler die Anzahl der Markierungen übergeben.
 
 Für die Summe 1/2 + 1/3 werden drei Sechstel blau und zwei orange dargestellt.
 

@@ -1,7 +1,7 @@
 <!doctype html>
-<html lang="de"
-  ><head
-    ><meta charset="utf-8" />
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
@@ -395,13 +395,13 @@
     ></script>
     <link rel="stylesheet" href="../../css/shell.css" />
     <script defer src="../tool-home.js"></script>
-  </head
-  ><body
-    ><div class="w">
+  </head>
+  <body>
+    <div class="w">
       <h1 data-tool-home="title">Körper darstellen</h1>
       <div class="card">
-        <div class="row"
-          ><label
+        <div class="row">
+          <label
             >Körper
             <select id="bodysel"></select
           ></label>
@@ -415,17 +415,18 @@
           ></label>
           <label id="zlw" hidden
             >Zweitafelbild
-            <select id="zlsel"></select></label
-        ></div>
+            <select id="zlsel"></select
+          ></label>
+        </div>
         <div class="row" id="inp" style="margin-top: 10px"></div>
-        <div class="row" style="margin-top: 10px"
-          ><b>Darstellungen</b><button data-v="s" class="on">Schrägbild</button
+        <div class="row" style="margin-top: 10px">
+          <b>Darstellungen</b><button data-v="s" class="on">Schrägbild</button
           ><button data-v="n">Netz</button
-          ><button data-v="z">Zweitafelbild</button></div
-        >
+          ><button data-v="z">Zweitafelbild</button>
+        </div>
       </div>
-      <details class="card"
-        ><summary>Anzeige und Beschriftung</summary>
+      <details class="card">
+        <summary>Anzeige und Beschriftung</summary>
         <div class="grid">
           <label
             ><input type="checkbox" data-sh="pt" checked /> Punktbezeichnungen
@@ -470,27 +471,27 @@
             <span id="lwv">1</span></label
           >
         </div>
-        <div class="row" style="margin-top: 10px"
-          ><button data-all="1">Alle Beschriftungen an</button
-          ><button data-all="0">Alle Beschriftungen aus</button></div
-        >
+        <div class="row" style="margin-top: 10px">
+          <button data-all="1">Alle Beschriftungen an</button
+          ><button data-all="0">Alle Beschriftungen aus</button>
+        </div>
       </details>
-      <details class="card"
-        ><summary>Unterricht</summary>
-        <div class="row" style="margin-top: 8px"
-          ><label
+      <details class="card">
+        <summary>Unterricht</summary>
+        <div class="row" style="margin-top: 8px">
+          <label
             ><input type="checkbox" id="task_on" /> Aufgabenmodus (Lösung
             zunächst ausgeblendet)</label
-          ><button id="newtask">Neue Zufallsmaße</button></div
-        >
+          ><button id="newtask">Neue Zufallsmaße</button>
+        </div>
       </details>
       <div id="task" class="card" hidden></div>
       <div id="figs"></div>
-      <div id="leg"
-        ><span class="kh">■ Höhe</span
+      <div id="leg">
+        <span class="kh">■ Höhe</span
         ><span class="kg">■ Maße der Grundfläche</span
-        ><span class="ks">■ Mantel (Mantellinie s, Seitenhöhen)</span></div
-      >
+        ><span class="ks">■ Mantel (Mantellinie s, Seitenhöhen)</span>
+      </div>
       <button id="calc">Volumen und Oberflächeninhalt berechnen</button>
       <div id="sol" class="card" hidden></div>
     </div>
@@ -2988,6 +2989,6 @@
       VK.forEach(attach);
       syncDL();
       ui();
-    </script></body
-  ></html
->
+    </script>
+  </body>
+</html>

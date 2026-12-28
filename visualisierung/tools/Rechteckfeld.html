@@ -373,137 +373,141 @@
   <body>
     <canvas id="cv"></canvas>
     <div id="ui">
-      <div id="tb" data-tool-home="fixed"
-        ><div class="seg" role="group" aria-label="Darstellung"
-          ><button id="bDot" class="on">● Punkte</button
-          ><button id="bSq">■ Quadrate</button></div
-        ><div class="seg" role="group" aria-label="Gliederung"
-          ><button id="mFr" title="Dezente Rahmen um volle Blöcke"
-            >Rahmen</button
+      <div id="tb" data-tool-home="fixed">
+        <div class="seg" role="group" aria-label="Darstellung">
+          <button id="bDot" class="on">● Punkte</button
+          ><button id="bSq">■ Quadrate</button>
+        </div>
+        <div class="seg" role="group" aria-label="Gliederung">
+          <button id="mFr" title="Dezente Rahmen um volle Blöcke">Rahmen</button
           ><button
             id="mSep"
             class="on"
             title="Einfache Trennlinien zwischen den Blöcken"
-            >Trenner</button
-          ></div
-        ><div class="seg" role="group" aria-label="Blockgröße"
-          ><button id="b10" class="on">10er</button
-          ><button id="b5">5er</button></div
-        ><div class="seg" role="group" aria-label="Zoom"
-          ><button id="zo" aria-label="Verkleinern">−</button
+          >
+            Trenner
+          </button>
+        </div>
+        <div class="seg" role="group" aria-label="Blockgröße">
+          <button id="b10" class="on">10er</button><button id="b5">5er</button>
+        </div>
+        <div class="seg" role="group" aria-label="Zoom">
+          <button id="zo" aria-label="Verkleinern">−</button
           ><span id="zr">100 %</span
-          ><button id="zi" aria-label="Vergrößern">+</button></div
-        ><button id="z100" title="Zoom auf 100 % (Taste 0)">100 %</button
-        ><div class="seg" role="group" aria-label="Schriftgröße"
-          ><button id="fo" title="Schrift kleiner">A−</button
+          ><button id="zi" aria-label="Vergrößern">+</button>
+        </div>
+        <button id="z100" title="Zoom auf 100 % (Taste 0)">100 %</button>
+        <div class="seg" role="group" aria-label="Schriftgröße">
+          <button id="fo" title="Schrift kleiner">A−</button
           ><span id="fr">100 %</span
-          ><button id="fi" title="Schrift größer">A+</button></div
-        ><button id="bGrid" title="Punktraster ein/aus">Raster</button
-        ><button id="bMulti" title="Mehrfachauswahl (für Touch)"
-          >Mehrfachauswahl</button
+          ><button id="fi" title="Schrift größer">A+</button>
+        </div>
+        <button id="bGrid" title="Punktraster ein/aus">Raster</button
+        ><button id="bMulti" title="Mehrfachauswahl (für Touch)">
+          Mehrfachauswahl</button
         ><button id="bHint">Bedienung</button
-        ><button id="clr">Alles löschen</button></div
-      >
-      <div id="grp" style="display: none"
-        ><span id="gn"></span><button id="gd">⧉ Duplizieren</button
-        ><button id="gx">✕ Löschen</button></div
-      >
-      <div id="hint" style="display: none"
-        ><div class="hh"
-          ><b>Bedienung</b
-          ><button id="hx" aria-label="Bedienung ausblenden">✕</button></div
-        >
-        <dl
-          ><dt>Neues Feld</dt
-          ><dd
-            >Rahmen auf die Fläche ziehen (die Punkte rasten ein, auch wenn das
-            Raster ausgeblendet ist)</dd
-          >
-          <dt>Verschieben</dt
-          ><dd
-            >Feld ziehen, bei Mehrfachauswahl alle ausgewählten Felder zusammen.
-            Überlappende Felder: im Menü „In den Vordergrund“.</dd
-          >
-          <dt>Größe ändern</dt><dd>Schwarzen Griff unten rechts ziehen</dd>
-          <dt>Auswählen</dt
-          ><dd
-            >Feld anklicken. Das Menü erscheint, wenn genau ein Feld ausgewählt
+        ><button id="clr">Alles löschen</button>
+      </div>
+      <div id="grp" style="display: none">
+        <span id="gn"></span><button id="gd">⧉ Duplizieren</button
+        ><button id="gx">✕ Löschen</button>
+      </div>
+      <div id="hint" style="display: none">
+        <div class="hh">
+          <b>Bedienung</b
+          ><button id="hx" aria-label="Bedienung ausblenden">✕</button>
+        </div>
+        <dl>
+          <dt>Neues Feld</dt>
+          <dd>
+            Rahmen auf die Fläche ziehen (die Punkte rasten ein, auch wenn das
+            Raster ausgeblendet ist)
+          </dd>
+          <dt>Verschieben</dt>
+          <dd>
+            Feld ziehen, bei Mehrfachauswahl alle ausgewählten Felder zusammen.
+            Überlappende Felder: im Menü „In den Vordergrund“.
+          </dd>
+          <dt>Größe ändern</dt>
+          <dd>Schwarzen Griff unten rechts ziehen</dd>
+          <dt>Auswählen</dt>
+          <dd>
+            Feld anklicken. Das Menü erscheint, wenn genau ein Feld ausgewählt
             ist, die Aufgaben bleiben bei allen sichtbar. Ein Klick ins Leere
-            oder Esc hebt die Auswahl auf.</dd
-          >
-          <dt>Mehrfachauswahl</dt
-          ><dd
-            >Shift oder Strg + Klick auf weitere Felder, Shift + Ziehen für
-            einen Auswahlrahmen, Strg + A für alle. Auf Touch: Schalter
+            oder Esc hebt die Auswahl auf.
+          </dd>
+          <dt>Mehrfachauswahl</dt>
+          <dd>
+            Shift oder Strg + Klick auf weitere Felder, Shift + Ziehen für einen
+            Auswahlrahmen, Strg + A für alle. Auf Touch: Schalter
             „Mehrfachauswahl“ oben. Bei mehreren Feldern erscheint ein
-            Gruppenmenü zum Duplizieren und Löschen.</dd
-          >
-          <dt>Menü am Feld</dt
-          ><dd
-            >Aufgabe (ein/aus), ⇄ Tausch (zeigt 18 · 15 statt 15 · 18),
+            Gruppenmenü zum Duplizieren und Löschen.
+          </dd>
+          <dt>Menü am Feld</dt>
+          <dd>
+            Aufgabe (ein/aus), ⇄ Tausch (zeigt 18 · 15 statt 15 · 18),
             Zerlegung, Lösung, Beschriftung der Seitenlängen, Farbe (klappt die
             Farbleiste auf) sowie ⧉ Duplizieren, ⤒ In den Vordergrund und ✕
             Löschen. Ohne Lösung enden die Aufgaben auf „=“ und lassen den Rest
             frei zum Selbereintragen, mit Lösung erscheint alles hinter dem
-            ersten „=“.</dd
-          >
-          <dt>Zerlegung</dt
-          ><dd
-            >Zerlegt den zweiten Faktor in 10 + Rest, z. B. 15 · (10 + 8); mit
+            ersten „=“.
+          </dd>
+          <dt>Zerlegung</dt>
+          <dd>
+            Zerlegt den zweiten Faktor in 10 + Rest, z. B. 15 · (10 + 8); mit
             Tausch 18 · (10 + 5). Farbmarkierung und Beschriftung folgen:
             spaltenweise bei der Aufgabe, zeilenweise beim Tausch. Ist der
             zweite Faktor höchstens 10, wird der erste zerlegt. Erscheint nur
-            zusammen mit der Aufgabe.</dd
-          >
-          <dt>Duplizieren</dt
-          ><dd
-            >Menü ⧉ oder Strg + D. Die Kopie erscheint rechts daneben, mit
-            gleichen Einstellungen und neuer Farbe.</dd
-          >
-          <dt>Löschen</dt
-          ><dd>Entf-Taste oder Menü ✕ Löschen (alle ausgewählten Felder)</dd>
-          <dt>Raster</dt
-          ><dd
-            >Der Schalter „Raster“ oben blendet ein Hintergrundraster ein
+            zusammen mit der Aufgabe.
+          </dd>
+          <dt>Duplizieren</dt>
+          <dd>
+            Menü ⧉ oder Strg + D. Die Kopie erscheint rechts daneben, mit
+            gleichen Einstellungen und neuer Farbe.
+          </dd>
+          <dt>Löschen</dt>
+          <dd>Entf-Taste oder Menü ✕ Löschen (alle ausgewählten Felder)</dd>
+          <dt>Raster</dt>
+          <dd>
+            Der Schalter „Raster“ oben blendet ein Hintergrundraster ein
             (standardmäßig aus). Im Punktemodus sind es Punkte, im Quadratemodus
-            ein Karomuster wie auf kariertem Papier.</dd
-          >
-          <dt>Raster bewegen</dt
-          ><dd>Mausrad, rechte Maustaste oder Leertaste + Ziehen</dd>
-          <dt>Zoom</dt
-          ><dd
-            >Strg + Mausrad: jeder Mausradklick ändert den Zoom um 25 % (25, 50,
+            ein Karomuster wie auf kariertem Papier.
+          </dd>
+          <dt>Raster bewegen</dt>
+          <dd>Mausrad, rechte Maustaste oder Leertaste + Ziehen</dd>
+          <dt>Zoom</dt>
+          <dd>
+            Strg + Mausrad: jeder Mausradklick ändert den Zoom um 25 % (25, 50,
             75, 100, … bis 500 %), so kommst du immer wieder auf 100 %. Die
             Schalter − / + und die Tasten + / − gehen ebenfalls in
             25-%-Schritten, der Schalter „100 %“ oder die Taste 0 setzt direkt
-            auf 100 %. Trackpad-Pinch zoomt stufenlos.</dd
-          >
-          <dt>Schrift</dt
-          ><dd
-            >A− / A+ oben verkleinern oder vergrößern die Schrift der Aufgaben
-            und Beschriftungen (50 bis 300 %).</dd
-          >
-          <dt>Touch</dt
-          ><dd
-            >Ein Finger wie die Maus. Mit zwei Fingern verschieben und
-            zoomen.</dd
-          >
-          <dt>Gliederung</dt
-          ><dd
-            >„Trenner - Rahmen“ oben wählt, wie Felder in Blöcke gegliedert
+            auf 100 %. Trackpad-Pinch zoomt stufenlos.
+          </dd>
+          <dt>Schrift</dt>
+          <dd>
+            A− / A+ oben verkleinern oder vergrößern die Schrift der Aufgaben
+            und Beschriftungen (50 bis 300 %).
+          </dd>
+          <dt>Touch</dt>
+          <dd>
+            Ein Finger wie die Maus. Mit zwei Fingern verschieben und zoomen.
+          </dd>
+          <dt>Gliederung</dt>
+          <dd>
+            „Trenner - Rahmen“ oben wählt, wie Felder in Blöcke gegliedert
             werden. Trenner: eine einfache Linie nach je 10 (oder 5) Spalten
             bzw. Zeilen, sobald das Feld in dieser Richtung größer ist; erst
             wenn beide Richtungen größer sind, entstehen senkrechte und
             waagerechte Linien. Rahmen: dezente Umrahmung voller Blöcke samt
-            Resten. „10er - 5er“ stellt die Blockgröße ein.</dd
-          ></dl
-        >
-        <p class="note"
-          >Die Anzeige ist für Aufgaben bis höchstens 20 × 20 optimiert. Größere
+            Resten. „10er - 5er“ stellt die Blockgröße ein.
+          </dd>
+        </dl>
+        <p class="note">
+          Die Anzeige ist für Aufgaben bis höchstens 20 × 20 optimiert. Größere
           Felder werden zwar dargestellt, sind visuell aber nicht mehr richtig
-          aufbereitet.</p
-        ></div
-      >
+          aufbereitet.
+        </p>
+      </div>
     </div>
     <script>
       let S = 30;

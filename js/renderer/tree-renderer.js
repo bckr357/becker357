@@ -166,9 +166,10 @@
         if (o.rechnungen) {
           const p = pfade.get(node.pfadId);
           const plain = solver.rechnung(p, { ...o, formelsatz: "html" });
-          const width = tex && Number.isFinite(o.rechenbreite) && o.rechenbreite > 0
-            ? o.rechenbreite
-            : plain.length * 11 + 50;
+          const width =
+            tex && Number.isFinite(o.rechenbreite) && o.rechenbreite > 0
+              ? o.rechenbreite
+              : plain.length * 11 + 50;
           rechts = Math.max(rechts, start + width);
           if (tex) {
             const formel = solver.rechnung(p, { ...o, formelsatz: "tex" });

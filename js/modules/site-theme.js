@@ -22,7 +22,9 @@
     const theme = preference ?? (systemTheme.matches ? "dark" : "light");
     if (root.dataset.theme === theme) return;
     root.dataset.theme = theme;
-    window.dispatchEvent(new CustomEvent(changeEvent, { detail: theme === "dark" }));
+    window.dispatchEvent(
+      new CustomEvent(changeEvent, { detail: theme === "dark" }),
+    );
   }
 
   function refreshPreference() {
@@ -50,7 +52,11 @@
 
   systemTheme.addEventListener("change", applyTheme);
   window.addEventListener("storage", (event) => {
-    if (event.key === storageKey || event.key === legacyKey || event.key === null)
+    if (
+      event.key === storageKey ||
+      event.key === legacyKey ||
+      event.key === null
+    )
       refreshPreference();
   });
   window.addEventListener("pageshow", (event) => {

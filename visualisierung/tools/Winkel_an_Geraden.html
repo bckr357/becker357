@@ -317,71 +317,68 @@
   </head>
   <body>
     <main>
-      <header data-tool-home="toolbar"
-        ><h1>Winkel an Geraden</h1><div class="tabs" id="tabs"></div
-      ></header>
+      <header data-tool-home="toolbar">
+        <h1>Winkel an Geraden</h1>
+        <div class="tabs" id="tabs"></div>
+      </header>
       <section class="card top">
         <h2 id="modeName">Aufgabe</h2>
         <div class="gridg" id="given"></div>
         <div class="gridg" id="modeOpts" style="margin-top: 10px"></div>
         <p class="hint" id="hint"></p>
-        <div class="btns"
-          ><button class="btn pri" id="rnd">Neue Aufgabe (Zufall)</button
-          ><button class="btn" id="redo">Zeichnung neu verzerren</button></div
-        >
+        <div class="btns">
+          <button class="btn pri" id="rnd">Neue Aufgabe (Zufall)</button
+          ><button class="btn" id="redo">Zeichnung neu verzerren</button>
+        </div>
         <p class="err" id="err"></p>
       </section>
       <div class="layout">
         <aside class="panel">
-          <details class="card" open
-            ><summary>Anzeige</summary
-            ><div class="ctl">
+          <details class="card" open>
+            <summary>Anzeige</summary>
+            <div class="ctl">
               <label class="ck"
                 ><input type="checkbox" id="sol" checked /> Lösung (Tabelle)
                 anzeigen</label
               >
               <label class="ck"
                 ><input type="checkbox" id="dst" checked />
-                <span
-                  >Zeichnung bewusst verzerren</span
-                ></label
+                <span>Zeichnung bewusst verzerren</span></label
               >
               <label id="luRow" style="display: none"
                 >Einheit der Längen
-                <select id="lu"
-                  ><option value="">keine</option
-                  ><option>mm</option
-                  ><option selected>cm</option
-                  ><option>dm</option
-                  ><option>m</option></select
-                ></label
+                <select id="lu">
+                  <option value="">keine</option>
+                  <option>mm</option>
+                  <option selected>cm</option>
+                  <option>dm</option>
+                  <option>m</option>
+                </select></label
               >
               <label
                 >Nachkommastellen
-                <select id="dec"
-                  ><option>0</option
-                  ><option selected>1</option
-                  ><option>2</option></select
-                ></label
+                <select id="dec">
+                  <option>0</option>
+                  <option selected>1</option>
+                  <option>2</option>
+                </select></label
               >
-            </div></details
-          >
-          <details class="card" open
-            ><summary>Größen: zeigen, Wert, Farbe</summary
-            ><div class="ctl">
+            </div>
+          </details>
+          <details class="card" open>
+            <summary>Größen: zeigen, Wert, Farbe</summary>
+            <div class="ctl">
               <div class="ctl" id="chk"></div>
-              <div class="btns" style="margin-top: 0"
-                ><button class="btn sm" id="all">alle Werte</button
+              <div class="btns" style="margin-top: 0">
+                <button class="btn sm" id="all">alle Werte</button
                 ><button class="btn sm" id="none">nur gegebene</button
-                ><button class="btn sm" id="showall"
-                  >alle einblenden</button
-                ></div
-              >
-            </div></details
-          >
-          <details class="card"
-            ><summary>Darstellung</summary
-            ><div class="ctl">
+                ><button class="btn sm" id="showall">alle einblenden</button>
+              </div>
+            </div>
+          </details>
+          <details class="card">
+            <summary>Darstellung</summary>
+            <div class="ctl">
               <label
                 >Schriftgröße
                 <input type="range" id="fs" min="10" max="26" value="15"
@@ -418,29 +415,26 @@
                 >Farbe berechneter Winkel
                 <input type="color" id="cc" value="#1f5fbf"
               /></label>
-              <div
-                ><button class="btn sm" id="creset"
-                  >Farben zurücksetzen</button
-                ></div
-              >
-            </div></details
-          >
+              <div>
+                <button class="btn sm" id="creset">Farben zurücksetzen</button>
+              </div>
+            </div>
+          </details>
         </aside>
         <section class="stage">
-          <div class="card"
-            ><svg
+          <div class="card">
+            <svg
               id="svg"
               viewBox="0 0 640 460"
               role="img"
               aria-label="Geraden"
-            ></svg
-          ></div>
+            ></svg>
+          </div>
           <div class="card" id="tbl"></div>
-          <p id="legend" class="hint"
-            >Grün = gegeben, blau = berechnet (Farben einstellbar). Die
-            Zeichnung weicht bewusst vom realen Wert ab, damit nicht gemessen
-            werden kann.</p
-          >
+          <p id="legend" class="hint">
+            Grün = gegeben, blau = berechnet (Farben einstellbar). Die Zeichnung
+            weicht bewusst vom realen Wert ab, damit nicht gemessen werden kann.
+          </p>
         </section>
       </div>
     </main>

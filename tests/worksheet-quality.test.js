@@ -36,13 +36,22 @@ const { formatStandaloneMath } = context.formatUtils;
       [944, "- 5,6", "+ 5,6", "-1,67"],
     ]) {
       // Ziehungen für a, c, b, d in Zehnteln. Bei a und b entfällt die Null.
-      const draws = [225.5 / 518, 429.5 / 519, (index + 0.5) / 2000, 1284.5 / 2001];
+      const draws = [
+        225.5 / 518,
+        429.5 / 519,
+        (index + 0.5) / 2000,
+        1284.5 / 2001,
+      ];
       math.random = () => draws.shift();
-      const task = context.createTask("lineare_gleichungen_beidseitig", 8, { mode: "calculator" });
+      const task = context.createTask("lineare_gleichungen_beidseitig", 8, {
+        mode: "calculator",
+      });
       for (const text of [task.textDisplay, task.textPrint]) {
         assert.ok(text.includes(`-3,4x ${term} = 17x + 28,4`));
       }
-      assert.ok(task.solution.includes(`-20,4x ${term} &= 28,4 &&| \\, ${operation}`));
+      assert.ok(
+        task.solution.includes(`-20,4x ${term} &= 28,4 &&| \\, ${operation}`),
+      );
       assert.ok(task.solution.includes(`x &\\approx ${result}`));
     }
   } finally {
@@ -70,14 +79,25 @@ const { formatStandaloneMath } = context.formatUtils;
           const [, goal, value] = text.match(/(A|u) = (\d+)/);
           variants.add(shape + goal);
           const single = mode === "quiz";
-          assert.match(text, single ? /eine Möglichkeit/ : /mindestens zwei verschiedene/);
+          assert.match(
+            text,
+            single ? /eine Möglichkeit/ : /mindestens zwei verschiedene/,
+          );
           const examples = task.solution.split("<br>").slice(1);
           assert.equal(examples.length, single ? 1 : 2);
           const sets = new Set();
           for (const example of examples) {
             const values = [...example.matchAll(/= (\d+)/g)].map((m) => m[1]);
-            const answer = task.answer ?? { shape, goal, given: Number(value), kind: "geometry" };
-            assert.ok(context.quizAutoGrading.isCorrect(answer, values.join(";")), example);
+            const answer = task.answer ?? {
+              shape,
+              goal,
+              given: Number(value),
+              kind: "geometry",
+            };
+            assert.ok(
+              context.quizAutoGrading.isCorrect(answer, values.join(";")),
+              example,
+            );
             sets.add(values.sort().join(";"));
           }
           assert.equal(sets.size, examples.length);
@@ -85,10 +105,17 @@ const { formatStandaloneMath } = context.formatUtils;
         }
         if (!text.startsWith("Berechne die ")) continue;
         reverse++;
-        const [, symbol, figure, goal] = text.match(/\\\( (\w) \\\).*?(Quadrats|Rechtecks|Dreiecks).*?(A|u) =/);
+        const [, symbol, figure, goal] = text.match(
+          /\\\( (\w) \\\).*?(Quadrats|Rechtecks|Dreiecks).*?(A|u) =/,
+        );
         variants.add([figure, goal, symbol].join());
-        const numbers = (str) => [...str.replaceAll("{,}", ".").replaceAll(",", ".")
-          .matchAll(/= (\d+(?:\.\d+)?)/g)].map((match) => Number(match[1]));
+        const numbers = (str) =>
+          [
+            ...str
+              .replaceAll("{,}", ".")
+              .replaceAll(",", ".")
+              .matchAll(/= (\d+(?:\.\d+)?)/g),
+          ].map((match) => Number(match[1]));
         const [given, known] = numbers(text);
         const result = numbers(task.solution).at(-1);
         const area = goal === "A";
@@ -96,10 +123,11 @@ const { formatStandaloneMath } = context.formatUtils;
         assert.ok(task.solution.includes(symbol + " ="));
         let expected;
         if (figure === "Quadrats") expected = area ? result ** 2 : 4 * result;
-        else if (figure === "Rechtecks") expected = area ? result * known : 2 * (result + known);
+        else if (figure === "Rechtecks")
+          expected = area ? result * known : 2 * (result + known);
         else {
           assert.ok(area);
-          expected = result * known / 2;
+          expected = (result * known) / 2;
         }
         assert.ok(Math.abs(given - expected) < 1e-8, text + task.solution);
         if (mode === "quiz") {
@@ -123,8 +151,9 @@ const { formatStandaloneMath } = context.formatUtils;
       const values = [0.99, (i + 0.5) / 12, 0.2, 0.4, 0.1, 0.3];
       math.random = () => values.shift() ?? 0.5;
       const task = context.createTask("winkelsaetze", 6, { mode: "quiz" });
-      const labels = [...task.textDisplay.matchAll(/<text [^>]*>(.*?)<\/text>/g)]
-        .map((match) => match[1].replace(/<[^>]+>/g, ""));
+      const labels = [
+        ...task.textDisplay.matchAll(/<text [^>]*>(.*?)<\/text>/g),
+      ].map((match) => match[1].replace(/<[^>]+>/g, ""));
       const corner = Math.floor(i / 4);
       const expected = ["56°", "120°"];
       expected.splice(corner, 0, "αβγδ"[i % 4] + (corner + 1));
@@ -145,42 +174,74 @@ const { formatStandaloneMath } = context.formatUtils;
       for (const size of replace ? [2] : [2, 3]) {
         const count = size === 2 ? 6 : 2;
         for (let i = 0; i < count; i++) {
-          const values = replace ? [0, i / count] : [0.9, size === 2 ? 0 : 0.9, i / count];
+          const values = replace
+            ? [0, i / count]
+            : [0.9, size === 2 ? 0 : 0.9, i / count];
           math.random = () => values.shift() ?? 0.99;
           const tree = context.createTask("baumdiagramme", 7);
           const numbers = [...tree.textPrint.matchAll(/(\d+) \S+ Kugel/g)].map(
             (match) => Number(match[1]),
           );
           assert.equal(numbers.length, size);
-          assert.equal(tree.textPrint.includes("mit Zur\u00fccklegen"), replace);
-          assert.doesNotMatch(tree.textPrint, /gr\u00fcne.*gelbe|gelbe.*gr\u00fcne/);
+          assert.equal(
+            tree.textPrint.includes("mit Zur\u00fccklegen"),
+            replace,
+          );
+          assert.doesNotMatch(
+            tree.textPrint,
+            /gr\u00fcne.*gelbe|gelbe.*gr\u00fcne/,
+          );
           const total = numbers.reduce((a, b) => a + b);
           assert.ok(total >= 3 && total <= 6);
           let paths = 0;
           numbers.forEach((first, j) => {
             numbers.forEach((second, k) => {
               const left = second - Number(!replace && j === k);
-              assert.equal(tree.solution.includes('data-pfad="' + j + '-' + k + '"'), left > 0);
+              assert.equal(
+                tree.solution.includes('data-pfad="' + j + "-" + k + '"'),
+                left > 0,
+              );
               if (!left) return;
               paths++;
               const denominator = total - Number(!replace);
-              const factors = '\\frac{' + first + '}{' + total + '}\\cdot \\frac{' + left + '}{' + denominator + '}';
+              const factors =
+                "\\frac{" +
+                first +
+                "}{" +
+                total +
+                "}\\cdot \\frac{" +
+                left +
+                "}{" +
+                denominator +
+                "}";
               assert.ok(tree.solution.includes(factors), tree.solution);
             });
           });
           assert.ok(paths <= 7);
-          assert.ok(tree.textDisplay.endsWith("Zeichne ein vollständig beschriftetes und berechnetes Baumdiagramm."));
+          assert.ok(
+            tree.textDisplay.endsWith(
+              "Zeichne ein vollständig beschriftetes und berechnetes Baumdiagramm.",
+            ),
+          );
           assert.doesNotMatch(tree.textDisplay, /orangefarbene/);
           const height = { 3: "2.8", 4: "3.6", 7: "6.0" }[paths];
           assert.ok(tree.textPrint.includes(`margin-bottom: ${height}cm;`));
           assert.equal(tree.solution.match(/<foreignObject/g).length, paths);
-          assert.equal(tree.solution.match(/paint-order="stroke"/g).length, size + paths);
+          assert.equal(
+            tree.solution.match(/paint-order="stroke"/g).length,
+            size + paths,
+          );
         }
       }
     }
     math.random = () => 0.99;
-    assert.doesNotMatch(context.createTask("wahrscheinlichkeiten", 7).solution, /mtg-tree/);
-    assert.ok(context.createTask("wahrscheinlichkeiten", 7, { mode: "quiz" }).answer);
+    assert.doesNotMatch(
+      context.createTask("wahrscheinlichkeiten", 7).solution,
+      /mtg-tree/,
+    );
+    assert.ok(
+      context.createTask("wahrscheinlichkeiten", 7, { mode: "quiz" }).answer,
+    );
   } finally {
     math.random = random;
   }
@@ -224,7 +285,8 @@ for (const type of [
         assert.doesNotMatch(textDisplay + textPrint, /Berechne:/);
       }
       assert.equal(solution.split("\\boldsymbol").length, 2, solution);
-      if (!gap) assert.match(solution, /\\boldsymbol\{[^=]+\}\s*\\[\])]/, solution);
+      if (!gap)
+        assert.match(solution, /\\boldsymbol\{[^=]+\}\s*\\[\])]/, solution);
     }
   }
 }
@@ -299,10 +361,12 @@ preferAlternative([first], task("7 - 2 = 5"), other);
   );
 }
 preferAlternative(
-  [{
-    ...task("7 \\cdot 8=56 \\; \\leftrightarrow \\; 56:8=7"),
-    type: "umkehraufgabe",
-  }],
+  [
+    {
+      ...task("7 \\cdot 8=56 \\; \\leftrightarrow \\; 56:8=7"),
+      type: "umkehraufgabe",
+    },
+  ],
   task("56:7=8 \\; \\leftrightarrow \\; 7 \\cdot 8=56"),
   task("21:7=3 \\; \\leftrightarrow \\; 7 \\cdot 3=21"),
   "umkehraufgabe",
@@ -317,11 +381,9 @@ preferAlternative(
   preferAlternative([square], gap("7^{x}=49", 2), gap("7^{x}=343", 3), type);
   const initial = gap("\\sqrt{x}=7", 49);
   let attempts = 0;
-  const chosen = context.createWorksheetQuality([square]).choose(
-    () => (attempts++ ? task("3^2 = 9") : initial),
-    undefined,
-    type,
-  );
+  const chosen = context
+    .createWorksheetQuality([square])
+    .choose(() => (attempts++ ? task("3^2 = 9") : initial), undefined, type);
   assert.ok(attempts > 1);
   assert.equal(chosen, initial);
 }
@@ -412,7 +474,9 @@ assert.equal(rowCalls, 1);
   const candidates = [sameStock, differentStock];
   const generator = context.MTGTaskGenerationModule.createTaskGenerationModule({
     state: {
-      tasks: { value: [treeTask("2 rote Kugeln und 2 blaue Kugeln"), original] },
+      tasks: {
+        value: [treeTask("2 rote Kugeln und 2 blaue Kugeln"), original],
+      },
       taskMode: { value: "standard" },
     },
     createTask: () => candidates.shift() ?? differentStock,
@@ -494,7 +558,8 @@ for (const type of [
 
 // Gleiche Rechenwege und Lösungsmuster trotz anderer Zahlen oder Fragestellung.
 const qualityTask = (type, values, result, variant = type) => ({
-  type, textDisplay: values.join(" "),
+  type,
+  textDisplay: values.join(" "),
   qualityData: { values, result, variant, features: [] },
 });
 {
@@ -502,31 +567,54 @@ const qualityTask = (type, values, result, variant = type) => ({
   preferAlternative(
     [qualityTask(type, [1000, 5], 1157.63)],
     qualityTask(type, [1000, 5, 3], 101.2, "kredit"),
-    qualityTask(type, [1000, 4, 3], 79.87, "kredit"), type);
+    qualityTask(type, [1000, 4, 3], 79.87, "kredit"),
+    type,
+  );
 }
 {
   const type = "indirekte_proportionalitaet";
   preferAlternative(
     [qualityTask(type, [2, 12, 4], 6, "zeit")],
     qualityTask(type, [4, 6, 12], 2, "anzahl"),
-    qualityTask(type, [4, 9, 12], 3, "anzahl"), type);
+    qualityTask(type, [4, 9, 12], 3, "anzahl"),
+    type,
+  );
 }
 {
   const type = "teilbarkeitsregeln";
   preferAlternative(
     [qualityTask(type, [101, 104], "|2")],
     qualityTask(type, [106, 107], "2|"),
-    qualityTask(type, [112, 115], "2|5"), type);
+    qualityTask(type, [112, 115], "2|5"),
+    type,
+  );
 }
 
 for (const type of [
-  "zinseszins", "indirekte_proportionalitaet", "teilbarkeitsregeln",
-  "runden", "ueberschlag", "teiler", "primzahlen", "einheiten",
-  "schriftliche_addition_subtraktion", "schriftliche_multiplikation_division",
-  "prozentrechnung", "prozentuale_veraenderung", "zinsen", "anteile",
-  "proportionalitaet", "statistik", "geometrie", "winkel", "zahlengerade",
-  "lineare_funktionen_zeichnen", "additionstabellen", "subtraktionstabellen",
-  "multiplikationstabellen", "brueche_ordnen",
+  "zinseszins",
+  "indirekte_proportionalitaet",
+  "teilbarkeitsregeln",
+  "runden",
+  "ueberschlag",
+  "teiler",
+  "primzahlen",
+  "einheiten",
+  "schriftliche_addition_subtraktion",
+  "schriftliche_multiplikation_division",
+  "prozentrechnung",
+  "prozentuale_veraenderung",
+  "zinsen",
+  "anteile",
+  "proportionalitaet",
+  "statistik",
+  "geometrie",
+  "winkel",
+  "zahlengerade",
+  "lineare_funktionen_zeichnen",
+  "additionstabellen",
+  "subtraktionstabellen",
+  "multiplikationstabellen",
+  "brueche_ordnen",
 ]) {
   state.tasks.value = [];
   const first = generator.generateTaskByType(type);
@@ -545,8 +633,9 @@ for (const type of [
 for (let i = 0; i < 100; i++) {
   const { solution } = context.createTask("brueche_umwandlungstabelle", 6);
   const firstRow = solution.split("</tr>")[0];
-  const denominators = [...firstRow.matchAll(/\\dfrac\{\d+\}\{(\d+)\}/g)]
-    .map((match) => Number(match[1]));
+  const denominators = [...firstRow.matchAll(/\\dfrac\{\d+\}\{(\d+)\}/g)].map(
+    (match) => Number(match[1]),
+  );
   assert.equal(denominators.length, 3);
   assert.equal(new Set(denominators).size, 3);
 }

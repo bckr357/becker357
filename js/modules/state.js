@@ -9,7 +9,9 @@ window.MTGStateModule = {
     const showWorksheetSolutions = ref(false);
     const worksheetLayoutMode = ref("worksheet");
     const isDarkMode = ref(window.MTGSiteTheme.isDark());
-    window.MTGSiteTheme.onChange((dark) => { isDarkMode.value = dark; });
+    window.MTGSiteTheme.onChange((dark) => {
+      isDarkMode.value = dark;
+    });
     const selectedTypes = ref([]);
     const taskWeights = ref(
       Object.fromEntries(Object.keys(typeLabels).map((type) => [type, 1])),
@@ -22,10 +24,14 @@ window.MTGStateModule = {
     const worksheetTitle = ref("");
     const worksheetGrading = ref("none");
     const showWorksheetGrading = computed(
-      () => !showWorksheetSolutions.value && ["header", "both"].includes(worksheetGrading.value),
+      () =>
+        !showWorksheetSolutions.value &&
+        ["header", "both"].includes(worksheetGrading.value),
     );
     const showWorksheetPoints = computed(
-      () => !showWorksheetSolutions.value && ["points", "both"].includes(worksheetGrading.value),
+      () =>
+        !showWorksheetSolutions.value &&
+        ["points", "both"].includes(worksheetGrading.value),
     );
     const gtNumber = ref(1);
     const worksheetA5Pages = ref(2);

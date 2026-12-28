@@ -23,19 +23,29 @@ const app = createApp({
     const selectedTypes = ref([]);
     const variantChoices = window.MTGTaskTypes.quizVariantChoices;
     let activeAssignment = null;
-    const taskVariants = reactive(Object.fromEntries(
-      Object.entries(variantChoices).map(([type, choices]) => [type, Object.keys(choices)]),
-    ));
+    const taskVariants = reactive(
+      Object.fromEntries(
+        Object.entries(variantChoices).map(([type, choices]) => [
+          type,
+          Object.keys(choices),
+        ]),
+      ),
+    );
     const expandedVariants = reactive({});
     const resetTaskVariants = (type) => {
-      if (variantChoices[type]) taskVariants[type] = Object.keys(variantChoices[type]);
+      if (variantChoices[type])
+        taskVariants[type] = Object.keys(variantChoices[type]);
       expandedVariants[type] = false;
     };
-    watch(selectedTypes, (types, previousTypes) => {
-      for (const type of previousTypes) {
-        if (!types.includes(type)) expandedVariants[type] = false;
-      }
-    }, { flush: "sync" });
+    watch(
+      selectedTypes,
+      (types, previousTypes) => {
+        for (const type of previousTypes) {
+          if (!types.includes(type)) expandedVariants[type] = false;
+        }
+      },
+      { flush: "sync" },
+    );
     const shareLink = window.MTGShareLinkModule.createCodec(
       window.MTGShareLinkTypeRegistry,
     );
@@ -50,7 +60,9 @@ const app = createApp({
     }
     const quizStarted = ref(false);
     const isDarkMode = ref(window.MTGSiteTheme.isDark());
-    window.MTGSiteTheme.onChange((dark) => { isDarkMode.value = dark; });
+    window.MTGSiteTheme.onChange((dark) => {
+      isDarkMode.value = dark;
+    });
     const toggleDarkMode = window.MTGSiteTheme.toggle;
     const showResultOverview = ref(false);
     const resultOverview = ref(null);
@@ -101,7 +113,10 @@ const app = createApp({
     const toggleTaskHelp = async () => {
       if (currentTaskHasHelp.value) {
         taskHelpOpen.value = !taskHelpOpen.value;
-        if (taskHelpOpen.value && currentTaskHelp.value?.text?.includes("\\(")) {
+        if (
+          taskHelpOpen.value &&
+          currentTaskHelp.value?.text?.includes("\\(")
+        ) {
           await nextTick();
           await typesetMathJax();
         }
@@ -121,8 +136,7 @@ const app = createApp({
 
     // Verfügbare Typen je nach Stufe: alle für die Klasse definierten Aufgabentypen anzeigen
     const availableTypes = computed(() => {
-      const gradeKey =
-        window.MTGTaskTypes.quizGradeKey(grade.value);
+      const gradeKey = window.MTGTaskTypes.quizGradeKey(grade.value);
       return window.MTGTaskTypes.forGrade("quiz", gradeKey);
     });
 
@@ -137,7 +151,10 @@ const app = createApp({
       if (allowed.has(directTaskType)) {
         selectedTypes.value = [directTaskType];
         const variant = urlParams.get("variant");
-        if (variant && Object.hasOwn(variantChoices[directTaskType] ?? {}, variant)) {
+        if (
+          variant &&
+          Object.hasOwn(variantChoices[directTaskType] ?? {}, variant)
+        ) {
           taskVariants[directTaskType] = [variant];
           expandedVariants[directTaskType] = true;
         }
@@ -360,10 +377,10 @@ const app = createApp({
     let round = [];
     const savingGroup = ref(false);
     const generateSingleTask = (sessionTask) => {
-      const remaining = sessionTask?.parts?.filter(p => p.percent < 100);
-      const types = remaining?.map(p => p.taskType) ?? selectedTypes.value;
+      const remaining = sessionTask?.parts?.filter((p) => p.percent < 100);
+      const types = remaining?.map((p) => p.taskType) ?? selectedTypes.value;
       if (!types.length) return null;
-      round = round.filter(type => types.includes(type));
+      round = round.filter((type) => types.includes(type));
       if (!round.length) {
         round = [...types];
         for (let i = round.length - 1; i > 0; i--) {
@@ -372,9 +389,11 @@ const app = createApp({
         }
       }
       const type = round[round.length - 1];
-      const assignment = remaining?.find(p => p.taskType === type) ?? sessionTask;
+      const assignment =
+        remaining?.find((p) => p.taskType === type) ?? sessionTask;
       const selected = assignment ? assignment.variants : taskVariants[type];
-      const hasVariantFilter = !!selected?.length &&
+      const hasVariantFilter =
+        !!selected?.length &&
         selected.length < Object.keys(variantChoices[type] ?? {}).length;
       const variant = hasVariantFilter ? pick(selected) : undefined;
       let generated;
@@ -400,7 +419,7 @@ const app = createApp({
         solution: generated.solution,
         answer: generated.answer,
         helpDisabled: !!assignment?.helpDisabled,
-        help: assignment?.helpDisabled ? null : generated.help ?? null,
+        help: assignment?.helpDisabled ? null : (generated.help ?? null),
         userInput: "",
         checked: false,
         correct: false,
@@ -408,11 +427,15 @@ const app = createApp({
     };
 
     const mobileQuiz = () =>
-      window.matchMedia("(max-width: 680px), (pointer: coarse) and (max-height: 500px)").matches;
+      window.matchMedia(
+        "(max-width: 680px), (pointer: coarse) and (max-height: 500px)",
+      ).matches;
     const focusCurrentInput = async () => {
       await nextTick();
       if (mobileQuiz()) {
-        taskCardRef.value?.closest("section")?.scrollIntoView({ block: "start" });
+        taskCardRef.value
+          ?.closest("section")
+          ?.scrollIntoView({ block: "start" });
         return;
       }
       taskInputRef.value?.focusInput?.();
@@ -505,7 +528,8 @@ const app = createApp({
       const feedbackReady = nextTick(() => {
         if (currentTask.value !== task) return;
         if (mobileQuiz()) {
-          taskCardRef.value?.querySelector(".quiz-single-feedback")
+          taskCardRef.value
+            ?.querySelector(".quiz-single-feedback")
             ?.scrollIntoView({ block: "center" });
         }
         return typesetMathJax();
@@ -526,11 +550,20 @@ const app = createApp({
             task.startedAssignmentId,
             task.helpDisabled,
           );
-          if (group && group === activeAssignment && result?.completedAssignment) {
-            const part = group.parts.find(p => p.assignmentId === task.startedAssignmentId);
+          if (
+            group &&
+            group === activeAssignment &&
+            result?.completedAssignment
+          ) {
+            const part = group.parts.find(
+              (p) => p.assignmentId === task.startedAssignmentId,
+            );
             if (part) part.percent = 100;
-            if (group.parts.every(p => p.percent >= 100))
-              completionModal.value = { group: true, taskLabel: "Sammelauftrag" };
+            if (group.parts.every((p) => p.percent >= 100))
+              completionModal.value = {
+                group: true,
+                taskLabel: "Sammelauftrag",
+              };
           } else if (!group && result?.completedAssignment) {
             completionModal.value = {
               taskType: result.completedAssignment.taskType,
@@ -602,7 +635,7 @@ const app = createApp({
       }
 
       if (savingGroup.value) return;
-      if (activeAssignment?.parts?.every(p => p.percent >= 100)) {
+      if (activeAssignment?.parts?.every((p) => p.percent >= 100)) {
         openTasksFromCompletionModal();
         return;
       }
@@ -625,10 +658,23 @@ const app = createApp({
       await focusCurrentInput();
     };
 
-    const liveQuiz = useLiveQuiz({ grade, selectedTypes, taskVariants, variantChoices, loggedInProfile, showConfetti });
+    const liveQuiz = useLiveQuiz({
+      grade,
+      selectedTypes,
+      taskVariants,
+      variantChoices,
+      loggedInProfile,
+      showConfetti,
+    });
     const handleGlobalKeydown = async (event) => {
       if (liveQuiz.live.joined || liveQuiz.live.teacher) return;
-      if (event.key !== "Enter" || event.defaultPrevented || event.repeat || event.isComposing) return;
+      if (
+        event.key !== "Enter" ||
+        event.defaultPrevented ||
+        event.repeat ||
+        event.isComposing
+      )
+        return;
       if (!currentTask.value || !currentTask.value.checked) return;
       if (
         document.activeElement &&
@@ -763,21 +809,25 @@ const app = createApp({
 
     const practiceStudentTask = async (assignment) => {
       if (!assignment.canPractice) return;
-      const types = (assignment.parts ?? [assignment]).map(p => p.taskType);
-      types.forEach(type => resetTaskVariants(type));
+      const types = (assignment.parts ?? [assignment]).map((p) => p.taskType);
+      types.forEach((type) => resetTaskVariants(type));
       showProgressView.value = false;
       const studentGrade = loggedInProfile.value?.grade;
       if (studentGrade !== undefined && studentGrade !== null) {
         grade.value = quizGradeValue(studentGrade);
       }
-      selectedTypes.value = types.filter(type => availableTypes.value.includes(type));
+      selectedTypes.value = types.filter((type) =>
+        availableTypes.value.includes(type),
+      );
       if (selectedTypes.value.length > 0) {
         await startQuiz(assignment);
       }
     };
 
     const quizGradeValue = (profileGrade) =>
-      window.MTGTaskTypes.quizGradeKey(profileGrade) === "grundschule" ? "GS" : Number(profileGrade);
+      window.MTGTaskTypes.quizGradeKey(profileGrade) === "grundschule"
+        ? "GS"
+        : Number(profileGrade);
 
     const applyAuthSession = (session) => {
       if (loggingOut) return;
@@ -785,7 +835,8 @@ const app = createApp({
         accessMode.value = "student";
         loggedInProfile.value = session.profile;
         studentName.value = session.profile?.displayName || "Schüler";
-        if (session.profile?.grade) grade.value = quizGradeValue(session.profile.grade);
+        if (session.profile?.grade)
+          grade.value = quizGradeValue(session.profile.grade);
         subscribeToStudentProgress();
       } else {
         accessMode.value = "free";
@@ -859,7 +910,8 @@ const app = createApp({
         accessMode.value = "student";
         loggedInProfile.value = session.profile;
         studentName.value = session.profile?.displayName || "Schüler";
-        if (session.profile?.grade) grade.value = quizGradeValue(session.profile.grade);
+        if (session.profile?.grade)
+          grade.value = quizGradeValue(session.profile.grade);
         studentCode.value = "";
         await subscribeToStudentProgress();
       } catch (error) {

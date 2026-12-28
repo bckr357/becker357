@@ -2,7 +2,10 @@ window.MTGTaskGenerationModule = {
   createTaskGenerationModule({ state, createTask, selectedGrade }) {
     const buildTwoColumnTaskTable = (cells) => {
       const cellHtml = cells
-        .map((cell) => `<td class="two-column-task-cell">${formatUtils.formatStandaloneMath(cell, true)}</td>`)
+        .map(
+          (cell) =>
+            `<td class="two-column-task-cell">${formatUtils.formatStandaloneMath(cell, true)}</td>`,
+        )
         .join("");
 
       return `<table class="two-column-task"><tr>${cellHtml}</tr></table>`;
@@ -44,7 +47,10 @@ window.MTGTaskGenerationModule = {
       const missing = task.textDisplay.includes("\\underline")
         ? task.solution.match(/\\boldsymbol\{([^{}]+)\}/)
         : null;
-      return { values, answer: missing ? numbers(missing[1])[0] : values.at(-1) };
+      return {
+        values,
+        answer: missing ? numbers(missing[1])[0] : values.at(-1),
+      };
     };
 
     const pairPenalty = (type, left, right) => {
@@ -61,7 +67,9 @@ window.MTGTaskGenerationModule = {
         penalty++;
       if (
         type === "ganze_zahlen_addieren_subtrahieren" &&
-        left.values.slice(0, 2).every((n, i) => Math.sign(n) === Math.sign(right.values[i]))
+        left.values
+          .slice(0, 2)
+          .every((n, i) => Math.sign(n) === Math.sign(right.values[i]))
       )
         penalty++;
       if (
@@ -90,7 +98,8 @@ window.MTGTaskGenerationModule = {
       const usesCentralTwoColumns = shouldRenderTwoColumns(type);
       const generate = (options) =>
         createTask(type, getNumericGrade(), options);
-      if (isQuizMode) return generate({ ...effectiveOptions, manualQuiz: true });
+      if (isQuizMode)
+        return generate({ ...effectiveOptions, manualQuiz: true });
       const variants = state.variantFilter?.(type);
       if (variants) effectiveOptions.variant = pick(variants);
       const choose = (settings, penalty) =>

@@ -396,31 +396,31 @@
   </head>
   <body>
     <main>
-      <header data-tool-home="toolbar"
-        ><h1>Figuren-Zeichner</h1>
-        <div class="tabs"
-          ><button class="tab on" id="tabT">Dreieck</button
-          ><button class="tab" id="tabQ">Viereck</button></div
-        ></header
-      >
+      <header data-tool-home="toolbar">
+        <h1>Figuren-Zeichner</h1>
+        <div class="tabs">
+          <button class="tab on" id="tabT">Dreieck</button
+          ><button class="tab" id="tabQ">Viereck</button>
+        </div>
+      </header>
       <section class="card top">
         <h2>Eingabe</h2>
-        <div id="typeRow" style="display: none; margin-bottom: 10px"
-          ><label>Art des Vierecks<select id="qtype"></select></label
-        ></div>
+        <div id="typeRow" style="display: none; margin-bottom: 10px">
+          <label>Art des Vierecks<select id="qtype"></select></label>
+        </div>
         <div class="grid" id="fields"></div>
         <p class="hint" id="hint"></p>
-        <div class="btns"
-          ><button class="btn pri" id="go">Zeichnen</button
-          ><span id="sols" style="display: flex; gap: 6px"></span
-        ></div>
+        <div class="btns">
+          <button class="btn pri" id="go">Zeichnen</button
+          ><span id="sols" style="display: flex; gap: 6px"></span>
+        </div>
         <p class="err" id="err"></p>
       </section>
       <div class="layout">
         <aside class="panel">
-          <details class="card" open
-            ><summary>Beschriftung</summary
-            ><div class="ctl">
+          <details class="card" open>
+            <summary>Beschriftung</summary>
+            <div class="ctl">
               <label class="ck"
                 ><input type="checkbox" id="nov" checked /> nicht gegebene
                 Bezeichnungen</label
@@ -431,30 +431,30 @@
               >
               <label
                 >Nachkommastellen
-                <select id="dec"
-                  ><option>0</option
-                  ><option>1</option
-                  ><option selected>2</option
-                  ><option>3</option
-                  ><option>4</option></select
-                ></label
+                <select id="dec">
+                  <option>0</option>
+                  <option>1</option>
+                  <option selected>2</option>
+                  <option>3</option>
+                  <option>4</option>
+                </select></label
               >
               <label
                 >Einheit
-                <select id="unit"
-                  ><option value="">keine</option
-                  ><option>mm</option
-                  ><option selected>cm</option
-                  ><option>dm</option
-                  ><option>m</option
-                  ><option>km</option></select
-                ></label
+                <select id="unit">
+                  <option value="">keine</option>
+                  <option>mm</option>
+                  <option selected>cm</option>
+                  <option>dm</option>
+                  <option>m</option>
+                  <option>km</option>
+                </select></label
               >
-            </div></details
-          >
-          <details class="card"
-            ><summary>Darstellung</summary
-            ><div class="ctl">
+            </div>
+          </details>
+          <details class="card">
+            <summary>Darstellung</summary>
+            <div class="ctl">
               <label
                 >Schriftgröße
                 <input type="range" id="fs" min="10" max="28" value="15"
@@ -492,83 +492,81 @@
                     background: none;
                   "
               /></label>
-              <div
-                ><button class="btn sm" id="bgr"
-                  >Füllfarbe zurücksetzen</button
-                ></div
-              >
-            </div></details
-          >
-          <details class="card" id="triCard" open
-            ><summary>Dreieck: Höhen</summary
-            ><div class="ctl">
-              <div class="hrow"
-                ><label class="ck"
+              <div>
+                <button class="btn sm" id="bgr">Füllfarbe zurücksetzen</button>
+              </div>
+            </div>
+          </details>
+          <details class="card" id="triCard" open>
+            <summary>Dreieck: Höhen</summary>
+            <div class="ctl">
+              <div class="hrow">
+                <label class="ck"
                   ><input type="checkbox" id="hda" /> Höhe \(h_a\)
                   anzeigen</label
                 ><label class="ck sm"
                   ><input type="checkbox" id="hfa" /> Beschriftung
                   spiegeln</label
-                ></div
-              >
-              <div class="hrow"
-                ><label class="ck"
+                >
+              </div>
+              <div class="hrow">
+                <label class="ck"
                   ><input type="checkbox" id="hdb" /> Höhe \(h_b\)
                   anzeigen</label
                 ><label class="ck sm"
                   ><input type="checkbox" id="hfb" /> Beschriftung
                   spiegeln</label
-                ></div
-              >
-              <div class="hrow"
-                ><label class="ck"
+                >
+              </div>
+              <div class="hrow">
+                <label class="ck"
                   ><input type="checkbox" id="hdc" /> Höhe \(h_c\)
                   anzeigen</label
                 ><label class="ck sm"
                   ><input type="checkbox" id="hfc" /> Beschriftung
                   spiegeln</label
-                ></div
-              >
-            </div></details
-          >
-          <details class="card" id="qHCard" open style="display: none"
-            ><summary>Höhen und Diagonalen</summary
-            ><div class="ctl">
-              <div class="hrow" id="rowS"
-                ><label class="ck"
+                >
+              </div>
+            </div>
+          </details>
+          <details class="card" id="qHCard" open style="display: none">
+            <summary>Höhen und Diagonalen</summary>
+            <div class="ctl">
+              <div class="hrow" id="rowS">
+                <label class="ck"
                   ><input type="checkbox" id="hqs" /> Höhe \(h\) anzeigen</label
                 ><label class="ck sm"
                   ><input type="checkbox" id="hfqs" /> Beschriftung
                   spiegeln</label
-                ></div
-              >
-              <div class="hrow" id="rowA"
-                ><label class="ck"
+                >
+              </div>
+              <div class="hrow" id="rowA">
+                <label class="ck"
                   ><input type="checkbox" id="hqa" /> Höhe \(h_a\)
                   anzeigen</label
                 ><label class="ck sm"
                   ><input type="checkbox" id="hfqa" /> Beschriftung
                   spiegeln</label
-                ></div
-              >
-              <div class="hrow" id="rowB"
-                ><label class="ck"
+                >
+              </div>
+              <div class="hrow" id="rowB">
+                <label class="ck"
                   ><input type="checkbox" id="hqb" /> Höhe \(h_b\)
                   anzeigen</label
                 ><label class="ck sm"
                   ><input type="checkbox" id="hfqb" /> Beschriftung
                   spiegeln</label
-                ></div
-              >
+                >
+              </div>
               <label class="ck" id="rowD"
                 ><input type="checkbox" id="hdg" /> Diagonalen \(e\) und \(f\)
                 einzeichnen</label
               >
-            </div></details
-          >
-          <details class="card" id="tabCard" open
-            ><summary>Tabelle</summary
-            ><div class="ctl">
+            </div>
+          </details>
+          <details class="card" id="tabCard" open>
+            <summary>Tabelle</summary>
+            <div class="ctl">
               <label class="ck" id="hcalcRow"
                 ><input type="checkbox" id="hcalc" /> Alle Höhen in der Tabelle
                 berechnen</label
@@ -577,27 +575,27 @@
                 ><input type="checkbox" id="sol" /> Lösungsweg in der Tabelle
                 anzeigen</label
               >
-            </div></details
-          >
-          <details class="card" id="apsCard"
-            ><summary>Winkelbeschriftung (Dreieck)</summary
-            ><div class="ctl" id="aps"></div
-          ></details>
+            </div>
+          </details>
+          <details class="card" id="apsCard">
+            <summary>Winkelbeschriftung (Dreieck)</summary>
+            <div class="ctl" id="aps"></div>
+          </details>
         </aside>
         <section class="stage">
-          <div class="card"
-            ><svg
+          <div class="card">
+            <svg
               id="svg"
               viewBox="0 0 640 460"
               role="img"
               aria-label="Gezeichnete Figur"
-            ></svg
-          ></div>
+            ></svg>
+          </div>
           <div class="card" id="tbl"></div>
-          <p class="hint"
-            >Grün = von dir vorgegeben, blau = berechnet. Dezimalkomma und
-            Dezimalpunkt werden beide akzeptiert.</p
-          >
+          <p class="hint">
+            Grün = von dir vorgegeben, blau = berechnet. Dezimalkomma und
+            Dezimalpunkt werden beide akzeptiert.
+          </p>
         </section>
       </div>
     </main>

@@ -859,12 +859,20 @@ function isTaskTypeAvailable(typeId, mode, grade) {
 
 // Die GS-Kennung entspricht den Firebase-Regeln. Oberstufen nutzen den Katalog der Klasse 10.
 function getQuizGradeKey(grade, classId) {
-  const numericGrade = typeof grade === "number" || typeof grade === "string" ? Number(grade) : NaN;
-  const primary = grade === "GS" || grade === "grundschule" ||
+  const numericGrade =
+    typeof grade === "number" || typeof grade === "string"
+      ? Number(grade)
+      : NaN;
+  const primary =
+    grade === "GS" ||
+    grade === "grundschule" ||
     (Number.isInteger(numericGrade) && numericGrade >= 1 && numericGrade <= 4);
-  if (classId !== undefined && (!classId || /gs/i.test(classId) !== primary)) return null;
+  if (classId !== undefined && (!classId || /gs/i.test(classId) !== primary))
+    return null;
   if (primary) return "grundschule";
-  return Number.isInteger(numericGrade) && numericGrade >= 5 && numericGrade <= 13
+  return Number.isInteger(numericGrade) &&
+    numericGrade >= 5 &&
+    numericGrade <= 13
     ? `klasse${Math.min(numericGrade, 10)}`
     : null;
 }
@@ -872,10 +880,14 @@ function getQuizGradeKey(grade, classId) {
 function validateQuizAssignment(taskType, grade, classId) {
   const gradeKey = getQuizGradeKey(grade, classId);
   if (!gradeKey) {
-    throw new Error("Die Klassenstufe fehlt oder passt nicht zur Klassen-ID. Bitte das Klassenprofil prüfen.");
+    throw new Error(
+      "Die Klassenstufe fehlt oder passt nicht zur Klassen-ID. Bitte das Klassenprofil prüfen.",
+    );
   }
   if (!isTaskTypeAvailable(taskType, "quiz", gradeKey)) {
-    throw new Error("Dieser Aufgabentyp ist für die Klassenstufe im Quiz Auto nicht verfügbar.");
+    throw new Error(
+      "Dieser Aufgabentyp ist für die Klassenstufe im Quiz Auto nicht verfügbar.",
+    );
   }
   return gradeKey === "grundschule" ? "GS" : Number(grade);
 }
@@ -952,7 +964,9 @@ const MTGTaskTypes = {
       .filter(([type]) => taskTypeDefinitions[type].modes.includes("quiz"))
       .map(([type, choices]) => [
         type,
-        Object.fromEntries(Object.entries(choices).filter(([id]) => id !== "frac_to_mixed")),
+        Object.fromEntries(
+          Object.entries(choices).filter(([id]) => id !== "frac_to_mixed"),
+        ),
       ]),
   ),
   GRADES: TASK_GRADES,
