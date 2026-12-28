@@ -1,250 +1,370 @@
-// Pro Aufgabenart ein Merksatz oder eine Formel und Paare aus Aufgabe und Lösung.
-const videoTopics = {
-  geometrie: "Flächeninhalt und Umfang Quadrat Rechteck Dreieck",
-  lineare_gleichungen_einfach: "Einfache lineare Gleichungen lösen",
-  lineare_gleichungen: "Lineare Gleichungen in zwei Schritten lösen",
-  lineare_gleichungen_beidseitig: "Lineare Gleichungen mit x auf beiden Seiten",
-  lineare_gleichungen_umstellen: "Lineare Gleichungen nach y auflösen",
-  wahr_falsch: "Mathematische Aussagen wahr oder falsch",
-  zahlengerade: "Zahlenstrahl Zahlengerade",
-};
+const tex = String.raw;
 
-const plus = ["Summand + Summand = Summe", ["3 + 5", "8"]];
-const minus = ["Minuend − Subtrahend = Differenz", ["9 − 4", "5"]];
-const mal = ["Faktor · Faktor = Produkt", ["6 · 7", "42"]];
-const durch = ["Dividend : Divisor = Quotient", ["42 : 7", "6"]];
+function dreisatz(left, right, rows, resultColumn = 1) {
+  const body = rows.map((row, i) => row.map((value, j) => {
+    const number = String(value)
+      .replace(",", "{,}")
+      .replace(/^(\d)(\d{3})(?=\{|$)/, "$1\\,$2");
+    return i === 2 && j === resultColumn ? tex`\mathbf{${number}}` : number;
+  }).join(" & ")).join(tex`\\`);
+  return tex`$\begin{array}{r|r}\text{${left}} & \text{${right}}\\\hline ${body}\end{array}$`;
+}
 
-const articleTitles = {
-  lineare_gleichungen: "Lineare Gleichungen (2 Schritte)",
-};
-
-const definitions = {
-  brueche_umwandeln: [
-    ["Bruch", "Ein Bruch schreibt eine Division als Zahl. Der Bruchstrich steht für „geteilt durch“."],
-    ["Nenner", "Unten steht, in wie viele gleich große Teile ein Ganzes geteilt ist."],
-    ["Zähler", "Oben steht, wie viele Teile du nimmst."],
-    ["Erweitern und Kürzen", "Multipliziere oder teile Zähler und Nenner durch dieselbe positive ganze Zahl. Der Wert bleibt gleich."],
-    ["Dezimalzahl", "Nach dem Komma stehen Zehntel, Hundertstel, Tausendstel usw."],
-    ["Prozent", "Ein Prozent ist ein Hundertstel."],
-    ["Unechter Bruch", "Der Zähler ist mindestens so groß wie der Nenner."],
-    ["Gemischte Zahl", "Ganze und ein Bruchteil zusammen, etwa 2 ⅓ = 2 + ⅓."],
-  ],
-  prozentrechnung: [
-    ["Grundwert G", "Das Ganze, auf das sich die Angabe bezieht. Es entspricht 100 %."],
-    ["Prozentwert W", "Der gesuchte oder gegebene Teil in derselben Einheit wie G."],
-    ["Prozentsatz p %", "Der Anteil in Hundertsteln. Bei 15 % ist die Prozentzahl p = 15."],
-    ["Prozentfaktor", "Der Anteil als Dezimalzahl, etwa 15 % = 0,15."],
-    ["Prozentpunkte", "Die Differenz zwischen zwei Prozentsätzen. Von 15 % auf 20 % sind es 5 Prozentpunkte."],
-  ],
-  lineare_gleichungen: [
-    ["Gleichung", "Zwei Rechenausdrücke (Terme) sind durch ein Gleichheitszeichen verbunden."],
-    ["Variable x", "Der Platzhalter für die gesuchte Zahl. In einer linearen Gleichung kommt x nur in der ersten Potenz vor."],
-    ["Koeffizient", "Die Zahl, die x multipliziert. Bei −3x ist das −3."],
-    ["Konstante", "Ein fester Wert ohne x, etwa die 2 in 3x + 2."],
-    ["Äquivalenzumformung", "Auf beiden Seiten gleich rechnen. Die Lösungen bleiben gleich. Beim Multiplizieren oder Dividieren muss der Faktor bzw. Divisor ungleich null sein."],
-    ["Lösung und Probe", "Setze die Zahl für x ein. Sind beide Seiten gleich, ist sie eine Lösung."],
-  ],
-  statistik: [
-    ["Datenreihe", "Alle erfassten Werte, einschließlich Wiederholungen. Ihre Anzahl heißt n."],
-    ["Arithmetisches Mittel", "Der Durchschnitt aller Werte."],
-    ["Median (Zentralwert)", "Der mittlere Wert der sortierten Reihe. Bei gerader Anzahl nimmst du den Durchschnitt der beiden mittleren Werte."],
-    ["Modalwert (Modus)", "Der häufigste Wert. Mehrere Werte können gleich häufig an der Spitze liegen."],
-    ["Minimum und Maximum", "Der kleinste und der größte Wert."],
-    ["Spannweite", "Der Abstand zwischen Minimum und Maximum."],
-    ["Häufigkeit", "Die absolute Häufigkeit zählt die Treffer. Die relative Häufigkeit gibt ihren Anteil an allen Werten an."],
-  ],
-  winkelsaetze: [
-    ["Winkel", "Zwei Strahlen (Schenkel) treffen sich im Scheitelpunkt. Die Winkelgröße misst man in Grad (°)."],
-    ["Scheitelwinkel", "An einer Geradenkreuzung liegen sie einander gegenüber und sind gleich groß."],
-    ["Nebenwinkel", "Sie teilen einen Schenkel. Die beiden anderen bilden eine Gerade."],
-    ["Parallelen", "Geraden in einer Ebene, die überall denselben Abstand haben. Eine Schnittgerade kreuzt beide."],
-    ["Stufenwinkel", "Sie liegen an beiden Schnittpunkten in derselben Position, etwa jeweils rechts oben."],
-    ["Wechselwinkel", "Sie liegen auf entgegengesetzten Seiten der Schnittgeraden, beide innen oder beide außen."],
-    ["Innen- und Außenwinkel", "Der Innenwinkel liegt im Dreieck. Verlängerst du eine Seite, entsteht daneben ein Außenwinkel."],
-  ],
-};
+function prozent(rows, resultColumn) {
+  return dreisatz("Prozent", "€", rows, resultColumn);
+}
 
 const lexikonBeispiele = {
-  kleines_1x1_multiplikation: mal,
-  kleines_1x1_division: durch,
-  kleines_1x1_komplett: [mal[0] + " · " + durch[0], mal[1], durch[1]],
-  runden: ["Nächste Ziffer 0–4 → abrunden, 5–9 → aufrunden",
-    ["Runde 347 auf Zehner.", "350"], ["Runde 3,142 auf Hundertstel.", "3,14"]],
-  ueberschlag: ["Überschlag mit gerundeten Zahlen",
-    ["198 + 403", "≈ 200 + 400 = 600"], ["812 − 391", "≈ 800 − 400 = 400"],
-    ["49 · 21", "≈ 50 · 20 = 1 000"], ["396 : 19", "≈ 400 : 20 = 20"]],
-  teilbarkeitsregeln: ["Endziffer · Quersumme · Teilbarkeit",
-    ["Ist 234 durch 2, 3 und 9 teilbar?", "Ja. Endziffer 4, Quersumme 2 + 3 + 4 = 9."],
-    ["Ist 135 durch 5 und 10 teilbar?", "Durch 5 ja, durch 10 nein. Endziffer 5."]],
-  teiler: ["Dividend = Teiler · ganzzahliger Quotient",
-    ["Bestimme alle positiven Teiler von 18.", "1, 2, 3, 6, 9, 18"]],
-  primzahlen: ["Primzahl · genau zwei positive Teiler",
-    ["Welche Zahlen sind prim? 1, 2, 9, 13, 21", "2 und 13"]],
-  einheiten: ["Länge · Fläche · Volumen · Masse · Zeit",
-    ["3,5 m in cm", "350 cm"], ["2 m² in cm²", "20 000 cm²"], ["3 dm³ in Liter", "3 l"],
-    ["750 g in kg", "0,75 kg"], ["1,5 h in Minuten", "90 min"]],
-  wortterme: ["Summe (+) · Differenz (−) · Produkt (×) · Quotient (:)",
-    ["Verdopple die Summe aus 4 und 7.", "2 · (4 + 7) = 22"],
-    ["Subtrahiere von 20 den Quotienten aus 12 und 3.", "20 − 12 : 3 = 16"]],
-  schriftliche_addition_subtraktion: ["Stellenwert · Übertrag",
-    ["Rechne schriftlich. 368 + 457", "825"], ["Rechne schriftlich. 702 − 348", "354"]],
-  schriftliche_multiplikation_division: ["Teilprodukt · Rest",
-    ["Rechne schriftlich. 124 · 23", "2 480 + 372 = 2 852"], ["Rechne schriftlich. 936 : 12", "78"]],
-  natuerliche_zahlen_addieren_subtrahieren: ["Summe und Differenz",
-    ["364 + 238", "602"], ["604 − 286", "318"]],
-  natuerliche_zahlen_multiplizieren_dividieren: ["Produkt und Quotient",
-    ["25 · 16", "400"], ["144 : 12", "12"]],
-  umkehraufgabe: ["Addition ↔ Subtraktion · Multiplikation ↔ Division · Quadrat ↔ Wurzel bei nichtnegativen Zahlen",
-    ["Kehre 7 + 5 = 12 um.", "12 − 5 = 7"], ["Kehre 14 − 6 = 8 um.", "8 + 6 = 14"],
-    ["Kehre 6 · 4 = 24 um.", "24 : 4 = 6"], ["Kehre 30 : 5 = 6 um.", "6 · 5 = 30"],
-    ["Kehre 7² = 49 für positive Zahlen um.", "√49 = 7"]],
-  ganze_zahlen_addieren_subtrahieren: ["a + (−b) = a − b   |   a − (−b) = a + b",
-    ["−8 + 5", "−3"], ["4 − (−7)", "4 + 7 = 11"]],
-  ganze_zahlen_multiplizieren_dividieren: ["Gleiche Vorzeichen → plus, verschiedene Vorzeichen → minus",
-    ["(−8) · (−3)", "24"], ["(−24) : 6", "−4"]],
-  dezimalbrueche_addieren_subtrahieren: ["Dezimalzahlen · Stellenwerte",
-    ["2,75 + 0,6", "3,35"], ["4,2 − 1,85", "2,35"]],
-  dezimalbrueche_multiplizieren_dividieren: ["Dezimalzahlen · Nachkommastellen",
-    ["1,2 · 0,3", "0,36"], ["4,8 : 0,6", "48 : 6 = 8"]],
-  potenzen: ["Basis · Exponent · Quadratwurzel   |   √(a²) = |a|",
-    ["3⁴", "3 · 3 · 3 · 3 = 81"], ["√144", "12"], ["(−5)²", "25"]],
-  zehnerpotenzen_multiplizieren_dividieren: ["10ᵐ · 10ⁿ = 10ᵐ⁺ⁿ   |   10ᵐ : 10ⁿ = 10ᵐ⁻ⁿ",
-    ["3,42 · 10³", "3 420"], ["8,5 : 10²", "0,085"]],
-  vorrang: ["Klammern → Potenzen → Punktrechnung → Strichrechnung",
-    ["3 + 4 · 2", "3 + 8 = 11"], ["(3 + 4) · 2²", "7 · 4 = 28"]],
-  zahlengerade: ["Schrittweite = Abstand der Markierungen : Anzahl der Zwischenräume",
-    ["Von 2 bis 5 sind es sechs gleiche Schritte. Was steht zwei Schritte rechts von 2?", "2 + 2 · 0,5 = 3"]],
-  additionstabellen: ["Zeilenwert + Spaltenwert", ["Zeile 7, Spalte 8", "7 + 8 = 15"], ["7 + □ = 12", "5"]],
-  subtraktionstabellen: ["Minuend − Subtrahend", ["14 − 6", "8"], ["□ − 6 = 8", "14"]],
-  multiplikationstabellen: ["Zeilenwert · Spaltenwert", ["Zeile 7, Spalte 8", "7 · 8 = 56"], ["7 · □ = 42", "6"]],
-  termtabellen: ["Variable x · Termwert", ["Ergänze 2x + 3 für x = 1, 2, 3.", "5, 7, 9"]],
-  brueche_kuerzen: ["Zähler und Nenner durch denselben gemeinsamen Teiler teilen",
-    ["Kürze 18/24 vollständig.", "(18 : 6)/(24 : 6) = 3/4"]],
-  brueche_ordnen: ["Gemeinsamer Nenner · Erweitern",
-    ["Ordne 2/3, 1/2 und 3/4 aufsteigend.", "6/12 < 8/12 < 9/12, also 1/2 < 2/3 < 3/4"]],
-  brueche_umwandeln: ["a/b = a : b   (b ≠ 0)\np % = p/100",
-    ["3/4 als Dezimalzahl", "3/4 = 75/100 = 0,75"],
-    ["0,6 als Bruch", "0,6 = 6/10 = 3/5"],
-    ["2/5 in Prozent", "2/5 = 40/100 = 40 %"],
-    ["25 % als Bruch", "25 % = 25/100 = 1/4"],
-    ["7/3 als gemischte Zahl", "7/3 = 6/3 + 1/3 = 2 ⅓"],
-    ["1 ½ als Bruch", "1 ½ = 2/2 + 1/2 = 3/2"],
-    ["0,08 in Prozent", "0,08 = 8/100 = 8 %"],
-    ["15 % als Dezimalzahl", "15 % = 15/100 = 0,15"]],
-  brueche_umwandlungstabelle: ["Bruch = Zähler : Nenner",
-    ["Ergänze die beiden anderen Darstellungen für 3/8.", "3/8 = 0,375 = 37,5 %"]],
-  brueche_addieren_subtrahieren: ["a/b ± c/b = (a ± c)/b",
-    ["1/3 + 1/4", "4/12 + 3/12 = 7/12"], ["5/6 − 1/3", "5/6 − 2/6 = 1/2"]],
-  brueche_multiplizieren_dividieren: ["(a/b) · (c/d) = (a·c)/(b·d)   |   (a/b) : (c/d) = (a/b) · (d/c)",
-    ["2/3 · 3/5", "6/15 = 2/5"], ["(2/3) : (4/5)", "2/3 · 5/4 = 5/6"],
-    ["3 · 1/4", "3/4"], ["(3/4) : 2", "3/8"]],
-  bruchterme_berechnen: ["Bruchstrich als Klammer · Punkt vor Strich",
-    ["(1/2 + 1/4) · 2/3", "3/4 · 2/3 = 1/2"]],
-  anteile: ["Teil = Ganzes · Anteil",
-    ["3/5 von 40 kg", "40 kg : 5 · 3 = 24 kg"], ["Wie groß ist der Anteil von 6 an 24?", "6/24 = 1/4 = 25 %"]],
-  proportionalitaet: ["Direkte Proportionalität · Dreisatz   |   y = k · x",
-    ["3 Hefte kosten 6 €. Wie viel kosten 5?", "6 € : 3 · 5 = 10 €"]],
-  indirekte_proportionalitaet: ["Antiproportionalität   |   x · y = k",
-    ["4 gleiche Pumpen brauchen 6 h. Wie lange brauchen 3?", "4 · 6 h : 3 = 8 h"]],
-  prozentrechnung: ["W = G · p/100\nG = W : (p/100)   (p ≠ 0)\np % = W/G   (G ≠ 0)",
-    ["Wie viel sind 15 % von 80 €?", "80 € · 0,15 = 12 €"],
-    ["12 € sind 15 %. Wie viel sind 100 %?", "12 € : 0,15 = 80 €"],
-    ["Wie viel Prozent sind 12 € von 80 €?", "12 : 80 = 0,15 = 15 %"],
-    ["Wie viel sind 12,5 % von 49,90 €?", "49,90 € · 0,125 = 6,2375 € ≈ 6,24 €"]],
-  prozentuale_veraenderung: ["Neuer Wert = alter Wert · (1 ± p/100)",
-    ["80 € mit 20 % Rabatt", "80 € · 0,8 = 64 €"], ["80 € nach 10 % Preiserhöhung", "80 € · 1,1 = 88 €"],
-    ["Nach 20 % Rabatt kostet die Jacke 64 €. Alter Preis?", "64 € : 0,8 = 80 €"],
-    ["Von 80 € auf 92 €. Um wie viel Prozent steigt der Preis?", "12 : 80 = 15 %"]],
-  zinsen: ["Jahreszinsen Z = K · p/100   |   Kapital K = 100 · Z/p   |   Zinssatz p % = Z/K",
-    ["500 € zu 3 % für ein Jahr", "500 € · 0,03 = 15 € Zinsen"],
-    ["15 € Jahreszinsen bei 3 %. Kapital?", "15 € : 0,03 = 500 €"],
-    ["15 € Jahreszinsen auf 500 €. Zinssatz?", "15 : 500 = 3 %"]],
-  zinseszins: ["Endkapital Kₙ = K₀ · (1 + p/100)ⁿ   |   Restschuld = bisherige Schuld + Zinsen − Rate",
-    ["Geldanlage von 1 000 € für 3 Jahre zu 5 % jährlich", "1 000 € · 1,05³ ≈ 1 157,63 €"],
-    ["1 000 € Kredit zu 5 %. Am Jahresende jeweils 400 € zurückzahlen. Restschuld nach zwei Jahren?",
-      "1. Jahr 1 050 € − 400 € = 650 €. 2. Jahr 682,50 € − 400 € = 282,50 €."]],
-  terme_zusammenfassen: ["ax + bx = (a + b)x",
-    ["3x + 5 − x + 2", "2x + 7"], ["4a − 3b + 2a + b", "6a − 2b"]],
-  terme_umformen: ["Distributivgesetz   |   a(b + c) = ab + ac",
-    ["Multipliziere 3(2x − 5) aus.", "6x − 15"], ["Klammere bei 8x + 12 aus.", "4(2x + 3)"],
-    ["Löse die Klammer auf. 5 − (2x − 3)", "8 − 2x"]],
-  terme_berechnen: ["Termwert durch Einsetzen",
-    ["Berechne 2x² − 3 für x = −2.", "2 · (−2)² − 3 = 5"],
-    ["Berechne ab + 2a für a = 3 und b = 4.", "3 · 4 + 2 · 3 = 18"]],
-  lineare_gleichungen_einfach: ["Umkehroperationen · Äquivalenzumformungen",
-    ["x + 4 = 9", "x = 5"], ["x − 3 = 7", "x = 10"], ["3x = 18", "x = 6"], ["x : 4 = 3", "x = 12"]],
-  lineare_gleichungen: ["ax + b = c   →   x = (c − b)/a   (a ≠ 0)\nDer Strich | zeigt die Rechenoperation auf beiden Seiten.",
-    ["3x + 2 = 17   | −2", "3x = 15   | : 3\nx = 5\nProbe mit x = 5 → 3 · 5 + 2 = 17"],
-    ["5x = 2x − 12   | −2x", "3x = −12   | : 3\nx = −4"],
-    ["2x + 9 = 5x   | −2x", "9 = 3x   | : 3\nx = 3"],
-    ["11 = −3x + 5   | −5", "6 = −3x   | : (−3)\nx = −2"],
-    ["6x − 1 = 9   | +1", "6x = 10   | : 6\nx = 10/6 = 5/3 ≈ 1,67"]],
-  lineare_gleichungen_beidseitig: ["ax + b = cx + d   →   (a − c)x = d − b",
-    ["5x − 4 = 2x + 8", "3x − 4 = 8 → 3x = 12 → x = 4"]],
-  lineare_gleichungen_umstellen: ["ax + by = c   →   y = (c − ax)/b für b ≠ 0",
-    ["Stelle 4x + 2y = 10 nach y um.", "2y = 10 − 4x → y = 5 − 2x"],
-    ["Stelle 6x − 4 = 2y nach y um.", "y = 3x − 2"]],
-  formel_umstellen: ["Gesuchte Größe isolieren",
-    ["Stelle A = a · b nach b um (a > 0).", "b = A/a"],
-    ["Stelle u = 2a + 2b nach a um.", "a = u/2 − b"]],
-  geometrie: ["Flächeninhalt und Umfang   |   Quadrat A = a², u = 4a   |   Rechteck A = ab, u = 2(a + b)   |   Dreieck A = g · h/2, u = a + b + c",
-    ["Quadrat mit a = 4 cm", "A = 16 cm², u = 16 cm"],
-    ["Rechteck mit a = 5 cm und b = 3 cm", "A = 15 cm², u = 16 cm"],
-    ["Dreieck mit g = 8 cm und h = 3 cm. Fläche?", "A = 8 cm · 3 cm : 2 = 12 cm²"],
-    ["Rechteck mit u = 22 cm und a = 4 cm. Zweite Seite?", "b = 11 cm − 4 cm = 7 cm"]],
-  statistik: ["Mittelwert = Summe aller Werte : n\nSpannweite = Maximum − Minimum\nRelative Häufigkeit = absolute Häufigkeit : n",
-    ["Ordne die Datenreihe 5, 2, 1, 2, 10.", "1, 2, 2, 5, 10"],
-    ["Arithmetisches Mittel", "(1 + 2 + 2 + 5 + 10) : 5 = 20 : 5 = 4"],
-    ["Median bei fünf Werten", "3. Wert → 2"],
-    ["Modalwert", "Die 2 kommt zweimal vor → Modalwert 2"],
-    ["Spannweite", "10 − 1 = 9"],
-    ["Relative Häufigkeit der 2", "2/5 = 0,4 = 40 %"],
-    ["Median bei sechs Werten · 1, 2, 2, 5, 7, 10", "(2 + 5) : 2 = 3,5"]],
-  baumdiagramme: ["Pfadregeln · entlang eines Pfades multiplizieren, passende Pfade addieren",
-    ["2 rote und 1 blaue Kugel. Zweimal Rot mit Zurücklegen?", "2/3 · 2/3 = 4/9"],
-    ["Gleiche Urne. Genau einmal Rot bei zwei Zügen ohne Zurücklegen?", "2/3 · 1/2 + 1/3 · 1 = 2/3"]],
-  wahrscheinlichkeiten: ["Laplace-Wahrscheinlichkeit = günstige : alle gleich wahrscheinlichen Ergebnisse",
-    ["Wie wahrscheinlich ist eine gerade Zahl beim fairen Würfel?", "3/6 = 1/2 = 50 %"],
-    ["3 rote und 7 blaue Kugeln. Wahrscheinlichkeit für Rot bei zufälliger Ziehung?", "3/10 = 30 %"]],
-  winkel: ["Vollwinkel 360° · gestreckter Winkel 180° · rechter Winkel 90°",
-    ["Kleinerer Zeigerwinkel um 4 Uhr?", "4 · 30° = 120°"], ["Winkel eines Viertelkreises?", "360° : 4 = 90°"],
-    ["Welche Winkelart hat 125°?", "Stumpfer Winkel"], ["Welche Dreiecksart hat die Winkel 45°, 45°, 90°?", "Gleichschenklig und rechtwinklig"]],
-  winkelsaetze: ["Nebenwinkel ergeben zusammen 180°.\nAn Parallelen sind Stufenwinkel und ebenso Wechselwinkel paarweise gleich groß.\nIm Dreieck beträgt die Summe der drei Innenwinkel 180°.",
-    ["Geradenkreuzung · Nebenwinkel β", "β = 180° − 60° = 120°"],
-    ["Geradenkreuzung · Scheitelwinkel γ", "γ = 60°"],
-    ["Parallelen · Stufenwinkel δ und Wechselwinkel ε", "δ = 60° und ε = 60°"],
-    ["Dreieck · Innenwinkel α", "α = 180° − 50° − 60° = 70°"],
-    ["Dreieck · Außenwinkel β", "β = 180° − 60° = 120° = 50° + 70°"]],
-  schraegbild: ["Schrägbild · Tiefenkante im Bild = Tiefe · Verkürzungsfaktor",
-    ["Zeichne einen Würfel mit a = 4 cm bei 45° und Faktor 1/2.", "Vorderes Quadrat 4 cm × 4 cm, Tiefenkanten 2 cm bei 45°, entsprechende Endpunkte verbinden."]],
-  dreiecke_zeichnen: ["Kongruenzsätze SSS · SWS · WSW · SsW",
-    ["Konstruiere ein Dreieck mit AB = 5 cm, AC = 4 cm und BC = 3 cm.",
-      "Zeichne AB. C liegt im Schnitt der Kreise um A mit Radius 4 cm und um B mit Radius 3 cm. Verbinde C mit A und B."],
-    ["AB = 5 cm, α = 60°, β = 45°. Konstruiere das Dreieck.", "Trage beide Winkel auf derselben Seite von AB an. Der Schnittpunkt der Schenkel ist C."]],
-  vierecke_zeichnen: ["Innenwinkelsumme im Viereck 360°",
-    ["Zeichne ein Rechteck mit a = 5 cm und b = 3 cm.", "Zeichne AB = 5 cm. Errichte in A und B gleichgerichtete Senkrechten von 3 cm und verbinde ihre Endpunkte."]],
-  lineare_funktionen_zeichnen: ["y = mx + b   |   Steigung m = Δy/Δx   |   y-Achsenabschnitt b",
-    ["Zeichne y = 2x − 1.", "Zeichne die Gerade durch (0 | −1) und (1 | 1)."]],
-  funktionen: ["Lineare Funktion f(x) = mx + b   |   Quadratische Funktion f(x) = ax² + bx + c mit a ≠ 0",
-    ["Berechne f(3) für f(x) = 2x + 1.", "2 · 3 + 1 = 7"],
-    ["P(−2 | y) liegt auf f(x) = x² − 3. Bestimme y.", "y = (−2)² − 3 = 1"],
-    ["Wertetabelle für f(x) = 2x² bei x = −1, 0, 1", "f(−1) = 2, f(0) = 0, f(1) = 2"]],
-  wahr_falsch: ["Mathematische Aussagen · Gegenbeispiel",
-    ["Jede durch 4 teilbare Zahl ist gerade.", "Wahr. 4k = 2 · (2k) für ganze Zahlen k."],
-    ["Jede Primzahl ist ungerade.", "Falsch. Die Zahl 2 ist eine gerade Primzahl."]],
+  runden: [
+    tex`Erste wegfallende Ziffer: $0$ bis $4$ abrunden, $5$ bis $9$ aufrunden.`,
+    [tex`Auf Zehner`, tex`$347\approx350$`],
+    [tex`Auf Hundertstel`, tex`$3{,}142\approx3{,}14$`, 6],
+  ],
+  ueberschlag: [
+    tex`Für den Überschlag zuerst passend runden.`,
+    [tex`Addition`, tex`$198+403\approx200+400=600$`],
+    [tex`Subtraktion`, tex`$812-391\approx800-400=400$`],
+    [tex`Multiplikation`, tex`$49\cdot21\approx50\cdot20=1\,000$`],
+    [tex`Division`, tex`$396:19\approx400:20=20$`],
+  ],
+  teilbarkeitsregeln: [
+    "",
+    [tex`Ist $234$ durch $2$, $3$, $6$ und $9$ teilbar?`, tex`Ja. Endziffer $4$, Quersumme $9$. Durch $2$ und $3$ teilbar bedeutet auch durch $6$ teilbar.`],
+    [tex`Ist $135$ durch $5$ und $10$ teilbar?`, tex`Endziffer $5$ → durch $5$ ja, durch $10$ nein.`],
+  ],
+  teiler: [
+    tex`Ein Teiler teilt eine Zahl ohne Rest.`,
+    [tex`Alle positiven Teiler von $18$`, tex`$18=1\cdot18=2\cdot9=3\cdot6$
+$T_{18}=\{1;\,2;\,3;\,6;\,9;\,18\}$`],
+  ],
+  primzahlen: [
+    "",
+    [tex`Welche Zahlen sind prim? $1;\,2;\,9;\,13;\,21$`, tex`$2$ und $13$`],
+  ],
+  einheiten: [],
+  wortterme: [
+    tex`Subtrahiere 5 von 12 → $12-5=7$
+Dividiere 12 durch 4 → $12:4=3$`,
+    [tex`Verdopple die Summe aus $4$ und $7$.`, tex`$2\cdot(4+7)=22$`],
+    [tex`Subtrahiere von $20$ den Quotienten aus $12$ und $3$.`, tex`$20-12:3=16$`],
+  ],
+  schriftliche_addition_subtraktion: [
+    tex`Stellenwerte untereinander schreiben. Überträge beachten.`,
+    [tex`Addition`, tex`$\begin{array}{rrrr}&3&6&8\\+&4&5&7\\ &\scriptscriptstyle1&\scriptscriptstyle1&\\\hline &8&2&5\end{array}$`],
+    [tex`Subtraktion`, tex`$\begin{array}{rrrr}&7&0&2\\-&3&4&8\\ &\scriptscriptstyle1&\scriptscriptstyle1&\\\hline &3&5&4\end{array}$`],
+  ],
+  schriftliche_multiplikation_division: [
+    tex`Teilprodukte addieren. Beim Teilen jeweils die nächste Ziffer herunterholen.`,
+    [tex`Multiplikation`, tex`$\begin{array}{r}124\cdot23\\\hline2480\\+372\\\hline2852\end{array}$`],
+    [tex`Division mit Rest`, tex`$\begin{array}{rl}937&:4=234\;\text{Rest }1\\\underline{-8\phantom{00}}\\13\phantom0\\\underline{-12\phantom0}\\17\\\underline{-16}\\1\end{array}$
+Probe: $234\cdot4+1=937$`],
+  ],
+  natuerliche_zahlen_addieren_subtrahieren: [
+    "",
+    [tex`Addition`, tex`$364+238=602$`],
+    [tex`Subtraktion`, tex`$604-286=318$`],
+  ],
+  natuerliche_zahlen_multiplizieren_dividieren: [
+    "",
+    [tex`Multiplikation`, tex`$25\cdot16=400$`],
+    [tex`Division`, tex`$144:12=12$`],
+  ],
+  umkehraufgabe: [
+    tex`Die Umkehroperation macht eine Rechnung rückgängig.`,
+    [tex`$7+5=12$`, tex`$12-5=7$`],
+    [tex`$14-6=8$`, tex`$8+6=14$`],
+    [tex`$6\cdot4=24$`, tex`$24:4=6$`],
+    [tex`$30:5=6$`, tex`$6\cdot5=30$`],
+    [tex`$7^2=49$ für positive Zahlen`, tex`$\sqrt{49}=7$`],
+  ],
+  ganze_zahlen_addieren_subtrahieren: [
+    tex`$a+(-b)=a-b$
+$a-(-b)=a+b$`,
+    [tex`Addition`, tex`$-8+5=-3$`],
+    [tex`Subtraktion`, tex`$4-(-7)=4+7=11$`],
+  ],
+  ganze_zahlen_multiplizieren_dividieren: [
+    tex`Bei zwei Zahlen ungleich null ergeben gleiche Vorzeichen Plus, verschiedene Minus.`,
+    [tex`Multiplikation`, tex`$(-8)\cdot(-3)=24$`],
+    [tex`Division`, tex`$(-24):6=-4$`],
+  ],
+  dezimalbrueche_addieren_subtrahieren: [
+    tex`Komma unter Komma. Fehlende Stellen mit Nullen ergänzen.`,
+    [tex`Addition`, tex`$2{,}75+0{,}60=3{,}35$`],
+    [tex`Subtraktion`, tex`$4{,}20-1{,}85=2{,}35$`],
+  ],
+  dezimalbrueche_multiplizieren_dividieren: [
+    tex`Beim Multiplizieren die Nachkommastellen beider Faktoren zusammenzählen. Beim Dividieren beide Kommas gleich weit nach rechts verschieben, bis der Divisor ganzzahlig ist.`,
+    [tex`Multiplikation`, tex`$1{,}2\cdot0{,}3=0{,}36$`],
+    [tex`Division`, tex`$4{,}8:0{,}6=48:6=8$`],
+  ],
+  potenzen: [
+    "",
+    [tex`Potenz`, tex`$3^4=3\cdot3\cdot3\cdot3=81$`],
+    [tex`Quadratwurzel`, tex`$\sqrt{144}=12$`],
+    [tex`Negative Basis`, tex`$(-5)^2=(-5)\cdot(-5)=25$`, 8],
+  ],
+  zehnerpotenzen_multiplizieren_dividieren: [
+    "Beim Multiplizieren mit 100 verschiebt sich das Komma zwei Stellen nach rechts, beim Dividieren durch 100 zwei nach links.",
+    [tex`Mit ganzen Zahlen`, tex`$34\cdot100=3\,400$ und $3\,400:100=34$`],
+    [tex`Komma nach rechts`, tex`$3{,}42\cdot10^3=3\,420$`, 6],
+    [tex`Komma nach links`, tex`$8{,}5:10^2=0{,}085$`, 6],
+  ],
+  vorrang: [
+    tex`Klammern → Potenzen → Punktrechnung → Strichrechnung`,
+    [tex`Punkt vor Strich`, tex`$3+4\cdot2=3+8=11$`],
+    [tex`Mit Klammern`, tex`$(3+4)\cdot2^2=7\cdot4=28$`],
+  ],
+  zahlengerade: [
+    tex`Schrittweite $=\dfrac{\text{Zahlendifferenz}}{\text{Anzahl der Schritte}}$`,
+    [tex`Von $0$ bis $20$ sind es zehn gleiche Schritte. Drei Schritte rechts von $0$?`, tex`$s=20:10=2$, also $x=3\cdot2=6$`],
+    [tex`Von $2$ bis $5$ sind es sechs gleiche Schritte. Zwei Schritte rechts von $2$?`, tex`$\begin{aligned}s&=(5-2):6=0{,}5\\x&=2+2\cdot0{,}5=3\end{aligned}$`, 6],
+  ],
+  additionstabellen: [
+    tex`Zeilenwert plus Spaltenwert ergibt die Summe.`,
+    [tex`Felder berechnen`, tex`$\begin{array}{c|rr}+&8&9\\\hline 7&15&16\end{array}$`],
+    [tex`Fehlender Summand · $7+\square=12$`, tex`$\square=12-7=5$`],
+  ],
+  subtraktionstabellen: [
+    tex`Zeilenwert minus Spaltenwert ergibt die Differenz.`,
+    [tex`Felder berechnen`, tex`$\begin{array}{c|rr}-&6&7\\\hline 14&8&7\end{array}$`],
+    [tex`Fehlender Minuend · $\square-6=8$`, tex`$\square=8+6=14$`],
+  ],
+  multiplikationstabellen: [
+    tex`Zeilenwert mal Spaltenwert ergibt das Produkt.`,
+    [tex`Felder berechnen`, tex`$\begin{array}{c|rr}\cdot&8&9\\\hline 7&56&63\end{array}$`],
+    [tex`Fehlender Faktor · $7\cdot\square=42$`, tex`$\square=42:7=6$`],
+  ],
+  termtabellen: [
+    tex`Setze jeden Wert für die Variable $x$ ein.`,
+    [tex`Termwerte für $2x+3$`, tex`$\begin{array}{c|ccc}x&1&2&3\\\hline2x+3&5&7&9\end{array}$`],
+  ],
+  brueche_kuerzen: [
+    tex`Zähler und Nenner durch denselben gemeinsamen Teiler teilen.`,
+    [tex`Vollständig kürzen`, tex`$\dfrac{18}{24}\underset{2}{=}\dfrac9{12}\underset{3}{=}\dfrac34$`],
+  ],
+  brueche_ordnen: [
+    tex`Auf einen gemeinsamen Nenner erweitern, dann die Zähler vergleichen.`,
+    [tex`Ordne $\frac23,\frac12,\frac34$ aufsteigend.`, tex`$\dfrac6{12}<\dfrac8{12}<\dfrac9{12}$
+$\dfrac12<\dfrac23<\dfrac34$`],
+  ],
+  brueche_umwandeln: [
+    "",
+    [tex`$\frac34$ als Dezimalzahl`, tex`$\dfrac34\overset{25}{=}\dfrac{75}{100}=0{,}75$`],
+    [tex`$0{,}6$ als Bruch`, tex`$0{,}6=\dfrac6{10}\underset{2}{=}\dfrac35$`],
+    [tex`$\frac25$ in Prozent`, tex`$\dfrac25\overset{20}{=}\dfrac{40}{100}=40\,\%$`],
+    [tex`$25\,\%$ als Bruch`, tex`$25\,\%=\dfrac{25}{100}\underset{25}{=}\dfrac14$`],
+    [tex`$\frac73$ als gemischte Zahl`, tex`$\dfrac73=\dfrac63+\dfrac13=2\dfrac13$`],
+    [tex`$1\frac12$ als Bruch`, tex`$1\dfrac12=\dfrac22+\dfrac12=\dfrac32$`],
+    [tex`$0{,}08$ in Prozent`, tex`$0{,}08=8\,\%$`],
+    [tex`$15\,\%$ als Dezimalzahl`, tex`$15\,\%=0{,}15$`],
+  ],
+  brueche_umwandlungstabelle: [
+    tex`Bruch, Dezimalzahl und Prozent geben denselben Anteil an.`,
+    [tex`Ergänze die beiden anderen Darstellungen von $\frac38$.`, tex`$\dfrac38=\dfrac{375}{1000}=0{,}375$
+` + dreisatz("Achtel", "Prozent", [[8,100],[1,"12,5"],[3,"37,5"]])],
+  ],
+  brueche_addieren_subtrahieren: [
+    tex`Zuerst auf den gleichen Nenner bringen. Dann nur die Zähler addieren oder subtrahieren.`,
+    [tex`Addition`, tex`$\dfrac13+\dfrac14=\dfrac4{12}+\dfrac3{12}=\dfrac7{12}$`],
+    [tex`Subtraktion`, tex`$\dfrac56-\dfrac13=\dfrac56-\dfrac26=\dfrac12$`],
+  ],
+  brueche_multiplizieren_dividieren: [
+    tex`Zähler mal Zähler, Nenner mal Nenner. Beim Dividieren mit dem Kehrwert des zweiten Bruchs multiplizieren.`,
+    [tex`Multiplizieren`, tex`$\dfrac23\cdot\dfrac35=\dfrac6{15}=\dfrac25$`],
+    [tex`Dividieren`, tex`$\dfrac23:\dfrac45=\dfrac23\cdot\dfrac54=\dfrac56$`],
+    [tex`Vervielfachen`, tex`$3\cdot\dfrac14=\dfrac34$`],
+    [tex`Teilen`, tex`$\dfrac34:2=\dfrac34\cdot\dfrac12=\dfrac38$`],
+  ],
+  bruchterme_berechnen: [
+    "Den Bruch zuerst in eine Dezimalzahl umwandeln.",
+    ["Bruch und Dezimalzahl · Punkt vor Strich", tex`$\begin{aligned}0{,}8-\tfrac12\cdot0{,}6&=0{,}8-0{,}5\cdot0{,}6\\&=0{,}8-0{,}3\\&=0{,}5\end{aligned}$`],
+  ],
+  anteile: [
+    "Beim Dreisatz zuerst auf einen Teil zurückrechnen.",
+    [tex`$\frac35$ von $40\,\mathrm{kg}$`, dreisatz("Teile", "kg", [[5,40],[1,8],[3,24]])],
+    ["6 von 24 Kindern tragen eine Brille. Welcher Bruchteil ist das?", tex`$\dfrac6{24}\underset{6}{=}\dfrac14$`],
+  ],
+  proportionalitaet: [
+    "Beide Spalten durch 3 teilen, dann beide mit 5 multiplizieren.",
+    ["3 Hefte kosten 6 €. Wie viel kosten 5?", dreisatz("Hefte", "€", [[3,6],[1,2],[5,10]])],
+  ],
+  indirekte_proportionalitaet: [
+    "Links durch 4 teilen, rechts mit 4 multiplizieren. Danach links mit 3 multiplizieren, rechts durch 3 teilen.",
+    ["4 gleiche Pumpen brauchen 6 Stunden. Wie lange brauchen 3?", dreisatz("Pumpen", "Stunden", [[4,6],[1,24],[3,8]])],
+  ],
+  prozentrechnung: [
+    tex`Dreisatz: zuerst auf $1\,\%$ zurückrechnen.`,
+    [tex`Prozentwert · $15\,\%$ von 80 €`, prozent([[100,80],[1,"0,80"],[15,12]])],
+    [tex`Grundwert · 12 € sind $15\,\%$.`, prozent([[15,12],[1,"0,80"],[100,80]])],
+    ["Prozentsatz · 12 € von 80 €", prozent([[100,80],[1,"0,80"],[15,12]], 0)],
+    [tex`Auf Cent runden · $12{,}5\,\%$ von 49,90 €`, prozent([[100,"49,90"],[1,"0,499"],["12,5","6,2375"]]) + tex`
+Gerundet: $6{,}24\,\text{€}$`],
+  ],
+  prozentuale_veraenderung: [
+    tex`Um $20\,\%$ gesenkt heißt auf $80\,\%$ des ursprünglichen Preises gesenkt.`,
+    [tex`$20\,\%$ Rabatt auf 80 € · $100\,\%-20\,\%=80\,\%$`, prozent([[100,80],[1,"0,80"],[80,64]])],
+    [tex`$10\,\%$ Aufschlag auf 80 € · $100\,\%+10\,\%=110\,\%$`, prozent([[100,80],[1,"0,80"],[110,88]])],
+    [tex`Nach $20\,\%$ Rabatt entsprechen 64 € noch $80\,\%$. Alter Preis?`, prozent([[80,64],[1,"0,80"],[100,80]])],
+    [tex`Nach $10\,\%$ Aufschlag entsprechen 88 € jetzt $110\,\%$. Alter Preis?`, prozent([[110,88],[1,"0,80"],[100,80]])],
+    ["Preisanstieg von 80 € auf 92 €", prozent([[100,80],[1,"0,80"],[115,92]], 0) + tex`
+$115\,\%-100\,\%=15\,\%$ Anstieg`],
+    ["Preissenkung von 80 € auf 68 €", prozent([[100,80],[1,"0,80"],[85,68]], 0) + tex`
+$100\,\%-85\,\%=15\,\%$ Rückgang`],
+  ],
+  zinsen: [
+    tex`Das Anfangskapital entspricht $100\,\%$.`,
+    [tex`Jahreszinsen bei 500 € und $3\,\%$`, prozent([[100,500],[1,5],[3,15]])],
+    [tex`Kapital bei 15 € Jahreszinsen und $3\,\%$`, prozent([[3,15],[1,5],[100,500]])],
+    ["Zinssatz bei 15 € Jahreszinsen auf 500 €", prozent([[100,500],[1,5],[3,15]], 0)],
+    [tex`Monatszinsen · 600 € zu $6\,\%$ pro Jahr für vier Monate`,
+      "Jahreszinsen\n" + prozent([[100,600],[1,6],[6,36]]) +
+      "\nZinsen für vier Monate\n" + dreisatz("Monate", "€", [[12,36],[1,3],[4,12]])],
+  ],
+  zinseszins: [
+    tex`Zinsen werden mitverzinst. Jedes Jahr startet mit einem neuen Grundwert. Bei $5\,\%$ Zinsen sind es am Jahresende $105\,\%$. Jahreszinsen auf Cent runden. Alle Beträge in Euro.`,
+    [tex`1 000 € für drei Jahre zu $5\,\%$ jährlich`,
+      tex`$\begin{array}{c|r|r|r}
+\text{Jahr}&\text{Startkapital}&\text{Jahreszinsen}&\text{Endkapital}\\\hline
+1&1\,000{,}00&50{,}00&1\,050{,}00\\
+2&1\,050{,}00&52{,}50&1\,102{,}50\\
+3&1\,102{,}50&55{,}13&1\,157{,}63
+\end{array}$`],
+    [tex`1 000 € Kredit zu $5\,\%$. Jahresrate 400 €. Ergänze die Tabelle.`,
+      tex`$\begin{array}{c|r|r|r}
+\text{Jahr}&\text{Schulden}&\text{Jahreszinsen}&\text{Restschuld}\\\hline
+1&1\,000{,}00&50{,}00&650{,}00\\
+2&650{,}00&32{,}50&282{,}50\\
+3&282{,}50&14{,}13&0{,}00
+\end{array}$
+Letzte Rate: $282{,}50+14{,}13=296{,}63\,\text{€}$`],
+  ],
+  terme_zusammenfassen: [
+    tex`Bei gleichartigen Gliedern die Koeffizienten zusammenfassen: $ax+bx=(a+b)x$`,
+    [tex`Eine Variable`, tex`$3x+5-x+2=2x+7$`],
+    [tex`Zwei Variablen`, tex`$4a-3b+2a+b=6a-2b$`],
+  ],
+  terme_umformen: [
+    tex`Distributivgesetz: $a(b+c)=ab+ac$`,
+    [tex`Ausmultiplizieren`, tex`$3(2x-5)=6x-15$`],
+    [tex`Ausklammern`, tex`$8x+12=4(2x+3)$`],
+    [tex`Minusklammer`, tex`$5-(2x-3)=5-2x+3=8-2x$`],
+  ],
+  terme_berechnen: [
+    tex`Für den Termwert die Zahlen einsetzen.`,
+    [tex`$4(x+3)-5$ für $x=2$`, tex`$4\cdot(2+3)-5=4\cdot5-5=15$`],
+    [tex`$2x^2-3$ für $x=-2$`, tex`$2\cdot(-2)^2-3=2\cdot4-3=5$`, 7],
+    [tex`$ab+2a$ für $a=3$, $b=4$`, tex`$3\cdot4+2\cdot3=12+6=18$`],
+  ],
+  lineare_gleichungen_einfach: [
+    tex`Umkehroperation: Auf beiden Seiten dasselbe rechnen, bis $x$ allein steht.`,
+    [tex`Addition`, tex`$\begin{aligned}x+4&=9&&\mid -4\\x&=5\end{aligned}$`],
+    [tex`Subtraktion`, tex`$\begin{aligned}x-3&=7&&\mid +3\\x&=10\end{aligned}$`],
+    [tex`Multiplikation`, tex`$\begin{aligned}3x&=18&&\mid :3\\x&=6\end{aligned}$`],
+    [tex`Division`, tex`$\begin{aligned}x:4&=3&&\mid \cdot4\\x&=12\end{aligned}$`],
+  ],
+  lineare_gleichungen: [
+    "",
+    [tex`$ax+b=c$`, tex`$\begin{aligned}3x+2&=17&&\mid -2\\3x&=15&&\mid :3\\x&=5\end{aligned}$
+Probe: $3\cdot5+2=17$`],
+    [tex`$ax=bx+c$`, tex`$\begin{aligned}5x&=2x-12&&\mid -2x\\3x&=-12&&\mid :3\\x&=-4\end{aligned}$`],
+    [tex`$ax+b=cx$`, tex`$\begin{aligned}2x+9&=5x&&\mid -2x\\9&=3x&&\mid :3\\x&=3\end{aligned}$`],
+    [tex`$a=bx+c$`, tex`$\begin{aligned}11&=-3x+5&&\mid -5\\6&=-3x&&\mid :(-3)\\-2&=x\end{aligned}$`],
+    [tex`Bruchlösung und gerundete Dezimalzahl`, tex`$\begin{aligned}6x-1&=9&&\mid +1\\6x&=10&&\mid :6\\x&=\dfrac{10}6=\dfrac53\\x&\approx1{,}67\end{aligned}$`],
+  ],
+  lineare_gleichungen_beidseitig: [
+    tex`Alle Terme mit $x$ auf eine Seite bringen, die Zahlen auf die andere.`,
+    [tex`$ax+b=cx+d$`, tex`$\begin{aligned}5x-4&=2x+8&&\mid -2x\\3x-4&=8&&\mid +4\\3x&=12&&\mid :3\\x&=4\end{aligned}$`],
+  ],
+  lineare_gleichungen_umstellen: [
+    tex`Nach $y$ auflösen: $y$ soll allein auf einer Seite stehen.`,
+    [tex`$ax+by=c$`, tex`$\begin{aligned}4x+2y&=10&&\mid -4x\\2y&=10-4x&&\mid :2\\y&=5-2x\end{aligned}$`],
+    [tex`$ax+c=by$`, tex`$\begin{aligned}6x-4&=2y&&\mid :2\\3x-2&=y\\y&=3x-2\end{aligned}$`],
+  ],
+  formel_umstellen: [
+    tex`Die gesuchte Größe durch Umkehroperationen freistellen.`,
+    [tex`Rechteckfläche nach $b$ umstellen`, tex`$\begin{aligned}A&=a\cdot b&&\mid :a\\\dfrac Aa&=b\end{aligned}$`],
+    [tex`Rechteckumfang nach $a$ umstellen`, tex`$\begin{aligned}u&=2(a+b)&&\mid :2\\\dfrac u2&=a+b&&\mid -b\\\dfrac u2-b&=a\end{aligned}$`],
+  ],
+  geometrie: [
+    "",
+    [tex`Quadrat mit $a=4\,\mathrm{cm}$`, tex`$\begin{aligned}A&=a^2=16\,\mathrm{cm}^2\\u&=4a=16\,\mathrm{cm}\end{aligned}$`],
+    [tex`Rechteck mit $a=5\,\mathrm{cm}$ und $b=3\,\mathrm{cm}$`, tex`$\begin{aligned}A&=ab=15\,\mathrm{cm}^2\\u&=2(a+b)=16\,\mathrm{cm}\end{aligned}$`],
+    [tex`Dreieck mit Grundseite $g=8\,\mathrm{cm}$ und Höhe $h=3\,\mathrm{cm}$`, tex`$A=\dfrac{g\cdot h}2=\dfrac{8\cdot3}2\,\mathrm{cm}^2=12\,\mathrm{cm}^2$`, 7],
+    [tex`Rechteck mit $u=22\,\mathrm{cm}$ und $a=4\,\mathrm{cm}$`, tex`$b=\dfrac u2-a=11\,\mathrm{cm}-4\,\mathrm{cm}=7\,\mathrm{cm}$`],
+  ],
+  statistik: [
+    "",
+    [tex`Ordne die Datenreihe $5;\,2;\,1;\,2;\,10$.`, tex`$1;\,2;\,2;\,5;\,10$`],
+    [tex`Arithmetisches Mittel · Durchschnitt`, tex`$\begin{aligned}\bar x&=\dfrac{1+2+2+5+10}5\\&=\dfrac{20}5=4\end{aligned}$`],
+    [tex`Median bei ungerader Anzahl`, tex`$1;\,2;\,\mathbf{2};\,5;\,10$
+Median: $2$`],
+    [tex`Modalwert · häufigster Wert`, tex`Die $2$ kommt zweimal vor.`],
+    [tex`Spannweite · Maximum minus Minimum`, tex`$10-1=9$`],
+    [tex`Relative Häufigkeit der $2$ · $\frac25=0{,}4$`, dreisatz("Anzahl", "Prozent", [[5,100],[1,20],[2,40]])],
+    [tex`Median bei gerader Anzahl · $1;\,2;\,\mathbf{2};\,\mathbf{5};\,7;\,10$`, tex`$\dfrac{2+5}2=3{,}5$`],
+  ],
+  baumdiagramme: [
+    tex`Entlang eines Pfades multiplizieren, die Wahrscheinlichkeiten passender Pfade addieren. Zwei Ziehungen aus einer Urne mit zwei roten ($R$) und einer blauen Kugel ($B$).`,
+    [tex`Zweimal Rot mit Zurücklegen`, tex`$P(RR)=\dfrac23\cdot\dfrac23=\dfrac49$`],
+    [tex`Genau einmal Rot ohne Zurücklegen`, tex`$\begin{aligned}P(RB)+P(BR)&=\dfrac23\cdot\dfrac12+\dfrac13\cdot1\\&=\dfrac23\end{aligned}$`],
+  ],
+  wahrscheinlichkeiten: [
+    tex`Beim Laplace-Experiment sind alle Ergebnisse gleich wahrscheinlich.
+$P(E)=\dfrac{k}{n}$ mit $k$ günstigen von $n$ möglichen Ergebnissen.`,
+    ["Gerade Zahl beim fairen Würfel", tex`$P(\text{gerade})=\dfrac36=\dfrac12$
+` + dreisatz("Seiten", "Prozent", [[6,100],[1,tex`\frac{100}6`],[3,50]])],
+    ["Drei rote und sieben blaue Kugeln. Wie wahrscheinlich ist Rot?", tex`$P(\text{Rot})=\dfrac3{10}$
+` + dreisatz("Kugeln", "Prozent", [[10,100],[1,10],[3,30]])],
+  ],
+  winkel: [
+    "",
+    [tex`Zeigerwinkel um vier Uhr`, tex`$4\cdot30^\circ=120^\circ$
+$360^\circ-120^\circ=240^\circ$`],
+    [tex`Viertelkreis · $25\,\%$ im Kreisdiagramm`, dreisatz("Prozent", "Grad", [[100,360],[1,"3,6"],[25,90]])],
+    [tex`Winkelart von $125^\circ$`, tex`$90^\circ<125^\circ<180^\circ$ → stumpf`],
+    [tex`Dreieck mit $45^\circ,45^\circ,90^\circ$`, tex`Gleichschenklig und rechtwinklig`],
+  ],
+  winkelsaetze: [
+    tex`Scheitelwinkel liegen gegenüber, Nebenwinkel nebeneinander. An Parallelen sind Stufenwinkel (gleiche Lage) und Wechselwinkel (gegenüberliegende Seiten der Schnittgeraden) jeweils gleich groß.`,
+    [tex`Geradenkreuzung · Nebenwinkel`, tex`$\beta=180^\circ-60^\circ=120^\circ$`],
+    [tex`Geradenkreuzung · Scheitelwinkel`, tex`$\gamma=60^\circ$`],
+    [tex`Gleiche Lage an den Parallelen`, tex`$\delta=60^\circ$`],
+    [tex`Außen an gegenüberliegenden Seiten der Schnittgeraden`, tex`$\varepsilon=60^\circ$`],
+    [tex`Dreieck · Innenwinkelsumme $180^\circ$`, tex`$\alpha=180^\circ-50^\circ-60^\circ=70^\circ$`],
+    [tex`Dreieck · Außenwinkel`, tex`$\beta=180^\circ-60^\circ=120^\circ$`],
+  ],
+  schraegbild: [
+    tex`Tiefenkanten verkürzt und parallel zeichnen.`,
+    [tex`Würfel mit $a=4\,\mathrm{cm}$ bei $45^\circ$ und Faktor $\frac12$`, tex`Vorderes Quadrat $4\,\mathrm{cm}\times4\,\mathrm{cm}$.
+Tiefe $4\,\mathrm{cm}\cdot\frac12=2\,\mathrm{cm}$. Endpunkte verbinden.`],
+  ],
+  dreiecke_zeichnen: [
+    tex`Kongruenzsätze: S steht für Seite, W für Winkel.`,
+    [tex`SSS · $AB=5\,\mathrm{cm}$, $AC=4\,\mathrm{cm}$, $BC=3\,\mathrm{cm}$`, tex`Zeichne $AB$. Kreise um $A$ und $B$ mit Radien $4\,\mathrm{cm}$ und $3\,\mathrm{cm}$. Verbinde einen Schnittpunkt $C$ mit $A$ und $B$.`],
+    [tex`WSW · $AB=5\,\mathrm{cm}$, $\alpha=60^\circ$, $\beta=45^\circ$`, tex`Beide Winkel auf derselben Seite von $AB$ antragen. Schnittpunkt der Schenkel: $C$.`],
+    [tex`SWS · $AB=5\,\mathrm{cm}$, $AC=4\,\mathrm{cm}$, $\alpha=60^\circ$`, tex`Zeichne $AB$. Trage in $A$ den Winkel an und markiere $C$ auf dem Schenkel im Abstand $4\,\mathrm{cm}$. Verbinde $B$ und $C$.`],
+    [tex`SsW · $AB=5\,\mathrm{cm}$, $BC=6\,\mathrm{cm}$, $\alpha=50^\circ$`, tex`Zeichne $AB$ und den Winkel bei $A$. Der Kreis um $B$ mit Radius $6\,\mathrm{cm}$ schneidet den freien Schenkel in $C$. Verbinde $B$ und $C$.`],
+  ],
+  vierecke_zeichnen: [
+    tex`Innenwinkelsumme im Viereck: $360^\circ$`,
+    [tex`Rechteck mit $a=5\,\mathrm{cm}$ und $b=3\,\mathrm{cm}$`, tex`Zeichne $AB=5\,\mathrm{cm}$. In $A$ und $B$ je $3\,\mathrm{cm}$ senkrecht zur selben Seite abtragen. Endpunkte verbinden.`],
+  ],
+  lineare_funktionen_zeichnen: [
+    tex`$y=mx+b$ mit Steigung $m=\dfrac{\Delta y}{\Delta x}$ und $y$-Achsenabschnitt $b$.`,
+    [tex`Zeichne $y=2x-1$ und bestimme die Nullstelle.`, tex`Gerade durch $P(0\mid-1)$ und $Q(1\mid1)$ zeichnen.
+$\begin{aligned}2x-1&=0&&\mid +1\\2x&=1&&\mid :2\\x&=0{,}5\end{aligned}$
+Schnittpunkt mit der $x$-Achse: $N(0{,}5\mid0)$`],
+  ],
+  funktionen: [
+    tex`Setze das Argument $x$ ein. Der Funktionswert $f(x)$ ist die zugehörige $y$-Koordinate.`,
+    [tex`Berechne $f(3)$ für $f(x)=2x+1$.`, tex`$f(3)=2\cdot3+1=7$`],
+    [tex`$P(-2\mid y)$ auf der Parabel $f(x)=x^2-3$`, tex`$y=(-2)^2-3=1$`],
+    [tex`Wertetabelle für $f(x)=2x^2$`, tex`$\begin{array}{c|rrrrr}x&-2&-1&0&1&2\\\hline f(x)&8&2&0&2&8\end{array}$`],
+  ],
+  wahr_falsch: [
+    tex`Ein Gegenbeispiel widerlegt eine allgemeine Aussage.`,
+    [tex`Jede durch $4$ teilbare Zahl ist gerade.`, tex`Wahr: Jedes Vielfache von 4 ist auch ein Vielfaches von 2, denn $4=2\cdot2$.`],
+    [tex`Jede Primzahl ist ungerade.`, tex`Falsch: $2$ ist eine gerade Primzahl.`],
+  ],
 };
-
-for (let n = 2; n <= 10; n++) {
-  lexikonBeispiele["einmaleins_" + n] = [mal[0], [n + " · 6", String(n * 6)]];
-  lexikonBeispiele["geteilt_durch_" + n] = [durch[0], [n * 6 + " : " + n, "6"]];
-}
-
-for (const [limit, a, b] of [[10, 4, 3], [20, 8, 7], [50, 26, 17], [100, 48, 37], [1000, 458, 276]]) {
-  const sum = [a + " + " + b, String(a + b)];
-  const difference = [(a + b) + " − " + b, String(a)];
-  lexikonBeispiele["addition_bis_" + limit] = [plus[0], sum];
-  lexikonBeispiele["subtraktion_bis_" + limit] = [minus[0], difference];
-  if ([20, 100, 1000].includes(limit)) {
-    lexikonBeispiele["addition_subtraktion_bis_" + limit] = [plus[0] + "   |   " + minus[0], sum, difference];
-  }
-}

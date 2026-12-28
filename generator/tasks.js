@@ -3066,11 +3066,11 @@ function createTask(type, grade = 5, options = {}) {
       }
       const x = isCalculatorMode ? (d - b) / (a - c) : integerSolution;
       const format = (value) => printNumber(value / scale);
-      const bPart = b >= 0 ? `+ ${b}` : `- ${format(Math.abs(b))}`;
+      const bPart = b >= 0 ? `+ ${format(b)}` : `- ${format(Math.abs(b))}`;
       const dPart = d >= 0 ? `+ ${format(d)}` : `- ${format(Math.abs(d))}`;
       const op1 = c >= 0 ? `- ${format(c)}x` : `+ ${format(Math.abs(c))}x`;
       const aMinusC = a - c;
-      const op2 = b >= 0 ? `- ${b}` : `+ ${format(Math.abs(b))}`;
+      const op2 = b >= 0 ? `- ${format(b)}` : `+ ${format(Math.abs(b))}`;
       const dMinusB = d - b;
       const divOp = wrapNegative(aMinusC / scale);
       textDisplay = `Löse die Gleichung schrittweise:<br>\\( ${format(a)}x ${bPart} = ${format(c)}x ${dPart} \\)`;

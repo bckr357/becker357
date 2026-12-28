@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bruchlabor</title>
+  <script src="../../js/modules/site-theme.js"></script>
+  <link rel="stylesheet" href="../../css/typography.css">
+  <link rel="stylesheet" href="../../css/shell.css">
+  <script defer src="../tool-home.js"></script>
+  <script defer src="../../js/renderer/fraction-renderer.js"></script>
+  <script defer src="bruchlabor.js"></script>
+  <style>
+    :root { --paper:white; --edge:#cedae6; --ink:#19304a; --bg:#f1f5fa; --accent:#175eb3 }
+    :root[data-theme=dark] { color-scheme:dark; --paper:#192639; --edge:#425570; --ink:#edf5ff; --bg:#101926; --accent:#246ac2 }
+    * { box-sizing:border-box }
+    body { margin:auto; padding:12px; max-width:1100px; background:var(--bg); color:var(--ink); font:15px/1.45 var(--font-ui) }
+    h1 { font-size:1.35rem; margin:0 auto 0 0 }
+    header, nav, section, article, label, #controls { display:flex; align-items:center; flex-wrap:wrap; gap:10px }
+    header, nav { margin-bottom:10px }
+    header .visualization-tool-home { margin:0 }
+    header select { padding:6px }
+    nav { gap:5px }
+    nav button { flex:auto; padding:7px 5px; font-size:.875rem; white-space:nowrap }
+    @media(max-width:940px) {
+      nav { display:grid; grid-template-columns:repeat(3,1fr) }
+    }
+    button, select { font:inherit; font-weight:600; color:inherit; background:var(--paper); border:1px solid var(--edge); border-radius:9px; padding:9px 12px; cursor:pointer }
+    button:hover { border-color:#51b6e8 }
+    button[aria-pressed=true] { color:white; background:var(--accent); border-color:transparent }
+    #controls, article { background:var(--paper); border:1px solid var(--edge); border-radius:16px; padding:16px; justify-content:center }
+    #controls, #inputs { gap:12px 18px }
+    #inputs { display:flex; flex-wrap:wrap; align-items:center; justify-content:center }
+    #random { background:var(--accent); color:white }
+    main.stacked-models { --model-columns:1 }
+    article:has(> figure) { display:grid; grid-template-columns:repeat(var(--model-columns, 2),minmax(0,1fr)); align-items:start; align-content:start; gap:12px 8px }
+    article:has(> figure) > div { grid-column:1 / -1; text-align:center }
+    figure { margin:0; width:100%; text-align:center; overflow-wrap:anywhere }
+    figure svg { margin:auto }
+    figcaption { font-size:.9rem; font-weight:600 }
+    section { align-items:stretch }
+    article { flex:1 1 270px; min-width:0; flex-direction:column; gap:6px }
+    article > div { font-size:1.35rem; font-weight:600 }
+    .comparison { font-size:1.5rem; font-weight:600 }
+    svg { display:block }
+    .fraction { display:inline-grid; vertical-align:middle; text-align:center; line-height:1.25; min-width:1em }
+    .fraction span:first-child { border-bottom:2px solid; padding:0 4px }
+    .pair { display:grid; gap:4px; background:linear-gradient(currentColor,currentColor) center / 100% 2px no-repeat }
+    .pair select { padding:5px 10px }
+    p { text-align:center; margin:18px auto }
+    #a, #b { padding-left:12px; border-left:5px solid #51b6e8 }
+    #b { border-color:#ffa65b }
+    @media(max-width:600px) {
+      main { --model-columns:1 }
+      body { padding:10px }
+      #controls { gap:12px }
+      article { padding:10px }
+    }
+    @media(max-width:460px) {
+      header { gap:5px }
+      header label { font-size:0 }
+      header select { font-size:.85rem; max-width:38vw }
+      nav button { padding:7px 1px; font-size:.8rem }
+    }
+  </style>
+</head>
+<body>
+  <header data-tool-home="toolbar">
+    <h1>Bruchlabor</h1>
+    <label>Modell
+      <select id="model">
+        <option value="streifen">Streifen</option>
+        <option value="rechteck">Rechteck</option>
+        <option value="kreis">Kreis</option>
+        <option value="strecke">Streckenabschnitt</option>
+        <option value="alle">Alle Modelle</option>
+      </select>
+    </label>
+  </header>
+  <nav aria-label="Rechenart">
+    <button aria-pressed="true">Darstellen</button>
+    <button aria-pressed="false">Erweitern</button>
+    <button aria-pressed="false">Kürzen</button>
+    <button aria-pressed="false">Addieren</button>
+    <button aria-pressed="false">Subtrahieren</button>
+    <button aria-pressed="false">Vergleichen</button>
+    <button aria-pressed="false" title="Bruch mal ganze Zahl">Bruch · Zahl</button>
+    <button aria-pressed="false" title="Bruch geteilt durch ganze Zahl">Bruch : Zahl</button>
+    <button aria-pressed="false" title="Brüche multiplizieren">Bruch · Bruch</button>
+  </nav>
+  <div id="controls">
+    <div id="inputs"></div>
+    <button id="random">Zufallsaufgabe</button>
+    <button id="solution">Lösung ausblenden</button>
+  </div>
+  <main aria-live="polite"></main>
+</body>
+</html>

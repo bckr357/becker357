@@ -27,6 +27,29 @@ for (const path of [
 
 const { formatStandaloneMath } = context.formatUtils;
 {
+  // Gleiche Dezimalgleichung mit positiver und negativer linker Konstante.
+  const math = vm.runInContext("Math", context);
+  const random = math.random;
+  try {
+    for (const [index, term, operation, result] of [
+      [1055, "+ 5,6", "- 5,6", "-1,12"],
+      [944, "- 5,6", "+ 5,6", "-1,67"],
+    ]) {
+      // Ziehungen für a, c, b, d in Zehnteln. Bei a und b entfällt die Null.
+      const draws = [225.5 / 518, 429.5 / 519, (index + 0.5) / 2000, 1284.5 / 2001];
+      math.random = () => draws.shift();
+      const task = context.createTask("lineare_gleichungen_beidseitig", 8, { mode: "calculator" });
+      for (const text of [task.textDisplay, task.textPrint]) {
+        assert.ok(text.includes(`-3,4x ${term} = 17x + 28,4`));
+      }
+      assert.ok(task.solution.includes(`-20,4x ${term} &= 28,4 &&| \\, ${operation}`));
+      assert.ok(task.solution.includes(`x &\\approx ${result}`));
+    }
+  } finally {
+    math.random = random;
+  }
+}
+{
   const math = vm.runInContext("Math", context);
   const random = math.random;
   let seed = 74;

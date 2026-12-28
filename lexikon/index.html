@@ -6,10 +6,21 @@
   <title>Mathe-Lexikon · becker357</title>
   <link rel="icon" href="../img/favicon.ico">
   <script src="../js/modules/site-theme.js"></script>
+  <script>
+    window.MathJax = {
+      tex: { inlineMath: [["$", "$"]] },
+      svg: { fontCache: "local" },
+      startup: { typeset: false },
+    };
+  </script>
+  <script defer src="../visualisierung/vendor/mathjax-3.2.2/tex-svg.js"></script>
   <link rel="stylesheet" href="../css/base.css">
   <link rel="stylesheet" href="lexikon.css">
   <script defer src="../generator/task-types.js"></script>
+  <script defer src="../js/modules/share-link.js"></script>
   <script defer src="beispiele.js"></script>
+  <script defer src="begriffe.js"></script>
+  <script defer src="themen.js"></script>
   <script defer src="lexikon.js"></script>
 </head>
 <body>

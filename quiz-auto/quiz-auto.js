@@ -134,7 +134,14 @@ const app = createApp({
     }
     if (directTaskType) {
       const allowed = new Set(availableTypes.value);
-      if (allowed.has(directTaskType)) selectedTypes.value = [directTaskType];
+      if (allowed.has(directTaskType)) {
+        selectedTypes.value = [directTaskType];
+        const variant = urlParams.get("variant");
+        if (variant && Object.hasOwn(variantChoices[directTaskType] ?? {}, variant)) {
+          taskVariants[directTaskType] = [variant];
+          expandedVariants[directTaskType] = true;
+        }
+      }
     }
 
     const stripHtml = (value = "") =>
