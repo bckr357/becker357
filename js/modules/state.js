@@ -61,16 +61,36 @@ window.MTGStateModule = {
     };
     const taskNumbers = computed(() => numberTasks(tasks.value));
 
+    const taskForSourceFormat = (task, pages = worksheetA5Pages.value) => {
+      if (!task.worksheetCells) return task;
+      const columnCount = task.worksheetCells.length;
+      const { a4PairTypes, renderWorksheetRow } = window.MTGTaskGenerationModule;
+      const useAllColumns =
+        pages === 1 && (columnCount === 3 || a4PairTypes.has(task.type));
+      const visibleCells = task.worksheetCells.slice(
+        0,
+        useAllColumns ? columnCount : columnCount - 1,
+      );
+      return {
+        ...task,
+        visibleCells,
+        ...renderWorksheetRow(visibleCells, columnCount === 2),
+      };
+    };
+    const visibleTasks = computed(() =>
+      tasks.value.map((task) => taskForSourceFormat(task)),
+    );
+
     const rowWiseFirstColumnTasks = computed(() =>
-      tasks.value.filter((_, index) => index % 2 === 0),
+      visibleTasks.value.filter((_, index) => index % 2 === 0),
     );
     const rowWiseSecondColumnTasks = computed(() =>
-      tasks.value.filter((_, index) => index % 2 === 1),
+      visibleTasks.value.filter((_, index) => index % 2 === 1),
     );
     const presentationTaskColumns = computed(() => {
       if (presentationColumns.value === 1) {
         return [
-          tasks.value.map((task, index) => ({
+          visibleTasks.value.map((task, index) => ({
             task,
             number: taskNumbers.value[index],
           })),
@@ -91,7 +111,10 @@ window.MTGStateModule = {
 
     const getWorksheetTaskPoints = (task, defaultPoints = 0) => {
       const points = task.punkte > 0 ? task.punkte : defaultPoints;
-      if (task.textPrint?.includes('<table class="two-column-task">')) {
+      if (task.visibleCells?.length > 1) {
+        return (points || 1) * task.visibleCells.length;
+      }
+      if (!task.visibleCells && task.textPrint?.includes('<table class="two-column-task">')) {
         return (points || 1) * 2;
       }
       return points;
@@ -101,7 +124,7 @@ window.MTGStateModule = {
       const entries = [];
       const regularGroups = new Map();
       const bonusGroups = new Map();
-      for (const task of tasks.value) {
+      for (const task of visibleTasks.value) {
         if (!worksheetGroupByType.value || !task.type) {
           entries.push({ task });
           continue;
@@ -175,6 +198,7 @@ window.MTGStateModule = {
       showWorksheetPoints,
       gtNumber,
       worksheetA5Pages,
+      taskForSourceFormat,
       worksheetGroupByType,
       weights,
       detailedSolutions,

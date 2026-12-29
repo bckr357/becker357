@@ -770,6 +770,31 @@
   width: 100%;
 }
 
+.fraction-picker {
+  width: min(100%, 360px);
+  text-align: center;
+}
+.fraction-picker > div:last-child {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.6rem;
+}
+.fraction-picker .btn {
+  min-width: 42px;
+  min-height: 42px;
+  padding: 4px;
+  color: inherit;
+  border: 1px solid currentColor;
+}
+.fraction-picker:not([aria-disabled="true"]) [data-part] {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.fraction-picker:not([aria-disabled="true"]) [data-part]:hover {
+  opacity: 0.75;
+}
+
 .quiz-single-answer-actions {
   display: flex;
   justify-content: center;

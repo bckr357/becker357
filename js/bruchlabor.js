@@ -1,6 +1,6 @@
 ﻿(() => {
   "use strict";
-  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  const gcd = (a, b) => (b ? gcd(b, a % b) : Math.abs(a));
   const range = (start, end) =>
     Array.from({ length: end - start + 1 }, (_, i) => start + i);
   const proper = (max) =>
@@ -9,31 +9,136 @@
   const binary = (mode) => [3, 4, 5, 8, 16].includes(mode);
   const divisors = (n, d) => range(2, d).filter((k) => !(n % k || d % k));
 
-  function evaluate({ mode, n, d, m, e, k }) {
+  const operations = [
+    "show",
+    "expand",
+    "reduce",
+    "add",
+    "subtract",
+    "compare",
+    "scale",
+    "share",
+    "multiply",
+    "read",
+    "equivalent",
+    "order",
+    "line",
+    "complement",
+    "quantity",
+    "convert",
+    "divide",
+  ];
+
+  function calculate(operation, values) {
+    if (operation === "order") {
+      const { items } = values;
+      if (
+        !Array.isArray(items) ||
+        items.some(
+          (pair) =>
+            !Array.isArray(pair) ||
+            !Number.isSafeInteger(pair[0]) ||
+            !Number.isSafeInteger(pair[1]) ||
+            pair[1] <= 0,
+        )
+      )
+        throw new RangeError("Ungültige Bruchliste");
+      return { ordered: [...items].sort(([a, b], [v, w]) => a * w - v * b) };
+    }
+    const { n, d, m = 1, e = 1, k = 1 } = values;
+    if (![n, d, m, e, k].every(Number.isSafeInteger) || d <= 0 || e <= 0)
+      throw new RangeError("Ungültige Bruchwerte");
     const common = (d * e) / gcd(d, e);
     const x = n * (common / d);
     const y = m * (common / e);
-    if (mode === 16) return { common, x, y, num: n * e, den: d * m };
-    const [num, den] = [
-      [n, d],
-      [n * k, d * k],
-      [n / k, d / k],
-      [x + y, common],
-      [x - y, common],
-      [Math.sign(x - y), 1],
-      [n * k, d],
-      [n, d * k],
-      [n * m, d * e],
-    ][mode];
-    return { common, x, y, num, den };
+    const result = {
+      show: [n, d],
+      read: [n, d],
+      expand: [n * k, d * k],
+      reduce: [n / k, d / k],
+      add: [x + y, common],
+      subtract: [x - y, common],
+      compare: [Math.sign(x - y), 1],
+      scale: [n * k, d],
+      share: [n, d * k],
+      multiply: [n * m, d * e],
+      divide: [n * e, d * m],
+      equivalent: [n * k, d * k],
+      line: [n * k, d * k],
+      complement: [d - n, d],
+      quantity: [n, d],
+      convert: [n, d],
+    }[operation];
+    if (!Array.isArray(result))
+      throw new TypeError("Unbekannte Bruchoperation");
+    const [num, den] = result;
+    if (!Number.isSafeInteger(num) || !Number.isSafeInteger(den) || !den)
+      throw new RangeError("Ungültiger Faktor oder Divisor");
+    const factor = gcd(num, den) * Math.sign(den);
+    const answer = {
+      common,
+      x,
+      y,
+      num,
+      den,
+      reduced: { num: num / factor, den: den / factor },
+    };
+    if (operation === "convert") {
+      answer.decimal = n / d;
+      answer.percent = (100 * n) / d;
+      answer.whole = Math.trunc(n / d);
+      answer.remainder = n % d;
+    }
+    if (operation === "quantity") {
+      const unit =
+        values.whole != null
+          ? values.whole / d
+          : values.part != null
+            ? values.part / n
+            : k;
+      if (!Number.isFinite(unit))
+        throw new RangeError("Das Ganze ist nicht bestimmbar.");
+      answer.part = values.part ?? unit * n;
+      answer.whole = values.whole ?? unit * d;
+    }
+    return answer;
+  }
+
+  function evaluate(task) {
+    return calculate(operations[task.mode], task);
+  }
+
+  function render({ num, den }, options) {
+    return globalThis.MTGFractionRenderer.render(num, den, options);
+  }
+
+  // Both directions use the same partition, including unreduced fractions.
+  function modelTask({
+    model = pick(["rechteck", "streifen", "strecke"]),
+    direction = pick(["mark", "read"]),
+    grade = 5,
+  } = {}) {
+    if (
+      !["rechteck", "streifen", "strecke"].includes(model) ||
+      !["mark", "read"].includes(direction)
+    )
+      throw new TypeError("Ungültige Modellaufgabe");
+    const max = grade <= 5 ? 8 : 12;
+    const den = pick(
+      range(2, max).filter(
+        (d) => model !== "rechteck" || [4, 6, 8, 9, 10, 12].includes(d),
+      ),
+    );
+    const num = pick(range(1, den - 1));
+    return { model, direction, num, den };
   }
 
   function issue(task, limit = 36) {
     const { mode, n, d, k } = task;
     if (mode >= 9 && mode <= 15) return "";
-    const { num, den, common } = evaluate(task);
     if (mode === 2 && !divisors(n, d).includes(k))
       return "Dieser Bruch ist vollständig gekürzt. Probiere 4/6.";
+    const { num, den, common } = evaluate(task);
     if (mode === 4 && num < 0)
       return "Der erste Bruch muss mindestens so groß sein wie der zweite.";
     if (mode === 16 && num >= den)
@@ -55,15 +160,21 @@
     return items;
   }
 
-  function generateExtra(mode, level, previous) {
+  function generateExtra(mode, level, previous, lineLimit = 1) {
     const max = level ? 12 : 6;
     const pool = proper(max).filter(([a, b]) => {
       if (mode === 15) return 1000 % b === 0 && gcd(a, b) === 1;
       if (mode === 11) return b >= (level ? 5 : 4);
       return true;
     });
+    const fractions =
+      mode === 12 && lineLimit > 1
+        ? pool.flatMap(([n, d]) =>
+            range(0, lineLimit - 1).map((whole) => [whole * d + n, d]),
+          )
+        : pool;
     const [n, d] = pick(
-      pool.filter(([a, b]) => a !== previous?.n || b !== previous?.d),
+      fractions.filter(([a, b]) => a !== previous?.n || b !== previous?.d),
     );
     const task = {
       mode,
@@ -113,8 +224,34 @@
     return task;
   }
 
-  function generate(mode, level, previous) {
+  function generateNumberLine(level, previous) {
+    const task = generateExtra(12, level, previous, 3);
+    return { ...task, mixed: task.n > task.d && Math.random() < 0.5 };
+  }
+
+  const taskPools = new Map();
+  function generate(mode, level = 0, previous) {
+    if (typeof mode === "string") mode = operations.indexOf(mode);
+    if (!Number.isInteger(mode) || !operations[mode] || ![0, 1].includes(level))
+      throw new RangeError("Unbekannte Aufgabe oder Schwierigkeit");
     if (mode >= 9 && mode <= 15) return generateExtra(mode, level, previous);
+    const key = mode + "/" + level;
+    if (!taskPools.has(key)) taskPools.set(key, buildPool(mode, level));
+    const pool = taskPools.get(key);
+    const choices = previous
+      ? pool.filter(
+          ({ n, d, m, e, k }) =>
+            n !== previous.n ||
+            d !== previous.d ||
+            (binary(mode) && (m !== previous.m || e !== previous.e)) ||
+            ([1, 2, 6, 7].includes(mode) && k !== previous.k),
+        )
+      : pool;
+    // The lab edits the selected values in place.
+    return { ...pick(choices) };
+  }
+
+  function buildPool(mode, level) {
     const max = [6, 12][level];
     const limit = [12, 36][level];
     const fractions = proper(max);
@@ -129,14 +266,6 @@
           if (mode === 4 && n * e === m * d) return;
         }
         if (mode === 8 && level && gcd(n, e) * gcd(m, d) === 1) return;
-        if (
-          previous &&
-          n === previous.n &&
-          d === previous.d &&
-          (!binary(mode) || (m === previous.m && e === previous.e)) &&
-          (![1, 2, 6, 7].includes(mode) || k === previous.k)
-        )
-          return;
         candidates.push(task);
       };
       if (binary(mode)) {
@@ -148,7 +277,7 @@
       } else if (mode === 0) consider(base);
       else for (const k of range(2, [3, 6][level])) consider({ ...base, k });
     }
-    return pick(candidates);
+    return candidates;
   }
 
   const conversions = [
@@ -226,7 +355,11 @@
       return "Der Wert stimmt. Kürze noch vollständig.";
     return "Richtig!";
   }
-  globalThis.BruchlaborTasks = {
+  globalThis.MTGBruchlabor = globalThis.BruchlaborTasks = {
+    calculate,
+    render,
+    modelTask,
+    operations,
     gcd,
     range,
     binary,
@@ -234,6 +367,7 @@
     evaluate,
     issue,
     generate,
+    generateNumberLine,
     check,
     conversions,
   };

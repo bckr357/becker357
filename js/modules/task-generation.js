@@ -1,16 +1,47 @@
 window.MTGTaskGenerationModule = {
-  createTaskGenerationModule({ state, createTask, selectedGrade }) {
-    const buildTwoColumnTaskTable = (cells) => {
-      const cellHtml = cells
-        .map(
-          (cell) =>
-            `<td class="two-column-task-cell">${formatUtils.formatStandaloneMath(cell, true)}</td>`,
-        )
+  a4PairTypes: new Set([
+    "runden",
+    "einheiten",
+    "vorrang",
+    "brueche_kuerzen",
+    "brueche_umwandeln",
+    "brueche_addieren_subtrahieren",
+    "brueche_multiplizieren_dividieren",
+    "anteile",
+    "prozentrechnung",
+    "zinsen",
+    "terme_zusammenfassen",
+    "terme_umformen",
+    "schriftliche_addition_subtraktion",
+    "schriftliche_multiplikation_division",
+    "lineare_gleichungen_einfach",
+    "lineare_gleichungen",
+    "lineare_gleichungen_beidseitig",
+    "lineare_gleichungen_umstellen",
+  ]),
+
+  renderWorksheetRow(cells, equalColumns = false) {
+    if (cells.length === 1) {
+      const { textDisplay, textPrint, solution } = cells[0];
+      return { textDisplay, textPrint, solution };
+    }
+    const table = (field) => {
+      const html = cells
+        .map((cell) => `<td class="two-column-task-cell">${cell[field]}</td>`)
         .join("");
-
-      return `<table class="two-column-task"><tr>${cellHtml}</tr></table>`;
+      const classes = equalColumns
+        ? "two-column-task worksheet-equal-columns"
+        : "two-column-task";
+      return `<table class="${classes}"><tr>${html}</tr></table>`;
     };
+    return {
+      textDisplay: table("textDisplay"),
+      textPrint: table("textPrint"),
+      solution: table("solution"),
+    };
+  },
 
+  createTaskGenerationModule({ state, createTask, selectedGrade }) {
     const twoColumnTaskTypes = new Set([
       "dezimalbrueche_addieren_subtrahieren",
       "dezimalbrueche_multiplizieren_dividieren",
@@ -104,7 +135,34 @@ window.MTGTaskGenerationModule = {
       if (variants) effectiveOptions.variant = pick(variants);
       const choose = (settings, penalty) =>
         quality.choose(() => generate(settings), penalty, type);
-      if (!usesCentralTwoColumns) return choose(effectiveOptions);
+      if (!usesCentralTwoColumns && !window.MTGTaskGenerationModule.a4PairTypes.has(type)) {
+        return choose(effectiveOptions);
+      }
+
+      const toWorksheetCell = (cell) => ({
+        textDisplay: formatUtils.formatStandaloneMath(
+          cell.textDisplay ?? "",
+          usesCentralTwoColumns,
+        ),
+        textPrint: formatUtils.formatStandaloneMath(
+          cell.textPrint ?? cell.textDisplay ?? "",
+          usesCentralTwoColumns,
+        ),
+        solution: formatUtils.formatStandaloneMath(
+          cell.solution ?? "",
+          usesCentralTwoColumns,
+        ),
+        ...(cell.qualityData && { qualityData: cell.qualityData }),
+      });
+
+      if (!usesCentralTwoColumns) {
+        const first = choose(effectiveOptions);
+        const second = choose(effectiveOptions);
+        return {
+          ...first,
+          worksheetCells: [first, second].map(toWorksheetCell),
+        };
+      }
 
       const columnOptions = (isLeft) =>
         type === "potenzen"
@@ -120,20 +178,16 @@ window.MTGTaskGenerationModule = {
             : 0,
       );
 
+      const third = choose(columnOptions(pick([true, false])), (task) =>
+        [generated, second].some((cell) => cell.textDisplay === task.textDisplay)
+          ? 100
+          : 0,
+      );
+      const worksheetCells = [generated, second, third].map(toWorksheetCell);
       return {
         ...generated,
-        textDisplay: buildTwoColumnTaskTable([
-          generated.textDisplay ?? "",
-          second.textDisplay ?? "",
-        ]),
-        textPrint: buildTwoColumnTaskTable([
-          generated.textPrint ?? generated.textDisplay ?? "",
-          second.textPrint ?? second.textDisplay ?? "",
-        ]),
-        solution: buildTwoColumnTaskTable([
-          generated.solution ?? "",
-          second.solution ?? "",
-        ]),
+        worksheetCells,
+        ...window.MTGTaskGenerationModule.renderWorksheetRow(worksheetCells.slice(0, 2)),
       };
     };
 
@@ -170,6 +224,7 @@ window.MTGTaskGenerationModule = {
         textDisplay: generated.textDisplay ?? "",
         textPrint: generated.textPrint ?? "",
         solution: generated.solution,
+        ...(generated.worksheetCells && { worksheetCells: generated.worksheetCells }),
         ...(generated.qualityData && { qualityData: generated.qualityData }),
         punkte: normalizeTaskPoints(
           generated.punkte ?? window.MTGTaskTypes?.definitions?.[type]?.punkte,
@@ -184,6 +239,7 @@ window.MTGTaskGenerationModule = {
         textDisplay: task.textDisplay ?? "",
         textPrint: task.textPrint ?? "",
         loesung: task.solution,
+        ...(task.worksheetCells && { worksheetCells: task.worksheetCells }),
         ...(task.qualityData && { qualityData: task.qualityData }),
         punkte: normalizeTaskPoints(task.punkte),
         zusatzaufgabe: task.zusatzaufgabe === true,
@@ -278,6 +334,20 @@ window.MTGTaskGenerationModule = {
             item.textPrint ?? item.aufgabe ?? item.task ?? "",
           ),
           solution: sanitize(item.loesung ?? item.solution ?? ""),
+          ...(Array.isArray(item.worksheetCells) &&
+            [2, 3].includes(item.worksheetCells.length) &&
+            item.worksheetCells.every((cell) =>
+              ["textDisplay", "textPrint", "solution"].every(
+                (field) => typeof cell?.[field] === "string",
+              ),
+            ) && {
+              worksheetCells: item.worksheetCells.map((cell) => ({
+                textDisplay: sanitize(cell.textDisplay),
+                textPrint: sanitize(cell.textPrint),
+                solution: sanitize(cell.solution),
+                ...(cell.qualityData && { qualityData: cell.qualityData }),
+              })),
+            }),
           ...(item.qualityData && { qualityData: item.qualityData }),
           punkte: normalizeTaskPoints(item.punkte),
           zusatzaufgabe: item.zusatzaufgabe === true,

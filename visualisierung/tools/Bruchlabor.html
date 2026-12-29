@@ -8,8 +8,10 @@
     <link rel="stylesheet" href="../../css/typography.css" />
     <link rel="stylesheet" href="../../css/shell.css" />
     <script defer src="../tool-home.js"></script>
+    <script defer src="../../js/utils.js"></script>
     <script defer src="../../js/renderer/fraction-renderer.js"></script>
-    <script defer src="bruchlabor-tasks.js"></script>
+    <script defer src="../../js/bruchlabor.js"></script>
+    <script defer src="../../js/bruchlabor-generator.js"></script>
     <script defer src="bruchlabor.js"></script>
     <style>
       :root {
@@ -111,32 +113,48 @@
         height: 4px;
         background: currentColor;
       }
-      #problem .numberline button {
+      .numberline::after {
+        content: "";
+        position: absolute;
+        left: 100%;
+        top: 50%;
+        transform: translateY(-50%);
+        border: 7px solid transparent;
+        border-left: 12px solid currentColor;
+        pointer-events: none;
+      }
+      .numberline-mark {
         position: absolute;
         top: 2px;
         transform: translate(-50%, -50%);
+        display: grid;
+        place-items: center;
         width: var(--step);
-        min-width: 0;
         height: 44px;
+      }
+      #problem .numberline-mark {
+        min-width: 0;
         padding: 0;
         border: 0;
         background: transparent;
       }
-      .numberline button::before {
+      .numberline-mark::before {
         content: "";
-        display: block;
-        margin: auto;
         width: 2px;
-        height: 18px;
-        background: var(--ink);
+        height: 12px;
+        background: currentColor;
       }
-      .numberline button[aria-pressed="true"]::before {
+      .numberline-mark.whole::before {
+        height: 20px;
+      }
+      .numberline-mark[aria-pressed="true"]::before,
+      .numberline-mark[data-solution-point]::before {
         background: #eb862c;
         border-radius: 50%;
         width: 14px;
         height: 14px;
       }
-      .numberline span {
+      .numberline-mark span {
         position: absolute;
         top: 34px;
         left: 50%;

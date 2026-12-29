@@ -1,5 +1,16 @@
 {
   "tabWidth": 2,
   "htmlWhitespaceSensitivity": "css",
-  "endOfLine": "auto"
+  "endOfLine": "auto",
+  "overrides": [
+    {
+      "files": [
+        "generator/index.html",
+        "quiz/index.html",
+        "quiz-auto/index.html",
+        "quiz-auto/teacher-dashboard.html"
+      ],
+      "options": { "parser": "vue" }
+    }
+  ]
 }

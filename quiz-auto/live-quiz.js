@@ -297,6 +297,7 @@
           phase: "open",
           factor,
           mode: task.answer.kind || "advanced",
+          fractionPicker: task.answer.picker ?? null,
           help: !!task.help,
         });
         return game;

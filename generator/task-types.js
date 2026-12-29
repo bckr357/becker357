@@ -467,6 +467,21 @@ const taskTypeDefinitions = {
     modes: ["default"],
     punkte: 4,
   },
+  brueche_darstellen: {
+    shareLinkId: 127,
+    topic: "brueche",
+    label: "Brüche darstellen",
+    from: "klasse5",
+    modes: ["default", "quiz"],
+  },
+  brueche_verstehen: {
+    shareLinkId: 128,
+    topic: "brueche",
+    label: "Brüche verstehen",
+    hasHelp: true,
+    from: "klasse6",
+    modes: ["default", "quiz"],
+  },
   brueche_kuerzen: {
     hasHelp: true,
     shareLinkId: 52,
@@ -927,6 +942,30 @@ for (const definition of Object.values(taskTypeDefinitions)) {
 Object.freeze(taskTypeDefinitions);
 
 const TASK_VARIANT_CHOICES = {
+  brueche_verstehen: {
+    compare: "Brüche vergleichen",
+    complement: "Zum Ganzen ergänzen",
+    equivalent: "Gleichwertige Brüche erkennen",
+    line: "Zahlengerade",
+  },
+  brueche_kuerzen: {
+    reduce: "Kürzen",
+    reduce_visual: "Kürzen mit Bild",
+  },
+  brueche_addieren_subtrahieren: {
+    add: "Addieren",
+    subtract: "Subtrahieren",
+    add_visual: "Addieren mit Bild",
+    subtract_visual: "Subtrahieren mit Bild",
+  },
+  brueche_darstellen: {
+    mark_rechteck: "Rechteck markieren",
+    mark_streifen: "Streifen markieren",
+    mark_strecke: "Strecke markieren",
+    read_rechteck: "Rechteck ablesen",
+    read_streifen: "Streifen ablesen",
+    read_strecke: "Strecke ablesen",
+  },
   zinseszins: {
     anlage: "Geldanlage",
     kredit: "Kreditrückzahlung",
@@ -936,6 +975,10 @@ const TASK_VARIANT_CHOICES = {
     divide: "Dividieren",
     scale: "Vervielfachen",
     share: "Teilen",
+    multiply_visual: "Multiplizieren mit Bild",
+    divide_visual: "Dividieren mit Bild",
+    scale_visual: "Vervielfachen mit Bild",
+    share_visual: "Teilen mit Bild",
   },
   brueche_umwandeln: {
     frac_to_dec: "Bruch → Dezimalzahl",

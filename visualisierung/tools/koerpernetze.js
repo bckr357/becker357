@@ -379,6 +379,7 @@
           points: [a[i], a[i + 1], b[i + 1], b[i]],
           color: offset > 0 ? 2 : 1,
           skin: true,
+          generatorLength: s,
         });
       for (const points of [a, b, [a[0], b[0]], [a[120], b[120]]])
         for (let i = 1; i < points.length; i++)
@@ -423,7 +424,7 @@
   }
   // The silhouette touches both ellipses at the same parameter angle.
   // Draw continuous arcs here instead of depth-sorting individual strips.
-  function drawSchoolSolid(parts, scale, colorFor) {
+  function drawSchoolSolid(parts, scale, colorFor, wireframe) {
     const caps = parts.filter((p) => p.radius);
     const [base, lid] = caps;
     const R = base.radius,
@@ -446,7 +447,7 @@
     ctx.save();
     ctx.fillStyle = "#76c5ee";
     arc(R, 0);
-    ctx.fill();
+    if (!wireframe) ctx.fill();
     if (angle < PI / 2) {
       const x = cos(angle),
         v = sin(angle) / 2;
@@ -455,7 +456,7 @@
       ctx.lineTo(R * x, y + R * v);
       ctx.lineTo(r * x, y + h + r * v);
       ctx.lineTo(-r * x, y + h + r * v);
-      ctx.fill();
+      if (!wireframe) ctx.fill();
       for (const sign of [-1, 1]) {
         ctx.beginPath();
         ctx.moveTo(sign * R * x, y + R * v);
@@ -481,11 +482,16 @@
     if (lid) {
       arc(r, h);
       ctx.fillStyle = "#ffc66d";
-      ctx.fill();
+      if (!wireframe) ctx.fill();
       stroke(colorFor(r));
       if (base.hole) {
         const inner = measures.r;
         arc(inner, h);
+        if (wireframe) {
+          stroke(colorFor(inner));
+          ctx.restore();
+          return;
+        }
         ctx.fillStyle = "#50cebe";
         ctx.fill();
         stroke(colorFor(inner));
@@ -506,6 +512,7 @@
     canvas.width = w * dpr;
     canvas.height = h * dpr;
     if (!model || !w || !h) return;
+    const wireframe = $("#wireframe").checked;
     const t = slider.value / 1000,
       cone = solid.value.startsWith("Kegel"),
       oblique = $("#view").value === "cavalier",
@@ -588,8 +595,31 @@
       const lid = parts.find((p) => p.lid);
       if (lid) lid.depth = Math.max(...parts.map((p) => p.depth)) + 4 / scale;
     }
+    if (round && wireframe && !oblique && t === 0) {
+      // The visible outline runs where adjacent mantle strips face opposite ways.
+      const facing = (part) => {
+        const [a, b, , d] = part.points;
+        return cross(sub(b, a), sub(d, a))[2] > 0;
+      };
+      for (let i = 1; i < parts.length; i++) {
+        const previous = parts[i - 1],
+          current = parts[i];
+        if (
+          !previous.skin ||
+          !current.skin ||
+          facing(previous) === facing(current)
+        )
+          continue;
+        const [a, , , b] = current.points;
+        ctx.beginPath();
+        path([a, b]);
+        ctx.strokeStyle = colorFor(current.generatorLength);
+        ctx.lineWidth = 2.2 / scale;
+        ctx.stroke();
+      }
+    }
     if (round && oblique && t === 0) {
-      drawSchoolSolid(parts, scale, colorFor);
+      drawSchoolSolid(parts, scale, colorFor, wireframe);
     } else
       for (const p of parts.sort(
         (a, b) =>
@@ -597,10 +627,11 @@
           (a.line ? 2 / scale : 0) -
           (b.depth + (b.line ? 2 / scale : 0)),
       )) {
+        if (wireframe && p.skin) continue;
         ctx.beginPath();
         path(p.points);
-        if (!p.line) {
-          ctx.closePath();
+        if (!p.line) ctx.closePath();
+        if (!p.line && !wireframe) {
           if (p.hole) {
             path(p.hole.map(project));
             ctx.closePath();
@@ -823,6 +854,7 @@
     update();
   };
   $("#view").onchange = draw;
+  $("#wireframe").onchange = draw;
   slider.oninput = draw;
   new ResizeObserver(draw).observe(canvas);
   new MutationObserver(draw).observe(document.documentElement, {

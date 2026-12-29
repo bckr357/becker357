@@ -69,7 +69,7 @@
             :aria-label="themeToggleLabel"
             :title="themeToggleLabel"
           >
-            <span aria-hidden="true">{{ isDarkMode ? '☀️' : '🌙' }}</span>
+            <span aria-hidden="true">{{ isDarkMode ? "☀️" : "🌙" }}</span>
           </button>
           <button v-if="loggedIn" type="button" @click="logout">
             Abmelden
@@ -101,54 +101,54 @@
         <nav class="tabs" aria-label="Dashboard-Bereiche">
           <button
             type="button"
-            :aria-pressed="activeTab==='overview'"
-            @click="activeTab='overview'"
+            :aria-pressed="activeTab === 'overview'"
+            @click="activeTab = 'overview'"
           >
             Übersicht
           </button>
           <button
             type="button"
-            :aria-pressed="activeTab==='practice'"
+            :aria-pressed="activeTab === 'practice'"
             @click="openPracticeStats"
           >
             Übungsstatistik
           </button>
           <button
             type="button"
-            :aria-pressed="activeTab==='leaderboard'"
+            :aria-pressed="activeTab === 'leaderboard'"
             @click="openLeaderboard"
           >
             Leaderboard
           </button>
           <button
             type="button"
-            :aria-pressed="activeTab==='tasks'"
-            @click="activeTab='tasks'"
+            :aria-pressed="activeTab === 'tasks'"
+            @click="activeTab = 'tasks'"
           >
             Aufgaben
           </button>
           <button
             type="button"
-            :aria-pressed="activeTab==='students'"
-            @click="activeTab='students'"
+            :aria-pressed="activeTab === 'students'"
+            @click="activeTab = 'students'"
           >
             Schüler bearbeiten
           </button>
           <button
             type="button"
-            :aria-pressed="activeTab==='live'"
-            @click="activeTab='live'"
+            :aria-pressed="activeTab === 'live'"
+            @click="activeTab = 'live'"
           >
             Live-Quiz
           </button>
         </nav>
-        <div v-if="activeTab==='live'" class="panel">
+        <div v-if="activeTab === 'live'" class="panel">
           <label class="field"
             >Klasse
             <select v-model="selectedClassId" @change="changeOverviewClass">
               <option value="" disabled>Klasse auswählen</option>
               <option v-for="c in classes" :key="c.classId" :value="c.classId">
-                {{c.name || c.classId}}
+                {{ c.name || c.classId }}
               </option>
             </select>
           </label>
@@ -157,11 +157,18 @@
             title="Live-Quiz"
             allowfullscreen
             style="width: 100%; height: 80dvh; border: 0"
-            :src="'./index.html?liveTeacher='+encodeURIComponent(selectedClassId)+'&level='+encodeURIComponent(classes.find(c=>c.classId===selectedClassId)?.grade||10)"
+            :src="
+              './index.html?liveTeacher=' +
+              encodeURIComponent(selectedClassId) +
+              '&level=' +
+              encodeURIComponent(
+                classes.find((c) => c.classId === selectedClassId)?.grade || 10,
+              )
+            "
           ></iframe>
         </div>
 
-        <div v-if="activeTab==='students'" class="panel">
+        <div v-if="activeTab === 'students'" class="panel">
           <h2>Schülerdaten bearbeiten</h2>
           <div class="student-management-grid">
             <label class="field"
@@ -190,7 +197,8 @@
                   :value="student.studentId"
                 >
                   {{ student.profile?.displayName || student.studentId }} ({{
-                  student.studentId }})
+                    student.studentId
+                  }})
                 </option>
               </select>
             </label>
@@ -238,7 +246,7 @@
             ausschließlich in der lokalen Admin-Webseite.
           </p>
         </div>
-        <div v-if="activeTab==='overview'" class="panel">
+        <div v-if="activeTab === 'overview'" class="panel">
           <h2>Schülerübersicht</h2>
           <div class="toolbar">
             <label class="field"
@@ -251,7 +259,8 @@
                   :value="classItem.classId"
                 >
                   {{ classItem.name || classItem.classId }} ({{
-                  classItem.classId }})
+                    classItem.classId
+                  }})
                 </option>
               </select>
             </label>
@@ -283,9 +292,9 @@
                     @click="sortRows('name')"
                     @keyup.enter="sortRows('name')"
                   >
-                    Schüler<span class="sort-indicator"
-                      >{{ sortIndicator('name') }}</span
-                    >
+                    Schüler<span class="sort-indicator">{{
+                      sortIndicator("name")
+                    }}</span>
                   </th>
                   <th
                     v-if="showPersonalCodes"
@@ -295,9 +304,9 @@
                     @click="sortRows('personalCode')"
                     @keyup.enter="sortRows('personalCode')"
                   >
-                    Persönlicher Code<span class="sort-indicator"
-                      >{{ sortIndicator('personalCode') }}</span
-                    >
+                    Persönlicher Code<span class="sort-indicator">{{
+                      sortIndicator("personalCode")
+                    }}</span>
                   </th>
                   <th
                     class="sortable"
@@ -306,9 +315,9 @@
                     @click="sortRows('online')"
                     @keyup.enter="sortRows('online')"
                   >
-                    Status<span class="sort-indicator"
-                      >{{ sortIndicator('online') }}</span
-                    >
+                    Status<span class="sort-indicator">{{
+                      sortIndicator("online")
+                    }}</span>
                   </th>
                   <th
                     class="sortable"
@@ -317,9 +326,9 @@
                     @click="sortRows('currentTaskTypeLabel')"
                     @keyup.enter="sortRows('currentTaskTypeLabel')"
                   >
-                    Aktuelle Aufgabe<span class="sort-indicator"
-                      >{{ sortIndicator('currentTaskTypeLabel') }}</span
-                    >
+                    Aktuelle Aufgabe<span class="sort-indicator">{{
+                      sortIndicator("currentTaskTypeLabel")
+                    }}</span>
                   </th>
                   <th
                     class="sortable"
@@ -328,9 +337,9 @@
                     @click="sortRows('lastSeen')"
                     @keyup.enter="sortRows('lastSeen')"
                   >
-                    Letzte Aktivität<span class="sort-indicator"
-                      >{{ sortIndicator('lastSeen') }}</span
-                    >
+                    Letzte Aktivität<span class="sort-indicator">{{
+                      sortIndicator("lastSeen")
+                    }}</span>
                   </th>
                   <th
                     class="sortable"
@@ -339,9 +348,9 @@
                     @click="sortRows('classId')"
                     @keyup.enter="sortRows('classId')"
                   >
-                    Klasse<span class="sort-indicator"
-                      >{{ sortIndicator('classId') }}</span
-                    >
+                    Klasse<span class="sort-indicator">{{
+                      sortIndicator("classId")
+                    }}</span>
                   </th>
                 </tr>
               </thead>
@@ -354,29 +363,29 @@
                 <tr v-for="row in visibleRows" :key="row.key">
                   <td>{{ row.name }}</td>
                   <td v-if="showPersonalCodes">
-                    <code>{{ row.personalCode || '-' }}</code>
+                    <code>{{ row.personalCode || "-" }}</code>
                   </td>
                   <td :class="row.online ? 'online' : 'offline'">
-                    {{ row.online ? 'Online' : 'Offline' }}
+                    {{ row.online ? "Online" : "Offline" }}
                   </td>
                   <td>
-                    {{ row.currentTaskTypeLabel || row.currentTaskType || '-' }}
+                    {{ row.currentTaskTypeLabel || row.currentTaskType || "-" }}
                   </td>
-                  <td>{{ row.lastSeen ? formatDate(row.lastSeen) : '-' }}</td>
+                  <td>{{ row.lastSeen ? formatDate(row.lastSeen) : "-" }}</td>
                   <td>{{ row.classId }}</td>
                 </tr>
               </tbody>
             </table>
           </div>
         </div>
-        <div v-if="activeTab==='practice'" class="panel">
+        <div v-if="activeTab === 'practice'" class="panel">
           <h2>Übungsstatistik</h2>
           <div class="toolbar">
             <label class="field"
               >Klasse
               <select
                 v-model="practiceClassId"
-                @change="practiceStudentId=''"
+                @change="practiceStudentId = ''"
                 :disabled="!classes.length"
               >
                 <option v-if="!classes.length" value="">
@@ -432,7 +441,7 @@
               @click="refreshPracticeStats"
               :disabled="practiceLoading || !practiceClassId"
             >
-              {{ practiceLoading ? 'Lädt …' : 'Aktualisieren' }}
+              {{ practiceLoading ? "Lädt …" : "Aktualisieren" }}
             </button>
           </div>
           <p v-if="practiceError" class="error" role="alert">
@@ -446,10 +455,14 @@
             {{ practiceResetMessage }}
           </p>
           <p v-if="practiceTotals.attempted" class="practice-summary">
-            <strong>Gesamter Übungszeitraum</strong> - {{ practiceTotals.correct
-            }} von {{ practiceTotals.attempted }} richtig ({{
-            formatPracticePercent(practiceTotals.correct,
-            practiceTotals.attempted) }})
+            <strong>Gesamter Übungszeitraum</strong> -
+            {{ practiceTotals.correct }} von
+            {{ practiceTotals.attempted }} richtig ({{
+              formatPracticePercent(
+                practiceTotals.correct,
+                practiceTotals.attempted,
+              )
+            }})
           </p>
           <div v-if="practiceRows.length" class="table-wrap">
             <table class="practice-table">
@@ -497,7 +510,9 @@
                       type="button"
                       class="danger"
                       :disabled="practiceResetPending"
-                      @click="resetPracticeStats(practiceStudentId, row.taskType)"
+                      @click="
+                        resetPracticeStats(practiceStudentId, row.taskType)
+                      "
                     >
                       Statistik löschen
                     </button>
@@ -510,19 +525,22 @@
             v-else-if="practiceClassId && !practiceLoading && !practiceError"
             class="empty"
           >
-            {{ practiceTotals.attempted ? 'Kein Aufgabentyp wurde von so vielen
-            Kindern geübt.' : 'Noch keine gespeicherten Übungsversuche.' }}
+            {{
+              practiceTotals.attempted
+                ? "Kein Aufgabentyp wurde von so vielen Kindern geübt."
+                : "Noch keine gespeicherten Übungsversuche."
+            }}
           </p>
         </div>
-        <div v-if="activeTab==='leaderboard'" class="panel">
+        <div v-if="activeTab === 'leaderboard'" class="panel">
           <header class="panel-header">
             <h2>Leaderboard</h2>
             <button
               type="button"
               :class="showAllLeaderboard ? 'secondary' : 'primary'"
-              @click="showAllLeaderboard=!showAllLeaderboard"
+              @click="showAllLeaderboard = !showAllLeaderboard"
             >
-              {{ showAllLeaderboard ? 'Top anzeigen' : 'Alle anzeigen' }}
+              {{ showAllLeaderboard ? "Top anzeigen" : "Alle anzeigen" }}
             </button>
           </header>
           <div class="leaderboard-layout">
@@ -539,7 +557,8 @@
                     :value="classItem.classId"
                   >
                     {{ classItem.name || classItem.classId }} ({{
-                    classItem.classId }})
+                      classItem.classId
+                    }})
                   </option>
                 </select>
               </label>
@@ -571,13 +590,19 @@
               name="leaderboard"
               tag="div"
               class="leaderboard-list"
-              :aria-label="showAllLeaderboard ? 'Alle Teilnehmer des Leaderboards' : 'Ausgewählte Anzahl des Leaderboards'"
+              :aria-label="
+                showAllLeaderboard
+                  ? 'Alle Teilnehmer des Leaderboards'
+                  : 'Ausgewählte Anzahl des Leaderboards'
+              "
             >
               <details
-                v-for="(entry,index) in visibleLeaderboard"
+                v-for="(entry, index) in visibleLeaderboard"
                 :key="entry.studentId"
                 class="leaderboard-entry"
-                :class="{ 'leaderboard-rising': risingIds.includes(entry.studentId) }"
+                :class="{
+                  'leaderboard-rising': risingIds.includes(entry.studentId),
+                }"
               >
                 <summary>
                   <span class="leaderboard-rank">{{ index + 1 }}.</span>
@@ -602,21 +627,21 @@
                         v-for="assignment in entry.assignments"
                         :key="assignment.assignmentId"
                       >
-                        <span class="leaderboard-task-name"
-                          >{{ taskTypeLabel(assignment.taskType) }}</span
-                        >
+                        <span class="leaderboard-task-name">{{
+                          taskTypeLabel(assignment.taskType)
+                        }}</span>
                         <span class="leaderboard-metrics">
                           <span
-                            >{{ assignment.correct }} / {{ assignment.attempted
-                            }} richtig</span
+                            >{{ assignment.correct }} /
+                            {{ assignment.attempted }} richtig</span
                           >
                           <span>{{ assignment.accuracyPercent }} % </span>
                           <span>🔥{{ assignment.longestStreak }}</span>
                         </span>
                         <span class="leaderboard-points">
-                          {{ assignment.completionPoints }} + {{
-                          assignment.accuracyPoints }} + {{
-                          assignment.streakPoints }} =
+                          {{ assignment.completionPoints }} +
+                          {{ assignment.accuracyPoints }} +
+                          {{ assignment.streakPoints }} =
                           <strong>{{ assignment.points }} Pkt.</strong>
                         </span>
                       </li>
@@ -628,7 +653,7 @@
             </transition-group>
           </div>
         </div>
-        <div v-if="activeTab==='tasks'" class="panel">
+        <div v-if="activeTab === 'tasks'" class="panel">
           <h2>Aufgaben verwalten</h2>
           <div class="task-grid">
             <label class="field"
@@ -640,7 +665,8 @@
                   :value="classItem.classId"
                 >
                   {{ classItem.name || classItem.classId }} ({{
-                  classItem.classId }})
+                    classItem.classId
+                  }})
                 </option>
               </select>
             </label>
@@ -686,12 +712,12 @@
           <details
             v-else
             class="set-picker"
-            :key="'set-'+classTask.taskType"
+            :key="'set-' + classTask.taskType"
             :open="!!classTask.groupId"
           >
             <summary>
-              Sammelauftrag · {{ 1 + extraTypes.filter(p => p.selected).length
-              }} Typen
+              Sammelauftrag ·
+              {{ 1 + extraTypes.filter((p) => p.selected).length }} Typen
             </summary>
             <small
               >Weitere freie Typen auswählen. Ohne Haken bei „in Folge“ zählt
@@ -701,7 +727,8 @@
             <div class="set-list">
               <div v-for="p in extraTypes" :key="p.taskType">
                 <label
-                  ><input type="checkbox" v-model="p.selected" />{{ p.label
+                  ><input type="checkbox" v-model="p.selected" />{{
+                    p.label
                   }}</label
                 >
                 <template v-if="p.selected">
@@ -729,10 +756,15 @@
             class="assignment-variants"
           >
             <summary>
-              Untertypen · {{ classTask.variants.length ===
-              Object.keys(assignmentVariantChoices).length ? 'Alle' :
-              classTask.variants.length + '/' +
-              Object.keys(assignmentVariantChoices).length }}
+              Untertypen ·
+              {{
+                classTask.variants.length ===
+                Object.keys(assignmentVariantChoices).length
+                  ? "Alle"
+                  : classTask.variants.length +
+                    "/" +
+                    Object.keys(assignmentVariantChoices).length
+              }}
             </summary>
             <div class="assignment-variant-list">
               <label
@@ -744,7 +776,10 @@
                   type="checkbox"
                   v-model="classTask.variants"
                   :value="id"
-                  :disabled="classTask.variants.length === 1 && classTask.variants.includes(id)"
+                  :disabled="
+                    classTask.variants.length === 1 &&
+                    classTask.variants.includes(id)
+                  "
                 />
                 {{ label }}
               </label>
@@ -849,24 +884,28 @@
                     >
                   </td>
                   <td :class="task.enabled ? 'online' : 'offline'">
-                    {{ task.enabled ? 'Aktiv' : 'Inaktiv' }}
+                    {{ task.enabled ? "Aktiv" : "Inaktiv" }}
                   </td>
                   <td>
-                    {{ task.target }} {{ task.targetMode === 'streak' ? 'in
-                    Folge' : 'insgesamt' }}
+                    {{ task.target }}
+                    {{
+                      task.targetMode === "streak" ? "in Folge" : "insgesamt"
+                    }}
                   </td>
                   <td>
-                    {{ task.dueAt ? formatDate(task.dueAt) : 'Kein Termin' }}
+                    {{ task.dueAt ? formatDate(task.dueAt) : "Kein Termin" }}
                   </td>
                   <td>
                     <strong
-                      >{{ task.goalProgress }} / {{ task.totalTarget }}{{
-                      task.targetMode === 'correct' ? ' richtig' : '' }}</strong
+                      >{{ task.goalProgress }} / {{ task.totalTarget
+                      }}{{
+                        task.targetMode === "correct" ? " richtig" : ""
+                      }}</strong
                     >
                     <div class="progress-bar">
                       <div
                         class="progress-fill"
-                        :style="{width: task.percent + '%'}"
+                        :style="{ width: task.percent + '%' }"
                       ></div>
                     </div>
                     <strong>{{ task.percent }} %</strong>
@@ -906,7 +945,7 @@
         ref="practiceDialog"
         class="progress-dialog practice-dialog"
         aria-labelledby="practice-dialog-title"
-        @close="practiceDetailType=''"
+        @close="practiceDetailType = ''"
       >
         <header class="panel-header">
           <h2 id="practice-dialog-title">
@@ -953,14 +992,13 @@
                   <div class="progress-bar" aria-hidden="true">
                     <div
                       class="progress-fill"
-                      :class="{complete: student.accuracy === 1}"
-                      :style="{width: student.accuracy * 100 + '%'}"
+                      :class="{ complete: student.accuracy === 1 }"
+                      :style="{ width: student.accuracy * 100 + '%' }"
                     ></div>
                   </div>
-                  <strong
-                    >{{ formatPracticePercent(student.correct,
-                    student.attempted) }}</strong
-                  >
+                  <strong>{{
+                    formatPracticePercent(student.correct, student.attempted)
+                  }}</strong>
                 </td>
                 <td v-else class="empty">Keine Versuche</td>
                 <td>
@@ -969,7 +1007,9 @@
                     class="danger"
                     :disabled="!student.attempted || practiceResetPending"
                     :aria-label="'Statistik löschen für ' + student.name"
-                    @click="resetPracticeStats(student.studentId, practiceDetailType)"
+                    @click="
+                      resetPracticeStats(student.studentId, practiceDetailType)
+                    "
                   >
                     Statistik löschen
                   </button>
@@ -998,9 +1038,9 @@
           </header>
           <div class="card-grid">
             <div class="metric">
-              Klasse: {{ progressTask.goalProgress }} / {{
-              progressTask.totalTarget }}{{ progressTask.targetMode ===
-              'correct' ? ' richtig' : '' }}
+              Klasse: {{ progressTask.goalProgress }} /
+              {{ progressTask.totalTarget
+              }}{{ progressTask.targetMode === "correct" ? " richtig" : "" }}
             </div>
             <div class="metric">
               Gesamtfortschritt: {{ progressTask.percent }} %
@@ -1018,8 +1058,11 @@
                 <tr>
                   <th>Schüler</th>
                   <th>
-                    {{ progressTask.targetMode === 'streak' ? 'Richtige in
-                    Folge' : 'Richtige Aufgaben' }}
+                    {{
+                      progressTask.targetMode === "streak"
+                        ? "Richtige in Folge"
+                        : "Richtige Aufgaben"
+                    }}
                   </th>
                   <th>Ziel</th>
                   <th>Fortschritt</th>
@@ -1043,8 +1086,8 @@
                     <div class="progress-bar">
                       <div
                         class="progress-fill"
-                        :class="{complete: student.percent >= 100}"
-                        :style="{width: student.percent + '%'}"
+                        :class="{ complete: student.percent >= 100 }"
+                        :style="{ width: student.percent + '%' }"
                       ></div>
                     </div>
                     <strong>{{ student.percent }} %</strong>

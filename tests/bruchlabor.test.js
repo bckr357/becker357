@@ -1,8 +1,35 @@
 ﻿import assert from "node:assert/strict";
-import "../visualisierung/tools/bruchlabor-tasks.js";
+import "../js/bruchlabor.js";
 import "../js/renderer/fraction-renderer.js";
+import { test } from "node:test";
 
 const { generate, evaluate, issue, check, gcd } = BruchlaborTasks;
+
+test("Zahlenstrahl im Bruchlabor erzeugt echte, unechte und gemischte Aufgaben", (t) => {
+  const { generateNumberLine } = BruchlaborTasks;
+  for (const [whole, mixed] of [
+    [0, false],
+    [1, true],
+    [2, false],
+  ]) {
+    for (const level of [0, 1]) {
+      const poolSize = level ? 198 : 45;
+      const stub = t.mock.method(Math, "random", () => mixed ? 0.25 : 0.75);
+      stub.mock.mockImplementationOnce(() => (whole + 0.5) / poolSize);
+      const task = generateNumberLine(level);
+      const { n, d, k } = task;
+      assert.equal(Math.floor(n / d), whole);
+      assert.notEqual(n % d, 0);
+      assert.equal(task.mixed, mixed);
+      assert.equal(check(task, n * k), "Richtig!");
+      assert.notEqual(check(task, n * k - 1), "Richtig!");
+      assert.notDeepEqual(generateNumberLine(level, task), task);
+      const worksheetTask = generate("line", level);
+      assert(worksheetTask.n < worksheetTask.d);
+      stub.mock.restore();
+    }
+  }
+});
 for (const mode of [...BruchlaborTasks.range(0, 8), 16]) {
   for (let level = 0; level < 2; level++) {
     let previous;

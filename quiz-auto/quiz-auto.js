@@ -14,8 +14,88 @@ const {
   onBeforeUnmount,
 } = Vue;
 
+// The existing grading, history and live submissions all use a fraction string.
+const FractionPicker = {
+  props: ["spec", "modelValue", "disabled", "selection"],
+  emits: ["update:modelValue", "update:selection"],
+  setup(props, { emit }) {
+    const marked = ref(new Set(props.selection ?? []));
+    const count = computed(() => marked.value.size);
+    const first = (size) => new Set(Array.from({ length: size }, (_, i) => i));
+    watch(
+      () => props.modelValue,
+      (raw) => {
+        const size = Number(raw?.split("/")[0] || 0);
+        if (
+          size !== count.value &&
+          Number.isInteger(size) &&
+          size >= 0 &&
+          size <= props.spec.den
+        )
+          marked.value = first(size);
+      },
+      { immediate: true },
+    );
+    const graphic = computed(() =>
+      MTGBruchlabor.render(
+        { num: count.value, den: props.spec.den },
+        {
+          model: props.spec.model,
+          marked: marked.value,
+          template: true,
+          endpoints: false,
+        },
+      ),
+    );
+    function update(next) {
+      if (props.disabled) return;
+      marked.value = next;
+      emit("update:selection", [...next]);
+      emit(
+        "update:modelValue",
+        next.size ? next.size + "/" + props.spec.den : "",
+      );
+    }
+    function choose(event) {
+      const part = event.target.dataset.part;
+      if (part === undefined) return;
+      const index = Number(part);
+      if (props.spec.model === "strecke") {
+        update(first(count.value === index + 1 ? index : index + 1));
+      } else {
+        const next = new Set(marked.value);
+        if (!next.delete(index)) next.add(index);
+        update(next);
+      }
+    }
+    function adjust(step) {
+      const next = new Set(marked.value);
+      if (step < 0) next.delete([...next].at(-1));
+      else {
+        let index = 0;
+        while (next.has(index)) index++;
+        if (index < props.spec.den) next.add(index);
+      }
+      update(next);
+    }
+    return { count, graphic, choose, adjust };
+  },
+  template: `
+    <div class="fraction-picker" :aria-disabled="disabled">
+      <div v-html="graphic" @click="choose"></div>
+      <div>
+        <button type="button" class="btn" aria-label="Ein Teil weniger"
+          @click="adjust(-1)" :disabled="disabled || !count">−</button>
+        <span aria-live="polite">{{ count }} von {{ spec.den }} markiert</span>
+        <button type="button" class="btn" aria-label="Ein Teil mehr"
+          @click="adjust(1)" :disabled="disabled || count === spec.den">+</button>
+      </div>
+    </div>`,
+};
+
 const app = createApp({
   components: {
+    "fraction-picker": FractionPicker,
     "math-key-input": window.MathKeyInputComponent,
   },
   setup() {

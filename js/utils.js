@@ -1788,6 +1788,108 @@ const geoUtils = (() => {
   };
 })();
 
+function renderAdaptiveTaskTable(rows, solution) {
+  const topSpacing = solution ? "" : ' style="margin-top:0.2cm"';
+  return `<div class="op-table-wrap op-table-wrap--adaptive"${topSpacing}><table class="op-table${solution ? " op-table--solution" : ""}" style="min-width:0"><tbody>${rows}</tbody></table></div>`;
+}
+
+// Gemeinsame Ausgabe für Generator und Bruchlabor. Jeder Aufruf verwaltet
+// die Lücke, den Lösungstext und die Qualitätsmerkmale einer Aufgabe.
+function createTaskContext(type, grade, options) {
+  const { printNumber } = formatUtils;
+  const isQuizMode = options?.mode === "quiz";
+  const isCalculatorMode = options?.mode === "calculator";
+  const formatTaskResult = (value, inFormula = false) => {
+    if (!isCalculatorMode) return (inFormula ? "= " : "") + printNumber(value);
+    const rounded =
+      (Math.sign(value) * Math.round(Math.abs(value) * 100 + 1e-9)) / 100;
+    const formatted = formatUtils.formatNumber(rounded, { decimals: 2 });
+    const approximate = Math.abs(value - rounded) > 1e-10;
+    if (inFormula) return (approximate ? "\\approx " : "= ") + formatted;
+    return (approximate ? "≈ " : "") + formatted;
+  };
+  const highlight = (value, requested = true) =>
+    requested && !isQuizMode ? `\\boldsymbol{${value}}` : value;
+  // Nur bei Aufgabenpaaren die Rechenart vorgeben und die Lückenwahl je Zelle behalten.
+  const column = options?.worksheetColumn;
+  const useFirstOperation = column?.isLeft;
+  const chooseGap = (probability) =>
+    column ? (column.gap ??= chance(probability)) : chance(probability);
+  if (typeof grade === "string") {
+    const parsed = parseInt(grade.replace(/\D/g, ""), 10);
+    grade = Number.isFinite(parsed) ? parsed : 5;
+  } else if (!Number.isFinite(grade)) {
+    grade = 5;
+  }
+
+  let qualityData;
+  const recordQuality = (values, result, variant, features = []) => {
+    if (!isQuizMode) qualityData = { values, result, variant, features };
+  };
+
+  let gap;
+  // Freie Schreibfläche mit eigener Höhe auch in Brüchen und Exponenten.
+  const gapSpace = (width) => `\\vphantom{\\Large 8}\\hspace{${width}cm}`;
+  const line = (width) => `\\underline{${gapSpace(width)}}`;
+  const fillGap = (value, render, blank = line(1.6), printBlank = blank) => {
+    // Nur direkte Klammern um die Lücke entfernen. Termklammern bleiben erhalten.
+    const question = render(blank).replace(`(${blank})`, blank);
+    const textDisplay = `\\( ${question} \\)`;
+    const textPrint =
+      printBlank === blank ? textDisplay : `\\( ${render(printBlank)} \\)`;
+    const s = `\\( ${render(highlight(printNumber(value)))} \\)`;
+    gap = { textDisplay, textPrint, s, answer: answerUtils.number(value) };
+  };
+
+  function finish({ textDisplay, textPrint, s, answer, taskHelp, punkte }) {
+    if (gap) ({ textDisplay, textPrint, s, answer } = gap);
+    if (!textPrint) {
+      textPrint = textDisplay;
+    }
+    if (!textDisplay) {
+      textDisplay = textPrint;
+    }
+
+    if (
+      isCalculatorMode &&
+      (type === "prozentrechnung" ||
+        type === "prozentuale_veraenderung" ||
+        type === "zinsen" ||
+        (type === "anteile" && qualityData?.variant !== "bruch"))
+    ) {
+      const roundingNote = "<br>Gib das Ergebnis mit zwei Nachkommastellen an.";
+      textDisplay += roundingNote;
+      textPrint += roundingNote;
+    }
+
+    const taskResult = {
+      textDisplay: formatUtils.formatStandaloneMath(textDisplay),
+      textPrint: formatUtils.formatStandaloneMath(textPrint),
+      solution: formatUtils.formatStandaloneMath(s),
+    };
+    if (punkte !== undefined) taskResult.punkte = punkte;
+    if (qualityData) taskResult.qualityData = qualityData;
+    if (isQuizMode) taskResult.answer = answer;
+    if (isQuizMode && taskHelp) taskResult.help = taskHelp;
+    return taskResult;
+  }
+  return {
+    grade,
+    isQuizMode,
+    isCalculatorMode,
+    formatTaskResult,
+    highlight,
+    column,
+    useFirstOperation,
+    chooseGap,
+    recordQuality,
+    fillGap,
+    line,
+    gapSpace,
+    finish,
+  };
+}
+
 // ============================================================
 // 11. EXPORTE
 // ============================================================

@@ -1601,16 +1601,16 @@ ol.task-letter-list {
 }
 
 .presentation-view .math-q .two-column-task > tbody,
-.presentation-view .math-q .two-column-task tr,
-.builder-task-item--presentation .math-q .two-column-task tr,
+.presentation-view .math-q .two-column-task > tbody > tr,
+.builder-task-item--presentation .math-q .two-column-task > tbody > tr,
 .presentation-view .math-a .two-column-task > tbody,
-.presentation-view .math-a .two-column-task tr {
+.presentation-view .math-a .two-column-task > tbody > tr {
   display: block;
 }
 
-.presentation-view .math-q .two-column-task td,
-.builder-task-item--presentation .math-q .two-column-task td,
-.presentation-view .math-a .two-column-task td {
+.presentation-view .math-q .two-column-task > tbody > tr > td,
+.builder-task-item--presentation .math-q .two-column-task > tbody > tr > td,
+.presentation-view .math-a .two-column-task > tbody > tr > td {
   display: block;
   width: auto;
   border: none;
@@ -1619,8 +1619,8 @@ ol.task-letter-list {
   text-align: left;
 }
 
-.presentation-view .math-a .two-column-task td,
-.presentation-view .math-q .two-column-task td {
+.presentation-view .math-a .two-column-task > tbody > tr > td,
+.presentation-view .math-q .two-column-task > tbody > tr > td {
   text-align: center;
 }
 
@@ -1632,9 +1632,9 @@ ol.task-letter-list {
   margin-inline: auto !important;
 }
 
-.presentation-view .math-q .two-column-task td:last-child,
-.builder-task-item--presentation .math-q .two-column-task td:last-child,
-.presentation-view .math-a .two-column-task td:last-child {
+.presentation-view .math-q .two-column-task > tbody > tr > td:last-child,
+.builder-task-item--presentation .math-q .two-column-task > tbody > tr > td:last-child,
+.presentation-view .math-a .two-column-task > tbody > tr > td:last-child {
   margin-bottom: 0;
 }
 
@@ -2064,23 +2064,43 @@ ol.task-letter-list {
   }
 }
 
-/* Dreiecks- und Körper-Baukasten deaktiviert.
 .story-builder {
-  margin: 10px 12px;
-  padding: 8px 10px;
-  border: 1px solid var(--slate-200, #e2e8f0);
-  border-radius: 10px;
+  margin: 12px 0;
+  background: var(--slate-100);
+  border-radius: 20px;
+  font-size: 0.95rem;
 }
-.story-builder summary { cursor: pointer; }
+.story-builder summary {
+  cursor: pointer;
+  padding: 13px 14px;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+.story-builder summary strong {
+  margin-inline-start: 6px;
+}
 .story-mode, .story-mode label {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
-.story-mode { margin-top: 10px; gap: 12px; }
-.story-builder .settings-type-grid { padding-inline: 0; }
+.story-mode {
+  margin: 0 14px;
+  padding: 11px 0;
+  border-block: 1px solid var(--slate-200, #e2e8f0);
+  gap: 8px 16px;
+}
+.story-mode label { cursor: pointer; }
+.story-builder .settings-type-grid {
+  margin: 0;
+  padding: 13px 14px 15px;
+  background: transparent;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)) !important;
+  gap: 10px 12px;
+}
 
+/* Dreiecks- und Körper-Baukasten deaktiviert.
 .triangle-builder-section {
   display: grid;
   gap: 10px;
@@ -2363,7 +2383,7 @@ ol.task-letter-list {
 }
 
 .worksheet-sheet--single {
-  max-width: 700px;
+  max-width: 800px;
 }
 
 .worksheet-sheet--single .worksheet-sheet-header,
@@ -2729,6 +2749,18 @@ ol.task-letter-list {
   border: none;
 }
 
+.worksheet-equal-columns {
+  table-layout: fixed;
+}
+
+.worksheet-equal-columns > tbody > tr > .two-column-task-cell:first-child {
+  padding-inline-end: 0.6em;
+}
+
+:is(.worksheet-content, .builder-task-math, .builder-task-solution, .builder-draft-math) .two-column-task > tbody > tr:has(> td:nth-child(3)) > .two-column-task-cell {
+  width: 33.333%;
+}
+
 .worksheet-content .two-column-task-cell {
   vertical-align: baseline;
 }
@@ -2740,13 +2772,13 @@ ol.task-letter-list {
   border: none;
 }
 
-#worksheetPresentationTasks .two-column-task tr,
-#worksheetPresentationSolutions .two-column-task tr {
+#worksheetPresentationTasks .two-column-task > tbody > tr,
+#worksheetPresentationSolutions .two-column-task > tbody > tr {
   display: block;
 }
 
-#worksheetPresentationTasks .two-column-task td,
-#worksheetPresentationSolutions .two-column-task td {
+#worksheetPresentationTasks .two-column-task > tbody > tr > td,
+#worksheetPresentationSolutions .two-column-task > tbody > tr > td {
   display: block;
   width: auto;
   border: none;
@@ -2755,8 +2787,8 @@ ol.task-letter-list {
   text-align: left;
 }
 
-#worksheetPresentationTasks .two-column-task td:last-child,
-#worksheetPresentationSolutions .two-column-task td:last-child {
+#worksheetPresentationTasks .two-column-task > tbody > tr > td:last-child,
+#worksheetPresentationSolutions .two-column-task > tbody > tr > td:last-child {
   margin-bottom: 0;
 }
 
@@ -2767,12 +2799,12 @@ ol.task-letter-list {
   border-collapse: collapse;
 }
 
-.worksheet-view .worksheet-solution-board .two-column-task tr,
+.worksheet-view .worksheet-solution-board .two-column-task > tbody > tr,
 .worksheet-view .worksheet-solution-board .math-a .two-column-task > tbody {
   display: block;
 }
 
-.worksheet-view .worksheet-solution-board .two-column-task td {
+.worksheet-view .worksheet-solution-board .two-column-task > tbody > tr > td {
   display: block;
   width: auto;
   border: none;
@@ -2781,11 +2813,11 @@ ol.task-letter-list {
   text-align: left;
 }
 
-.worksheet-view .worksheet-solution-board .math-a .two-column-task td {
+.worksheet-view .worksheet-solution-board .math-a .two-column-task > tbody > tr > td {
   text-align: center;
 }
 
-.worksheet-view .worksheet-solution-board .two-column-task td:last-child {
+.worksheet-view .worksheet-solution-board .two-column-task > tbody > tr > td:last-child {
   margin-bottom: 0;
 }
 
@@ -3077,7 +3109,7 @@ ol.task-letter-list {
     color: var(--primary-dark);
   }
 
-  :root[data-theme="dark"] :is(.type-grid, .variant-list) {
+  :root[data-theme="dark"] :is(.type-grid, .variant-list, .story-builder) {
     background: #1e293b;
   }
 

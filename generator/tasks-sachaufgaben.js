@@ -15,10 +15,13 @@ window.MTGSachaufgaben = (() => {
     const item = pick(["Buntstifte", "Hefte", "Pinsel"]);
     return [
       `In der Klasse sind ${n} ${item}. Es kommen ${add} dazu.`,
-      [`Wie viele ${item} sind es jetzt?`, `${n + add} ${item}`],
+      [
+        `Wie viele ${item} sind es jetzt?`,
+        `${n} + ${add} = ${n + add} ${item}`,
+      ],
       [
         `${used} davon werden verliehen. Wie viele bleiben in der Klasse?`,
-        `${n + add - used} ${item}`,
+        `${n + add} − ${used} = ${n + add - used} ${item}`,
       ],
     ];
   }
@@ -30,10 +33,13 @@ window.MTGSachaufgaben = (() => {
       used = int(11, 35);
     return [
       `${ort} stehen ${n} volle Kisten mit je ${size} Flaschen bereit.`,
-      ["Wie viele Flaschen sind das insgesamt?", `${n * size} Flaschen`],
+      [
+        "Wie viele Flaschen sind das insgesamt?",
+        `${n} · ${size} = ${n * size} Flaschen`,
+      ],
       [
         `${used} Flaschen werden verkauft. Wie viele bleiben übrig?`,
-        `${n * size - used} Flaschen`,
+        `${n * size} − ${used} = ${n * size - used} Flaschen`,
       ],
     ];
   }
@@ -48,10 +54,13 @@ window.MTGSachaufgaben = (() => {
       n = int(3, 9);
     return [
       `${ort} gibt es ${d * n} ${item}. Die Klasse 6a betreut ${a}/${d} davon.`,
-      [`Wie viele ${item} betreut die 6a?`, `${a * n} ${item}`],
+      [
+        `Wie viele ${item} betreut die 6a?`,
+        `${d * n} : ${d} · ${a} = ${a * n} ${item}`,
+      ],
       [
         `Die 6b übernimmt den Rest. Wie viele ${item} sind das?`,
-        `${(d - a) * n} ${item}`,
+        `${d * n} − ${a * n} = ${(d - a) * n} ${item}`,
       ],
     ];
   }
@@ -67,10 +76,13 @@ window.MTGSachaufgaben = (() => {
       extra = (int(1, 9) * factor) / 10;
     return [
       `${name} ${n} ${large} eingeplant.`,
-      [`Wie viel ist das in ${small}?`, `${n * factor} ${small}`],
+      [
+        `Wie viel ist das in ${small}?`,
+        `${n} · ${factor} = ${n * factor} ${small}`,
+      ],
       [
         `Es kommen ${extra} ${small} hinzu. Wie viel sind es insgesamt in ${small}?`,
-        `${n * factor + extra} ${small}`,
+        `${n * factor} + ${extra} = ${n * factor + extra} ${small}`,
       ],
     ];
   }
@@ -83,18 +95,27 @@ window.MTGSachaufgaben = (() => {
       const item = pick(["Hefte", "Trinkflaschen", "Mappen"]);
       return [
         `${n} gleich teure ${item} kosten zusammen ${euro(n * price)}.`,
-        [`Was kosten ${m} ${item}?`, euro(m * price)],
+        [
+          `Was kosten ${m} ${item}?`,
+          `${euro(n * price)} : ${n} · ${m} = ${euro(m * price)}`,
+        ],
         [
           `Wie viele ${item} erhält man für ${euro((m + 3) * price)}?`,
-          `${m + 3} ${item}`,
+          `${euro((m + 3) * price)} : ${euro(price)} = ${m + 3} ${item}`,
         ],
       ];
     }
     const cost = 2 * n * (n + 1) * price;
     return [
       `Für einen Ausflug teilen sich ${2 * n} Personen die festen Buskosten zu gleichen Teilen. Jede zahlt ${euro((n + 1) * price)}.`,
-      [`Was zahlt jede Person, wenn zwei weitere mitfahren?`, euro(n * price)],
-      ["Wie hoch sind die Buskosten insgesamt?", euro(cost)],
+      [
+        `Was zahlt jede Person, wenn zwei weitere mitfahren?`,
+        `${2 * n} · ${euro((n + 1) * price)} : ${2 * n + 2} = ${euro(n * price)}`,
+      ],
+      [
+        "Wie hoch sind die Buskosten insgesamt?",
+        `${2 * n + 2} · ${euro(n * price)} = ${euro(cost)}`,
+      ],
     ];
   }
 
@@ -109,19 +130,19 @@ window.MTGSachaufgaben = (() => {
       const intro = `Auf Klassenfahrt kostet die Unterkunft pro Person ${euro(price)} je Nacht. Die Klasse bleibt ${nights} Nächte. Der Förderverein übernimmt ${rate} % der Übernachtungskosten.`;
       const grant = [
         "Wie hoch ist der Zuschuss pro Person für den gesamten Aufenthalt?",
-        euro(subsidy),
+        `${multi ? euro(total) : `${nights} · ${euro(price)}`} · ${rate} % = ${euro(subsidy)}`,
       ];
       if (!multi) return [intro, grant];
       return [
         intro,
         [
           "Wie viel kostet die Unterkunft pro Person vor dem Zuschuss?",
-          euro(total),
+          `${nights} · ${euro(price)} = ${euro(total)}`,
         ],
         grant,
         [
           `Die Busfahrt kostet zusätzlich ${euro(bus)} pro Person. Wie viel zahlt jede Person nach Abzug des Zuschusses insgesamt?`,
-          euro(total - subsidy + bus),
+          `${euro(total)} − ${euro(subsidy)} + ${euro(bus)} = ${euro(total - subsidy + bus)}`,
         ],
       ];
     }
@@ -139,20 +160,32 @@ window.MTGSachaufgaben = (() => {
       return pick([true, false])
         ? [
             `${item} kostet nach ${p} % Rabatt noch ${euro(sale)}.`,
-            ["Wie hoch war der ursprüngliche Preis?", euro(base)],
+            [
+              "Wie hoch war der ursprüngliche Preis?",
+              `${euro(sale)} : ${100 - p} % = ${euro(base)}`,
+            ],
           ]
         : [
             `${item} wird von ${euro(base)} auf ${euro(sale)} reduziert.`,
-            ["Wie viel Prozent beträgt der Rabatt?", `${p} %`],
+            [
+              "Wie viel Prozent beträgt der Rabatt?",
+              `(${euro(base)} − ${euro(sale)}) : ${euro(base)} · 100 % = ${p} %`,
+            ],
           ];
     }
     return [
       `${item} kostet ${euro(base)}. Im Ausverkauf gibt es ${p} % Rabatt.`,
-      ["Wie hoch ist der Rabatt in Euro?", euro(discount)],
-      ["Wie hoch ist der reduzierte Preis?", euro(sale)],
+      [
+        "Wie hoch ist der Rabatt in Euro?",
+        `${euro(base)} · ${p} % = ${euro(discount)}`,
+      ],
+      [
+        "Wie hoch ist der reduzierte Preis?",
+        `${euro(base)} − ${euro(discount)} = ${euro(sale)}`,
+      ],
       [
         "An der Kasse gibt es weitere 10 % auf den reduzierten Preis. Wie viel ist zu zahlen?",
-        euro(sale * 0.9),
+        `${euro(sale)} · 90 % = ${euro(sale * 0.9)}`,
       ],
     ];
   }
@@ -164,15 +197,18 @@ window.MTGSachaufgaben = (() => {
       interest = (capital * rate) / 100;
     return [
       `${name} legt ${euro(capital)} zu ${rate} % Jahreszins an.`,
-      ["Wie hoch sind die Zinsen im ersten Jahr?", euro(interest)],
+      [
+        "Wie hoch sind die Zinsen im ersten Jahr?",
+        `${euro(capital)} · ${rate} % = ${euro(interest)}`,
+      ],
       calculator
         ? [
             "Die Zinsen werden jährlich gutgeschrieben und mitverzinst. Wie hoch ist das Guthaben nach zwei Jahren?",
-            euro((capital + interest) * (1 + rate / 100)),
+            `${euro(capital)} · ${(1 + rate / 100).toFixed(2).replace(".", ",")}² = ${euro((capital + interest) * (1 + rate / 100))}`,
           ]
         : [
             "Wie hoch ist das Guthaben nach der ersten Zinsgutschrift?",
-            euro(capital + interest),
+            `${euro(capital)} + ${euro(interest)} = ${euro(capital + interest)}`,
           ],
     ];
   }
@@ -187,10 +223,13 @@ window.MTGSachaufgaben = (() => {
       extra = int(4, 12);
     return [
       `${ort} zahlt eine Gruppe ${euro(n * price + extra)} für ${n} gleich teure ${item} und Getränke. Davon entfallen ${euro(extra)} auf die Getränke.`,
-      ["Wie viel kostet eine Karte?", euro(price)],
+      [
+        "Wie viel kostet eine Karte?",
+        `(${euro(n * price + extra)} − ${euro(extra)}) : ${n} = ${euro(price)}`,
+      ],
       [
         `Wie viele Karten kann eine andere Gruppe für ${euro((n + 2) * price + extra)} kaufen, wenn sie ebenfalls ${euro(extra)} für Getränke ausgibt?`,
-        `${n + 2} Karten`,
+        `(${euro((n + 2) * price + extra)} − ${euro(extra)}) : ${euro(price)} = ${n + 2} Karten`,
       ],
     ];
   }
@@ -207,10 +246,13 @@ window.MTGSachaufgaben = (() => {
         "Gib die Kosten K in Euro als Funktion der Mietdauer x in Stunden an.",
         `K(x) = ${rate}x + ${fee}`,
       ],
-      [`Was kosten ${hours} Stunden?`, euro(fee + hours * rate)],
+      [
+        `Was kosten ${hours} Stunden?`,
+        `K(${hours}) = ${rate} · ${hours} + ${fee} = ${euro(fee + hours * rate)}`,
+      ],
       [
         `Ein zweiter Anbieter verlangt ${euro(fee + equal * 2)} Grundgebühr und ${euro(rate - 2)} pro Stunde. Nach wie vielen Stunden sind beide gleich teuer?`,
-        `${equal} Stunden`,
+        `x = (${fee + equal * 2} − ${fee}) : (${rate} − ${rate - 2}) = ${equal} Stunden`,
       ],
     ];
   }
@@ -225,10 +267,10 @@ window.MTGSachaufgaben = (() => {
       l = w + int(2, 12);
     return [
       `${place} ist ${l} m lang und ${w} m breit.`,
-      ["Wie groß ist die Fläche?", `${l * w} m²`],
+      ["Wie groß ist die Fläche?", `${l} m · ${w} m = ${l * w} m²`],
       [
         "Wie viele Meter Zaun werden rundherum benötigt, wenn ein 2 m breites Tor frei bleibt?",
-        `${2 * (l + w) - 2} m`,
+        `2 · (${l} m + ${w} m) − 2 m = ${2 * (l + w) - 2} m`,
       ],
     ];
   }

@@ -45,7 +45,7 @@
         <small v-if="selected.length < Object.keys(choices).length"
           >{{ selected.length }}/{{ Object.keys(choices).length }}</small
         >
-        {{ expanded ? '▾' : '▸' }}
+        {{ expanded ? "▾" : "▸" }}
       </button>
       <div
         v-if="expanded"
@@ -67,13 +67,22 @@
     <div id="app">
       <div
         v-if="currentView !== 'home' && currentView !== 'worksheet-builder'"
-        :class="['settings-drawer-overlay', { 'is-open': isSettingsSidebarOpen }]"
+        :class="[
+          'settings-drawer-overlay',
+          { 'is-open': isSettingsSidebarOpen },
+        ]"
         @click="closeSettingsSidebar"
       ></div>
 
       <aside
         v-if="currentView !== 'home' && currentView !== 'worksheet-builder'"
-        :class="['settings-drawer', { 'is-open': isSettingsSidebarOpen, 'mode-quiz': currentView === 'quiz' }]"
+        :class="[
+          'settings-drawer',
+          {
+            'is-open': isSettingsSidebarOpen,
+            'mode-quiz': currentView === 'quiz',
+          },
+        ]"
       >
         <div class="settings-drawer-header">
           <div class="settings-drawer-heading">
@@ -149,12 +158,18 @@
                   @click.stop="toggleRandomSelectionMenu"
                   class="btn btn--export settings-compact-btn"
                   :disabled="randomSelectionOptions.length === 0"
-                  :title="randomSelectionOptions.length ? 'Zufall' : 'Kein Zufallsmodus aktiv'"
+                  :title="
+                    randomSelectionOptions.length
+                      ? 'Zufall'
+                      : 'Kein Zufallsmodus aktiv'
+                  "
                 >
                   Zufall
                 </button>
                 <div
-                  v-if="randomSelectionMenuOpen && randomSelectionOptions.length > 1"
+                  v-if="
+                    randomSelectionMenuOpen && randomSelectionOptions.length > 1
+                  "
                   class="random-selection-menu-dropdown"
                   @click.stop
                 >
@@ -162,7 +177,10 @@
                     v-for="option in randomSelectionOptions"
                     :key="option.key"
                     type="button"
-                    :class="['random-selection-menu-item', { 'is-active': option.key === randomSelectionKey }]"
+                    :class="[
+                      'random-selection-menu-item',
+                      { 'is-active': option.key === randomSelectionKey },
+                    ]"
                     @click="chooseRandomSelection(option.key)"
                   >
                     {{ option.label }}
@@ -192,12 +210,12 @@
                   :checked="storyMulti === multi"
                   @change="changeStoryMode(multi)"
                 />
-                {{ multi ? 'Ja' : 'Nein' }}
+                {{ multi ? "Ja" : "Nein" }}
               </label>
             </div>
             <div class="type-grid settings-type-grid">
               <label
-                v-for="([key, story]) in storyEntries"
+                v-for="[key, story] in storyEntries"
                 :key="key"
                 class="checkbox-label type-label"
               >
@@ -226,10 +244,13 @@
             <template v-for="group in activeVisibleTypeGroups" :key="group.id">
               <h3 class="settings-type-heading">{{ group.label }}</h3>
               <div
-                v-for="([key, label]) in group.entries"
+                v-for="[key, label] in group.entries"
                 :key="key"
                 class="type-option"
-                :class="{ 'type-option--with-variants': currentView !== 'quiz' && variantChoices[key] }"
+                :class="{
+                  'type-option--with-variants':
+                    currentView !== 'quiz' && variantChoices[key],
+                }"
               >
                 <label class="checkbox-label type-label">
                   <input
@@ -252,7 +273,11 @@
                   <span>{{ label }}</span>
                 </label>
                 <variant-picker
-                  v-if="currentView !== 'quiz' && activeSelectedTypes.includes(key) && variantChoices[key]"
+                  v-if="
+                    currentView !== 'quiz' &&
+                    activeSelectedTypes.includes(key) &&
+                    variantChoices[key]
+                  "
                   v-model="taskVariants[key]"
                   :choices="variantChoices[key]"
                   :label="label"
@@ -669,7 +694,7 @@
             >
               <option
                 v-for="tab in viewTabs"
-                :key="'worksheet-select-'+tab.key"
+                :key="'worksheet-select-' + tab.key"
                 :value="tab.key"
               >
                 {{ tab.label }}
@@ -757,7 +782,7 @@
                     {{ worksheetLayoutMode === 'presentation' ? 'Arbeitsblatt' : 'Präsentation' }}
                 </button> -->
             <button @click="toggleWorksheetSolutions" class="btn btn--toggle">
-              {{ showWorksheetSolutions ? 'Aufgaben' : 'Lösungen' }}
+              {{ showWorksheetSolutions ? "Aufgaben" : "Lösungen" }}
             </button>
             <button @click="generateWorksheet" class="btn btn--primary">
               Erzeugen
@@ -832,12 +857,21 @@
               Datei öffnen
             </button>
             <button
-              @click="hasSelectedTypes ? generateWorksheet() : generateRandomWorksheet()"
-              :disabled="!hasSelectedTypes && randomSelectionOptions.length === 0"
+              @click="
+                hasSelectedTypes
+                  ? generateWorksheet()
+                  : generateRandomWorksheet()
+              "
+              :disabled="
+                !hasSelectedTypes && randomSelectionOptions.length === 0
+              "
               class="btn btn--primary"
             >
-              {{ hasSelectedTypes ? 'Arbeitsblatt erzeugen' : 'Zufälliges
-              Arbeitsblatt erzeugen' }}
+              {{
+                hasSelectedTypes
+                  ? "Arbeitsblatt erzeugen"
+                  : "Zufälliges Arbeitsblatt erzeugen"
+              }}
             </button>
           </div>
         </div>
@@ -875,7 +909,14 @@
 
         <div
           v-else
-          :class="['worksheet-sheet', { 'worksheet-sheet--solutions': worksheetLayoutMode === 'presentation', 'worksheet-sheet--single': worksheetA5Pages === 1 }]"
+          :class="[
+            'worksheet-sheet',
+            {
+              'worksheet-sheet--solutions':
+                worksheetLayoutMode === 'presentation',
+              'worksheet-sheet--single': worksheetA5Pages === 1,
+            },
+          ]"
         >
           <template v-if="worksheetLayoutMode === 'worksheet'">
             <div class="worksheet-sheet-header">
@@ -914,7 +955,11 @@
                   v-for="entry in worksheetTaskColumns[side]"
                   :key="entry.number"
                   class="worksheet-copy"
-                  :class="{ 'worksheet-copy--grouped': entry.subtasks, 'worksheet-copy--with-points': showWorksheetPoints && entry.points > 0 }"
+                  :class="{
+                    'worksheet-copy--grouped': entry.subtasks,
+                    'worksheet-copy--with-points':
+                      showWorksheetPoints && entry.points > 0,
+                  }"
                 >
                   <div class="worksheet-num">{{ entry.number }})</div>
                   <div class="worksheet-content">
@@ -936,8 +981,8 @@
                     v-if="showWorksheetPoints && entry.points > 0"
                     class="worksheet-points"
                   >
-                    / {{ entry.task.zusatzaufgabe ? '+ ' : '' }}{{
-                    String(entry.points).replace('.', ',') }}
+                    / {{ entry.task.zusatzaufgabe ? "+ " : ""
+                    }}{{ String(entry.points).replace(".", ",") }}
                   </div>
                   <ol
                     v-if="entry.subtasks"
@@ -967,19 +1012,19 @@
 
           <template v-else>
             <div class="worksheet-solutions-header">
-              <span
-                >{{ showWorksheetSolutions ? 'Lösungen' : 'Aufgaben' }}</span
-              >
+              <span>{{
+                showWorksheetSolutions ? "Lösungen" : "Aufgaben"
+              }}</span>
             </div>
 
             <div class="worksheet-solution-board task-grid">
               <div class="column-wrapper">
                 <div
                   v-for="(task, index) in rowWiseFirstColumnTasks"
-                  :key="'worksheet-presentation-col1-'+index"
+                  :key="'worksheet-presentation-col1-' + index"
                   class="task-row"
                 >
-                  <div class="task-num">{{ (index * 2) + 1 }}</div>
+                  <div class="task-num">{{ index * 2 + 1 }}</div>
                   <div class="content">
                     <div
                       v-if="!showWorksheetSolutions"
@@ -994,10 +1039,10 @@
               <div class="column-wrapper">
                 <div
                   v-for="(task, index) in rowWiseSecondColumnTasks"
-                  :key="'worksheet-presentation-col2-'+index"
+                  :key="'worksheet-presentation-col2-' + index"
                   class="task-row"
                 >
-                  <div class="task-num">{{ (index * 2) + 2 }}</div>
+                  <div class="task-num">{{ index * 2 + 2 }}</div>
                   <div class="content">
                     <div
                       v-if="!showWorksheetSolutions"
@@ -1016,10 +1061,12 @@
           v-if="hasGeneratedTasks && !worksheetHeaderVisible"
           @click="toggleWorksheetSolutions"
           class="btn btn--toggle worksheet-floating-toggle"
-          :title="showWorksheetSolutions ? 'Aufgaben anzeigen' : 'Lösungen anzeigen'"
+          :title="
+            showWorksheetSolutions ? 'Aufgaben anzeigen' : 'Lösungen anzeigen'
+          "
           type="button"
         >
-          {{ showWorksheetSolutions ? 'A' : 'L' }}
+          {{ showWorksheetSolutions ? "A" : "L" }}
         </button>
       </div>
 
@@ -1048,7 +1095,7 @@
                 >
                   <option
                     v-for="grade in gradeOptions"
-                    :key="'builder-grade-'+grade"
+                    :key="'builder-grade-' + grade"
                     :value="grade"
                   >
                     {{ grade }}
@@ -1078,16 +1125,18 @@
               v-if="builderDraftTask"
             >
               <div class="builder-draft-header">
-                <strong
-                  >{{ typeLabels[builderDraftTask.type] ?? builderDraftTask.type
-                  }}</strong
-                >
+                <strong>{{
+                  typeLabels[builderDraftTask.type] ?? builderDraftTask.type
+                }}</strong>
                 <span v-if="builderReplaceIndex !== null"
                   >Ersetzt Aufgabe {{ taskNumbers[builderReplaceIndex] }}</span
                 >
               </div>
               <div
-                :class="['builder-draft-math', { 'is-solution': builderShowPreviewSolution }]"
+                :class="[
+                  'builder-draft-math',
+                  { 'is-solution': builderShowPreviewSolution },
+                ]"
                 v-html="builderDraftMarkup"
               ></div>
               <div class="builder-draft-actions">
@@ -1095,7 +1144,7 @@
                   @click="builderTogglePreviewSolution"
                   class="btn btn--toggle settings-compact-btn"
                 >
-                  {{ builderShowPreviewSolution ? 'Aufgabe' : 'Lösung' }}
+                  {{ builderShowPreviewSolution ? "Aufgabe" : "Lösung" }}
                 </button>
                 <button
                   @click="builderGenerateTaskPreview(builderDraftType)"
@@ -1141,12 +1190,12 @@
                   :checked="storyMulti === multi"
                   @change="changeStoryMode(multi)"
                 />
-                {{ multi ? 'Ja' : 'Nein' }}
+                {{ multi ? "Ja" : "Nein" }}
               </label>
             </div>
             <div class="type-grid settings-type-grid builder-type-grid">
               <button
-                v-for="([key, story]) in storyEntries"
+                v-for="[key, story] in storyEntries"
                 :key="key"
                 class="builder-type-btn"
                 type="button"
@@ -1160,7 +1209,7 @@
             <template v-for="group in activeVisibleTypeGroups" :key="group.id">
               <h3 class="settings-type-heading">{{ group.label }}</h3>
               <div
-                v-for="([key, label]) in group.entries"
+                v-for="[key, label] in group.entries"
                 :key="key"
                 class="builder-type-choice"
               >
@@ -1172,11 +1221,18 @@
                   {{ label }}
                 </button>
                 <variant-picker
-                  v-if="builderDraftType === key && !builderQuizMode && variantChoices[key]"
+                  v-if="
+                    builderDraftType === key &&
+                    !builderQuizMode &&
+                    variantChoices[key]
+                  "
                   :model-value="taskVariants[key]"
                   :choices="variantChoices[key]"
                   :label="label"
-                  @update:model-value="taskVariants[key] = $event; builderGenerateTaskPreview(key)"
+                  @update:model-value="
+                    taskVariants[key] = $event;
+                    builderGenerateTaskPreview(key);
+                  "
                 ></variant-picker>
               </div>
             </template>
@@ -1218,7 +1274,7 @@
               >
                 <option
                   v-for="tab in viewTabs"
-                  :key="'builder-select-'+tab.key"
+                  :key="'builder-select-' + tab.key"
                   :value="tab.key"
                 >
                   {{ tab.label }}
@@ -1232,12 +1288,24 @@
                 v-if="builderReplaceIndex !== null"
                 class="builder-replace-hint"
               >
-                Ersetzen aktiv für Aufgabe {{ taskNumbers[builderReplaceIndex]
-                }}: {{ builderReplaceTargetLabel }}
+                Ersetzen aktiv für Aufgabe
+                {{ taskNumbers[builderReplaceIndex] }}:
+                {{ builderReplaceTargetLabel }}
               </span>
             </div>
 
             <div class="worksheet-toolbar-actions">
+              <label class="settings-topbar-label">
+                Quellformat
+                <select
+                  v-model.number="worksheetA5Pages"
+                  name="worksheetA5Pages"
+                  class="settings-input settings-select settings-topbar-select settings-topbar-control--worksheet-pages"
+                >
+                  <option :value="1">A4</option>
+                  <option :value="2">A5</option>
+                </select>
+              </label>
               <label class="settings-topbar-label">
                 Anordnung
                 <select
@@ -1265,8 +1333,11 @@
                 class="btn btn--export"
                 :disabled="!hasGeneratedTasks"
               >
-                {{ builderDisplayMode === 'presentation' ? 'Arbeitsblatt' :
-                'Präsentation' }}
+                {{
+                  builderDisplayMode === "presentation"
+                    ? "Arbeitsblatt"
+                    : "Präsentation"
+                }}
               </button>
               <button
                 @click="builderResortTasks"
@@ -1336,8 +1407,16 @@
             <div class="builder-task-list">
               <article
                 v-for="(task, index) in builderTasks"
-                :key="'builder-task-'+index"
-                :class="['builder-task-item', { 'is-replace-target': builderReplaceIndex === index, 'is-dragging': builderDragIndex === index, 'builder-task-item--presentation': builderDisplayMode === 'presentation' }]"
+                :key="'builder-task-' + index"
+                :class="[
+                  'builder-task-item',
+                  {
+                    'is-replace-target': builderReplaceIndex === index,
+                    'is-dragging': builderDragIndex === index,
+                    'builder-task-item--presentation':
+                      builderDisplayMode === 'presentation',
+                  },
+                ]"
                 :draggable="builderActiveEditIndex === null"
                 @dragstart="builderHandleDragStart(index, $event)"
                 @dragover.prevent
@@ -1346,19 +1425,24 @@
               >
                 <div class="builder-task-meta">
                   <span class="builder-task-number"
-                    >{{ taskNumbers[index] ??
-                    (taskNumbers.filter(Number.isInteger).length + 1) }})</span
+                    >{{
+                      taskNumbers[index] ??
+                      taskNumbers.filter(Number.isInteger).length + 1
+                    }})</span
                   >
-                  <strong
-                    >{{ typeLabels[task.type] || task.type || 'Eigene Aufgabe'
-                    }}</strong
-                  >
+                  <strong>{{
+                    typeLabels[task.type] || task.type || "Eigene Aufgabe"
+                  }}</strong>
                   <span
-                    v-if="builderDisplayMode === 'worksheet' && builderActiveEditIndex !== index && task.punkte > 0"
+                    v-if="
+                      builderDisplayMode === 'worksheet' &&
+                      builderActiveEditIndex !== index &&
+                      task.punkte > 0
+                    "
                   >
-                    {{ task.zusatzaufgabe ? '+' : '' }}{{
-                    String(task.punkte).replace('.', ',') }} {{ task.punkte ===
-                    1 ? 'Punkt' : 'Punkte' }}
+                    {{ task.zusatzaufgabe ? "+" : ""
+                    }}{{ String(task.punkte).replace(".", ",") }}
+                    {{ task.punkte === 1 ? "Punkt" : "Punkte" }}
                   </span>
                   <div
                     v-if="builderActiveEditIndex !== index"
@@ -1368,7 +1452,9 @@
                       @click="builderToggleTaskSolution(task)"
                       class="btn btn--toggle settings-compact-btn"
                       :aria-pressed="builderIsTaskSolutionVisible(task)"
-                      :class="{ 'btn--active': builderIsTaskSolutionVisible(task) }"
+                      :class="{
+                        'btn--active': builderIsTaskSolutionVisible(task),
+                      }"
                     >
                       Lösung
                     </button>
@@ -1413,7 +1499,10 @@
                 >
                   <div class="builder-inline-edit-grid">
                     <div
-                      v-for="(label, field) in { task: 'Aufgabe', solution: 'Lösung' }"
+                      v-for="(label, field) in {
+                        task: 'Aufgabe',
+                        solution: 'Lösung',
+                      }"
                       :key="field"
                     >
                       <label class="builder-edit-label">
@@ -1430,7 +1519,9 @@
                         type="button"
                         class="btn btn--export settings-compact-btn builder-edit-tool"
                         :aria-label="'Buchstabenliste für ' + label"
-                        @click="builderInsertEditorMarkup(field, 'list', $event)"
+                        @click="
+                          builderInsertEditorMarkup(field, 'list', $event)
+                        "
                       >
                         Liste a), b), c) …
                       </button>
@@ -1438,7 +1529,9 @@
                         type="button"
                         class="btn btn--export settings-compact-btn builder-edit-tool"
                         :aria-label="'Inline-Math für ' + label"
-                        @click="builderInsertEditorMarkup(field, 'math', $event)"
+                        @click="
+                          builderInsertEditorMarkup(field, 'math', $event)
+                        "
                       >
                         Inline-Math
                       </button>
@@ -1450,12 +1543,16 @@
                       >
                         {{ builderPrompts[field].title }} erzeugen
                       </button>
-                      <span class="builder-prompt-status" role="status"
-                        >{{ builderPromptFeedback?.field === field ?
-                        builderPromptFeedback.status : '' }}</span
-                      >
+                      <span class="builder-prompt-status" role="status">{{
+                        builderPromptFeedback?.field === field
+                          ? builderPromptFeedback.status
+                          : ""
+                      }}</span>
                       <label
-                        v-if="builderPromptFeedback?.field === field && builderPromptFeedback.text"
+                        v-if="
+                          builderPromptFeedback?.field === field &&
+                          builderPromptFeedback.text
+                        "
                         class="builder-edit-label builder-prompt-field"
                       >
                         <span>{{ builderPrompts[field].title }}</span>
@@ -1563,15 +1660,21 @@
                     class="builder-space-error"
                     role="status"
                   >
-                    {{ builderEditSpace.kind === 'blank' ? 'Gib eine Höhe größer
-                    als 0 cm ein.' : 'Gib für Zeilen und Spalten ganze Zahlen
-                    von 1 bis 100 ein.' }}
+                    {{
+                      builderEditSpace.kind === "blank"
+                        ? "Gib eine Höhe größer als 0 cm ein."
+                        : "Gib für Zeilen und Spalten ganze Zahlen von 1 bis 100 ein."
+                    }}
                   </p>
                   <div class="builder-task-actions">
                     <button
                       type="submit"
                       class="btn btn--primary settings-compact-btn"
-                      :disabled="!builderSpaceValid || !builderPointsValid || (!!builderNewTask && !builderEditTexts.task.trim())"
+                      :disabled="
+                        !builderSpaceValid ||
+                        !builderPointsValid ||
+                        (!!builderNewTask && !builderEditTexts.task.trim())
+                      "
                     >
                       Speichern
                     </button>
@@ -1588,14 +1691,16 @@
                 <template v-else>
                   <div
                     class="builder-task-content"
-                    :class="{ 'has-solution': builderIsTaskSolutionVisible(task) }"
+                    :class="{
+                      'has-solution': builderIsTaskSolutionVisible(task),
+                    }"
                   >
                     <template v-if="builderDisplayMode === 'presentation'">
                       <div class="task-row">
                         <div class="content">
                           <div
                             class="math-q"
-                            v-html="task.textDisplay || task.textPrint || ''"
+                            v-html="getBuilderTaskMarkup(task, false, true)"
                           ></div>
                         </div>
                       </div>
@@ -1606,7 +1711,7 @@
                         <div class="content">
                           <div
                             class="math-a"
-                            v-html="task.solution || ''"
+                            v-html="getBuilderTaskMarkup(task, true)"
                           ></div>
                         </div>
                       </div>
@@ -1646,7 +1751,7 @@
             >
               <option
                 v-for="tab in viewTabs"
-                :key="'quiz-select-'+tab.key"
+                :key="'quiz-select-' + tab.key"
                 :value="tab.key"
               >
                 {{ tab.label }}
@@ -1699,7 +1804,7 @@
               class="btn btn--toggle"
               :disabled="!hasGeneratedTasks"
             >
-              {{ showQuizSolutions ? 'Aufgaben' : 'Lösungen' }}
+              {{ showQuizSolutions ? "Aufgaben" : "Lösungen" }}
             </button>
             <button
               @click="generateQuiz"
@@ -1770,10 +1875,15 @@
               Datei öffnen
             </button>
             <button
-              @click="hasSelectedTypes ? generateQuiz() : (selectAllQuizTypes(), generateQuiz())"
+              @click="
+                hasSelectedTypes
+                  ? generateQuiz()
+                  : (selectAllQuizTypes(), generateQuiz())
+              "
               class="btn btn--primary"
             >
-              {{ hasSelectedTypes ? 'Quiz erzeugen' : 'Zufälliges Quiz erzeugen'
+              {{
+                hasSelectedTypes ? "Quiz erzeugen" : "Zufälliges Quiz erzeugen"
               }}
             </button>
           </div>
@@ -1783,14 +1893,17 @@
           <div class="quiz-columns">
             <div
               v-for="(column, columnIndex) in quizColumns"
-              :key="'quiz-column-'+columnIndex"
+              :key="'quiz-column-' + columnIndex"
               class="quiz-column"
             >
               <div v-if="columnIndex === 0" class="quiz-row quiz-title-row">
                 <div class="quiz-num"></div>
                 <div class="quiz-content quiz-title-content">
-                  {{ (showQuizSolutions ? 'Quiz-Lösungen Nr. ' : 'Quiz-Aufgaben
-                  Nr. ') + quizNumber }}
+                  {{
+                    (showQuizSolutions
+                      ? "Quiz-Lösungen Nr. "
+                      : "Quiz-Aufgaben Nr. ") + quizNumber
+                  }}
                 </div>
               </div>
               <div v-for="entry in column" :key="entry.key" class="quiz-row">
@@ -1815,7 +1928,13 @@
 
       <div
         v-else
-        :class="['presentation-view', { 'dark-mode': isDarkMode, 'presentation-full-window': presentationFullWindow }]"
+        :class="[
+          'presentation-view',
+          {
+            'dark-mode': isDarkMode,
+            'presentation-full-window': presentationFullWindow,
+          },
+        ]"
       >
         <div class="worksheet-toolbar no-print top-bar">
           <div class="toolbar-main-controls">
@@ -1832,7 +1951,7 @@
             >
               <option
                 v-for="tab in viewTabs"
-                :key="'presentation-select-'+tab.key"
+                :key="'presentation-select-' + tab.key"
                 :value="tab.key"
               >
                 {{ tab.label }}
@@ -1877,6 +1996,17 @@
                 />
               </label>
               <label class="settings-topbar-label">
+                Quellformat
+                <select
+                  v-model.number="worksheetA5Pages"
+                  name="worksheetA5Pages"
+                  class="settings-input settings-select settings-topbar-select settings-topbar-control--worksheet-pages"
+                >
+                  <option :value="1">A4</option>
+                  <option :value="2">A5</option>
+                </select>
+              </label>
+              <label class="settings-topbar-label">
                 Spalten
                 <select
                   v-model.number="presentationColumns"
@@ -1896,7 +2026,7 @@
               class="btn btn--toggle"
               :disabled="!hasGeneratedTasks"
             >
-              {{ showSolutions ? 'Aufgaben' : 'Lösungen' }}
+              {{ showSolutions ? "Aufgaben" : "Lösungen" }}
             </button>
             <button @click="generateAll" class="btn btn--primary">
               Erzeugen
@@ -1935,17 +2065,25 @@
             <button
               @click="toggleDarkMode"
               class="btn btn--theme"
-              :title="isDarkMode ? 'Auf Hell-Modus wechseln' : 'Auf Dunkel-Modus wechseln'"
+              :title="
+                isDarkMode
+                  ? 'Auf Hell-Modus wechseln'
+                  : 'Auf Dunkel-Modus wechseln'
+              "
             >
-              {{ isDarkMode ? '☀️' : '🌙' }}
+              {{ isDarkMode ? "☀️" : "🌙" }}
             </button>
             <button
               @click="togglePresentationFullWindow()"
               class="btn btn--export"
               :class="{ 'btn--active': presentationFullWindow }"
-              :title="presentationFullWindow ? 'Vollfenster-Modus verlassen' : 'Vollfenster-Modus (bedienelemente ausblenden)'"
+              :title="
+                presentationFullWindow
+                  ? 'Vollfenster-Modus verlassen'
+                  : 'Vollfenster-Modus (bedienelemente ausblenden)'
+              "
             >
-              {{ presentationFullWindow ? '✕' : '⛶' }}
+              {{ presentationFullWindow ? "✕" : "⛶" }}
             </button>
             <a
               class="site-home-button"
@@ -1962,7 +2100,10 @@
         </div>
 
         <div
-          v-if="hasGeneratedTasks && (presentationFullWindow || !presentationHeaderVisible)"
+          v-if="
+            hasGeneratedTasks &&
+            (presentationFullWindow || !presentationHeaderVisible)
+          "
           class="presentation-floating-group"
         >
           <button
@@ -1980,7 +2121,7 @@
             :title="showSolutions ? 'Aufgaben anzeigen' : 'Lösungen anzeigen'"
             type="button"
           >
-            {{ showSolutions ? 'Aufgaben' : 'Lösung' }}
+            {{ showSolutions ? "Aufgaben" : "Lösung" }}
           </button>
         </div>
 
@@ -2004,12 +2145,19 @@
               Datei öffnen
             </button>
             <button
-              @click="hasSelectedTypes ? generateAll() : generateRandomPresentation()"
+              @click="
+                hasSelectedTypes ? generateAll() : generateRandomPresentation()
+              "
               class="btn btn--primary"
-              :disabled="!hasSelectedTypes && randomSelectionOptions.length === 0"
+              :disabled="
+                !hasSelectedTypes && randomSelectionOptions.length === 0
+              "
             >
-              {{ hasSelectedTypes ? 'Präsentation erzeugen' : 'Zufällige
-              Präsentation erzeugen' }}
+              {{
+                hasSelectedTypes
+                  ? "Präsentation erzeugen"
+                  : "Zufällige Präsentation erzeugen"
+              }}
             </button>
           </div>
         </div>
@@ -2020,29 +2168,40 @@
           </div>
 
           <div
-            :class="['task-grid', { 'task-grid--single': presentationColumns === 1 }]"
+            :class="[
+              'task-grid',
+              { 'task-grid--single': presentationColumns === 1 },
+            ]"
           >
             <div
               v-for="(column, columnIndex) in presentationTaskColumns"
-              :key="'presentation-column-'+columnIndex"
+              :key="'presentation-column-' + columnIndex"
               class="column-wrapper"
             >
               <div
                 v-for="entry in column"
-                :key="'presentation-'+columnIndex+'-'+entry.number"
+                :key="'presentation-' + columnIndex + '-' + entry.number"
                 class="task-row"
               >
                 <div class="task-num">
-                  {{ entry.number }}{{ entry.task.zusatzaufgabe ? ')' : '' }}
+                  {{ entry.number }}{{ entry.task.zusatzaufgabe ? ")" : "" }}
                 </div>
                 <div
                   class="content"
-                  :class="{ 'content--schraegbild': entry.task.type === 'schraegbild' }"
+                  :class="{
+                    'content--schraegbild': entry.task.type === 'schraegbild',
+                  }"
                 >
                   <div
                     v-if="!showSolutions"
                     class="math-q"
-                    v-html="presentationColumns === 1 && entry.task.type !== 'zahlengerade' && !entry.task.type?.startsWith('brueche_') ? entry.task.textPrint : entry.task.textDisplay"
+                    v-html="
+                      presentationColumns === 1 &&
+                      entry.task.type !== 'zahlengerade' &&
+                      !entry.task.type?.startsWith('brueche_')
+                        ? entry.task.textPrint
+                        : entry.task.textDisplay
+                    "
                   ></div>
                   <div v-else class="math-a" v-html="entry.task.solution"></div>
                 </div>
@@ -2079,12 +2238,14 @@
             @drop.prevent.stop="dropTaskOrderType(index)"
             @dragend="taskOrderDragIndex = null"
           >
-            <span>{{ typeLabels[type] || type || 'Eigene Aufgaben' }}</span>
+            <span>{{ typeLabels[type] || type || "Eigene Aufgaben" }}</span>
             <div class="task-order-moves">
               <button
                 type="button"
                 class="btn btn--back settings-compact-btn"
-                :aria-label="(typeLabels[type] || type || 'Eigene Aufgaben') + ' nach oben'"
+                :aria-label="
+                  (typeLabels[type] || type || 'Eigene Aufgaben') + ' nach oben'
+                "
                 :disabled="index === 0"
                 @click="moveTaskOrderType(index, index - 1)"
               >
@@ -2093,7 +2254,10 @@
               <button
                 type="button"
                 class="btn btn--back settings-compact-btn"
-                :aria-label="(typeLabels[type] || type || 'Eigene Aufgaben') + ' nach unten'"
+                :aria-label="
+                  (typeLabels[type] || type || 'Eigene Aufgaben') +
+                  ' nach unten'
+                "
                 :disabled="index === taskOrderDraft.length - 1"
                 @click="moveTaskOrderType(index, index + 1)"
               >
@@ -2138,6 +2302,9 @@
     <script src="../js/renderer/tree-renderer.js"></script>
     <script src="./tasks-true-false.js"></script>
     <script src="./tasks-sachaufgaben.js"></script>
+    <script src="../js/renderer/fraction-renderer.js"></script>
+    <script src="../js/bruchlabor.js"></script>
+    <script src="../js/bruchlabor-generator.js"></script>
     <script src="./tasks.js"></script>
     <script src="../js/modules/state.js"></script>
     <script src="../js/modules/worksheet-quality.js"></script>

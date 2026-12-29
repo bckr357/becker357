@@ -1,9 +1,18 @@
 ﻿(() => {
   "use strict";
-  const { range, gcd, binary, divisors, generate, evaluate, issue, check } =
-    BruchlaborTasks;
+  const {
+    range,
+    gcd,
+    binary,
+    divisors,
+    generate,
+    generateNumberLine,
+    evaluate,
+    issue,
+    check,
+  } = MTGBruchlabor;
   const $ = (id) => document.getElementById(id);
-  const { conversions } = BruchlaborTasks;
+  const { conversions } = MTGBruchlabor;
   const groups = [
     [0, 9, 12, 10, 5, 11],
     [1, 2, 13, 14, 15],
@@ -22,7 +31,7 @@
     "Ablesen",
     "Gleichwertig",
     "Ordnen",
-    "Zahlengerade",
+    "Zahlenstrahl",
     "Ergänzen",
     "Teil & Ganzes",
     "Umwandeln",
@@ -64,7 +73,8 @@
     e,
     k,
   }));
-  for (let mode = 9; mode <= 15; mode++) tasks.push(generate(mode, 0));
+  for (let mode = 9; mode <= 15; mode++)
+    tasks.push(mode === 12 ? generateNumberLine(0) : generate(mode, 0));
   tasks.push({ mode: 16, n: 1, d: 3, m: 2, e: 3, k: 2 });
   let task = tasks[0];
   let shown = Infinity;
@@ -146,7 +156,10 @@
 
   function card(n, d, title = f(n, d), settings = {}) {
     const render = (model) =>
-      MTGFractionRenderer.render(n, d, { model, columns: d, ...settings });
+      MTGBruchlabor.render(
+        { num: n, den: d },
+        { model, columns: d, ...settings },
+      );
     const svg =
       $("model").value === "alle"
         ? Array.from($("model").options)
@@ -160,27 +173,9 @@
     return `<article><div>${title}</div>${svg}</article>`;
   }
 
-  // Rows represent the first factor, columns the second.
   function area(n, d, m, e, overlap) {
-    const w = 336 / e,
-      h = 152 / d;
-    const title = overlap
-      ? `${n * m} von ${d * e} Feldern`
-      : `${m} von ${e} Spalten`;
-    let svg = `<svg role="img" aria-label="${title}" width="360" viewBox="0 0 360 168" style="max-width:100%">
-      <rect x="12" y="8" width="336" height="152" fill="#edf2f7"/>
-      <rect x="12" y="8" width="${m * w}" height="152" fill="#ffa65b"/>`;
-    if (overlap)
-      svg += `<rect x="12" y="8" width="336" height="${n * h}" fill="#51b6e8"/>
-      <rect x="12" y="8" width="${m * w}" height="${n * h}" fill="#53c599"/>`;
-    for (let i = 0; i <= e; i++)
-      svg += `<path stroke="#30455b" d="M${12 + i * w} 8v152"/>`;
-    for (let j = 0; j <= d; j++) {
-      const inner = j > 0 && j < d;
-      if (inner && !overlap) continue;
-      svg += `<path stroke="#30455b" ${inner ? 'stroke-dasharray="4 3"' : ""} d="M12 ${8 + j * h}h336"/>`;
-    }
-    return `<article><div>${title}</div><div class="area">${svg}</svg></div></article>`;
+    const { title, svg } = MTGFractionRenderer.productArea(n, d, m, e, overlap);
+    return `<article><div>${title}</div><div class="area">${svg}</div></article>`;
   }
 
   function steps() {
@@ -373,6 +368,19 @@
     return list;
   }
 
+  function numberLine(partsPerUnit, point, interactive) {
+    const count = 3 * partsPerUnit;
+    const marks = range(0, count).map((i) => {
+      const whole = i % partsPerUnit === 0;
+      const label = whole ? `<span>${i / partsPerUnit}</span>` : "";
+      const attrs = `class="numberline-mark${whole ? " whole" : ""}" style="left:${(100 * i) / count}%"`;
+      if (interactive)
+        return `<button ${attrs} type="button" data-pick="${i}" aria-pressed="${point === i}" aria-label="${whole ? i / partsPerUnit : `Markierung ${i} ab 0`}">${label}</button>`;
+      return `<div ${attrs}${point === i ? ' data-solution-point' : ""}>${label}</div>`;
+    });
+    return `<div class="numberline" role="group" aria-label="Zahlenstrahl von 0 bis 3" style="--step:${100 / count}%">${marks.join("")}</div>`;
+  }
+
   function exercise() {
     const { mode, n, d, k, variant, items } = task;
     const list = [];
@@ -410,7 +418,7 @@
       if (sort) {
         content += `<div class="actions">${selection.map((i) => f(...items[i])).join(" &lt; ")}
           <button data-pick="-1" ${selection.length ? "" : "disabled"}>Zurück</button></div>`;
-        const ordered = [...items].sort(([a, b], [v, w]) => a * w - v * b);
+        const { ordered } = evaluate(task);
         add(
           "Vergleiche die Anteile an gleich großen Ganzen.",
           items.map((pair) => card(...pair)).join(""),
@@ -428,25 +436,24 @@
       }
     }
     if (mode === 12) {
-      prompt = "Tippe auf der Zahlengeraden die passende Stelle an.";
-      const count = d * k;
+      prompt = "Markiere den Bruch auf dem Zahlenstrahl.";
+      const partsPerUnit = d * k;
+      const point = n * k;
+      const fraction = f(n, d);
+      const mixed = n > d ? `${Math.floor(n / d)}${f(n % d, d)}` : "";
       content =
-        formula(f(n, d)) +
-        `<div class="numberline" style="--step:${100 / count}%">` +
-        range(0, count)
-          .map(
-            (i) =>
-              `<button data-pick="${i}" aria-pressed="${selection[0] === i}" aria-label="Markierung ${i} von ${count}" style="left:${(100 * i) / count}%">${i === 0 || i === count ? "<span>" + i / count + "</span>" : ""}</button>`,
-          )
-          .join("") +
-        "</div>";
+        formula(task.mixed ? mixed : fraction) +
+        numberLine(partsPerUnit, selection[0], true);
+      const forms = [fraction];
+      if (mixed) forms.unshift(mixed);
+      if (k > 1) forms.push(f(point, partsPerUnit));
       add(
-        `Zwischen 0 und 1 liegen ${count} gleiche Abschnitte.`,
-        formula(f(n, d) + " = " + f(n * k, count)),
+        `Jede Einheit ist in ${partsPerUnit} gleich große Abschnitte geteilt.`,
+        formula(forms.join(" = ")),
       );
       add(
-        `Gehe von 0 aus ${n * k} Abschnitte nach rechts.`,
-        `<article><div>${f(n, d)}</div>${MTGFractionRenderer.render(n * k, count, { model: "strecke" })}</article>`,
+        `Gehe von 0 aus ${point} Abschnitte nach rechts.`,
+        numberLine(partsPerUnit, point, false),
       );
     }
     if (mode === 13) {
@@ -462,8 +469,7 @@
       );
     }
     if (mode === 14) {
-      const part = k * n,
-        whole = k * d;
+      const { part, whole } = evaluate(task);
       prompt = [
         "Wie groß ist der Bruchteil?",
         "Wie groß ist das Ganze?",
@@ -498,8 +504,9 @@
     }
     if (mode === 15) {
       const [from, to] = conversions[variant];
-      const decimal = String(n / d).replace(".", ",");
-      const percent = String((100 * n) / d).replace(".", ",") + " %";
+      const values = evaluate(task);
+      const decimal = String(values.decimal).replace(".", ",");
+      const percent = String(values.percent).replace(".", ",") + " %";
       const formats = {
         Bruch: reduced,
         Dezimalzahl: decimal,
@@ -663,11 +670,11 @@
   $("answer").oninput = () => ($("feedback").textContent = "");
   $("model").onchange = draw;
   $("random").onclick = () => {
-    task = tasks[task.mode] = generate(
-      task.mode,
-      $("level").selectedIndex,
-      task,
-    );
+    const level = $("level").selectedIndex;
+    task = tasks[task.mode] =
+      task.mode === 12
+        ? generateNumberLine(level, task)
+        : generate(task.mode, level, task);
     reset(false);
   };
   $("solution").onclick = () => {

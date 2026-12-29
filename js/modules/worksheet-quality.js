@@ -227,6 +227,13 @@ window.createWorksheetQuality = (tasks = [], position = tasks.length) => {
       ),
     ].map((match) => match[1]);
   tasks.forEach((task, index) => {
+    if (task.worksheetCells?.length) {
+      for (const cell of task.worksheetCells) {
+        remember(fingerprint(cell, task.type), index);
+      }
+      return;
+    }
+
     const texts = cells(task.textDisplay);
     if (!texts.length) return remember(fingerprint(task, task.type), index);
     const solutions = cells(task.solution);

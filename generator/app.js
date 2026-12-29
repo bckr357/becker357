@@ -1140,16 +1140,19 @@ createApp({
       textarea.focus();
       textarea.setSelectionRange(edit.cursorStart, edit.cursorEnd);
     };
-    const getBuilderTaskMarkup = (task, showSolution = false) => {
+    const getBuilderTaskMarkup = (
+      task,
+      showSolution = false,
+      presentation = false,
+    ) => {
       if (!task) {
         return "";
       }
 
-      if (showSolution) {
-        return task.solution ?? "";
-      }
-
-      return task.textPrint || task.textDisplay || "";
+      const row = state.taskForSourceFormat(task);
+      if (showSolution) return row.solution ?? "";
+      if (presentation) return row.textDisplay || row.textPrint || "";
+      return row.textPrint || row.textDisplay || "";
     };
 
     const builderDraftMarkup = computed(() =>
@@ -1702,19 +1705,22 @@ createApp({
       }
     };
 
+    let editSourcePages;
     const builderBeginInlineEdit = (index) => {
       const task = builderTasks.value[index];
       if (!task) {
         return;
       }
 
+      editSourcePages = state.worksheetA5Pages.value;
+      const row = state.taskForSourceFormat(task, editSourcePages);
       const { text, ...space } = splitBuilderTaskMarkup(
-        getBuilderTaskMarkup(task),
+        row.textPrint || row.textDisplay || "",
       );
       builderResetPrompt();
       builderEditingIndex.value = builderNewTask.value ? null : index;
       builderEditTexts.task = text;
-      builderEditTexts.solution = task.solution || "";
+      builderEditTexts.solution = row.solution || "";
       builderEditPoints.value = task.punkte > 0 ? task.punkte : null;
       builderEditBonus.value = task.zusatzaufgabe === true;
       Object.assign(
@@ -1763,12 +1769,13 @@ createApp({
         return;
       }
 
+      const row = state.taskForSourceFormat(task, editSourcePages);
       const originalText = splitBuilderTaskMarkup(
-        getBuilderTaskMarkup(task),
+        row.textPrint || row.textDisplay || "",
       ).text;
       const displayText =
         builderEditTexts.task === originalText
-          ? splitBuilderTaskMarkup(task.textDisplay || originalText).text
+          ? splitBuilderTaskMarkup(row.textDisplay || originalText).text
           : builderEditTexts.task;
       let spaceMarkup = "";
       if (builderEditSpace.kind === "blank") {
@@ -1776,15 +1783,21 @@ createApp({
       } else if (builderEditSpace.kind === "grid") {
         spaceMarkup = `<div class="task-answer-space">${htmlUtils.karo(builderEditSpace.rows, builderEditSpace.columns)}</div>`;
       }
+      const printText = builderEditTexts.task + spaceMarkup;
+      const contentChanged =
+        printText !== row.textPrint || builderEditTexts.solution !== row.solution;
       const updatedTask = {
         ...task,
-        textDisplay: displayText,
-        textPrint: builderEditTexts.task + spaceMarkup,
-        solution: builderEditTexts.solution,
         punkte: builderEditPoints.value ?? 0,
         zusatzaufgabe: builderEditBonus.value,
       };
 
+      if (contentChanged) {
+        updatedTask.textDisplay = displayText;
+        updatedTask.textPrint = printText;
+        updatedTask.solution = builderEditTexts.solution;
+        delete updatedTask.worksheetCells;
+      }
       if (builderNewTask.value) {
         builderAppendTask(updatedTask);
       } else {
@@ -1996,19 +2009,23 @@ createApp({
 
     const selectAllTypes = () => {
       const selectedTypesRef = getActiveSelectedTypesRef();
+      const bulkTypes = activeVisibleTypeKeys.value.filter(
+        (type) => !stories[type],
+      );
+      const selectedStoryTypes = selectedTypesRef.value.filter(
+        (type) => stories[type],
+      );
       const allSelected =
-        activeVisibleTypeKeys.value.length === selectedTypesRef.value.length &&
-        activeVisibleTypeKeys.value.every((type) =>
-          selectedTypesRef.value.includes(type),
-        );
+        bulkTypes.length + selectedStoryTypes.length ===
+          selectedTypesRef.value.length &&
+        bulkTypes.every((type) => selectedTypesRef.value.includes(type));
 
-      if (allSelected) {
-        if (selectedTypesRef === state.selectedTypes)
-          resetDeselectedVariants([]);
-        selectedTypesRef.value = [];
-      } else {
-        selectedTypesRef.value = [...activeVisibleTypeKeys.value];
-      }
+      const nextTypes = allSelected
+        ? selectedStoryTypes
+        : [...bulkTypes, ...selectedStoryTypes];
+      if (allSelected && selectedTypesRef === state.selectedTypes)
+        resetDeselectedVariants(nextTypes);
+      selectedTypesRef.value = nextTypes;
     };
 
     const randomizeTypeSelection = () => {
@@ -2256,7 +2273,7 @@ createApp({
     watch([state.worksheetA5Pages, state.worksheetGroupByType], async () => {
       syncShareUrl();
       if (
-        state.currentView.value !== "worksheet" ||
+        state.currentView.value !== "worksheet-builder" &&
         !state.hasGeneratedTasks.value
       ) {
         return;

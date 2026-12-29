@@ -14,6 +14,9 @@ for (const path of [
   "js/solver/probability-solver.js",
   "js/renderer/tree-renderer.js",
   "generator/tasks-true-false.js",
+  "js/renderer/fraction-renderer.js",
+  "js/bruchlabor.js",
+  "js/bruchlabor-generator.js",
   "generator/tasks.js",
   "js/modules/worksheet-quality.js",
   "js/modules/task-generation.js",
@@ -326,6 +329,25 @@ const preferAlternative = (existing, initial, alternative, type) => {
     .choose(() => (attempts++ ? alternative : initial), undefined, type);
   assert.equal(result, alternative);
 };
+const worksheetCells = [task("10 + 11 = 21"), task("15 - 9 = 6"), first];
+const renderStoredPair = (field) =>
+  '<table class="two-column-task"><tr>' +
+  worksheetCells
+    .slice(0, 2)
+    .map((cell) => `<td class="two-column-task-cell">${cell[field]}</td>`)
+    .join("") +
+  "</tr></table>";
+preferAlternative(
+  [
+    {
+      textDisplay: renderStoredPair("textDisplay"),
+      solution: renderStoredPair("solution"),
+      worksheetCells,
+    },
+  ],
+  task("56 : 7 = 8"),
+  other,
+);
 preferAlternative([gap], task("10 - 2 = 8"), other);
 preferAlternative(
   [other],

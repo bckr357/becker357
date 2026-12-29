@@ -8,6 +8,9 @@ for (const path of [
   "js/utils.js",
   "generator/task-types.js",
   "generator/tasks-true-false.js",
+  "js/renderer/fraction-renderer.js",
+  "js/bruchlabor.js",
+  "js/bruchlabor-generator.js",
   "generator/tasks.js",
 ]) {
   vm.runInContext(

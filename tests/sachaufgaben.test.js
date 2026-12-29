@@ -49,6 +49,7 @@ test("Einzelfragen und feste Teilaufgabenzahlen ohne Grafiken", () => {
         /NaN|undefined|Infinity|<(?!br>)/,
       );
       assert.equal(task.solution.split("<br>").length, count);
+      for (const line of task.solution.split("<br>")) assert.match(line, / = /);
       assert.equal(
         task.textPrint.split("<br>").length,
         count === 1 ? 1 : count + 1,
@@ -65,8 +66,8 @@ test("Zwei aufeinanderfolgende Rabatte und Zuschuss nur auf die Unterkunft", () 
     assert.equal(
       task.solution,
       random === 0
-        ? "a) 48,00 €<br>b) 4,80 €<br>c) 58,20 €"
-        : "a) 36,00 €<br>b) 84,00 €<br>c) 75,60 €",
+        ? "a) 2 · 24,00 € = 48,00 €<br>b) 48,00 € · 10 % = 4,80 €<br>c) 48,00 € − 4,80 € + 15,00 € = 58,20 €"
+        : "a) 120,00 € · 30 % = 36,00 €<br>b) 120,00 € − 36,00 € = 84,00 €<br>c) 84,00 € · 90 % = 75,60 €",
     );
   }
 });
