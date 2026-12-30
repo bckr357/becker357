@@ -127,7 +127,6 @@
     Pyramide: { a: 5, b: 5, h: 4 },
     Pyramidenstumpf: { "a₁": 6, "b₁": 5, "a₂": 3, "b₂": 2, h: 4 },
     Zylinder: { r: 2, h: 5 },
-    Hohlzylinder: { R: 3, r: 2, h: 5 },
     Kegel: { r: 3, h: 5 },
     Kegelstumpf: { R: 4, r: 2, h: 5 },
   };
@@ -144,15 +143,6 @@
     Rechteck: [{ a: 5, b: 3 }, rect],
     Raute: [{ a: 4, α: 65 }, (a, w) => parallel(a, a, w)],
     Parallelogramm: [{ a: 5, b: 3, α: 70 }, parallel],
-    Drachen: [
-      { e: 5, f: 4, x: 2 },
-      (e, f, x) => [
-        [0, 0],
-        [x, -f / 2],
-        [e, 0],
-        [x, f / 2],
-      ],
-    ],
     "Gleichschenkliges Trapez": [
       { a: 6, c: 3, hG: 3 },
       (a, c, h) => [
@@ -160,15 +150,6 @@
         [a / 2, 0],
         [c / 2, h],
         [-c / 2, h],
-      ],
-    ],
-    "Allgemeines Viereck": [
-      { a: 6, b: 4, x: 1, y: 3 },
-      (a, b, x, y) => [
-        [0, 0],
-        [a, 0],
-        [a * 0.85, b],
-        [x, y],
       ],
     ],
   };
@@ -190,7 +171,7 @@
     variant = 0,
     model;
   const decimal = new Intl.NumberFormat("en-US", {
-    maximumFractionDigits: 2,
+    maximumFractionDigits: 1,
     useGrouping: false,
   });
   const rounded = (value) => Number(decimal.format(value));
@@ -214,7 +195,15 @@
       input.value = random
         ? rounded(value * (0.8 + 0.4 * Math.random()))
         : value;
-      label.append(key, input, key === "α" ? "°" : "");
+      const symbol = document.createElement("span");
+      symbol.textContent = key === "hG" ? "h" : key;
+      if (key === "hG") {
+        const index = document.createElement("sub");
+        index.textContent = "G";
+        symbol.append(index);
+      }
+      input.setAttribute("aria-label", key);
+      label.append(symbol, "=", input, key === "α" ? "°" : "");
       fields.append(label);
     }
     if (!pyramid.hidden && pyramid.value === "s") switchPyramid();
@@ -259,7 +248,7 @@
       }
       values[input.name] = input.valueAsNumber;
     }
-    const { a, b, c, r, R, x, e } = values;
+    const { a, b, c, r, R } = values;
     if (name === "Pyramide") {
       const half = hypot(a, b) / 2;
       if (values.s !== undefined) {
@@ -279,19 +268,14 @@
     if (A && (C >= A || D >= B))
       note.textContent =
         "Die oberen Kanten müssen kürzer als die unteren sein.";
-    if (e && x >= e)
-      note.textContent =
-        "Der Abschnitt x muss kürzer als die Diagonale e sein.";
     if (note.textContent) return draw();
     if (r) {
-      const hollow = name === "Hohlzylinder";
       model = (t) =>
         roundBody(
           t,
           R || r,
           name === "Kegel" ? 0 : name === "Kegelstumpf" ? r : R || r,
           h,
-          hollow ? r : 0,
         );
     } else {
       let faces, tree;
@@ -303,16 +287,6 @@
           ),
         );
         const n = points.length;
-        if (
-          points.some((p, i) => {
-            const q = points[(i + 1) % n],
-              s = points[(i + 2) % n];
-            return cross([...sub(q, p), 0], [...sub(s, q), 0])[2] <= 0;
-          })
-        ) {
-          note.textContent = "Bitte x und y für ein konvexes Viereck anpassen.";
-          return draw();
-        }
         faces = shell(points, h);
         tree = variant
           ? [
@@ -351,7 +325,7 @@
   const samples = (n, fn) => Array.from({ length: n + 1 }, (_, i) => fn(i / n));
   // Develop the mantle along a fixed generator. Its changing radius
   // compensates for the decreasing sweep angle, preserving arc length.
-  function roundBody(t, R, r, h, inner) {
+  function roundBody(t, R, r, h) {
     const parts = [],
       s = hypot(h, R - r),
       start = Math.atan2(R - r, h);
@@ -359,25 +333,25 @@
       k = cos(t * (PI / 2 - start)),
       delta = tilt - Math.asin(Math.min(1, sin(start) / k));
 
-    function edge(radius, d, offset = 0) {
+    function edge(radius, d) {
       return samples(120, (f) => {
         const w = (2 * f - 1) * PI * k;
         const x = k < 1e-8 ? (2 * f - 1) * PI * radius : (radius * sin(w)) / k;
         const rise = (2 * radius * sin(w / 2) ** 2) / k;
         return [
           x,
-          d * sin(tilt) + rise * cos(delta) + offset,
+          d * sin(tilt) + rise * cos(delta),
           d * cos(tilt) - rise * sin(delta),
         ];
       });
     }
-    function mantle(lo, hi, offset) {
-      const a = edge(lo, 0, offset),
-        b = edge(hi, s, offset);
+    function mantle(lo, hi) {
+      const a = edge(lo, 0),
+        b = edge(hi, s);
       for (let i = 0; i < 120; i++)
         parts.push({
           points: [a[i], a[i + 1], b[i + 1], b[i]],
-          color: offset > 0 ? 2 : 1,
+          color: 1,
           skin: true,
           generatorLength: s,
         });
@@ -386,12 +360,12 @@
           parts.push({
             points: [points[i - 1], points[i]],
             line: true,
+            curve: points,
             length: points.length === 2 ? s : points === a ? lo : hi,
             seam: points.length === 2,
           });
     }
-    mantle(R, r, 0);
-    if (inner) mantle(inner, inner, R - inner + t * (inner + R + 1 + h));
+    mantle(R, r);
     function cap(radius, d, angle) {
       // The disk touches the mantle at one point along the circular rim.
       const shift = variant ? (d ? -25 : 25) : 0;
@@ -414,7 +388,6 @@
         points: circle(radius),
         lid: d > 0,
         radius,
-        hole: inner ? circle(inner) : null,
         color: 0,
       });
     }
@@ -468,56 +441,172 @@
     }
     arc(R, 0, PI - angle, 2 * PI + angle);
     stroke(colorFor(R));
-    if (base.hole) {
-      const inner = measures.r;
-      arc(inner, 0);
-      stroke(colorFor(inner), true);
-      for (const sign of [-1, 1]) {
-        ctx.beginPath();
-        ctx.moveTo(sign * inner, y);
-        ctx.lineTo(sign * inner, y + h);
-        stroke(side, true);
-      }
-    }
     if (lid) {
       arc(r, h);
       ctx.fillStyle = "#ffc66d";
       if (!wireframe) ctx.fill();
       stroke(colorFor(r));
-      if (base.hole) {
-        const inner = measures.r;
-        arc(inner, h);
-        if (wireframe) {
-          stroke(colorFor(inner));
-          ctx.restore();
-          return;
+    }
+    ctx.restore();
+  }
+  // Clip a segment to the half-planes of a projected face and its depth plane.
+  function clipSegment(a, b, planes) {
+    let start = 0,
+      end = 1;
+    for (const [x, y, z, offset] of planes) {
+      const u = x * a[0] + y * a[1] + z * a[2] + offset;
+      const v = x * b[0] + y * b[1] + z * b[2] + offset;
+      if (u < 0 && v < 0) return null;
+      if (u < 0) start = Math.max(start, u / (u - v));
+      if (v < 0) end = Math.min(end, u / (u - v));
+      if (start >= end) return null;
+    }
+    return [start, end];
+  }
+  function faceOccluder(part, tolerance) {
+    const [origin, ...vertices] = part.points;
+    const normal = vertices.slice(1).reduce(
+      (sum, point, i) => add(sum, cross(sub(vertices[i], origin), sub(point, origin))),
+      [0, 0, 0],
+    );
+    if (Math.abs(normal[2]) <= 1e-8 * hypot(...normal)) return null;
+
+    const winding = Math.sign(normal[2]);
+    const outline = (points) => points.flatMap((a, i) => {
+      const b = points[(i + 1) % points.length];
+      const dx = b[0] - a[0],
+        dy = b[1] - a[1];
+      const length = hypot(dx, dy);
+      if (length <= 1e-10) return [];
+      const x = (-dy * winding) / length,
+        y = (dx * winding) / length;
+      return [[x, y, 0, -x * a[0] - y * a[1] + tolerance]];
+    });
+    // Larger projected z is closer. Only points behind this face are hidden.
+    const depth = mul(normal, -1 / normal[2]);
+    const xs = part.points.map(([x]) => x),
+      ys = part.points.map(([, y]) => y);
+    return {
+      planes: [...outline(part.points), [...depth, -dot(depth, origin) - tolerance]],
+      left: Math.min(...xs) - tolerance,
+      right: Math.max(...xs) + tolerance,
+      bottom: Math.min(...ys) - tolerance,
+      top: Math.max(...ys) + tolerance,
+    };
+  }
+  function drawWireframe(parts, silhouettes, scale, colorFor, t) {
+    const tolerance = 0.001 / scale;
+    const faces = t === 1 ? [] : parts.filter((p) => !p.line)
+      .map((p) => faceOccluder(p, tolerance)).filter(Boolean);
+    const curves = new Map(),
+      edges = new Set(),
+      strokes = [[], []];
+    function segment(a, b, color, width, offset = 0) {
+      const delta = sub(b, a);
+      const length = hypot(delta[0], delta[1]);
+      if (length <= tolerance) return;
+      const hidden = [];
+      const left = Math.min(a[0], b[0]),
+        right = Math.max(a[0], b[0]),
+        bottom = Math.min(a[1], b[1]),
+        top = Math.max(a[1], b[1]);
+      for (const face of faces) {
+        if (right < face.left || left > face.right || top < face.bottom || bottom > face.top)
+          continue;
+        const interval = clipSegment(a, b, face.planes);
+        if (interval) hidden.push(interval);
+      }
+      const queue = (start, end, obscured) => {
+        if (end > start) strokes[obscured].push({
+          a: add(a, mul(delta, start)),
+          b: add(a, mul(delta, end)),
+          color, width, offset: offset + start * length,
+        });
+      };
+      let end = 0;
+      for (const [from, to] of hidden.sort(([a], [b]) => a - b)) {
+        queue(end, from, 0);
+        queue(Math.max(end, from), to, 1);
+        end = Math.max(end, to);
+      }
+      queue(end, 1, 0);
+    }
+    const pointKey = (point) => point.map((v) => Math.round(v / tolerance)).join(",");
+    for (const p of [...parts, ...silhouettes]) {
+      if (p.skin) continue;
+      if (p.edges) {
+        p.edges.forEach((color, i) => {
+          const a = p.points[i],
+            b = p.points[(i + 1) % p.points.length];
+          const key = [pointKey(a), pointKey(b)].sort().join("/");
+          if (edges.has(key)) return;
+          edges.add(key);
+          segment(a, b, color, 2.8);
+        });
+      } else if (p.line) {
+        if (p.seam || !p.curve) {
+          segment(...p.points, colorFor(p.length), p.seam ? 3.5 : 2.2);
+        } else {
+          if (!curves.has(p.curve)) curves.set(p.curve, [p.points[0]]);
+          curves.get(p.curve).push(p.points[1]);
         }
-        ctx.fillStyle = "#50cebe";
-        ctx.fill();
-        stroke(colorFor(inner));
-        ctx.clip();
-        arc(inner, 0);
-        ctx.globalCompositeOperation = "destination-out";
-        ctx.fill();
-        ctx.globalCompositeOperation = "source-over";
-        stroke(colorFor(inner));
+      }
+    }
+    for (const p of parts) {
+      // When closed, the cap rims coincide with the mantle rims.
+      if (t > 0 && p.radius) drawCurve(p.points, colorFor(p.radius));
+      if (p.line && !p.seam && curves.has(p.curve)) {
+        drawCurve(curves.get(p.curve), colorFor(p.length));
+        curves.delete(p.curve);
+      }
+    }
+    function drawCurve(points, color) {
+      let offset = 0;
+      for (let i = 1; i < points.length; i++) {
+        const a = points[i - 1],
+          b = points[i];
+        segment(a, b, color, 2.2, offset);
+        offset += hypot(b[0] - a[0], b[1] - a[1]);
+      }
+    }
+    ctx.save();
+    for (const obscured of [1, 0]) {
+      ctx.setLineDash(obscured ? [5 / scale, 4 / scale] : []);
+      for (const { a, b, color, width, offset } of strokes[obscured]) {
+        ctx.beginPath();
+        ctx.moveTo(a[0], a[1]);
+        ctx.lineTo(b[0], b[1]);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = (obscured ? 1.4 : width) / scale;
+        ctx.lineDashOffset = offset;
+        ctx.stroke();
       }
     }
     ctx.restore();
   }
+  let yaw = 0,
+    pitch = 0,
+    drag = null,
+    saved = null;
+  const resetView = $("#resetView"),
+    view = $("#view");
+  const isPressed = (button) => button.getAttribute("aria-pressed") === "true";
   function draw() {
+    const flat = slider.value === slider.max;
+    canvas.classList.toggle("rotatable", !flat);
+    resetView.disabled = flat || (!yaw && !pitch);
     const w = canvas.clientWidth,
       h = canvas.clientHeight,
       dpr = devicePixelRatio;
     canvas.width = w * dpr;
     canvas.height = h * dpr;
     if (!model || !w || !h) return;
-    const wireframe = $("#wireframe").checked;
+    const wireframe = isPressed($("#wireframe"));
     const t = slider.value / 1000,
       cone = solid.value.startsWith("Kegel"),
-      oblique = $("#view").value === "cavalier",
-      az = (oblique ? 0 : cone ? 0.16 : 0.55) * (1 - t),
-      el = (oblique ? PI / 2 : 1.05) * (1 - t) + (cone ? PI * t : 0),
+      oblique = isPressed(view),
+      az = ((oblique ? 0 : cone ? 0.16 : 0.55) + yaw) * (1 - t),
+      el = ((oblique ? PI / 2 : 1.05) + pitch) * (1 - t) + (cone ? PI * t : 0),
       round = !!measures.r,
       // As in the solid renderer, standing circles use vertical half-depth.
       shear = oblique ? (round ? 1 : Math.SQRT1_2) * 0.5 * (1 - t) ** 2 : 0;
@@ -562,7 +651,7 @@
       for (const part of parts) if (part.length) colorFor(part.length);
     }
     const marks =
-      labels.value !== "none" && (t === 0 || t === 1)
+      !saved && (t === 0 || t === 1)
         ? dimensions(parts, t)
         : [];
     let left = Infinity,
@@ -591,11 +680,12 @@
       ctx.moveTo(...points[0].slice(0, 2));
       for (const [x, y] of points) ctx.lineTo(x, y);
     }
-    if (round && oblique && t > 0) {
+    if (round && oblique && !yaw && !pitch && t > 0) {
       const lid = parts.find((p) => p.lid);
       if (lid) lid.depth = Math.max(...parts.map((p) => p.depth)) + 4 / scale;
     }
-    if (round && wireframe && !oblique && t === 0) {
+    const silhouettes = [];
+    if (round && wireframe && (!oblique || yaw || pitch) && t === 0) {
       // The visible outline runs where adjacent mantle strips face opposite ways.
       const facing = (part) => {
         const [a, b, , d] = part.points;
@@ -611,15 +701,13 @@
         )
           continue;
         const [a, , , b] = current.points;
-        ctx.beginPath();
-        path([a, b]);
-        ctx.strokeStyle = colorFor(current.generatorLength);
-        ctx.lineWidth = 2.2 / scale;
-        ctx.stroke();
+        silhouettes.push({ points: [a, b], line: true, length: current.generatorLength });
       }
     }
-    if (round && oblique && t === 0) {
+    if (round && oblique && !yaw && !pitch && t === 0) {
       drawSchoolSolid(parts, scale, colorFor, wireframe);
+    } else if (wireframe) {
+      drawWireframe(parts, silhouettes, scale, colorFor, t);
     } else
       for (const p of parts.sort(
         (a, b) =>
@@ -627,15 +715,10 @@
           (a.line ? 2 / scale : 0) -
           (b.depth + (b.line ? 2 / scale : 0)),
       )) {
-        if (wireframe && p.skin) continue;
         ctx.beginPath();
         path(p.points);
         if (!p.line) ctx.closePath();
-        if (!p.line && !wireframe) {
-          if (p.hole) {
-            path(p.hole.map(project));
-            ctx.closePath();
-          }
+        if (!p.line) {
           ctx.fillStyle = ["#ffc66d", "#76c5ee", "#50cebe"][p.color];
           if (cone && p.skin) {
             const [a, b, , d] = p.points;
@@ -643,7 +726,7 @@
             const light = normal[2] / (hypot(...normal) || 1);
             ctx.fillStyle = light > 0 ? "#c8ebfa" : "#62b9e8";
           }
-          ctx.fill("evenodd");
+          ctx.fill();
         }
         if (p.edges) {
           ctx.lineWidth = 2.8 / scale;
@@ -659,12 +742,6 @@
             : colorFor(p.radius || p.length || measures.r);
           ctx.lineWidth = (p.skin ? 0.85 : p.seam ? 3.5 : 2.2) / scale;
           ctx.stroke();
-          if (p.hole) {
-            ctx.beginPath();
-            path(p.hole.map(project));
-            ctx.strokeStyle = colorFor(measures.r);
-            ctx.stroke();
-          }
         }
       }
     if (marks.length) paintLabels(marks, project, colorFor, w, h, dpr);
@@ -685,11 +762,10 @@
         return center;
       }
       const bottom = radius(caps[0].points, m.R ? "R" : "r", 30);
-      if (caps[0].hole) radius(caps[0].hole, "r", 90);
       if (name === "Kegelstumpf") radius(caps[1].points, "r", 90);
       const cone = name.startsWith("Kegel");
       if (!flat) mark("h", bottom, add(bottom, [0, 0, m.h]), true);
-      if (!flat && cone && $("#view").value === "cavalier") {
+      if (!flat && cone && !yaw && !pitch && isPressed(view)) {
         // Attach s to the right silhouette, away from the central height.
         const R = caps[0].radius,
           r = caps[1]?.radius || 0;
@@ -712,18 +788,20 @@
         pyr = name === "Pyramide";
       if (name === "Prisma") {
         mark("a", a, b);
-        if (m.y) {
-          mark("b", [c[0], 0, 0], c, true);
-          mark("x", a, [d[0], 0, 0], true);
-          mark("y", [d[0], 0, 0], d, true);
-        } else if (m.b) mark("b", d ? b : a, c);
-        if (m.c) mark("c", c, d);
-        if (m.e) {
+        if (m.b) mark("b", d ? b : a, c);
+        if (!d) mark("c", b, c);
+        if (m.c) {
+          mark("b", b, c);
+          mark("c", c, d);
+        }
+        if (d) {
           mark("e", a, c, true);
           mark("f", b, d, true);
-          mark("x", a, mid(b, d), true);
         }
-        if (m.hG) mark("hG", d, [d[0], a[1], 0], true);
+        if (m.α || m.hG) {
+          const point = d || c;
+          mark(m.hG ? "h_G" : "h_a", point, [point[0], a[1], 0], true);
+        }
         if (m.α)
           mark(
             "α",
@@ -748,8 +826,16 @@
         }
         if (pyr || stump) {
           mark("s", front[1], front[2]);
+          const side = parts[2].points;
+          mark("h_a", mid(front[0], front[1]), pyr ? front[2] : mid(front[2], front[3]), true);
+          mark("h_b", mid(side[0], side[1]), pyr ? side[2] : mid(side[2], side[3]), true);
+          mark("d_G", a, c, true);
           if (!flat) mark("h", [0, 0, 0], [0, 0, m.h], true);
-        } else if (name === "Quader") mark("c", front[1], front[2]);
+        } else {
+          if (name === "Quader") mark("c", front[1], front[2]);
+          mark("d_F", a, c, true);
+          if (!flat) mark("d_R", a, top[2], true);
+        }
       }
     }
     return marks;
@@ -763,11 +849,15 @@
       return [p.x / dpr, p.y / dpr];
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.font = "600 " + (w < 500 ? 13 : 15) + "px system-ui";
+    const fontSize = w < 500 ? 13 : 15;
+    const font = (size) => "600 " + size + "px system-ui";
+    ctx.font = font(fontSize);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     const boxes = [];
+    const showGuides = isPressed($("#guides"));
     for (const { key, a, b, guide, value } of marks) {
+      if (guide && !showGuides) continue;
       const color = key === "α" ? "#334966" : colorFor(value);
       const start = screen(a),
         end = screen(b);
@@ -781,16 +871,24 @@
         ctx.stroke();
         ctx.setLineDash([]);
       }
+      if (labels.value === "none") continue;
       const number =
-        value.toLocaleString("de-DE", { maximumFractionDigits: 2 }) +
+        value.toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) +
         (key === "α" ? "°" : "");
-      const text =
-        labels.value === "key"
-          ? key
-          : labels.value === "value"
-            ? number
-            : key + " = " + number;
-      const half = ctx.measureText(text).width / 2 + 6;
+      const [symbol, index] = key.split("_");
+      const runs = [];
+      if (labels.value !== "value") runs.push({ text: symbol, subscript: false });
+      if (index && labels.value !== "value") runs.push({ text: index, subscript: true });
+      if (labels.value !== "key") {
+        runs.push({ text: labels.value === "both" ? " = " + number : number, subscript: false });
+      }
+      let width = 0;
+      for (const run of runs) {
+        ctx.font = font(run.subscript ? fontSize * 0.75 : fontSize);
+        run.width = ctx.measureText(run.text).width;
+        width += run.width;
+      }
+      const half = width / 2 + 6;
       const [x, y] = mul(add(start, end), 0.5);
       const angle = Math.atan2(end[1] - start[1], end[0] - start[0]) + PI / 2;
       let box;
@@ -809,9 +907,9 @@
         )
           break;
       }
-      boxes.push({ ...box, text, color });
+      boxes.push({ ...box, runs, color });
     }
-    for (const { u, v, half, text, color } of boxes) {
+    for (const { u, v, half, runs, color } of boxes) {
       ctx.fillStyle = "#fffffff2";
       ctx.strokeStyle = color;
       ctx.lineWidth = 1;
@@ -820,7 +918,12 @@
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = color;
-      ctx.fillText(text, u, v);
+      let x = u - half + 6;
+      for (const { text, subscript, width } of runs) {
+        ctx.font = font(subscript ? fontSize * 0.75 : fontSize);
+        ctx.fillText(text, x + width / 2, v + (subscript ? fontSize * 0.25 : 0));
+        x += width;
+      }
     }
   }
   function switchPyramid() {
@@ -832,10 +935,14 @@
       ? hypot(+input.value, half)
       : Math.sqrt((+input.value) ** 2 - half ** 2);
     input.name = pyramid.value;
-    input.parentNode.firstChild.data = input.name;
+    input.parentNode.firstChild.textContent = input.name;
+    input.setAttribute("aria-label", input.name);
     input.max = side ? 125 : 100;
-    input.min = side ? 0.1 : 0.000001;
-    input.value = Number.isFinite(length) ? rounded(length) : "";
+    input.min = 0.1;
+    if (Number.isFinite(length)) {
+      const minimum = side ? (Math.floor(half * 10) + 1) / 10 : 0.1;
+      input.value = Math.max(minimum, rounded(length));
+    } else input.value = "";
   }
   pyramid.onchange = () => {
     switchPyramid();
@@ -845,17 +952,173 @@
   solid.onchange = base.onchange = () => setup();
   $("#random").onclick = () => setup(true);
   fields.oninput = ({ target }) => {
-    if (target.value && target.valueAsNumber !== rounded(target.valueAsNumber))
-      target.value = rounded(target.valueAsNumber);
     update();
   };
   fields.onchange = ({ target }) => {
     if (target.value) target.value = rounded(target.valueAsNumber);
     update();
   };
-  $("#view").onchange = draw;
-  $("#wireframe").onchange = draw;
-  slider.oninput = draw;
+  function resetRotation() {
+    yaw = pitch = 0;
+    draw();
+  }
+  resetView.onclick = resetRotation;
+  canvas.onpointerdown = (event) => {
+    if (drag || event.button !== 0 || slider.value === slider.max) return;
+    canvas.setPointerCapture(event.pointerId);
+    drag = event;
+  };
+  canvas.onpointermove = (event) => {
+    if (drag?.pointerId !== event.pointerId) return;
+    yaw += (event.clientX - drag.clientX) * 0.01;
+    pitch -= (event.clientY - drag.clientY) * 0.01;
+    drag = event;
+    draw();
+  };
+  canvas.onlostpointercapture = () => {
+    drag = null;
+  };
+  view.onclick = () => {
+    view.setAttribute("aria-pressed", !isPressed(view));
+    resetRotation();
+  };
+  const fullscreen = $("#fullscreen");
+  fullscreen.hidden = !document.fullscreenEnabled;
+  fullscreen.onclick = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      $("#note").textContent = "Der Browser hat den Vollbildwechsel blockiert.";
+    }
+  };
+  document.onfullscreenchange = () => {
+    fullscreen.textContent = document.fullscreenElement
+      ? "Vollbild beenden"
+      : "Vollbild";
+    draw();
+  };
+
+  const answers = $("#answers"),
+    feedback = $("#feedback"),
+    quizNet = $("#quizNet");
+  const names = Object.keys(types);
+  let quizFrame = 0,
+    quizSolved = false;
+  for (const name of names) {
+    const tile = document.createElement("button");
+    tile.textContent = name;
+    tile.setAttribute("aria-pressed", "false");
+    tile.onclick = () => checkAnswer(name, tile);
+    answers.append(tile);
+  }
+  function cancelQuizAnimation() {
+    cancelAnimationFrame(quizFrame);
+    quizFrame = 0;
+  }
+  function enableAnswers(enabled) {
+    for (const tile of answers.children) tile.disabled = !enabled;
+  }
+  const pick = (list) => list[Math.floor(Math.random() * list.length)];
+  function nextQuestion(previous) {
+    cancelQuizAnimation();
+    quizNet.hidden = true;
+    quizSolved = false;
+    solid.value = pick(names.filter((name) => name !== previous));
+    // Avoid rectangular prisms that also qualify as cuboids.
+    base.value = pick([
+      "Dreieck",
+      "Raute",
+      "Parallelogramm",
+      "Gleichschenkliges Trapez",
+    ]);
+    slider.value = slider.max;
+    $("footer").hidden = true;
+    resetView.hidden = true;
+    feedback.textContent = "";
+    enableAnswers(true);
+    for (const tile of answers.children) tile.setAttribute("aria-pressed", "false");
+    yaw = pitch = 0;
+    setup();
+    variant = Math.floor(Math.random() * nav.children.length);
+    setup(true);
+  }
+  function checkAnswer(name, selected) {
+    quizSolved = name === solid.value;
+    feedback.textContent = quizSolved ? "Richtig!" : "Versuch es noch einmal.";
+    enableAnswers(false);
+    for (const tile of answers.children) tile.setAttribute("aria-pressed", tile === selected);
+    $("footer").hidden = resetView.hidden = false;
+    quizNet.hidden = false;
+    slider.value = slider.max;
+    draw();
+    quizNet.width = canvas.width;
+    quizNet.height = canvas.height;
+    quizNet.getContext("2d").drawImage(canvas, 0, 0);
+    const start = performance.now();
+    function animate(now) {
+      const progress = Math.min(1, (now - start) / 3000);
+      slider.value = Math.round(Number(slider.max) * (1 - progress));
+      draw();
+      if (progress < 1) quizFrame = requestAnimationFrame(animate);
+      else {
+        quizFrame = 0;
+        if (!quizSolved) enableAnswers(true);
+      }
+    }
+    quizFrame = requestAnimationFrame(animate);
+  }
+  $("#next").onclick = () => nextQuestion(solid.value);
+  $("#quizMode").onclick = () => {
+    const entering = !saved;
+    $("#quizMode").setAttribute("aria-pressed", entering);
+    $("#quizMode").textContent = entering
+      ? "Aufgaben beenden"
+      : "Aufgabenmodus";
+    $("#quiz").hidden = !entering;
+    solid.closest("section").hidden = nav.hidden = entering;
+    if (entering) {
+      saved = {
+        solid: solid.value,
+        base: base.value,
+        variant,
+        yaw,
+        pitch,
+        position: slider.value,
+        inputs: Array.from(
+          fields.querySelectorAll("input"),
+          (input) => input.value,
+        ),
+      };
+      nextQuestion();
+    } else {
+      cancelQuizAnimation();
+      quizNet.hidden = true;
+      solid.value = saved.solid;
+      base.value = saved.base;
+      slider.value = saved.position;
+      $("footer").hidden = resetView.hidden = false;
+      setup();
+      fields
+        .querySelectorAll("input")
+        .forEach((input, i) => (input.value = saved.inputs[i]));
+      ({ variant, yaw, pitch } = saved);
+      saved = null;
+      update();
+    }
+  };
+  $("#wireframe").onclick = ({ currentTarget: button }) => {
+    button.setAttribute("aria-pressed", !isPressed(button));
+    draw();
+  };
+  $("#guides").onclick = $("#wireframe").onclick;
+  slider.oninput = () => {
+    if (quizFrame) {
+      cancelQuizAnimation();
+      if (!quizSolved) enableAnswers(true);
+    }
+    draw();
+  };
   new ResizeObserver(draw).observe(canvas);
   new MutationObserver(draw).observe(document.documentElement, {
     attributes: true,

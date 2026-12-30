@@ -130,9 +130,19 @@ window.createWorksheetQuality = (tasks = [], position = tasks.length) => {
       return keys;
     }
 
-    if (typeof task.solution !== "string" || task.solution.includes("<"))
+    if (typeof task.solution !== "string" || !task.solution) return keys;
+    if (type === "wahr_falsch") {
+      keys.add("answer:wahr_falsch:" + normalize(task.solution));
       return keys;
-    let equation = normalize(task.solution)
+    }
+
+    // Bei Bruchrechnungen kann vor dem bisherigen Lösungsweg ein Bild stehen.
+    const solution =
+      type?.startsWith("brueche_") && task.solution.startsWith("<div")
+        ? task.solution.split("</div>").at(-1)
+        : task.solution;
+    if (solution.includes("<")) return keys;
+    let equation = normalize(solution)
       .replace(/\\boldsymbol\{((?:[^{}]|\{[^{}]*\})*)\}/g, "$1")
       .replace(/[()]/g, "")
       .split("\\quad")[0]
@@ -195,7 +205,7 @@ window.createWorksheetQuality = (tasks = [], position = tasks.length) => {
     }
     // Bei Bruch- und Vorranglücken steht das gesuchte Ergebnis im Term.
     if (isGap(text, type)) {
-      const inserted = normalize(task.solution).match(
+      const inserted = normalize(solution).match(
         /\\boldsymbol\{\(?(-?\d+(?:\.\d+)?)\)?\}/,
       );
       if (inserted) answer = Number(inserted[1]);

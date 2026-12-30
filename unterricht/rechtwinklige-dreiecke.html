@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rechtwinklige Dreiecke</title>
+  <script src="../js/modules/site-theme.js"></script>
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="unterricht.css">
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [["$", "$"], ["\\(", "\\)"]],
+        packages: { "[-]": ["textmacros"] },
+      },
+      chtml: {
+        mtextInheritFont: true,
+        matchFontHeight: false,
+        scale: 1,
+      },
+      output: {
+        font: "mathjax-stix2",
+      },
+    };
+  </script>
+  <script
+    id="MathJax-script"
+    defer
+    onerror="document.head.appendChild(document.createElement('script')).src='../visualisierung/vendor/mathjax-3.2.2/tex-svg.js'"
+    src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"
+  ></script>
+
+  <script defer src="dreiecke/tafeln.js"></script>
+  <style>
+    .skizze { display:block; max-width:100%; max-height:35vh; margin:.6em auto; border-radius:6px }
+    .breit { width:100%; max-height:none }
+  </style>
+  <script defer src="bilder.js"></script>
+  <script defer src="tafel.js"></script>
+  <script defer src="player.js"></script>
+</head>
+<body>
+  <nav id="inhalt" aria-label="Inhaltsverzeichnis">
+    <a href="index.html">← Unterricht</a>
+    <div class="titel">Rechtwinklige Dreiecke</div>
+    <small>Klasse 9</small>
+    <ol></ol>
+  </nav>
+  <div id="griff" role="separator" aria-label="Breite des Inhaltsverzeichnisses" aria-orientation="vertical" tabindex="0"></div>
+
+  <main data-nummer="2">
+    <section id="winkel" data-kapitel="Wiederholung" data-nummer="2.1">
+      <h1>2 – Rechtwinklige Dreiecke</h1>
+      <h2>Wiederholung Winkelsätze</h2>
+      <div class="spalten">
+        <div>
+          <div class="definition" data-step="1"><b>Innenwinkelsatz</b> Im Dreieck beträgt die Summe der Innenwinkel $180^\circ$.</div>
+          <img class="skizze" data-step="1" src="dreiecke/2.png" alt="Innenwinkelsumme im Dreieck">
+        </div>
+        <div>
+          <p data-step="2">Im Viereck beträgt die Summe der Innenwinkel $360^\circ$.</p>
+          <img class="skizze" data-step="2" src="dreiecke/3.png" alt="Viereck mit vier Innenwinkeln">
+        </div>
+      </div>
+      <div class="spalten">
+        <ul>
+          <li data-step="3">Scheitelwinkel sind gleich groß. $\alpha=\alpha'$</li>
+          <li data-step="4">Nebenwinkel ergänzen sich zu $180^\circ$. $\alpha+\beta=180^\circ$</li>
+        </ul>
+        <img class="skizze" data-step="3" src="dreiecke/4.png" alt="Zwei Geraden mit Scheitelwinkeln und Nebenwinkeln">
+      </div>
+    </section>
+
+    <section id="arten" data-kapitel="Wiederholung" data-nummer="2.2">
+      <h2>Wiederholung Dreiecksarten</h2>
+      <b data-step="1">Einteilung nach den Seitenlängen</b>
+      <img class="skizze breit" data-step="2" src="dreiecke/6.png" alt="Ungleichseitiges, gleichschenkliges und gleichseitiges Dreieck">
+      <b data-step="3">Einteilung nach den Innenwinkeln</b>
+      <img class="skizze breit" data-step="4" src="dreiecke/7.png" alt="Spitzwinkliges, rechtwinkliges und stumpfwinkliges Dreieck">
+    </section>
+
+    <section id="lb-4" data-kapitel="Wiederholung" data-nummer="2.2a">
+      <h2 class="uebung">Übung LB S. 10–11 Nr. 4–7</h2>
+      <div data-step="1" data-tafel data-kompakt data-zeilen="22" data-vorlage="4"></div>
+    </section>
+
+    <section id="eigenschaften" data-kapitel="Grundlagen" data-nummer="2.3">
+      <h2>Eigenschaften rechtwinkliger Dreiecke</h2>
+      <div class="spalten">
+        <ul>
+          <li data-step="1">Ein Innenwinkel beträgt $90^\circ$.</li>
+          <li data-step="2">Die Seiten am rechten Winkel stehen senkrecht zueinander. $a\perp b$</li>
+          <li data-step="3">Jede dieser Seiten ist die Höhe zur anderen. $a=h_b$ und $b=h_a$</li>
+          <li data-step="4">Flächeninhalt $A=\dfrac{a\cdot b}{2}$</li>
+        </ul>
+        <img class="skizze" data-step="1" src="dreiecke/14.png" alt="Halbkreis über AB mit rechtem Winkel bei C">
+      </div>
+      <aside data-step="5"><b>Seiten-Winkel-Relation</b> Dem größten Winkel liegt die längste Seite gegenüber, dem kleinsten die kürzeste.</aside>
+      <aside data-step="6"><b>Satz des Thales</b> Liegt $C$ auf dem Halbkreis mit Durchmesser $AB$ und ist $C$ von $A$ und $B$ verschieden, dann gilt $\gamma=90^\circ$.</aside>
+    </section>
+
+    <section id="pythagoras" data-kapitel="Pythagoras" data-nummer="2.4">
+      <h2>Der Satz des Pythagoras</h2>
+      <div class="spalten">
+        <div>
+          <div class="definition" data-step="1">Die Seiten am rechten Winkel heißen <strong>Katheten</strong>.</div>
+          <div class="definition" data-step="2">Die gegenüberliegende Seite heißt <strong>Hypotenuse</strong>. Sie ist die längste Seite.</div>
+          <p data-step="3">Aus zwei Seitenlängen kannst du die dritte berechnen.</p>
+        </div>
+        <img class="skizze" data-step="1" src="dreiecke/15.png" alt="Katheten und Hypotenuse">
+      </div>
+      <aside data-step="4"><b>Satz des Pythagoras</b> Die Summe der Kathetenquadrate ist gleich dem Hypotenusenquadrat.
+        <div class="formel">$\gamma=90^\circ\quad\Rightarrow\quad a^2+b^2=c^2$</div>
+      </aside>
+      <div class="uebung" data-step="5"><b>Übung</b> Arbeitsblatt „Quadrieren“</div>
+    </section>
+
+    <section id="hypotenuse" data-kapitel="Pythagoras" data-nummer="2.4a">
+      <h2>Beispiel 1 – Hypotenuse</h2>
+      <div class="beispiel rechenbeispiel" data-step="1">
+        <div>
+          <b>Gegeben</b> $b=5$ cm, $c=7$ cm, $\alpha=90^\circ$<br>
+          <b>Gesucht</b> Länge $a$
+          <img src="dreiecke/20.png" alt="Beispiel 1 – Hypotenuse">
+        </div>
+        <div data-loesung>
+          <div class="formelblock">
+            $\begin{aligned}
+              a^2&=b^2+c^2 \\
+              a^2&=(5^2+7^2)\,\mathrm{cm^2} \\
+              a^2&=74\,\mathrm{cm^2} \\
+              a&=\sqrt{74}\,\mathrm{cm}\approx8{,}60\,\mathrm{cm}
+            \end{aligned}$
+          </div>
+        </div>
+      </div>
+      <div data-step="1" data-tafel data-kompakt data-zeilen="12"></div>
+    </section>
+
+    <section id="kathete" data-kapitel="Pythagoras" data-nummer="2.4b">
+      <h2>Beispiel 2 – Kathete</h2>
+      <div class="beispiel rechenbeispiel" data-step="1">
+        <div>
+          <b>Gegeben</b> $d=9{,}3$ cm, $f=4{,}1$ cm, $\angle D=90^\circ$<br>
+          <b>Gesucht</b> Länge $e$
+          <img src="dreiecke/23.png" alt="Beispiel 2 – Kathete">
+        </div>
+        <div data-loesung>
+          <div class="formelblock">
+            $\begin{aligned}
+              e^2+f^2&=d^2 \\
+              e^2&=d^2-f^2 \\
+              e^2&=(9{,}3^2-4{,}1^2)\,\mathrm{cm^2} \\
+              e^2&=69{,}68\,\mathrm{cm^2} \\
+              e&\approx8{,}35\,\mathrm{cm}
+            \end{aligned}$
+          </div>
+        </div>
+      </div>
+      <div data-step="1" data-tafel data-kompakt data-zeilen="12"></div>
+    </section>
+
+    <section id="lb-11" data-kapitel="Pythagoras" data-nummer="2.4c">
+      <h2 class="uebung">Übung LB S. 19 Nr. 8 und 7</h2>
+      <div data-step="1" data-tafel data-kompakt data-zeilen="22" data-vorlage="11"></div>
+    </section>
+
+    <section id="lb-12" data-kapitel="Pythagoras" data-nummer="2.4d">
+      <h2 class="uebung">Übung LB S. 20 Nr. 16–20</h2>
+      <div data-step="1" data-tafel data-kompakt data-zeilen="22" data-vorlage="12"></div>
+    </section>
+
+    <section id="verhaeltnis" data-kapitel="Pythagoras" data-nummer="2.4e">
+      <h2>Seitenverhältnisse entdecken</h2>
+      <div class="spalten">
+        <ul>
+          <li data-step="1">Zeichne drei verschieden große Dreiecke mit $\alpha=30^\circ$, $\beta=60^\circ$ und $\gamma=90^\circ$.</li>
+          <li data-step="2">Miss alle Seiten und beschrifte sie.</li>
+          <li data-step="3">Berechne jeweils $\frac ac$. Was fällt auf?
+            <div data-loesung>Bei allen drei Dreiecken gilt $\frac ac=\frac12$. Kleine Abweichungen können durch das Messen entstehen.
+              <img class="skizze"  src="dreiecke/33.png" alt="Übereinandergelegte ähnliche Dreiecke">
+            </div>
+          </li>
+        </ul>
+        <img class="skizze" data-step="1" src="dreiecke/32.png" alt="Dreieck ABC mit markiertem rechten Winkel">
+      </div>
+      <a data-step="4" href="../visualisierung/tools/Trigonometrie.html" target="_blank" rel="noopener">Dreiecke interaktiv vergleichen ↗</a>
+    </section>
+
+    <section id="trigonometrie" data-kapitel="Trigonometrie" data-nummer="2.5">
+      <h2>Sinus, Kosinus und Tangens</h2>
+      <div class="spalten">
+        <div>
+          <p data-step="1">Ein rechtwinkliges Dreieck hat zwei spitze Winkel. Betrachte $\alpha$.</p>
+          <div class="definition" data-step="2">Die an $\alpha$ angrenzende Kathete ist die <strong>Ankathete</strong>.</div>
+          <div class="definition" data-step="3">Die gegenüberliegende Kathete ist die <strong>Gegenkathete</strong>.</div>
+        </div>
+        <img class="skizze" data-step="3" src="dreiecke/34.png" alt="Ankathete, Gegenkathete und Hypotenuse bezogen auf Alpha">
+      </div>
+      <ul>
+        <li data-step="4">$\sin\alpha=\dfrac{\text{Gegenkathete}}{\text{Hypotenuse}}$</li>
+        <li data-step="5">$\cos\alpha=\dfrac{\text{Ankathete}}{\text{Hypotenuse}}$</li>
+        <li data-step="6">$\tan\alpha=\dfrac{\text{Gegenkathete}}{\text{Ankathete}}$</li>
+      </ul>
+      <aside data-step="7"><b>Eselsbrücke</b> <strong>G</strong>erda <strong>H</strong>at <strong>A</strong>cht <strong>H</strong>osen <strong>G</strong>leichzeitig <strong>A</strong>n</aside>
+    </section>
+
+    <section id="seite" data-kapitel="Trigonometrie" data-nummer="2.5a">
+      <h2>Beispiel 1 – Seite berechnen</h2>
+      <div class="beispiel rechenbeispiel" data-step="1">
+        <div>
+          <b>Gegeben</b> $\gamma=90^\circ$, $\alpha=40^\circ$, $c=8$ cm<br>
+          <b>Gesucht</b> Länge $a$
+          <img src="dreiecke/32.png" alt="Beispiel 1 – Seite berechnen">
+        </div>
+        <div data-loesung>
+          <div class="formelblock">
+            $\begin{aligned}
+              \sin\alpha&=\frac ac \\
+              a&=c\cdot\sin\alpha \\
+              a&=8\,\mathrm{cm}\cdot\sin40^\circ \\
+              a&\approx5{,}14\,\mathrm{cm}
+            \end{aligned}$
+          </div>
+        </div>
+      </div>
+      <details class="formelhilfe" data-step="1"><summary>Formelhilfe</summary>
+        <div class="ratios">$\sin\alpha=\dfrac GH$ $\cos\alpha=\dfrac AH$ $\tan\alpha=\dfrac GA$</div>
+        G = Gegenkathete A = Ankathete H = Hypotenuse
+      </details>
+      <div data-step="1" data-tafel data-kompakt data-zeilen="12"></div>
+    </section>
+
+    <section id="beta" data-kapitel="Trigonometrie" data-nummer="2.5b">
+      <h2>Beispiel 2 – Winkel berechnen</h2>
+      <div class="beispiel rechenbeispiel" data-step="1">
+        <div>
+          <b>Gegeben</b> $\gamma=90^\circ$, $b=4$ cm, $c=5$ cm<br>
+          <b>Gesucht</b> Winkel $\beta$
+          <img src="dreiecke/32.png" alt="Beispiel 2 – Winkel berechnen">
+        </div>
+        <div data-loesung>
+          <div class="formelblock">
+            $\begin{aligned}
+              \sin\beta&=\frac bc=\frac45 \\
+              \beta&=\arcsin(0{,}8) \\
+              \beta&\approx53{,}13^\circ
+            \end{aligned}$
+          </div>
+        </div>
+      </div>
+      <details class="formelhilfe" data-step="1"><summary>Formelhilfe</summary>
+        <div class="ratios">$\sin\alpha=\dfrac GH$ $\cos\alpha=\dfrac AH$ $\tan\alpha=\dfrac GA$</div>
+        G = Gegenkathete A = Ankathete H = Hypotenuse
+      </details>
+      <div data-step="1" data-tafel data-kompakt data-zeilen="12"></div>
+    </section>
+
+    <section id="lb-18" data-kapitel="Trigonometrie" data-nummer="2.5c">
+      <h2 class="uebung">Übung LB S. 27 Nr. 1 und 2</h2>
+      <div data-step="1" data-tafel data-kompakt data-zeilen="22" data-vorlage="18"></div>
+    </section>
+
+    <section id="lb-19" data-kapitel="Trigonometrie" data-nummer="2.5d">
+      <h2 class="uebung">Übung LB S. 27 Nr. 4 und 8 a–d, i–l</h2>
+      <details class="formelhilfe" data-step="1"><summary>Formelhilfe</summary>
+        <div class="ratios">$\sin\alpha=\dfrac GH$ $\cos\alpha=\dfrac AH$ $\tan\alpha=\dfrac GA$</div>
+        G = Gegenkathete A = Ankathete H = Hypotenuse
+      </details>
+      <div data-step="1" data-tafel data-kompakt data-zeilen="22" data-vorlage="19"></div>
+    </section>
+
+    <section id="lb-20" data-kapitel="Trigonometrie" data-nummer="2.5e">
+      <h2 class="uebung">Übung LB S. 28 Nr. 9 a–b</h2>
+      <details class="formelhilfe" data-step="1"><summary>Formelhilfe</summary>
+        <div class="ratios">$\sin\alpha=\dfrac GH$ $\cos\alpha=\dfrac AH$ $\tan\alpha=\dfrac GA$</div>
+        G = Gegenkathete A = Ankathete H = Hypotenuse
+      </details>
+      <div data-step="1" data-tafel data-kompakt data-zeilen="22" data-vorlage="20"></div>
+    </section>
+
+    <section id="lb-21" data-kapitel="Trigonometrie" data-nummer="2.5f">
+      <h2 class="uebung">Übung LB S. 28 Nr. 11</h2>
+      <details class="formelhilfe" data-step="1"><summary>Formelhilfe</summary>
+        <div class="ratios">$\sin\alpha=\dfrac GH$ $\cos\alpha=\dfrac AH$ $\tan\alpha=\dfrac GA$</div>
+        G = Gegenkathete A = Ankathete H = Hypotenuse
+      </details>
+      <div data-step="1" data-tafel data-kompakt data-zeilen="22" data-vorlage="21"></div>
+    </section>
+
+    <section id="lb-22" data-kapitel="Trigonometrie" data-nummer="2.5g">
+      <h2 class="uebung">Übung LB S. 28 Nr. 12</h2>
+      <details class="formelhilfe" data-step="1"><summary>Formelhilfe</summary>
+        <div class="ratios">$\sin\alpha=\dfrac GH$ $\cos\alpha=\dfrac AH$ $\tan\alpha=\dfrac GA$</div>
+        G = Gegenkathete A = Ankathete H = Hypotenuse
+      </details>
+      <div data-step="1" data-tafel data-kompakt data-zeilen="22" data-vorlage="22"></div>
+    </section>
+
+  </main>
+  <footer>
+    <button id="menu" aria-controls="inhalt">☰ Inhalt</button>
+    <div class="schritte">
+      <button id="reset" title="Abschnitt zurücksetzen">↺</button>
+      <button id="zurueck">← Zurück</button>
+      <output></output>
+      <button id="weiter">Weiter →</button>
+      <button id="alle" title="Abschnitt vollständig anzeigen">Alle zeigen</button>
+    </div>
+    <div class="ansicht">
+      <button id="kleiner" title="Schrift verkleinern" aria-label="Schrift verkleinern">A−</button>
+      <button id="groesser" title="Schrift vergrößern" aria-label="Schrift vergrößern">A+</button>
+      <button id="modus" aria-pressed="false">Lesemodus</button>
+      <button id="theme" aria-label="Farbschema wechseln">◐</button>
+      <button id="voll" aria-label="Vollbild umschalten">⛶</button>
+    </div>
+  </footer>
+</body>
+</html>

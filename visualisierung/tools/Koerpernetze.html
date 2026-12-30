@@ -82,7 +82,8 @@
         color: white;
       }
       input[type="number"] {
-        width: 5em;
+        width: 3.4em;
+        padding-inline: 3px;
       }
       nav {
         margin-top: 12px;
@@ -92,7 +93,10 @@
       p:empty {
         display: none;
       }
-      nav button {
+      nav button,
+      #view,
+      #wireframe,
+      #guides {
         padding: 5px 11px;
       }
       canvas {
@@ -130,10 +134,66 @@
           height: 42dvh;
         }
       }
+      canvas.rotatable {
+        touch-action: none;
+        cursor: grab;
+      }
+      canvas.rotatable:active {
+        cursor: grabbing;
+      }
+      html:is(:fullscreen,.unterricht-fokus) body {
+        max-width: none;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+      }
+      html:is(:fullscreen,.unterricht-fokus) main {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+      }
+      html:is(:fullscreen,.unterricht-fokus) .drawings {
+        flex: 1 0 220px;
+      }
+      html:is(:fullscreen,.unterricht-fokus) .drawings canvas {
+        height: auto;
+        contain: size;
+      }
+      #feedback {
+        font-weight: 600;
+      }
+      #answers {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+        gap: 8px;
+        width: 100%;
+      }
+      #answers button {
+        min-height: 48px;
+      }
+      .drawings {
+        display: flex;
+        gap: 8px;
+      }
+      .drawings canvas {
+        flex: 1;
+        min-width: 0;
+        width: 0;
+      }
+      #quizNet {
+        order: -1;
+      }
     </style>
   </head>
   <body>
-    <header data-tool-home="toolbar"><h1>Körpernetze</h1></header>
+    <header data-tool-home="toolbar">
+      <h1>Körpernetze</h1>
+      <button id="quizMode" aria-pressed="false">Aufgabenmodus</button>
+      <button id="resetView" title="Mit Maus oder Finger am Körper ziehen">
+        Drehung zurücksetzen
+      </button>
+      <button id="fullscreen">Vollbild</button>
+    </header>
     <main>
       <section>
         <select id="solid" aria-label="Körper"></select>
@@ -144,13 +204,9 @@
         </select>
         <div id="fields"></div>
         <button id="random">Zufallsmaße</button>
-        <label
-          >Ansicht<select id="view">
-            <option value="normal">Standard</option>
-            <option value="cavalier">Schrägbild (45°, 0,5)</option>
-          </select></label
-        >
-        <label><input id="wireframe" type="checkbox" />Kantenmodell</label>
+        <button id="view" aria-pressed="false">Schrägbild</button>
+        <button id="wireframe" aria-pressed="false">Kantenmodell</button>
+        <button id="guides" aria-pressed="true">Hilfslinien</button>
         <label
           >Beschriftung
           <select id="labels">
@@ -162,8 +218,17 @@
         </label>
       </section>
       <nav aria-label="Netzvarianten"></nav>
+      <section id="quiz" hidden>
+        <strong>Zu welchem Körper gehört dieses Netz?</strong>
+        <div id="answers" role="group" aria-label="Antwort"></div>
+        <button id="next">Nächste Aufgabe</button>
+        <span id="feedback" role="status"></span>
+      </section>
       <p id="note" role="status"></p>
-      <canvas aria-label="Aufklappbares Körpernetz"></canvas>
+      <div class="drawings">
+        <canvas aria-label="Aufklappbares Körpernetz"></canvas>
+        <canvas id="quizNet" aria-label="Flaches Netz der Aufgabe" hidden></canvas>
+      </div>
       <footer>
         Körper<input
           type="range"

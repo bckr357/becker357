@@ -946,7 +946,7 @@ const TASK_VARIANT_CHOICES = {
     compare: "Brüche vergleichen",
     complement: "Zum Ganzen ergänzen",
     equivalent: "Gleichwertige Brüche erkennen",
-    line: "Zahlengerade",
+    line: "Zahlenstrahlen",
   },
   brueche_kuerzen: {
     reduce: "Kürzen",

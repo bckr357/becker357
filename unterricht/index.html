@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Unterricht</title>
+  <script src="../js/modules/site-theme.js"></script>
+  <link rel="stylesheet" href="../css/base.css">
+  <link rel="stylesheet" href="unterricht.css">
+  <style>
+    main { max-width:1100px; margin:auto; padding:clamp(20px,5vw,64px) }
+    h1 { margin:1em 0 .6em; font-size:clamp(32px,5vw,54px) }
+    .klassen { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:18px }
+    article,.vorlagen { background:var(--paper); border:1px solid var(--line); padding:22px; border-radius:14px }
+    .vorlagen { display:flex; align-items:center; justify-content:space-between; margin-bottom:22px; background:var(--wash); font-size:1.2em }
+    h2 { font-size:1.4em; margin:0 0 .7em }
+    a { font-weight:700; text-decoration:none }
+    article a { display:block; padding:.4em 0 }
+    a:hover { text-decoration:underline }
+    span { color:var(--muted) }
+  </style>
+</head>
+<body>
+  <main>
+    <a href="../index.html">← Startseite</a>
+    <h1>Unterricht</h1>
+    <a class="vorlagen" href="designer.html">Präsentation gestalten <span>＋ Designer</span></a>
+    <a class="vorlagen" href="bausteine.html">Bausteine und Kopiervorlagen <span>→</span></a>
+    <div class="klassen">
+      <article>
+        <h2>Klasse 5</h2>
+        <a href="bruchrechnung.html">Bruchrechnung →</a>
+      </article>
+      <article>
+        <h2>Klasse 6</h2>
+        <span>Noch keine Themen</span>
+      </article>
+      <article>
+        <h2>Klasse 7</h2>
+        <span>Noch keine Themen</span>
+      </article>
+      <article>
+        <h2>Klasse 8</h2>
+        <span>Noch keine Themen</span>
+      </article>
+      <article>
+        <h2>Klasse 9</h2>
+        <a href="kreiskegel.html">Kreiskegel →</a>
+        <a href="rechtwinklige-dreiecke.html">Rechtwinklige Dreiecke →</a>
+      </article>
+      <article>
+        <h2>Klasse 10</h2>
+        <span>Noch keine Themen</span>
+      </article>
+    </div>
+  </main>
+</body>
+</html>

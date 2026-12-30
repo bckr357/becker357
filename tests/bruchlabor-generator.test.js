@@ -25,6 +25,34 @@ const type = "brueche_darstellen";
 const catalog = ctx.MTGTaskTypes;
 const { isCorrect } = ctx.quizAutoGrading;
 
+test("Zahlenstrahlen zeigen drei Einheiten und markieren gemischte Zahlen korrekt", () => {
+  const original = lab.generateNumberLine;
+  lab.generateNumberLine = () => ({ n: 9, d: 4, k: 2, mixed: true });
+  try {
+    const sheet = lab.createTask("brueche_verstehen", 6, { variant: "line" });
+    const quiz = lab.createTask("brueche_verstehen", 6, {
+      variant: "line",
+      mode: "quiz",
+    });
+    assert.ok(sheet.textPrint.includes("2\\,\\frac{1}{4}"));
+    for (const html of [sheet.textPrint, sheet.solution, quiz.textDisplay]) {
+      assert.deepEqual(
+        [...html.matchAll(/>(\d)<\/text>/g)].map((m) => m[1]),
+        ["0", "1", "2", "3"],
+      );
+      const ticks = [...html.matchAll(/<line x1="([^"]+)"/g)].slice(1);
+      assert.equal(ticks.length, 25);
+      if (html !== sheet.textPrint)
+        assert.ok(html.includes(`<circle cx="${ticks[18][1]}"`));
+    }
+    assert(isCorrect(quiz.answer, "9/4"));
+    assert(isCorrect(quiz.answer, "18/8"));
+    assert(!isCorrect(quiz.answer, "1/4"));
+  } finally {
+    lab.generateNumberLine = original;
+  }
+});
+
 test("Verständnisaufgaben und Bildvarianten in Arbeitsblatt und Quiz", () => {
   for (const type of [
     "brueche_verstehen",
@@ -39,6 +67,15 @@ test("Verständnisaufgaben und Bildvarianten in Arbeitsblatt und Quiz", () => {
         const sheet = ctx.createTask(type, grade, { variant });
         assert.equal(sheet.textPrint.includes("<svg"), illustrated, variant);
         assert.match(sheet.solution, /<svg/);
+        if (illustrated) {
+          assert.ok(sheet.qualityData.values.every(Number.isFinite), variant);
+          assert.ok(
+            variant === "compare"
+              ? typeof sheet.qualityData.result === "string"
+              : Number.isFinite(sheet.qualityData.result),
+            variant,
+          );
+        }
         const quiz = ctx.createTask(type, grade, { variant, mode: "quiz" });
         assert.equal(quiz.textDisplay.includes("<svg"), illustrated, variant);
         assert.match(quiz.solution, /<svg/);

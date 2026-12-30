@@ -1138,6 +1138,7 @@ const svgUtils = {
     labels = {},
     labelColors = {},
     labelWeights = {},
+    labeledTickHeight = 8,
     zeroBased = false,
     ticksAtEdges = false,
     showIntermediateTicks = true,
@@ -1197,7 +1198,8 @@ const svgUtils = {
       const i = tickEntry.i;
       if (!showIntermediateTicks && i !== 0 && i !== tickCount - 1) continue;
       const x = tickEntry.x;
-      content += `<line x1="${x}" y1="${axisY - 8}" x2="${x}" y2="${axisY + 8}" stroke="currentColor" stroke-width="1"/>`;
+      const tickHeight = labels[i] === undefined ? 8 : labeledTickHeight;
+      content += `<line x1="${x}" y1="${axisY - tickHeight}" x2="${x}" y2="${axisY + tickHeight}" stroke="currentColor" stroke-width="1"/>`;
       const label = labels[i];
       if (label !== undefined) {
         const labelColor = labelColors[i] || "currentColor";
@@ -1213,7 +1215,9 @@ const svgUtils = {
           : markerConfig.positionType === "value"
             ? getValueX(markerConfig.position)
             : getX(markerConfig.position);
-      if (markerConfig.style === "arrow") {
+      if (markerConfig.style === "point") {
+        content += `<circle cx="${markerX}" cy="${axisY}" r="5" fill="${markerConfig.color}"/>`;
+      } else if (markerConfig.style === "arrow") {
         content += `<line x1="${markerX}" y1="${axisY - 36}" x2="${markerX}" y2="${axisY - 14}" stroke="${markerConfig.color}" stroke-width="3"/>`;
         content += `<polygon points="${markerX - 6},${axisY - 17} ${markerX},${axisY - 9} ${markerX + 6},${axisY - 17}" fill="${markerConfig.color}"/>`;
       } else {

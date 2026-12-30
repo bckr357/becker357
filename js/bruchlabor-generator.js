@@ -61,21 +61,28 @@
   const diagrams = (...parts) =>
     `<div style="display:flex;align-items:center;gap:0.35em;flex-wrap:wrap;justify-content:center">${parts.join("")}</div>`;
 
-  function understanding(variant, quiz) {
+  function understanding(variant, quiz, recordQuality) {
     const operation =
       variant || pick(["compare", "complement", "equivalent", "line"]);
-    const task = MTGBruchlabor.generate(
-      operation,
-      operation === "compare" ? 0 : pick([0, 1]),
-    );
+    const level = operation === "compare" ? 0 : pick([0, 1]);
+    const task =
+      operation === "line"
+        ? MTGBruchlabor.generateNumberLine(level)
+        : MTGBruchlabor.generate(operation, level);
     const { n, d, k, items } = task;
     const fraction = math(frac(n, d));
-    const result = (textDisplay, s, answer, text) => ({
+    const result = (
       textDisplay,
       s,
       answer,
-      taskHelp: { text },
-    });
+      text,
+      values = [n / d],
+      solution = answer.num / answer.den,
+      features = [],
+    ) => {
+      recordQuality(values, solution, operation, features);
+      return { textDisplay, s, answer, taskHelp: { text } };
+    };
     if (operation === "complement") {
       return result(
         `Ergänze auf 1. ${math(frac(n, d) + " + \\square = 1")} ${strip(n, d)}`,
@@ -85,13 +92,32 @@
       );
     }
     if (operation === "line") {
-      const line = (value) =>
-        strip(value * k, d * k, { model: "strecke", point: true });
+      const unit = d * k;
+      const position = n * k;
+      const labels = { 0: 0, [unit]: 1, [2 * unit]: 2, [3 * unit]: 3 };
+      const line = (marked) =>
+        svgUtils.renderNumberLine({
+          tickCount: 3 * unit + 1,
+          zeroBased: true,
+          labels,
+          labeledTickHeight: 12,
+          marker: marked
+            ? { position, style: "point", color: "#2465a3" }
+            : null,
+          axisY: 15,
+          viewBoxHeight: 50,
+          renderWidthCm: 9.6,
+          renderHeightCm: 1,
+        });
+      const mixed = n > d ? Math.floor(n / d) + "\\," + frac(n % d, d) : "";
+      const forms = [frac(n, d)];
+      if (mixed) forms.unshift(mixed);
+      if (k > 1) forms.push(frac(position, unit));
       return result(
         quiz
-          ? "Welcher Bruch liegt am Punkt? " + line(n)
-          : `Markiere ${fraction} auf der Zahlengeraden. ${line(0)}`,
-        fraction + " " + line(n),
+          ? "Welcher Bruch liegt am Punkt? " + line(true)
+          : `Markiere ${task.mixed ? math(mixed) : fraction} auf dem Zahlenstrahl. ${line(false)}`,
+        math(forms.join(" = ")) + " " + line(true),
         fractionAnswer(n, d),
         "Zähle zuerst die Abschnitte zwischen 0 und 1. Beginne dann bei 0.",
       );
@@ -132,10 +158,13 @@
         ),
       x > y ? fractionAnswer(n, d) : fractionAnswer(m, e),
       "Vergleiche, wie weit die Färbung bei gleich langen Streifen reicht.",
+      [n / d, m / e],
+      `${n / d} ${sign} ${m / e}`,
+      [sign],
     );
   }
 
-  function visualArithmetic(operation, grade) {
+  function visualArithmetic(operation, grade, recordQuality) {
     const task = MTGBruchlabor.generate(
       operation,
       grade >= 7 || chance(0.35) ? 1 : 0,
@@ -154,6 +183,8 @@
     };
     const single = operation === "scale" || operation === "share";
     const reducing = operation === "reduce";
+    const values = reducing ? [n / d] : [n / d, single ? k : m / e];
+    recordQuality(values, reduced.num / reduced.den, operation);
     const term = reducing
       ? left
       : left + " " + symbols[operation] + " " + (single ? k : right);
@@ -298,12 +329,13 @@
       const exercise = understanding(
         options.variant,
         isQuizMode && !options.manualQuiz,
+        recordQuality,
       );
       return finish({ ...exercise, textPrint: "" });
     }
     if (options.variant?.endsWith("_visual")) {
       const operation = options.variant.slice(0, -7);
-      const exercise = visualArithmetic(operation, grade);
+      const exercise = visualArithmetic(operation, grade, recordQuality);
       const graphic = illustration(operation, exercise.task);
       const hints = {
         reduce:
@@ -1334,6 +1366,7 @@
           const p10 = getP10(n);
           const { decimal, percent } = calculate("convert", { n: z, d: n });
           return {
+            decimal,
             givenRow,
             values: [
               formatUtils.formatFraction(z, n),
@@ -1344,6 +1377,10 @@
             ],
           };
         });
+        const values = columns
+          .map(({ decimal }) => decimal)
+          .sort((a, b) => a - b);
+        recordQuality(values, values.join("|"), type);
 
         const buildTable = (solution) => {
           const rows = rowLabels.map((label, row) => {

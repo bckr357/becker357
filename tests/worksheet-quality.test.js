@@ -363,6 +363,47 @@ preferAlternative([task("\\sqrt{64} = 8")], task("2^3 = 8"), other);
 preferAlternative([first], task("8 + 7 = 15"), other);
 preferAlternative([first], task("7 - 2 = 5"), other);
 {
+  const type = "brueche_addieren_subtrahieren";
+  const illustrated = (equation) => {
+    const entry = task(equation);
+    return { ...entry, type, solution: "<div><svg></svg></div>" + entry.solution };
+  };
+  preferAlternative(
+    [illustrated("\\frac{1}{4} + \\frac{1}{4} = \\frac{1}{2}")],
+    illustrated("\\frac{1}{6} + \\frac{1}{3} = \\frac{1}{2}"),
+    illustrated("\\frac{1}{6} + \\frac{2}{3} = \\frac{5}{6}"),
+    type,
+  );
+}
+{
+  const type = "brueche_verstehen";
+  const lab = context.MTGBruchlabor;
+  const original = lab.generateNumberLine;
+  const line = (n, d, k, mixed = false) => {
+    lab.generateNumberLine = () => ({ n, d, k, mixed });
+    return { ...context.createTask(type, 6, { variant: "line" }), type };
+  };
+  try {
+    const first = line(9, 4, 1);
+    const samePoint = line(9, 4, 2, true);
+    assert.notEqual(first.textDisplay, samePoint.textDisplay);
+    preferAlternative([first], samePoint, line(7, 4, 2), type);
+  } finally {
+    lab.generateNumberLine = original;
+  }
+}
+{
+  const type = "wahr_falsch";
+  const statement = (textDisplay, solution) => ({ type, textDisplay, solution });
+  const original = statement("Aussage A", "Wahr. Beispiel A.");
+  preferAlternative(
+    [original],
+    statement("Aussage B", original.solution),
+    statement("Aussage C", "Wahr. Beispiel C."),
+    type,
+  );
+}
+{
   const type = "lineare_gleichungen";
   const linear = (question, last) => ({
     type,
@@ -636,7 +677,10 @@ for (const type of [
   "additionstabellen",
   "subtraktionstabellen",
   "multiplikationstabellen",
+  "brueche_darstellen",
+  "brueche_verstehen",
   "brueche_ordnen",
+  "brueche_umwandlungstabelle",
 ]) {
   state.tasks.value = [];
   const first = generator.generateTaskByType(type);
