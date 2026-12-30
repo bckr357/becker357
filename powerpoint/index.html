@@ -1,0 +1,133 @@
+﻿<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Einzelaufgaben für PowerPoint</title>
+    <script src="../js/modules/site-theme.js"></script>
+    <link rel="stylesheet" href="../css/base.css" />
+    <link rel="stylesheet" href="../css/shell.css" />
+    <link rel="stylesheet" href="../css/generator.css" />
+    <link rel="stylesheet" href="style.css" />
+    <script>
+      window.MathJax = {
+        startup: { typeset: false },
+        tex: {
+          inlineMath: [["\\(", "\\)"]],
+          packages: { "[-]": ["textmacros"] },
+        },
+        chtml: {
+          mtextInheritFont: true,
+          matchFontHeight: false,
+          scale: 1,
+        },
+        output: {
+          font: "mathjax-stix2",
+        },
+      };
+    </script>
+    <script
+      id="MathJax-script"
+      defer
+      src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"
+    ></script>
+  </head>
+  <body>
+    <aside>
+      <header>
+        <h2>Aufgabenauswahl</h2>
+        <label
+          >Klasse
+          <select id="grade" class="settings-input"></select
+        ></label>
+        <label><input id="calculator" type="checkbox" /> Mit TR &amp; TW</label>
+      </header>
+      <div id="types" class="settings-type-grid"></div>
+    </aside>
+    <main>
+      <header>
+        <h1 id="title"></h1>
+        <label
+          >Aufgabentext
+          <select id="format" class="settings-input">
+            <option value="textDisplay">Bildschirm (textDisplay)</option>
+            <option value="textPrint">Druck (textPrint)</option>
+          </select>
+        </label>
+        <label
+          >Schriftgröße
+          <input
+            id="size"
+            type="number"
+            min="10"
+            max="96"
+            value="32"
+            class="settings-input"
+          />
+          px
+        </label>
+        <button id="black" class="btn btn--export" aria-pressed="false">
+          Lösung schwarz
+        </button>
+        <button id="optimize" class="btn btn--export" aria-pressed="false">
+          PowerPoint-Optimierung
+        </button>
+        <button id="generate" class="btn btn--primary">Neue Aufgabe</button>
+        <a
+          class="site-home-button"
+          href="../index.html"
+          aria-label="Zur Startseite"
+          title="Zur Startseite"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 10.5 12 3l9 7.5M5 9v12h5v-6h4v6h5V9" />
+          </svg>
+        </a>
+      </header>
+      <div id="variants"></div>
+      <p id="error" role="alert" hidden></p>
+      <div id="output"></div>
+    </main>
+    <template id="row">
+      <section>
+        <div>
+          <header><h2></h2></header>
+          <div class="preview"></div>
+        </div>
+        <div>
+          <header>
+            <strong>LaTeX</strong
+            ><button class="btn btn--export">Kopieren</button>
+          </header>
+          <textarea spellcheck="false"></textarea>
+          <small></small>
+          <span role="status"></span>
+        </div>
+      </section>
+    </template>
+    <script src="../js/utils.js"></script>
+    <script src="../js/modules/share-link.js"></script>
+    <script src="../js/solver/solver-base.js"></script>
+    <script src="../js/solver/line-solver.js"></script>
+    <script src="../js/solver/triangle-solver.js"></script>
+    <script src="../js/solver/quadrilateral-solver.js"></script>
+    <script src="../js/solver/solid-solver.js"></script>
+    <script src="../js/renderer/renderer-base.js"></script>
+    <script src="../js/renderer/line-renderer.js"></script>
+    <script src="../js/renderer/triangle-renderer.js"></script>
+    <script src="../js/renderer/quadrilateral-renderer.js"></script>
+    <script src="../js/renderer/solid-renderer.js"></script>
+    <script src="../generator/task-types.js?v=variants"></script>
+    <script src="../js/solver/probability-solver.js"></script>
+    <script src="../js/renderer/tree-renderer.js"></script>
+    <script src="../generator/tasks-true-false.js"></script>
+    <script src="../generator/tasks-sachaufgaben.js"></script>
+    <script src="../js/renderer/fraction-renderer.js"></script>
+    <script src="../js/bruchlabor.js"></script>
+    <script src="../js/bruchlabor-generator.js"></script>
+    <script src="../generator/tasks.js"></script>
+    <script src="../js/modules/powerpoint-math.js"></script>
+    <script defer src="app.js"></script>
+  </body>
+</html>
