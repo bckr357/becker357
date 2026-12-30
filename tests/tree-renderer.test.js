@@ -17,6 +17,39 @@ test("Aufgabe und Lösung aus demselben Ergebnis", () => {
   assert.equal(JSON.stringify(d), vorher);
 });
 
+test("Getrennte Schriftgrößen an Ästen und Blättern", () => {
+  const o = { astSchrift: 15, pfadSchrift: 21, rechenSchrift: 17 };
+  const svg = r.zeichneAlsSvg(d, o);
+  assert.match(svg, /font-size="15" stroke=/);
+  assert.ok(svg.includes('font-size="17"><tspan font-size="21">P(R, R)</tspan> = '));
+  const tex = r.zeichneAlsTexSvg(d, o);
+  assert.ok(tex.includes('font-size:17px"><span style="font-size:21px">'));
+  assert.ok(tex.includes(')\\)</span><span style="margin-left:0.28em">\\( = '));
+});
+
+test("Astbrüche folgen der Position in MathJax und SVG", () => {
+  for (const astPosition of [20, 50, 80]) {
+    const o = { astPosition, astBruch: true, astSchrift: 16, rechnungen: false };
+    const tex = r.zeichneAlsTexSvg(d, o);
+    assert.match(tex, /\\frac\{3\}\{5\}/);
+    const svg = r.zeichneAlsSvg(d, o);
+    const x = 46 + 175 * astPosition / 100;
+    assert.ok(svg.includes(`translate(${x} `));
+    assert.ok(tex.includes(`<foreignObject x="${x - 8.8}"`));
+    assert.doesNotMatch(svg, /foreignObject/);
+  }
+});
+
+test("Druckmodus zeigt weiße Knoten mit größeren schwarzen Buchstaben", () => {
+  for (const zeichne of [r.zeichneAlsSvg, r.zeichneAlsTexSvg]) {
+    const svg = zeichne(d, { druckmodus: true });
+    assert.match(svg, /<ellipse [^>]*fill="#fff" stroke="#000"/);
+    assert.match(svg, /fill="#000" font-size="15">R<\/text>/);
+    assert.doesNotMatch(svg, /#d62728/);
+    assert.match(zeichne(d), /fill="#d62728"/);
+  }
+});
+
 test("Dynamische Höhe und 64 Endknoten", () => {
   const gross = s.berechne("frei", {
     ergebnisse: Array(4).fill({ anzahl: 1 }),

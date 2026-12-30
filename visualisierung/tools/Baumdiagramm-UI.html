@@ -135,6 +135,7 @@
         max-width: 100%;
         height: auto;
       }
+      #displayButton,
       #fit {
         margin-left: auto;
         order: 1;
@@ -169,6 +170,45 @@
       }
       [popover]::backdrop {
         background: #0005;
+      }
+      #display {
+        border-radius: 14px;
+        box-shadow: 0 8px 32px #0002;
+        accent-color: #008b79;
+        font-size: 0.94rem;
+        position: fixed;
+        inset: auto;
+        margin: 0;
+        box-sizing: border-box;
+        overflow: auto;
+      }
+      #display::backdrop { background: #0001; }
+      #display header, #display label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+      }
+      #display header { justify-content: space-between; font-size: 1.1rem; }
+      #display header button { padding: 2px 9px; font-size: 1.2rem; }
+      #display section {
+        display: grid;
+        gap: 9px;
+        border-top: 1px solid var(--bd);
+        margin-top: 12px;
+        padding-top: 12px;
+      }
+      #display input[type="range"] { width: 100%; margin: 0; }
+      #display input[type="checkbox"] { margin: 0; width: 16px; height: 16px; }
+      #display output, #display input[type="number"] {
+        margin-left: auto;
+        font-variant-numeric: tabular-nums;
+        text-align: center;
+        background: var(--bg);
+        border-radius: 6px;
+        width: 4.5em;
+        padding: 4px;
+        box-sizing: border-box;
       }
       [popover] label {
         display: block;
@@ -208,6 +248,47 @@
       .scroll {
         overflow-x: auto;
       }
+      .tree-actions {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-left: auto;
+      }
+      .tree-actions .visualization-tool-home { margin-inline-start: 0; }
+      main.presenting { max-width: none; }
+      main.presenting > :not(#treeCard),
+      main:not(.presenting) #endPresentation {
+        display: none;
+      }
+      #endPresentation { order: 2; }
+      main.presenting .seg { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; }
+      main.presenting .steps { min-width: 175px; }
+      main.presenting .seg button { flex-shrink: 0; }
+      @media (max-width: 1050px) {
+        main.presenting .seg { gap: 6px; font-size: 14px; }
+        main.presenting .seg button { padding-inline: 7px; font-size: inherit; }
+      }
+      .compact-text { display: none; }
+      @media (max-width: 850px) {
+        main.presenting .seg .full-text { display: none; }
+        main.presenting .seg .compact-text { display: inline; }
+      }
+      @media (max-width: 600px) {
+        main.presenting .seg { font-size: 12px; gap: 3px; }
+        main.presenting .steps { min-width: 90px; gap: 3px; }
+        main.presenting .seg button { padding-inline: 3px; }
+        main.presenting .seg .wide-text { display: none; }
+        main.presenting .seg input { margin-inline: 1px; }
+      }
+      main.presenting #out > svg { display: block; margin-inline: auto; }
+      @media (max-width: 420px) {
+        .tree-actions button { padding-inline: 7px; font-size: 0.9rem; }
+      }
+      @media print {
+        #endPresentation { display: none; }
+      }
       button {
         font: inherit;
         padding: 5px 12px;
@@ -223,10 +304,30 @@
         color: #c0392b;
         font-weight: 600;
       }
-      .chk {
-        color: var(--mut);
-        margin-top: 10px;
+      .steps {
+        display: flex;
+        flex: 1 1 260px;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        font-variant-numeric: tabular-nums;
       }
+      #step { flex: 1; min-width: 50px; accent-color: #008b79; }
+      #stepCount { white-space: nowrap; }
+      .chk:not([hidden]) {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-top: 14px;
+        padding-top: 12px;
+        border-top: 1px solid var(--bd);
+        font-size: 1.15rem;
+      }
+      .chk span { display: inline-flex; align-items: center; gap: 8px; }
+      .chk .fraction { display: inline-grid; text-align: center; gap: 0; }
+      .fraction > span { justify-content: center; padding-inline: 3px; border-bottom: 1px solid; }
     </style>
     <script>
       window.MathJax = {
@@ -256,20 +357,23 @@
   </head>
   <body>
     <main>
-      <div class="row" data-tool-home="toolbar">
+      <div class="row">
         <h1>Baumdiagramm</h1>
         <select id="mode" aria-label="Modus">
           <option value="urne">Urnenmodell</option>
           <option value="frei">Freier Modus</option>
         </select>
-        <button popovertarget="more" aria-label="Hilfe und Export">⋯</button>
+        <button popovertarget="more" aria-label="Hilfe">⋯</button>
+        <div class="tree-actions" data-tool-home="toolbar">
+          <button id="export" type="button">SVG speichern</button>
+          <button id="present" type="button">Präsentation</button>
+        </div>
       </div>
       <div id="more" popover>
         <button popovertarget="more" aria-label="Schließen">×</button>
         <strong>Bedienung</strong>
         <p id="sub"></p>
         <p>Wähle Endknoten direkt im Baum aus, um Pfade zu kombinieren.</p>
-        <button id="export" type="button">SVG speichern</button>
       </div>
       <div class="card">
         <div class="row" id="cols"></div>
@@ -289,22 +393,38 @@
             <option value="0">ohne Zurücklegen</option>
           </select>
           <div id="display" popover>
-            <button popovertarget="display" aria-label="Schließen">×</button>
-            <strong>Anzeige</strong>
+            <header>
+              <strong>Anzeige</strong>
+              <button popovertarget="display" aria-label="Schließen">×</button>
+            </header>
+            <section>
+            <label><input id="druckmodus" type="checkbox" /> Druckmodus</label>
             <label><input id="percent" type="checkbox" /> Prozentwerte</label>
             <label
               ><input type="checkbox" id="red" /> Gekürzte Endergebnisse
               anzeigen</label
             >
-            <label for="sp">Abstand der Endknoten</label>
+            <label><input id="astBruch" type="checkbox" /> Äste als MathJax-Brüche</label>
+            </section>
+            <section>
+            <label for="sp">Abstand der Endknoten <output id="abstandWert">50 px</output></label>
             <input
               type="range"
               id="sp"
               min="30"
               max="140"
               step="2"
-              value="44"
+              value="50"
             />
+            <label for="astPosition">Position auf dem Ast <output id="positionWert">65 %</output></label>
+            <input id="astPosition" type="range" min="20" max="80" value="65" />
+            </section>
+            <section>
+            <strong>Schriftgrößen (px)</strong>
+            <label>Äste <input id="ast" type="number" min="8" max="32" value="16" /></label>
+            <label>Blätter · P(G, G) <input id="pfad" type="number" min="8" max="32" value="20" /></label>
+            <label>Blätter · Rechnung ab „=“ <input id="rechnung" type="number" min="8" max="32" value="22" /></label>
+            </section>
           </div>
           <label
             >Ereignis
@@ -323,25 +443,30 @@
             mal</label
           >
           <select id="item" aria-label="Ergebnis" hidden></select>
+          <button id="displayButton" popovertarget="display">Anzeige ▾</button>
         </div>
         <div id="msg" role="alert" class="err"></div>
       </div>
-      <div class="card">
+      <div class="card" id="treeCard">
         <div class="row seg">
-          <button popovertarget="display">Anzeige ▾</button>
-          <button id="fit" aria-pressed="false">Einpassen</button>
           <label
             ><input id="edges" type="checkbox" checked />
-            Astwahrscheinlichkeiten</label
+            <span class="full-text">Astwahrscheinlichkeiten</span><span class="compact-text">Äste</span></label
           >
           <label
-            ><input id="paths" type="checkbox" checked /> Pfadrechnungen</label
+            ><input id="paths" type="checkbox" checked /> <span class="full-text">Pfadrechnungen</span><span class="compact-text">Pfade</span></label
           >
+          <label class="steps"><span class="wide-text">Schritt</span>
+            <input id="step" aria-label="Schritt" type="range" min="0" step="1" disabled />
+            <output id="stepCount" for="step"></output>
+          </label>
+          <button id="fit" aria-pressed="false">Einpassen</button>
+          <button id="endPresentation" type="button" aria-label="Präsentation beenden"><span class="wide-text">Präsentation </span>beenden</button>
         </div>
         <div id="info" style="margin-bottom: 8px; color: var(--mut)"></div>
         <div id="sum"></div>
         <div class="scroll" id="out"></div>
-        <div class="chk" id="chk"></div>
+        <div class="chk" id="chk" hidden></div>
       </div>
     </main>
 
@@ -426,15 +551,66 @@
 
         const solver = MTGProbabilitySolver,
           renderer = MTGTreeRenderer;
+        const defaults = renderer.standardoptionen();
+        $("sp").value = defaults.abstand;
+        $("abstandWert").value = defaults.abstand + " px";
+        $("astPosition").value = defaults.astPosition;
+        $("positionWert").value = defaults.astPosition + " %";
+        $("ast").value = defaults.astSchrift;
+        $("pfad").value = defaults.pfadSchrift;
+        $("rechnung").value = defaults.rechenSchrift;
         let basis,
           key,
           daten,
           optionen,
           version = 0;
+        const step = $("step");
+        function prepareSteps() {
+          const all = !step.max || step.value === step.max;
+          const steps = new Map();
+          let level = [daten.baum];
+          for (let i = 0; i < daten.zuege; i++) {
+            const edges = level.flatMap((node) => node.aeste);
+            if (optionen.wahrscheinlichkeiten)
+              for (const edge of edges) steps.set(edge, steps.size + 1);
+            level = edges.map((edge) => edge.kind);
+          }
+          if (optionen.rechnungen)
+            for (const leaf of level) steps.set(leaf, steps.size + 1);
+          optionen.schritte = steps;
+          const previous = +step.value;
+          step.max = steps.size + 1;
+          step.value = all ? step.max : Math.min(previous, steps.size);
+          step.disabled = false;
+          updateStep();
+        }
+
+        function updateStep() {
+          optionen.schritt = +step.value;
+          $("stepCount").value = step.value + " / " + step.max;
+          $("chk").hidden = step.value !== step.max;
+          for (const group of $("out").querySelectorAll("[data-schritt]"))
+            group.setAttribute("visibility", +group.dataset.schritt <= optionen.schritt ? "visible" : "hidden");
+        }
+        step.oninput = updateStep;
+
+        function renderProbe() {
+          const fraction = ({ n, d }) => d === 1 ? String(n) :
+            `<span class="fraction"><span>${n}</span>${d}</span>`;
+          const terms = daten.pfade.map((p, i) =>
+            `<span>${i ? "+" : ""}${fraction(optionen.gekuerzt ? p.bruch : p.produkt)}</span>`);
+          const total = daten.pfade.reduce((sum, p) => sum + p.produkt.n, 0);
+          if (total > 1 && daten.pfade.length > 1)
+            terms.push(`<span>= ${fraction({ n: total, d: daten.pfade[0].produkt.d })}</span>`);
+          $("chk").innerHTML = "<strong>Probe: </strong>" + terms.join("") +
+            `<span>= ${solver.bruch(daten.probe)}</span>`;
+        }
         async function render() {
           const lauf = ++version;
           $("msg").textContent = "";
           $("export").disabled = true;
+          $("present").disabled = true;
+          step.disabled = true;
           try {
             const zuege = Number($("nd").value);
             const eingabe = {
@@ -490,6 +666,12 @@
               hervorheben: !!art,
               gekuerzt: $("red").checked,
               abstand: +$("sp").value,
+              astSchrift: +$("ast").value,
+              astPosition: +$("astPosition").value,
+              astBruch: $("astBruch").checked,
+              druckmodus: $("druckmodus").checked,
+              pfadSchrift: +$("pfad").value,
+              rechenSchrift: +$("rechnung").value,
               farben: DEF.map((_, i) => $("c" + i).value),
               wahrscheinlichkeiten: $("edges").checked,
               rechnungen: $("paths").checked,
@@ -506,12 +688,8 @@
               (zuege === 1 ? " Zug " : " Züge ") +
               (daten.zuruecklegen ? "mit" : "ohne") +
               " Zurücklegen";
-            $("chk").textContent =
-              "Probe: Die Summe aller " +
-              daten.pfade.length +
-              " Pfadwahrscheinlichkeiten ist " +
-              solver.bruch(daten.probe) +
-              ". Pfadregel: Wahrscheinlichkeiten entlang eines Pfades werden multipliziert.";
+            renderProbe();
+            prepareSteps();
             window.MathJax?.typesetClear?.([$("sum")]);
             $("sum").innerHTML = art
               ? daten.auswahl.length +
@@ -519,6 +697,7 @@
                 daten.ereignisHtml
               : "";
             $("export").disabled = false;
+            $("present").disabled = false;
             await renderer.zeichne($("out"), daten, optionen);
             if (lauf === version && art && formelsatz === "tex")
               await MathJax.typesetPromise([$("sum")]);
@@ -538,10 +717,34 @@
           else selected.add(id);
           render();
         });
+        function positionDisplay() {
+          const panel = $("display");
+          if (!panel.matches(":popover-open")) return;
+          const rect = $("displayButton").getBoundingClientRect();
+          const top = Math.max(8, Math.min(rect.bottom + 6, innerHeight - 168));
+          panel.style.top = top + "px";
+          panel.style.right = Math.max(8, document.documentElement.clientWidth - rect.right) + "px";
+          panel.style.maxHeight = (innerHeight - top - 8) + "px";
+        }
+        $("display").addEventListener("toggle", positionDisplay);
+        window.addEventListener("resize", positionDisplay);
+        window.addEventListener("scroll", positionDisplay);
         $("fit").onclick = () => {
           const fit = $("out").classList.toggle("fit");
           $("fit").setAttribute("aria-pressed", String(fit));
         };
+        const main = document.querySelector("main");
+        function setPresentation(active) {
+          main.classList.toggle("presenting", active);
+          $(active ? "endPresentation" : "present").focus();
+          window.scrollTo(0, 0);
+        }
+        $("present").onclick = () => setPresentation(true);
+        $("endPresentation").onclick = () => setPresentation(false);
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape" && main.classList.contains("presenting"))
+            setPresentation(false);
+        });
         $("export").onclick = () => {
           const svg = renderer.zeichneAlsSvg(daten, optionen);
           const a = document.createElement("a");
@@ -553,9 +756,29 @@
           setTimeout(() => URL.revokeObjectURL(a.href), 1000);
         };
         let timer;
-        $("sp").oninput = () => {
-          clearTimeout(timer);
-          timer = setTimeout(render, 40);
+        for (const id of ["sp", "astPosition", "ast", "pfad", "rechnung"]) {
+          const input = $(id);
+          input.oninput = () => {
+            if (id === "sp") $("abstandWert").value = input.value + " px";
+            if (id === "astPosition") $("positionWert").value = input.value + " %";
+            clearTimeout(timer);
+            if (input.value && input.validity.valid)
+              timer = setTimeout(render, 40);
+          };
+          input.onchange = () => {
+            if (input.value && input.validity.valid) return;
+            const value = Math.round(+(input.value || input.defaultValue));
+            input.value = Math.max(+input.min, Math.min(+input.max, value));
+            render();
+          };
+        }
+        let astOhneBruch = $("ast").value;
+        $("astBruch").onchange = () => {
+          $("sp").value = $("astBruch").checked ? 60 : defaults.abstand;
+          $("abstandWert").value = $("sp").value + " px";
+          if ($("astBruch").checked) astOhneBruch = $("ast").value;
+          $("ast").value = $("astBruch").checked ? 20 : astOhneBruch;
+          render();
         };
         for (const id of [
           "nd",
@@ -563,6 +786,7 @@
           "edges",
           "paths",
           "percent",
+          "druckmodus",
           "event",
           "item",
           "count",

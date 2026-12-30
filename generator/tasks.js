@@ -3226,7 +3226,6 @@ function createTask(type, selectedGrade = 5, options = {}) {
       s = MTGTreeRenderer.zeichneAlsTexSvg(versuch, {
         farben: farben.map(([, farbe]) => farbe),
         stufenabstand: 135,
-        rechenbreite: isCalculatorMode ? 330 : 245,
         dezimal: isCalculatorMode,
         gekuerzt: true,
       });

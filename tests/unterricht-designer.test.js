@@ -4,6 +4,7 @@ import test from "node:test";
 import vm from "node:vm";
 
 const context = vm.createContext({
+  URL,
   structuredClone,
   fetch,
   crypto,
@@ -53,6 +54,15 @@ const data = {
     },
   ],
 };
+
+test("Download findet den Player außerhalb des Unterrichtsordners", async () => {
+  const base = "file:///C:/Test%20Ordner/unterricht/";
+  const html = project.exportHtml(data, base + "designer.html");
+  for (const path of ["player.js", "unterricht.css", "../js/utils.js", "entwurf.js"])
+    assert.ok(html.includes(base + path));
+  const back = await project.open(new File([html], "download.html"));
+  assert.deepEqual(structuredClone(back), data);
+});
 
 test("Designer-Export bleibt lesbar und benutzt die lokalen Module", async () => {
   const html = project.html(data);

@@ -701,6 +701,40 @@
       #steps details[open] summary {
         background: var(--accs);
       }
+      #steps summary:has(.step-tools) {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 0.3em;
+      }
+      #steps .step-title {
+        flex: 1 1 9em;
+      }
+      .step-tools {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin-left: auto;
+      }
+      .step-tools button {
+        padding: 4px 7px;
+        font-size: 0.82em;
+        min-height: 0;
+      }
+      #steps textarea {
+        box-sizing: border-box;
+        width: 100%;
+        padding: 0.7em;
+        font: 0.92em/1.5 Consolas, monospace;
+        background: var(--surf);
+        color: var(--txt);
+        border: 0;
+        resize: vertical;
+      }
+      @media print {
+        #steps .step-tools, #steps textarea { display: none; }
+        #steps .math[hidden] { display: block !important; }
+      }
       #steps .active {
         border-color: var(--acc);
       }
@@ -1329,6 +1363,7 @@
         </section>
       </main>
     </div>
+    <script src="../../js/modules/powerpoint-math.js"></script>
     <script src="../../js/solver/solver-base.js"></script>
     <script src="../../js/solver/triangle-solver.js"></script>
     <script src="../../js/solver/quadrilateral-solver.js"></script>
@@ -2808,6 +2843,8 @@
           selected = null;
           st.res = null;
           steps = [];
+          window.MathJax?.typesetClear?.([$("#steps")]);
+          $("#steps").replaceChildren();
           clearTimeout(rechenTimer);
           visible("#content", false);
           $("#out").textContent = "";
@@ -3613,6 +3650,93 @@
         function formula(el) {
           return el ? '<div class="math">' + math([el]) + "</div>" : "";
         }
+        // Vor dem MathJax-Satz die TeX-Zellen des Solvers zeilenweise verbinden.
+        function stepTex(table) {
+          const rows = [...table.rows].map((row) => {
+            const [left, op, right, operation] = [...row.cells].map((cell) =>
+              cell.textContent.trim().replace(/^\\\((.*)\\\)$/s, "$1"),
+            );
+            const align = table.rows.length > 1 ? "&" : "";
+            const suffix = operation ? " " + align + "\\quad " + operation : "";
+            return (left + " " + align + op + " " + right + suffix).trim();
+          });
+          return rows.length === 1
+            ? rows[0]
+            : "\\begin{aligned}\n" + rows.join(" \\\\\n") + "\n\\end{aligned}";
+        }
+
+        function stepTools(box, index) {
+          const mathBox = box.querySelector(".math");
+          const table = mathBox.querySelector(".eq");
+          if (!table) return;
+          const raw = stepTex(table);
+          const ppt = MTGPowerPointMath;
+          const clean = ppt.clean(raw);
+          const summary = box.querySelector("summary");
+          const title = document.createElement("span");
+          title.className = "step-title";
+          title.append(...summary.childNodes);
+          const tools = document.createElement("span");
+          tools.className = "step-tools";
+          tools.innerHTML =
+            '<button type="button" aria-pressed="false">LaTeX</button>' +
+            '<button type="button" aria-pressed="false" title="PowerPoint-Optimierung">PowerPoint</button>' +
+            '<button type="button" aria-live="polite">Kopieren</button>';
+          summary.append(title, tools);
+          const [view, optimize, copy] = tools.children;
+          const field = document.createElement("textarea");
+          field.readOnly = true;
+          field.hidden = true;
+          field.setAttribute("aria-label", "LaTeX für Schritt " + (index + 1));
+          field.value = raw;
+          field.rows = Math.min(14, raw.split("\n").length + 1);
+          box.append(field);
+          const formatted = document.createElement("div");
+          formatted.hidden = true;
+          table.after(formatted);
+          let optimized = false;
+          function toggleSource(on) {
+            if (on) box.open = true;
+            field.hidden = !on;
+            mathBox.hidden = on;
+            view.textContent = on ? "Vorschau" : "LaTeX";
+            view.setAttribute("aria-pressed", String(on));
+          }
+          tools.onclick = (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+          };
+          view.onclick = () => toggleSource(field.hidden);
+          optimize.onclick = () => {
+            optimized = !optimized;
+            optimize.setAttribute("aria-pressed", String(optimized));
+            field.value = optimized ? ppt.delimit(clean) : raw;
+            table.hidden = optimized;
+            formatted.hidden = !optimized;
+            if (optimized && !formatted.hasChildNodes()) {
+              formatted.textContent = ppt.delimit(clean, true);
+              mjSatz(formatted);
+            }
+          };
+          copy.onclick = async () => {
+            try {
+              await navigator.clipboard.writeText(field.value);
+            } catch {
+              const restore = field.hidden;
+              const open = box.open;
+              toggleSource(true);
+              field.select();
+              if (!document.execCommand("copy")) {
+                copy.textContent = "Strg+C";
+                return;
+              }
+              toggleSource(!restore);
+              box.open = open;
+            }
+            copy.textContent = "Kopiert";
+            setTimeout(() => (copy.textContent = "Kopieren"), 1300);
+          };
+        }
         function renderSteps(keep = false) {
           const box = $("#steps");
           const opened = keep ? [...box.children].map((d) => d.open) : [];
@@ -3648,6 +3772,7 @@
               );
             })
             .join("");
+          if (expert()) [...box.children].forEach(stepTools);
           if (keep) opened.forEach((v, i) => (box.children[i].open = v));
           pressed("#short", st.ansicht === "kurz");
           pressed("#long", st.ansicht !== "kurz");
@@ -4133,7 +4258,7 @@
           historyControls();
           if (practice)
             $("#random").disabled = alternativeVorlagen().length === 0;
-          if (current) skizze();
+          if (current) renderSteps(true);
         }
         function focus(on) {
           document.body.classList.toggle("focus", on);
