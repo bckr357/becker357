@@ -59,7 +59,7 @@ header a {
 }
 .layout {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr) clamp(315px, 26vw, 420px);
+  grid-template-columns: 220px minmax(0, 1fr) clamp(375px, 26vw, 420px);
   flex: 1;
   min-height: 0;
   gap: 10px;
@@ -294,7 +294,7 @@ h3 {
 }
 @media (max-width: 1050px) {
   .layout {
-    grid-template-columns: 165px minmax(0, 1fr) 300px;
+    grid-template-columns: 165px minmax(0, 1fr) 360px;
   }
   .rail,
   #inspector {
@@ -409,9 +409,16 @@ h3 {
 #inspector .editor {
   margin: 10px 0;
 }
-.formatting .tools {
-  gap: 4px;
-  margin: 5px 0;
+.formatting,
+.text-colors {
+  display: flex;
+  align-items: center;
+}
+.formatting {
+  gap: 3px;
+  margin: 1px 0;
+  padding: 4px 3px;
+  overflow-x: auto;
 }
 .point-list {
   display: grid;
@@ -429,42 +436,41 @@ h3 {
   color: var(--muted);
   pointer-events: none;
 }
-.format button {
+.formatting > button {
+  flex: none;
   border: 0;
   background: var(--bg);
   font-size: 13px;
-  padding: 4px 6px;
+  padding: 3px 7px;
+}
+.text-colors {
+  gap: 4px;
+  margin: 0 2px;
 }
 .text-colors button {
   background: var(--swatch);
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
   border-radius: 50%;
 }
 .text-colors .selected-color {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
-.formatting .text-colors {
-  gap: 9px;
-  align-items: center;
-}
-.format button:first-child {
+.formatting > button:first-child {
   font-weight: 850;
 }
-.format button:nth-child(2) {
+.formatting > button:nth-child(2) {
   font-style: italic;
 }
-.format button:nth-child(3) {
+.formatting > button:nth-child(3) {
   text-decoration: underline;
   text-decoration-thickness: 2px;
 }
-.format button:nth-child(4) {
+.formatting > button:nth-child(4) {
   background: var(--marker);
   color: #192f45;
-}
-.extra-format[hidden] {
-  display: none;
 }
 #inspector > .editor .edit {
   min-height: 110px;
@@ -493,14 +499,6 @@ h3 {
   }
 }
 
-/* Bei mehreren Eingabefeldern nur die aktive Formatleiste zeigen. */
-#inspector:has(.editor ~ .editor, .reference, .group .editor)
-  .group
-  .editor:not(:focus-within)
-  .formatting,
-#inspector:has(> .editor ~ .editor) > .editor:not(:focus-within) .formatting {
-  display: none;
-}
 #inspector:has(> .editor ~ .editor) > .editor .edit {
   min-height: 60px;
 }

@@ -42,7 +42,7 @@ const Baukasten = (() => {
           const foreground =
             child.style.color || child.getAttribute("color") || "";
           if (
-            /^(?:#[\da-f]{3,8}|rgba?\([\d.,% ]+\)|var\(--(?:rot|schwarz|accent|gruen)\))$/i.test(
+            /^(?:#[\da-f]{3,8}|rgba?\([\d.,% ]+\)|var\(--(?:rot|schwarz|accent|gruen|zwischen)\))$/i.test(
               foreground,
             )
           )

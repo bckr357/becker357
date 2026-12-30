@@ -17,7 +17,7 @@
       "Tafel",
       "Karo",
     ],
-    Mathematik: ["Formel", "Dreisatz", "Bruchbild", "Schriftlich", "Kegel"],
+    Mathematik: ["Dreisatz", "Bruchbild", "Schriftlich", "Kegel"],
     Aufgabengenerator: ["Generator", "Übungsreihe", "Kegelaufgabe"],
     Vorlagen: [
       "Übung · Buch & Heft",
@@ -36,7 +36,6 @@
     "Merksatz",
     "Übung",
     "Tabelle",
-    "Formel",
     "Generator",
   ];
   const libraryNames = {
@@ -56,7 +55,6 @@
     ],
     Liste: ["Liste", "Arbeitsauftrag"],
     Klappbereich: ["Tipp", "Formelhilfe", "Lösung"],
-    Formel: ["Formel", "Formelblock"],
     Tabelle: ["Tabelle", "Dreisatz"],
     Generator: ["Generator", "Übungsreihe", "Kegelaufgabe"],
     Bruchdarstellung: ["Bruchbild", "Bruchstreifen"],
@@ -275,7 +273,7 @@
         const prompt = make("Text");
         prompt.text =
           "<b>Gegeben</b> \\(b=5\\) cm, \\(c=7\\) cm, \\(\\alpha=90^\\circ\\)<br><b>Gesucht</b> Länge \\(a\\)";
-        const result = make("Formelblock");
+        const result = make("Text");
         result.text =
           "\\[\\begin{aligned}a^2 &amp;= 5^2+7^2 \\\\ a &amp;= \\sqrt{74}\\,\\mathrm{cm}\\end{aligned}\\]";
         result.hiddenAnswer = true;
@@ -323,10 +321,6 @@
           label: "Übung",
         });
         break;
-      case "Formel":
-        b.text = "\\[A=a\\cdot b\\]";
-        break;
-      case "Formelblock":
       case "Formelhilfe":
         b.text =
           "\\[\\begin{aligned}3x+6 &amp;= 18 \\\\ 3x &amp;=12 \\\\ x &amp;=4\\end{aligned}\\]";
@@ -674,19 +668,6 @@
     if (!toolbarParent) add(editor, "strong", "", title);
     const box = add(editor, "div", "edit");
     const formatting = add(toolbarParent || editor, "div", "formatting");
-    const tools = add(formatting, "div", "tools format");
-    const more = add(formatting, "div", "tools extra-format");
-    const expand = button(
-      tools,
-      "•••",
-      () => {
-        more.hidden = !more.hidden;
-        expand.setAttribute("aria-expanded", !more.hidden);
-      },
-      "Weitere Formatierungen",
-    );
-    expand.onmousedown = (e) => e.preventDefault();
-    more.hidden = true;
     box.contentEditable = true;
     box.ariaLabel = title;
     box.innerHTML = rich(obj[key]);
@@ -714,18 +695,34 @@
     let range;
     function remember() {
       const sel = getSelection();
-      if (sel.rangeCount && box.contains(sel.anchorNode))
+      if (
+        sel.rangeCount &&
+        box.contains(sel.getRangeAt(0).commonAncestorContainer)
+      )
         range = sel.getRangeAt(0).cloneRange();
     }
     box.onkeyup = box.onmouseup = box.onblur = remember;
-    function run(command, value) {
+    formatting.onmousedown = (event) => {
+      if (!event.target.closest("button")) return;
+      event.preventDefault();
+      remember();
+    };
+    function run(command, value, closing) {
       box.focus();
+      const sel = getSelection();
       if (range && box.contains(range.commonAncestorContainer)) {
-        const sel = getSelection();
         sel.removeAllRanges();
         sel.addRange(range);
       }
-      document.execCommand(command, false, value);
+      if (closing) {
+        const formula = value + sel.toString() + closing;
+        if (document.execCommand(command, false, formula)) {
+          for (let i = 0; i < closing.length; i++)
+            sel.modify("move", "backward", "character");
+        }
+      } else {
+        document.execCommand(command, false, value);
+      }
       remember();
       box.oninput();
     }
@@ -733,18 +730,17 @@
       ["F", "bold", "Fett"],
       ["K", "italic", "Kursiv"],
       ["U", "underline", "Unterstreichen"],
-      ["Markieren", "hiliteColor", "Markieren"],
-      ["×", "removeFormat", "Format entfernen"],
+      ["M", "hiliteColor", "Markieren"],
     ]) {
       button(
-        label === "×" ? more : tools,
+        formatting,
         label,
         () => run(cmd, rootStyle.getPropertyValue("--marker").trim()),
         hint,
-      ).onmousedown = (e) => e.preventDefault();
+      );
     }
-    const colors = add(formatting, "div", "tools text-colors");
-    function chooseColor(value, control, css = value) {
+    const colors = add(formatting, "div", "text-colors");
+    function chooseColor(value, control, css) {
       activeColor = { value: value.toLowerCase(), css };
       run("foreColor", value);
       for (const option of colors.children)
@@ -753,18 +749,10 @@
     for (const [key, name] of Object.entries({
       rot: "Rot",
       schwarz: "Schwarz",
-      frei: "Freie Farbe",
       accent: "Blau",
       gruen: "Grün",
+      zwischen: "Lila (Zwischenüberschrift)",
     })) {
-      if (key === "frei") {
-        const picker = add(colors, "input");
-        picker.type = "color";
-        picker.title = picker.ariaLabel = name;
-        picker.value = "#7030a0";
-        picker.onchange = () => chooseColor(picker.value, picker);
-        continue;
-      }
       const swatch = button(
         colors,
         "",
@@ -778,15 +766,32 @@
       );
       swatch.style.setProperty("--swatch", "var(--" + key + ")");
       swatch.classList.toggle("selected-color", key === "schwarz");
-      swatch.onmousedown = (event) => {
-        event.preventDefault();
-        remember();
-      };
     }
-    tools.append(expand);
-    button(more, "Lücke", () =>
-      run("insertHTML", '<span class="luecke">&nbsp;</span>&nbsp;'),
-    ).onmousedown = (e) => e.preventDefault();
+    button(
+      formatting,
+      "_",
+      () => run("insertHTML", '<span class="luecke">&nbsp;</span>&nbsp;'),
+      "Lücke einfügen",
+    );
+    button(
+      formatting,
+      "()",
+      () => run("insertText", "\\(", "\\)"),
+      "Inline-Formel",
+    );
+    button(
+      formatting,
+      "[]",
+      () => run("insertText", "\\[", "\\]"),
+      "Abgesetzte Formel",
+    );
+    button(
+      formatting,
+      "&=",
+      () => run("insertText", "\\begin{align}", "\\\\\\end{align}"),
+      "Align-Umgebung (Ausrichtung mit &=, Zeilenumbruch mit \\\\)",
+    );
+    button(formatting, "×", () => run("removeFormat"), "Format entfernen");
     return box;
   }
   function stepField(parent, b) {
@@ -1082,15 +1087,6 @@
           Titel: "Groß · Titel",
           Zwischenüberschrift: "Klein · Zwischenüberschrift",
         },
-        true,
-      );
-    } else if (category(kind) === "Formel") {
-      field(
-        parent,
-        b,
-        "kind",
-        "Darstellung",
-        { Formel: "Formel", Formelblock: "Formelblock" },
         true,
       );
     } else if (types?.length > 1 && category(kind) !== "Bruchdarstellung") {
@@ -1685,7 +1681,6 @@
         {
           Zwischenüberschrift: "Titel",
           Bruchbild: "Bruchstreifen",
-          Formel: "Formelblock",
           "Zwei Spalten": "Bild links Bild rechts Zwei Bilder",
         }[kind],
       ]
