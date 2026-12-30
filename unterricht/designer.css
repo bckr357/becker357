@@ -32,6 +32,26 @@ header a {
   font-size: 18px;
   font-weight: 700;
 }
+#mainNumber {
+  width: 4em;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+}
+#mainNumber:read-only,
+#sectionNumber:read-only {
+  background: var(--bg);
+  color: var(--muted);
+}
+.section-heading {
+  display: grid;
+  grid-template-columns: 4.5em minmax(0, 1fr);
+  gap: 6px;
+  margin: 8px 0 12px;
+}
+.section-heading input {
+  width: 100%;
+}
 #status {
   padding: 5px 16px;
   color: var(--muted);
@@ -141,6 +161,40 @@ input[type="color"] {
   width: 32px;
   height: 30px;
 }
+#typeDialog {
+  width: min(640px, 96vw);
+  max-height: 90dvh;
+}
+.type-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 80px 100px 84px;
+  scrollbar-gutter: stable;
+  overflow: auto;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 10px;
+}
+.type-grid input[type="number"] {
+  width: 68px;
+  padding: 5px;
+}
+#typeFields {
+  max-height: 59dvh;
+  overflow: auto;
+}
+.type-grid .group-title {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  margin-top: 8px;
+}
+.color-cell {
+  display: flex;
+  gap: 5px;
+}
+.color-cell button {
+  padding: 3px 7px;
+}
 input[type="checkbox"] {
   width: 17px;
   height: 17px;
@@ -163,6 +217,9 @@ input[type="checkbox"] {
 }
 .edit:focus {
   outline: 2px solid var(--accent);
+}
+.edit b {
+  color: inherit;
 }
 .group {
   padding: 10px;
@@ -196,8 +253,21 @@ dialog::backdrop {
 #library {
   width: min(720px, 94vw);
 }
-#choices button {
-  margin: 3px;
+.choice:not([hidden]) {
+  display: inline-flex;
+  margin: 2px;
+}
+.choice button:first-child {
+  border-radius: 7px 0 0 7px;
+}
+.choice .favorite {
+  border-radius: 0 7px 7px 0;
+  border-left: 0;
+  color: var(--muted);
+}
+.choice .favorite[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--wash);
 }
 h3 {
   margin: 0.6em 0;
@@ -256,11 +326,12 @@ h3 {
 
 #quick {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
   margin: 12px 0 3px;
 }
 #quick button {
+  overflow-wrap: anywhere;
   font-size: 13px;
   padding: 6px 2px;
   color: var(--accent);
@@ -338,12 +409,25 @@ h3 {
 #inspector .editor {
   margin: 10px 0;
 }
-.editor .row {
-  gap: 3px;
+.formatting .tools {
+  gap: 4px;
+  margin: 5px 0;
 }
-.editor .format {
-  gap: 2px;
+.point-list {
+  display: grid;
+  gap: 4px;
+}
+#inspector .point-list .editor {
   margin: 0;
+}
+.point-list .edit {
+  min-height: 34px;
+  padding: 5px 8px;
+}
+.point-list .edit:empty::before {
+  content: "Punkt " attr(data-point);
+  color: var(--muted);
+  pointer-events: none;
 }
 .format button {
   border: 0;
@@ -351,18 +435,33 @@ h3 {
   font-size: 13px;
   padding: 4px 6px;
 }
+.text-colors button {
+  background: var(--swatch);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+.text-colors .selected-color {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.formatting .text-colors {
+  gap: 9px;
+  align-items: center;
+}
 .format button:first-child {
   font-weight: 850;
 }
 .format button:nth-child(2) {
-  text-decoration: underline;
+  font-style: italic;
 }
 .format button:nth-child(3) {
-  background: #ffe278;
-  color: #192f45;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
 }
 .format button:nth-child(4) {
-  color: var(--rot);
+  background: var(--marker);
+  color: #192f45;
 }
 .extra-format[hidden] {
   display: none;
@@ -398,8 +497,8 @@ h3 {
 #inspector:has(.editor ~ .editor, .reference, .group .editor)
   .group
   .editor:not(:focus-within)
-  .format,
-#inspector:has(> .editor ~ .editor) > .editor:not(:focus-within) .format {
+  .formatting,
+#inspector:has(> .editor ~ .editor) > .editor:not(:focus-within) .formatting {
   display: none;
 }
 #inspector:has(> .editor ~ .editor) > .editor .edit {

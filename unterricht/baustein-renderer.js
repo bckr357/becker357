@@ -4,6 +4,8 @@ const Baukasten = (() => {
     rot: "Titel und Merksatz",
     rosa: "Merksatzfläche",
     gruen: "Überschrift",
+    zwischen: "Zwischenüberschrift",
+    marker: "Textmarker",
     orange: "Warnung",
     gelb: "Warnfläche",
     accent: "Akzent und Lösungen",
@@ -35,10 +37,18 @@ const Baukasten = (() => {
             child.nodeName,
           )
         ) {
-          const el = node(child.nodeName === "FONT" ? "span" : child.localName);
-          el.style.color =
+          const tag = child.nodeName === "FONT" ? "span" : child.localName;
+          const el = node(tag === "b" ? "strong" : tag);
+          const foreground =
             child.style.color || child.getAttribute("color") || "";
-          el.style.backgroundColor = child.style.backgroundColor;
+          if (
+            /^(?:#[\da-f]{3,8}|rgba?\([\d.,% ]+\)|var\(--(?:rot|schwarz|accent|gruen)\))$/i.test(
+              foreground,
+            )
+          )
+            el.style.color = foreground;
+          if (child.style.backgroundColor)
+            el.style.backgroundColor = "var(--marker)";
           if (child.className === "luecke") el.className = "luecke";
           copy(child, el);
           to.append(el);
@@ -49,7 +59,6 @@ const Baukasten = (() => {
     copy(source.content, box);
     return box.innerHTML;
   }
-  const color = (x) => (/^#[a-f\d]{6}$/i.test(x) ? x : "");
   const number = (x, min, max) =>
     Math.min(max, Math.max(min, Number(x) || min));
   const imageURL = (src) =>
@@ -105,12 +114,9 @@ const Baukasten = (() => {
       "</svg>";
     const svg = figure.firstChild;
     svg.style.width = number(b.width, 20, 1200) + "px";
-    svg.style.fill = color(b.fill) || "none";
+    if (b.fill) svg.style.fill = "var(--wash)";
     if (b.shape === "Radius") {
-      svg.lastChild.setAttribute(
-        "stroke",
-        color(b.radiusColor) || "var(--accent)",
-      );
+      svg.lastChild.setAttribute("stroke", "var(--accent)");
       step(svg.lastChild, { step: b.radiusStep });
     }
     figure.append(node("figcaption", "", b.caption));
@@ -246,7 +252,54 @@ const Baukasten = (() => {
     layout();
     return box;
   }
-  function block(b, editor = false) {
+  function itemMode(b) {
+    return (
+      b.itemMode ??
+      (b.items.some((item) => item.step != null || item.effect || item.scroll)
+        ? "manual"
+        : "each")
+    );
+  }
+  // Resolve automatic steps from the current order without saving computed numbers.
+  function sequence(blocks) {
+    let next = 1;
+    function arrange(b) {
+      const mode = b.items && itemMode(b);
+      const manualList =
+        mode === "manual" && b.items.some((item) => item.step != null);
+      const step = b.step == null ? (manualList ? 0 : next) : Number(b.step);
+      const result = { ...b, step };
+      if (b.columns) {
+        next = Math.max(next, step);
+        result.columns = b.columns.map((column) => column.map(arrange));
+      }
+      next = Math.max(next, step + 1);
+      if (b.items) {
+        result.items = b.items.map((item, index) => {
+          if (mode === "manual") {
+            next = Math.max(next, (+item.step || 0) + 1);
+            return item;
+          }
+          const itemStep = mode === "each" && index > 0 ? next++ : 0;
+          return { ...item, step: itemStep, effect: b.effect, scroll: false };
+        });
+      }
+      const rows = Array.isArray(b.rows) ? b.rows : [];
+      for (const part of [...rows, ...(b.references || [])]) {
+        next = Math.max(next, (+part.step || 0) + 1);
+      }
+      next = Math.max(next, (+b.calcStep || 0) + 1, (+b.radiusStep || 0) + 1);
+      return result;
+    }
+    return blocks.map(arrange);
+  }
+  function block(b, editor = false, sectionNumber = "") {
+    if (b.kind === "Beispiel" || (b.kind === "Generator" && b.example)) {
+      b = {
+        ...b,
+        label: sectionNumber ? "Beispiel " + sectionNumber : "Beispiel",
+      };
+    }
     let el = node("div");
     const text = rich(b.text);
     switch (b.kind) {
@@ -255,7 +308,8 @@ const Baukasten = (() => {
         el.style.setProperty("--links", number(b.left, 15, 81) + "%");
         for (const list of b.columns) {
           const col = node("div");
-          for (const item of list) col.append(block(item, editor));
+          for (const item of list)
+            col.append(block(item, editor, sectionNumber));
           el.append(col);
         }
         break;
@@ -320,7 +374,6 @@ const Baukasten = (() => {
         const bar = node("div", "streifen");
         bar.style.setProperty("--teile", number(b.d, 1, 100));
         bar.style.setProperty("--anteil", number(b.n, 0, b.d));
-        if (color(b.fill)) bar.style.setProperty("--streifen", b.fill);
         el.className = "zeile";
         el.innerHTML = "<span>" + text + "</span>";
         el.append(bar);
@@ -391,6 +444,7 @@ const Baukasten = (() => {
         el.append(node("b", "", b.label));
         el.insertAdjacentHTML("beforeend", text);
         break;
+      case "Zwischen-Ü":
       case "Zwischenüberschrift":
         el = node("h3");
         el.innerHTML = text;
@@ -411,13 +465,11 @@ const Baukasten = (() => {
           b.kind === "Merksatz" ? "aside" : b.kind === "Titel" ? "h1" : "div",
           styles.get(b.kind),
         );
-        if (b.label) el.append(node("b", "", b.label));
+        const label = b.label ?? (b.kind === "Merksatz" ? "Merksatz" : "");
+        if (label) el.append(node("b", "", label));
         el.insertAdjacentHTML("beforeend", text);
       }
     }
-    el.style.color = color(b.color);
-    el.style.backgroundColor = color(b.bg);
-    el.style.borderColor = color(b.border);
     if (b.scaleText) el.style.fontSize = number(b.scaleText, 50, 250) + "%";
     if (b.align) el.style.textAlign = b.align;
     if (b.grid && b.kind !== "Karo") {
@@ -431,7 +483,7 @@ const Baukasten = (() => {
       const result = node("div");
       result.innerHTML = rich(b.solution);
       for (const item of b.solutionBlocks || [])
-        result.append(block(item, editor));
+        result.append(block(item, editor, sectionNumber));
       const wrapper = node("div");
       wrapper.append(el, answer(result, b.solutionLabel));
       el = wrapper;
@@ -439,15 +491,55 @@ const Baukasten = (() => {
     if (b.hiddenAnswer) el = answer(el, b.solutionLabel);
     return step(el, b);
   }
+  const titleNumber = (title) =>
+    String(title ?? "").match(
+      /^\s*(\d+(?:\.\d+)*[a-z]?)(?=\s|[.:–—-]|$)/i,
+    )?.[1];
+  function titleText(title) {
+    const text = String(title ?? "").trim();
+    const number = titleNumber(text);
+    return number
+      ? text.slice(number.length).replace(/^\s*[.:–—-]?\s*/, "")
+      : text;
+  }
+  function numberedTitle(number, title) {
+    return [number, titleText(title)].filter(Boolean).join(" – ");
+  }
+  const mainNumber = (project) => titleNumber(project.title) ?? project.start;
+
   function numbering(project, i) {
     const page = project.pages[i];
+    const prefix = titleNumber(page.title);
+    if (prefix && !page.exercise && !page.continuation) return prefix;
     if (page.number) return page.number;
-    if (project.style !== "folien") return project.start + "." + (i + 1);
     if (page.continuation || page.exercise) return "";
     const count = project.pages
       .slice(0, i + 1)
       .filter((p) => !p.continuation && !p.exercise).length;
-    return project.start + "." + count;
+    return [mainNumber(project), count].filter(Boolean).join(".");
   }
-  return { node, rich, block, imageURL, palette, numbering };
+  function exampleNumber(project, index) {
+    while (
+      index > 0 &&
+      project.pages[index].continuation &&
+      !project.pages[index].number
+    )
+      index--;
+    return numbering(project, index);
+  }
+  return {
+    exampleNumber,
+    sequence,
+    itemMode,
+    node,
+    rich,
+    block,
+    imageURL,
+    palette,
+    titleNumber,
+    titleText,
+    numberedTitle,
+    mainNumber,
+    numbering,
+  };
 })();

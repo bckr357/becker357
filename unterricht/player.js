@@ -1,4 +1,5 @@
 (() => {
+  document.documentElement.classList.add("folien");
   const find = selector => document.querySelector(selector);
   const list = find("nav ol");
   let chapter, active = 0, frontier = 0, reading = false;
@@ -163,12 +164,13 @@
   resizeMenu(preferredWidth);
   window.addEventListener("resize", () => resizeMenu(preferredWidth));
 
+  const baseSize = parseFloat(getComputedStyle(find("main > section")).fontSize);
   let fontDelta = 0;
   function changeFont(delta) {
-    fontDelta = Math.max(-4, Math.min(12, fontDelta + delta));
+    fontDelta = Math.max(10 - baseSize, Math.min(120 - baseSize, fontDelta + delta));
     root.style.setProperty("--schrift", fontDelta + "px");
-    find("#kleiner").disabled = fontDelta === -4;
-    find("#groesser").disabled = fontDelta === 12;
+    find("#kleiner").disabled = baseSize + fontDelta <= 10;
+    find("#groesser").disabled = baseSize + fontDelta >= 120;
   }
   find("#kleiner").onclick = () => changeFont(-1);
   find("#groesser").onclick = () => changeFont(1);

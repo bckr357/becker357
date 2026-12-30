@@ -18,6 +18,24 @@ const context = vm.createContext({
 for (const name of ["baustein-renderer", "projekt"])
   vm.runInContext(readFileSync("unterricht/" + name + ".js", "utf8"), context);
 const project = vm.runInContext("Projekt", context);
+const renderer = vm.runInContext("Baukasten", context);
+
+test("Einblendschritte folgen der Reihenfolge von Bausteinen und Listenpunkten", () => {
+  const text = { kind: "Text" };
+  const list = { kind: "Liste", items: [{}, {}, {}] };
+  const steps = (blocks) =>
+    Array.from(renderer.sequence(blocks), (b) => b.step);
+  assert.deepEqual(steps([text, list, text]), [1, 2, 5]);
+  assert.deepEqual(steps([list, text]), [1, 4]);
+  assert.deepEqual(steps([{ ...list, itemMode: "together" }, text]), [1, 2]);
+  assert.deepEqual(steps([{ step: 0 }, { step: 4 }, text]), [0, 4, 5]);
+  assert.deepEqual(steps([{ columns: [[text], [list]] }, text]), [1, 5]);
+  assert.deepEqual(
+    steps([{ items: [{ step: 2 }, { step: 5 }] }, text]),
+    [0, 6],
+  );
+  assert.deepEqual(list.items, [{}, {}, {}]);
+});
 const src = "data:image/png;base64,AAECAw==";
 const data = {
   id: "test-123",
@@ -41,10 +59,51 @@ test("Designer-Export bleibt lesbar und benutzt die lokalen Module", async () =>
   assert.ok(!html.includes(data.title));
   assert.ok(html.includes('src="player.js"'));
   assert.ok(!project.html(data, true).includes('src="player.js"'));
-  for (const [, path] of html.matchAll(/(?:src|href)="([^"]+)"/g))
+  assert.match(html, /mathjax-stix2/);
+  assert.ok(
+    html.includes("https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"),
+  );
+  for (const [, path] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
+    if (path === "https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js")
+      continue;
     assert.ok(existsSync("unterricht/" + path), path);
+  }
   const back = await project.open(new File([html], "test.html"));
   assert.deepEqual(structuredClone(back), data);
+});
+
+test("Gestaltung wird als gemeinsamer Standard statt im Export gespeichert", async () => {
+  const standard = {
+    style: "folien",
+    colors: { rot: "#123456", ink: "invalid" },
+  };
+  let written;
+  await project.saveStandard(
+    {
+      getFileHandle(name, options) {
+        assert.equal(name, "standard.css");
+        assert.equal(options.create, true);
+        return {
+          createWritable: () => ({
+            write: (css) => {
+              written = css;
+            },
+            close() {},
+          }),
+        };
+      },
+    },
+    standard,
+  );
+  assert.match(written, /--unterricht-rot: #123456/);
+  assert.ok(!written.includes("invalid"));
+
+  const source = project.html({ ...data, ...standard });
+  assert.deepEqual(
+    structuredClone(await project.open(new File([source], "test.html"))),
+    data,
+  );
+  assert.ok(project.html({ ...data, ...standard }, true).includes("#123456"));
 });
 
 test("Spalten und Tafel teilen eine Bilddatei und lassen sich wieder öffnen", async () => {

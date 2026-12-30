@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de">
+<html lang="de" class="folien">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -16,7 +16,9 @@
   <body>
     <header>
       <a href="index.html">← Unterricht</a>
+      <input id="mainNumber" aria-label="Hauptnummer" />
       <input id="title" aria-label="Präsentationstitel" />
+      <button id="openTypography">Farben &amp; Typografie</button>
       <button id="new">Neu</button><button id="open">Öffnen</button>
       <button id="folder">Ordner wählen</button
       ><button id="save">Speichern</button>
@@ -38,9 +40,9 @@
         <div id="pageTools" class="row"></div>
         <hr />
         <strong>Bausteine</strong>
-        <div id="blocks"></div>
         <div id="quick" aria-label="Schnell einfügen"></div>
-        <button id="add" class="primary">＋ Baustein</button>
+        <button id="add" class="primary">＋ Weitere Bausteine</button>
+        <div id="blocks"></div>
       </div>
       <div class="stage">
         <div class="row">
@@ -50,6 +52,24 @@
       </div>
       <div id="inspector"></div>
     </div>
+    <dialog id="typeDialog" aria-labelledby="typeTitle">
+      <form id="typeForm">
+        <h3 id="typeTitle">Farben &amp; Typografie für alle Präsentationen</h3>
+        <div class="type-grid">
+          <strong>Element</strong><strong>Farbe</strong><strong>Größe</strong
+          ><strong>Gewicht</strong>
+        </div>
+        <div id="typeFields" class="type-grid"></div>
+        <div id="typeStatus" role="status"></div>
+        <div class="row">
+          <button type="button" id="typeDefaults">Zurücksetzen</button>
+          <button type="button" onclick="this.closest('dialog').close()">
+            Abbrechen
+          </button>
+          <button class="primary" id="saveType">Als Standard festlegen</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="library">
       <div class="row">
         <strong>Baustein einfügen</strong

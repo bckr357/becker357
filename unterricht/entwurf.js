@@ -1,17 +1,17 @@
 (() => {
   const project = JSON.parse(document.getElementById("projekt").textContent);
-  if (project.style === "folien")
-    document.documentElement.classList.add("folien");
   const design = document.body.hasAttribute("data-entwurf");
+  const root = document.documentElement;
+  root.classList.add("folien");
   const main = document.querySelector("main");
   const { node, block } = Baukasten;
   for (const key of Object.keys(Baukasten.palette)) {
-    const color = project.colors?.[key];
+    const color = design && project.colors?.[key];
     if (/^#[a-f0-9]{6}$/i.test(color))
       document.documentElement.style.setProperty("--" + key, color);
   }
   document.title = document.querySelector(".titel").textContent = project.title;
-  main.dataset.nummer = project.start;
+  main.dataset.nummer = Baukasten.mainNumber(project);
   for (const [i, page] of project.pages.entries()) {
     const section = node("section");
     section.id = "abschnitt-" + (i + 1);
@@ -29,9 +29,13 @@
         Math.min(100, Math.max(1, +page.rows || 12)),
       );
     }
-    const heading = node("h2", page.exercise ? "uebung" : "", page.title);
+    const title =
+      page.exercise || page.continuation
+        ? page.title
+        : Baukasten.titleText(page.title);
+    const heading = node("h2", page.exercise ? "uebung" : "", title);
     heading.hidden = !!page.continuation;
-    if (page.exercise && project.style === "folien") {
+    if (page.exercise) {
       const description = (page.title || "").replace(/^Übung\s*/i, "");
       heading.className = "auftragszeile";
       heading.replaceChildren(
@@ -39,13 +43,24 @@
         node("span", "", description),
       );
     }
-    if (design) heading.prepend(node("span", "nummer", page.number));
+    if (design) {
+      heading.prepend(node("span", "nummer", page.number));
+      heading.addEventListener("click", () =>
+        parent.postMessage({ editSectionTitle: true }, "*"),
+      );
+    }
     const pageIndex = design ? (project.previewPageIndex ?? i) : i;
-    const topTitle = pageIndex === 0 ? project.title : page.heading;
+    const topTitle =
+      pageIndex === 0 && project.title
+        ? Baukasten.numberedTitle(Baukasten.mainNumber(project), project.title)
+        : page.heading;
     if (topTitle) section.append(node("h1", "", topTitle));
     section.append(heading);
-    page.blocks.forEach((b, index) => {
-      const el = block(b);
+    const exampleNumber = design
+      ? (project.previewExampleNumber ?? page.number)
+      : Baukasten.exampleNumber(project, i);
+    Baukasten.sequence(page.blocks).forEach((b, index) => {
+      const el = block(b, false, exampleNumber);
       if (design) {
         el.dataset.block = index;
         if (b.kind === "Zwei Spalten" || b.kind === "Bild") {
@@ -82,7 +97,13 @@
         }
         el.addEventListener(
           "click",
-          () => parent.postMessage({ select: index }, "*"),
+          (event) => {
+            const point = event.target.closest("li");
+            const item = point
+              ? [...point.parentElement.children].indexOf(point)
+              : 0;
+            parent.postMessage({ select: index, item }, "*");
+          },
           true,
         );
         for (const board of [el, ...el.querySelectorAll("[data-tafel]")]) {

@@ -39,18 +39,37 @@ const Projekt = (() => {
     "tafel",
   ];
   function html(project, design = false) {
+    const data = { ...project };
+    delete data.type;
+    if (!design) {
+      delete data.style;
+      delete data.colors;
+    }
     const scripts = design ? sources : [...sources, "player"];
     return `<!doctype html><html lang="de"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Unterricht</title>
     <script src="../js/modules/site-theme.js"></script>
     <link rel="stylesheet" href="../css/base.css"><link rel="stylesheet" href="unterricht.css">
-    <script>window.MathJax={tex:{inlineMath:[["$","$"],["\\\\(","\\\\)"]],macros:{boldsymbol:["\\\\mathbf{#1}",1],class:["{#2}",2]}}}</script>
+    <script>
+      window.MathJax = {
+        tex: {
+          inlineMath:[["$","$"],["\\\\(","\\\\)"]],
+          packages: {"[-]": ["textmacros"]},
+          macros: {boldsymbol:["\\\\mathbf{#1}",1],class:["{#2}",2]}
+        },
+        chtml: {mtextInheritFont: true, matchFontHeight: false, scale: 1},
+        output: {font: "mathjax-stix2"}
+      };
+    </script>
     ${scripts.map((src) => '<script defer src="' + src + '.js"></script>').join("\n")}
-    <script defer src="../visualisierung/vendor/mathjax-3.2.2/tex-svg.js"></script>
+    <script id="MathJax-script" defer
+      onerror="delete MathJax.output;delete MathJax.chtml;document.head.appendChild(document.createElement('script')).src='../visualisierung/vendor/mathjax-3.2.2/tex-svg.js'"
+      src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
     ${
       design
-        ? `<style>footer,nav,#griff{display:none} main>section{font-size:19px;min-height:100vh;padding:18px;container-type:inline-size}
+        ? `<style>${standardCss({ type: project.type })}
+      footer,nav,#griff{display:none} main>section{padding:18px;container-type:inline-size}
       [data-block]{cursor:pointer;outline-offset:3px;margin-block:12px}
       [data-block]:hover,.gewaehlt{outline:2px dashed var(--accent)}
       .designer-spalten{grid-template-columns:var(--links) minmax(0,1fr);gap:4%}
@@ -67,7 +86,7 @@ const Projekt = (() => {
         : ""
     }
     </head><body ${design ? "data-entwurf" : ""}>
-    <script type="application/json" id="projekt">${JSON.stringify(project).replaceAll("<", "\\u003c")}</script>
+    <script type="application/json" id="projekt">${JSON.stringify(data).replaceAll("<", "\\u003c")}</script>
     <nav id="inhalt" aria-label="Inhaltsverzeichnis"><a href="index.html">← Unterricht</a><div class="titel"></div><ol></ol></nav>
     <div id="griff" role="separator" aria-label="Menübreite" tabindex="0"></div>
     <main></main>
@@ -97,6 +116,101 @@ const Projekt = (() => {
     const stream = await file.createWritable();
     await stream.write(data);
     await stream.close();
+  }
+  const typography = {
+    text: ["Normaler Text", 40, 400],
+    title: ["Obertitel", 124, 700, "h1"],
+    section: ["Abschnittsüberschrift", 108, 400, "h2:not(.auftragszeile)"],
+    subtitle: ["Zwischenüberschrift", 104, 400, "h3"],
+    list: ["Liste", 100, 400, "ul, ol"],
+    example: [
+      "Beispiel · Titel",
+      104,
+      500,
+      ".beispiel > b:first-child, .bsp-schema > u:first-child",
+    ],
+    exampleBody: ["Beispiel · Text", 100, 400, ".beispiel"],
+    note: ["Merksatz · Titel", 104, 500, "aside > b:first-child"],
+    noteBody: ["Merksatz · Text", 100, 400, "aside"],
+    definition: ["Definition · Titel", 104, 500, ".definition > b:first-child"],
+    definitionBody: ["Definition · Text", 100, 400, ".definition"],
+    warning: ["Warnung · Titel", 104, 500, ".warnung > b:first-child"],
+    warningBody: ["Warnung · Text", 100, 400, ".warnung"],
+    exercise: [
+      "Übung · Titel",
+      100,
+      400,
+      ".auftragslabel, .uebung > b:first-child",
+    ],
+    exerciseBody: ["Übung · Text", 100, 400, ".auftragszeile, .uebung"],
+    generator: ["Generatoraufgaben", 100, 400, ".generiert > [data-frage]"],
+    task: ["Arbeitsauftrag", 100, 700, ".auftrag"],
+    calculation: ["Rechenweg", 100, 400, ".bsp-schema"],
+    inlineMath: ["Inline-Formeln ($…$)", 100, null],
+    formula: ["Formel", 108, 400, ".formel"],
+    equations: ["Formelblock", 100, 400, ".formelblock"],
+    table: ["Tabelle", 100, 400, "table:not(.eq,.dreisatz)"],
+    header: ["Tabellenkopf", 100, 700, "th"],
+    proportion: ["Dreisatz", 100, 400, ".dreisatz"],
+    tip: ["Tipp", 100, 400, "details:not(.formelhilfe)"],
+    help: ["Formelhilfe", 86, 400, ".formelhilfe"],
+    summary: ["Klappüberschrift", 100, 600, "summary"],
+    solution: ["Lösung", 100, 400, "[data-loesung] > div"],
+    caption: ["Bildbeschriftung", 100, 400, "figcaption"],
+    board: ["Tafelvorgabe", 100, 400, ".vorgabe"],
+  };
+  function standardCss({ colors = {}, type = {} }) {
+    const rules = [];
+    const styles = [];
+    for (const [key, settings] of Object.entries(typography)) {
+      if (!type[key]) continue;
+      const { size, weight } = type[key];
+      if (key === "inlineMath") {
+        if (!Number.isInteger(size) || size < 25 || size > 300)
+          throw Error("Ungültige Größe für Inline-Formeln.");
+        rules.push(`  --typ-inlineMath-size: ${size};`);
+        styles.push(`.folien main mjx-container:not([display="true"]):not(.formel *, .formelblock *) {
+  font-size: calc(var(--typ-inlineMath-size) * 1%) !important;
+}`);
+        continue;
+      }
+      const [, , , selector] = settings;
+      const base = key === "text";
+      if (
+        (!(base && size == null) &&
+          (!Number.isInteger(size) ||
+            size < (base ? 12 : 25) ||
+            size > (base ? 100 : 300))) ||
+        !Number.isInteger(weight) ||
+        weight < 200 ||
+        weight > 900
+      )
+        throw Error("Ungültige Schriftgröße oder Schriftstärke.");
+      rules.push(
+        `  --typ-${key}-size: ${size ?? "initial"};`,
+        `  --typ-${key}-weight: ${weight};`,
+      );
+      if (selector)
+        styles.push(`:root.folien main > section :is(${selector}) {
+  font-size: calc(var(--text-px) * var(--typ-${key}-size) / 100);
+  font-weight: var(--typ-${key}-weight);
+}`);
+    }
+    for (const key of Object.keys(Baukasten.palette)) {
+      const color = colors[key];
+      if (/^#[\da-f]{6}$/i.test(color)) {
+        rules.push(
+          `  --unterricht-${key}: ${color};`,
+          `  --${key}: var(--unterricht-${key});`,
+        );
+      }
+    }
+    return `:root:root:root {\n${rules.join("\n")}\n}\n${styles.join("\n")}\n`;
+  }
+  async function saveStandard(dir, standard) {
+    const css = standardCss(standard);
+    await write(dir, "standard.css", css);
+    return css;
   }
   async function save(dir, project) {
     const data = structuredClone(project);
@@ -164,5 +278,5 @@ const Projekt = (() => {
     }
     return data;
   }
-  return { html, readFile, save, open };
+  return { html, readFile, save, open, saveStandard, typography, standardCss };
 })();

@@ -27,7 +27,7 @@ for (const board of document.querySelectorAll("[data-tafel]")) {
   const initial = board.boardState || {};
   const history = initial.strokes || [];
   const redo = [];
-  let active, color = "ink";
+  let active, color = "schwarz";
   function button(label, action) {
     const el = document.createElement("button");
     el.type = "button";
@@ -36,14 +36,25 @@ for (const board of document.querySelectorAll("[data-tafel]")) {
     tools.append(el);
     return el;
   }
+  function selectPen(tool, value) {
+    color = value;
+    for (const other of tools.querySelectorAll("[data-pen]"))
+      other.setAttribute("aria-pressed", other === tool);
+  }
   for (const [key, name] of Object.entries({
-    ink:"Stift", accent:"Blau", rot:"Rot", gruen:"Grün", eraser:"Radierer"
+    rot:"Rot", schwarz:"Schwarz", frei:"Freie Farbe", accent:"Blau", gruen:"Grün", eraser:"Radierer"
   })) {
-    const tool = button(name, () => {
-      color = key;
-      for (const other of tools.querySelectorAll("[data-pen]"))
-        other.setAttribute("aria-pressed", other === tool);
-    });
+    if (key === "frei") {
+      const picker = document.createElement("input");
+      picker.type = "color";
+      picker.title = picker.ariaLabel = name;
+      picker.dataset.pen = key;
+      picker.value = "#7030a0";
+      picker.onclick = picker.oninput = () => selectPen(picker, picker.value);
+      tools.append(picker);
+      continue;
+    }
+    const tool = button(name, () => selectPen(tool, key));
     tool.dataset.pen = key;
     tool.setAttribute("aria-pressed", key === color);
     if (key !== "eraser") {
@@ -146,7 +157,9 @@ for (const board of document.querySelectorAll("[data-tafel]")) {
     ctx.globalCompositeOperation = key === "eraser" ? "destination-out" : "source-over";
     ctx.lineWidth = key === "eraser" ? 52 : 6;
     ctx.lineCap = ctx.lineJoin = "round";
-    ctx.strokeStyle = getComputedStyle(board).getPropertyValue("--" + key) || "black";
+    ctx.strokeStyle = /^#[\da-f]{6}$/i.test(key)
+      ? key
+      : getComputedStyle(board).getPropertyValue("--" + key) || "black";
   }
   function line(a,b) {
     ctx.beginPath();

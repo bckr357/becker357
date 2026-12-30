@@ -4,38 +4,45 @@
   const uid = () => crypto.randomUUID();
   const seed = () => Math.floor(Math.random() * 4294967294) + 1;
   const groups = {
-    Unterricht: [
-      "Übung",
-      "Beispiel",
-      "Definition",
-      "Merksatz",
-      "Warnung",
-      "Rechenweg",
-      "Arbeitsauftrag",
+    "Text & Gliederung": ["Text", "Zwischenüberschrift", "Liste"],
+    Hervorhebungen: ["Definition", "Merksatz", "Warnung", "Beispiel"],
+    Unterricht: ["Übung", "Arbeitsauftrag", "Rechenweg"],
+    "Aufklappbare Inhalte": ["Tipp", "Lösung", "Formelhilfe"],
+    "Layout & Medien": [
+      "Bild",
+      "Form",
+      "Zwei Spalten",
+      "Tabelle",
+      "Link",
+      "Tafel",
+      "Karo",
     ],
-    "Text und Gliederung": [
-      "Text",
-      "Liste",
-      "Titel",
-      "Zwischenüberschrift",
-      "Tipp",
-      "Lösung",
-      "Formelhilfe",
+    Mathematik: ["Formel", "Dreisatz", "Bruchbild", "Schriftlich", "Kegel"],
+    Aufgabengenerator: ["Generator", "Übungsreihe", "Kegelaufgabe"],
+    Vorlagen: [
+      "Übung · Buch & Heft",
+      "Bsp. · geg. / ges. / Lsg.",
+      "Merkhilfe rechts",
+      "Gleichung mit Umformungen",
+      "Rechenbeispiel",
     ],
-    "Layout und Medien": ["Bild", "Form", "Zwei Spalten", "Tabelle", "Link"],
-    Mathematik: [
-      "Generator",
-      "Formel",
-      "Formelblock",
-      "Dreisatz",
-      "Bruchbild",
-      "Bruchstreifen",
-      "Schriftlich",
-      "Übungsreihe",
-      "Kegel",
-      "Kegelaufgabe",
-    ],
-    Schreiben: ["Tafel", "Karo", "Neun Felder"],
+  };
+  const defaultFavorites = [
+    "Text",
+    "Zwischenüberschrift",
+    "Liste",
+    "Bild",
+    "Beispiel",
+    "Merksatz",
+    "Übung",
+    "Tabelle",
+    "Formel",
+    "Generator",
+  ];
+  const libraryNames = {
+    Zwischenüberschrift: "Überschrift",
+    Bruchbild: "Bruchdarstellung",
+    "Zwei Spalten": "Spalten",
   };
   const variants = {
     Text: ["Text", "Titel", "Zwischenüberschrift"],
@@ -53,7 +60,6 @@
     Tabelle: ["Tabelle", "Dreisatz"],
     Generator: ["Generator", "Übungsreihe", "Kegelaufgabe"],
     Bruchdarstellung: ["Bruchbild", "Bruchstreifen"],
-    Schreibfläche: ["Tafel", "Karo", "Neun Felder"],
     Spalten: ["Zwei Spalten"],
     Geometrie: ["Kegel"],
     "Schriftliches Rechnen": ["Schriftlich"],
@@ -68,7 +74,7 @@
       Karo: "Karo-Raster",
       Kegel: "Kegelzeichnung",
       Rechenweg: "Rechenweg",
-      "Neun Felder": "Tafel · neun Felder",
+      "Zwei Spalten": "Spalten",
     })[kind] || kind;
   function summary(b) {
     if (b.kind === "Generator") return getTaskTypeLabel(b.type);
@@ -107,9 +113,6 @@
       "effect",
       "scroll",
       "align",
-      "color",
-      "border",
-      "bg",
       "scaleText",
       "hiddenAnswer",
       "solution",
@@ -126,6 +129,7 @@
       "size",
       "text",
       "items",
+      "itemMode",
       "rows",
       "header",
       "n",
@@ -225,16 +229,16 @@
           given: "b = 5 cm<br>c = 7 cm<br>α = 90°",
           wanted: "Länge a<br>(Hypotenuse)",
           calculation:
-            "b² + c² = a²<br>5² + 7² = a²<br>74 = a²<br>$a = \\sqrt{74}\\,\\mathrm{cm} \\approx 8{,}60\\,\\mathrm{cm}$",
+            "b² + c² = a²<br>5² + 7² = a²<br>74 = a²<br>\\(a = \\sqrt{74}\\,\\mathrm{cm} \\approx 8{,}60\\,\\mathrm{cm}\\)",
           calcStep: 1,
         };
       case "Gleichung mit Umformungen":
         return {
           ...make("Beispiel"),
-          text: "$3x+6=18$",
+          text: "\\(3x+6=18\\)",
           solutionLabel: "Lsg.",
           solution:
-            "$\\begin{aligned}3x+6 &amp;= 18 &amp;\\quad | -6 \\\\ 3x &amp;= 12 &amp;\\quad | :3 \\\\ x &amp;= 4\\end{aligned}$",
+            "\\(\\begin{aligned}3x+6 &amp;= 18 &amp;\\quad | -6 \\\\ 3x &amp;= 12 &amp;\\quad | :3 \\\\ x &amp;= 4\\end{aligned}\\)",
         };
       case "Merkhilfe rechts": {
         const note = make("Merksatz");
@@ -251,10 +255,10 @@
                 ...make("Liste"),
                 items: [
                   {
-                    text: 'Ein <span style="color:#c00000">Term</span> ist eine Rechenaufgabe.',
+                    text: 'Ein <span style="color:var(--rot)">Term</span> ist eine Rechenaufgabe.',
                   },
                   {
-                    text: 'Das Ergebnis heißt <span style="color:#c00000">Termwert</span>.',
+                    text: 'Das Ergebnis heißt <span style="color:var(--rot)">Termwert</span>.',
                   },
                 ],
               },
@@ -270,31 +274,16 @@
       case "Rechenbeispiel": {
         const prompt = make("Text");
         prompt.text =
-          "<b>Gegeben</b> $b=5$ cm, $c=7$ cm, $\\alpha=90^\\circ$<br><b>Gesucht</b> Länge $a$";
+          "<b>Gegeben</b> \\(b=5\\) cm, \\(c=7\\) cm, \\(\\alpha=90^\\circ\\)<br><b>Gesucht</b> Länge \\(a\\)";
         const result = make("Formelblock");
         result.text =
-          "$\\begin{aligned}a^2 &amp;= 5^2+7^2 \\\\ a &amp;= \\sqrt{74}\\,\\mathrm{cm}\\end{aligned}$";
+          "\\[\\begin{aligned}a^2 &amp;= 5^2+7^2 \\\\ a &amp;= \\sqrt{74}\\,\\mathrm{cm}\\end{aligned}\\]";
         result.hiddenAnswer = true;
         return {
           ...make("Zwei Spalten"),
           columns: [[prompt, make("Bild")], [result]],
         };
       }
-      case "Bild links":
-        return {
-          ...make("Zwei Spalten"),
-          columns: [[make("Bild")], [make("Text")]],
-        };
-      case "Bild rechts":
-        return {
-          ...make("Zwei Spalten"),
-          columns: [[make("Text")], [make("Bild")]],
-        };
-      case "Zwei Bilder":
-        return {
-          ...make("Zwei Spalten"),
-          columns: [[make("Bild")], [make("Bild")]],
-        };
       case "Form":
         Object.assign(b, { shape: "Kreis", width: 240 });
         break;
@@ -307,18 +296,18 @@
         );
         break;
       case "Liste":
-        b.items = [{ text: "Erster Punkt" }, { text: "Zweiter Punkt" }];
+        b.items = [{ text: "" }, { text: "" }];
         break;
       case "Tabelle":
         b.header = true;
-        b.rows = [row(["Nr.", "Aufgabe"]), row(["1", "$8+5$"])];
+        b.rows = [row(["Nr.", "Aufgabe"]), row(["1", "\\(8+5\\)"])];
         break;
       case "Dreisatz":
         b.header = true;
         b.rows = [
           row(["Anteil", "Betrag", "Rechnung"]),
-          row(["100 %", "329 €", "↓ $:100$"]),
-          row(["1 %", "3,29 €", "↓ $\\cdot41$"]),
+          row(["100 %", "329 €", "↓ \\(:100\\)"]),
+          row(["1 %", "3,29 €", "↓ \\(\\cdot41\\)"]),
           row(["41 %", "134,89 €", ""]),
         ];
         break;
@@ -335,17 +324,17 @@
         });
         break;
       case "Formel":
-        b.text = "$A=a\\cdot b$";
+        b.text = "\\[A=a\\cdot b\\]";
         break;
       case "Formelblock":
       case "Formelhilfe":
         b.text =
-          "$\\begin{aligned}3x+6 &amp;= 18 \\\\ 3x &amp;=12 \\\\ x &amp;=4\\end{aligned}$";
+          "\\[\\begin{aligned}3x+6 &amp;= 18 \\\\ 3x &amp;=12 \\\\ x &amp;=4\\end{aligned}\\]";
         break;
       case "Bruchstreifen":
       case "Bruchbild":
         Object.assign(b, { model: "streifen", n: 3, d: 4 });
-        if (kind === "Bruchstreifen") b.text = "$\\frac34$";
+        if (kind === "Bruchstreifen") b.text = "\\(\\frac34\\)";
         break;
       case "Schriftlich":
         Object.assign(b, { operation: "mul", a: 6.71, b: 4 });
@@ -369,21 +358,37 @@
         break;
       case "Tafel":
       case "Karo":
-      case "Neun Felder":
-        b.rows = kind === "Neun Felder" ? 21 : 12;
+        b.rows = 12;
         b.size = kind === "Karo" ? 36 : 0;
         break;
     }
     return b;
   }
-  const page = () => ({ chapter: "", title: "Neuer Abschnitt", blocks: [] });
+  const page = () => ({ title: "", blocks: [] });
   const fresh = () => ({
     title: "Meine Präsentation",
     id: uid(),
     start: "1",
-    style: "folien",
     pages: [page()],
   });
+  const rootStyle = getComputedStyle(document.documentElement);
+  const standard = { colors: {}, type: {} };
+  for (const key of Object.keys(Projekt.typography)) {
+    const size = parseFloat(
+      rootStyle.getPropertyValue("--typ-" + key + "-size"),
+    );
+    const weight = Number(
+      rootStyle.getPropertyValue("--typ-" + key + "-weight"),
+    );
+    if (key === "inlineMath" && size) standard.type[key] = { size };
+    else if (weight && (size || key === "text"))
+      standard.type[key] = { size: size || null, weight };
+  }
+  for (const key of Object.keys(Baukasten.palette)) {
+    const color = rootStyle.getPropertyValue("--unterricht-" + key).trim();
+    if (color) standard.colors[key] = color;
+  }
+  const appliedStandard = add(document.head, "style");
   let project = fresh(),
     pi = 0,
     bi = -1,
@@ -411,7 +416,9 @@
     $("canvas").srcdoc = Projekt.html(
       {
         ...project,
+        ...standard,
         previewPageIndex: pi,
+        previewExampleNumber: Baukasten.exampleNumber(project, pi),
         pages: [{ ...current(), number: numbering(pi) }],
       },
       true,
@@ -430,6 +437,12 @@
   window.addEventListener("message", (e) => {
     if (e.source !== $("canvas").contentWindow || !e.data) return;
     if (e.data.ready) focusBlock();
+    if (e.data.editSectionTitle) {
+      if (bi !== -1) select(pi, -1);
+      const title = $("sectionTitle");
+      title.focus();
+      title.setSelectionRange(title.value.length, title.value.length);
+    }
     if (e.data.image instanceof File) {
       const { index, column, image: file } = e.data;
       const target = current().blocks[index];
@@ -448,12 +461,11 @@
         });
       }
     }
-    if (
-      Number.isInteger(e.data.select) &&
-      current().blocks[e.data.select] &&
-      bi !== e.data.select
-    )
-      select(pi, e.data.select);
+    if (Number.isInteger(e.data.select) && current().blocks[e.data.select]) {
+      if (bi !== e.data.select) select(pi, e.data.select);
+      const block = current().blocks[bi];
+      focusContent(block.items?.[e.data.item] || block);
+    }
     if (e.data.board) {
       const b = findBoard(current().blocks, e.data.board);
       if (!b) return;
@@ -476,7 +488,15 @@
     if (hint) btn.title = btn.ariaLabel = hint;
     return btn;
   }
-  function field(parent, obj, key, title, options, refresh = false) {
+  function field(
+    parent,
+    obj,
+    key,
+    title,
+    options,
+    refresh = false,
+    onChange = changed,
+  ) {
     const label = add(parent, "label", "", title);
     const select =
       options && typeof options === "object" && !Array.isArray(options);
@@ -513,37 +533,149 @@
         if (typeof refresh === "function") refresh();
         inspector();
       }
-      changed();
+      onChange();
     };
     if (input.type === "number")
       input.onchange = () => (input.value = obj[key] ?? "");
     return input;
   }
   const options = (list) => Object.fromEntries(list.map((x) => [x, x]));
-  function color(parent, obj, key, title) {
-    const input = field(parent, obj, key, title, "color");
-    const preset = getComputedStyle(document.documentElement)
-      .getPropertyValue("--" + key)
-      .trim();
-    input.value = obj[key] || preset || "#075bb9";
-    button(
-      input.parentNode,
-      "↺",
-      () => {
-        delete obj[key];
-        inspector();
-        changed();
-      },
-      "Standardfarbe",
-    );
+  async function saveSettings(update) {
+    const dialog = $("typeDialog");
+    const message = $("typeStatus");
+    const save = $("saveType");
+    save.disabled = true;
+    try {
+      if (!folder) await choose();
+      if (!folder) {
+        message.textContent = $("status").textContent;
+        return;
+      }
+      const css = await Projekt.saveStandard(folder, {
+        ...standard,
+        ...update,
+      });
+      Object.assign(standard, update);
+      appliedStandard.textContent = css;
+      dialog.close();
+      preview();
+      status("Standard für alle Unterrichtspräsentationen gespeichert.");
+    } catch (error) {
+      if (error.name !== "AbortError") message.textContent = error.message;
+    } finally {
+      save.disabled = false;
+    }
   }
-  function edit(parent, obj, key, title) {
+  const roleColors = {
+    text: "ink",
+    title: "rot",
+    section: "gruen",
+    subtitle: "zwischen",
+    example: "accent",
+    note: "rot",
+    definition: "rot",
+    warning: "orange",
+    exercise: "accent",
+    header: "accent",
+    solution: "accent",
+    summary: "accent",
+  };
+  function typeFields(values) {
+    const fields = $("typeFields");
+    fields.replaceChildren();
+    const defaults = add(fields, "span", "palette-defaults");
+    defaults.hidden = true;
+    const defaultStyle = getComputedStyle(defaults);
+    const colors = { ...values.colors };
+    const type = structuredClone(values.type || {});
+    const used = new Set(Object.values(roleColors));
+    function colorField(key, title) {
+      const cell = add(fields, "div", "color-cell");
+      if (!key) return;
+      const preset = defaultStyle.getPropertyValue("--" + key).trim();
+      const input = add(cell, "input");
+      input.type = "color";
+      input.dataset.color = key;
+      input.ariaLabel = title + " · Farbe";
+      input.title = Baukasten.palette[key];
+      input.value = colors[key] || preset;
+      function update(value) {
+        colors[key] = value;
+        for (const other of fields.querySelectorAll(
+          '[data-color="' + key + '"]',
+        ))
+          other.value = value;
+      }
+      input.oninput = () => update(input.value);
+      button(cell, "↺", () => update(preset), "Standardfarbe").type = "button";
+    }
+    function row(key) {
+      const [title, size, weight] = Projekt.typography[key];
+      const base = key === "text";
+      const unit = base ? "px" : "%";
+      add(fields, "span", "", title);
+      colorField(roleColors[key], title);
+      const label = add(fields, "label");
+      function input(parent, property, description, fallback, min, max) {
+        const control = add(parent, "input");
+        control.type = "number";
+        control.name = key + "-" + property;
+        control.ariaLabel = title + " · " + description;
+        control.min = min;
+        control.max = max;
+        control.required = !base || property !== "size";
+        control.placeholder = "Auto";
+        control.value =
+          type[key]?.[property] ?? (control.required ? fallback : "");
+        control.oninput = () => {
+          type[key] ??= { size: base ? null : size, weight };
+          type[key][property] =
+            control.value === "" ? null : control.valueAsNumber;
+        };
+      }
+      input(
+        label,
+        "size",
+        "Größe in " + unit,
+        size,
+        base ? 12 : 25,
+        base ? 100 : 300,
+      );
+      label.append(" " + unit);
+      if (weight === null) add(fields, "span");
+      else input(fields, "weight", "Schriftgewicht", weight, 200, 900);
+    }
+    for (const key of Object.keys(roleColors)) row(key);
+    add(fields, "strong", "group-title", "Nur Typografie");
+    for (const key of Object.keys(Projekt.typography))
+      if (!roleColors[key]) row(key);
+    add(fields, "strong", "group-title", "Nur Farbe");
+    for (const [key, title] of Object.entries(Baukasten.palette)) {
+      if (used.has(key)) continue;
+      add(fields, "span", "", title);
+      colorField(key, title);
+      add(fields, "span");
+      add(fields, "span");
+    }
+    fields.scrollTop = 0;
+    $("typeForm").onsubmit = (event) => {
+      event.preventDefault();
+      saveSettings(structuredClone({ type, colors }));
+    };
+  }
+  $("openTypography").onclick = () => {
+    typeFields(standard);
+    $("typeStatus").textContent = "";
+    $("typeDialog").showModal();
+  };
+  $("typeDefaults").onclick = () => typeFields({});
+  function edit(parent, obj, key, title, toolbarParent) {
     const editor = add(parent, "div", "editor");
-    const heading = add(editor, "div", "row");
-    add(heading, "strong", "", title);
-    const tools = add(heading, "div", "tools format");
+    if (!toolbarParent) add(editor, "strong", "", title);
     const box = add(editor, "div", "edit");
-    const more = add(editor, "div", "tools extra-format");
+    const formatting = add(toolbarParent || editor, "div", "formatting");
+    const tools = add(formatting, "div", "tools format");
+    const more = add(formatting, "div", "tools extra-format");
     const expand = button(
       tools,
       "•••",
@@ -558,7 +690,15 @@
     box.contentEditable = true;
     box.ariaLabel = title;
     box.innerHTML = rich(obj[key]);
+    let activeColor;
     box.oninput = () => {
+      if (activeColor) {
+        for (const font of box.querySelectorAll("font[color]")) {
+          if (font.color.toLowerCase() !== activeColor.value) continue;
+          font.style.color = activeColor.css;
+          font.removeAttribute("color");
+        }
+      }
       obj[key] = rich(box.innerHTML);
       changed();
     };
@@ -593,39 +733,73 @@
       ["F", "bold", "Fett"],
       ["K", "italic", "Kursiv"],
       ["U", "underline", "Unterstreichen"],
-      ["Markieren", "hiliteColor", "Gelb markieren"],
+      ["Markieren", "hiliteColor", "Markieren"],
       ["×", "removeFormat", "Format entfernen"],
     ]) {
       button(
-        ["K", "×"].includes(label) ? more : tools,
+        label === "×" ? more : tools,
         label,
-        () => run(cmd, "#ffe278"),
+        () => run(cmd, rootStyle.getPropertyValue("--marker").trim()),
         hint,
       ).onmousedown = (e) => e.preventDefault();
     }
-    button(
-      tools,
-      "Rot",
-      () => run("foreColor", "#c00000"),
-      "Rot hervorheben",
-    ).onmousedown = (e) => e.preventDefault();
-    for (const [title, cmd, value] of [
-      ["Schriftfarbe", "foreColor", "#921c29"],
-      ["Markerfarbe", "hiliteColor", "#ffde59"],
-    ]) {
-      const picker = add(more, "input");
-      picker.type = "color";
-      picker.title = picker.ariaLabel = title;
-      picker.value = value;
-      picker.onchange = () => run(cmd, picker.value);
+    const colors = add(formatting, "div", "tools text-colors");
+    function chooseColor(value, control, css = value) {
+      activeColor = { value: value.toLowerCase(), css };
+      run("foreColor", value);
+      for (const option of colors.children)
+        option.classList.toggle("selected-color", option === control);
+    }
+    for (const [key, name] of Object.entries({
+      rot: "Rot",
+      schwarz: "Schwarz",
+      frei: "Freie Farbe",
+      accent: "Blau",
+      gruen: "Grün",
+    })) {
+      if (key === "frei") {
+        const picker = add(colors, "input");
+        picker.type = "color";
+        picker.title = picker.ariaLabel = name;
+        picker.value = "#7030a0";
+        picker.onchange = () => chooseColor(picker.value, picker);
+        continue;
+      }
+      const swatch = button(
+        colors,
+        "",
+        () =>
+          chooseColor(
+            rootStyle.getPropertyValue("--" + key).trim(),
+            swatch,
+            "var(--" + key + ")",
+          ),
+        name,
+      );
+      swatch.style.setProperty("--swatch", "var(--" + key + ")");
+      swatch.classList.toggle("selected-color", key === "schwarz");
+      swatch.onmousedown = (event) => {
+        event.preventDefault();
+        remember();
+      };
     }
     tools.append(expand);
     button(more, "Lücke", () =>
       run("insertHTML", '<span class="luecke">&nbsp;</span>&nbsp;'),
     ).onmousedown = (e) => e.preventDefault();
+    return box;
   }
   function stepField(parent, b) {
-    field(parent, b, "step", "Schritt", [0, 999]).placeholder = "Sofort";
+    const input = field(parent, b, "step", "Einblenden", [0, 999]);
+    input.placeholder = "Auto";
+    input.title = "Leer = automatisch, 0 = sofort, gleiche Zahl = gleichzeitig";
+    input.onchange = () => {
+      if (input.value === "" && input.validity.valid) {
+        delete b.step;
+        changed();
+      }
+      input.value = b.step ?? "";
+    };
   }
   function phase(parent, b, includeStep = true) {
     if (includeStep) stepField(parent, b);
@@ -679,6 +853,7 @@
     ).disabled = list === project.pages && list.length === 1;
   }
   const expanded = new WeakMap();
+  const contentFields = new WeakMap();
   function group(parent, title, open = false, owner) {
     const box = add(parent, "details", "group");
     add(box, "summary", "", title);
@@ -803,7 +978,7 @@
       });
     field(parent, b, "count", "Anzahl", [1, 24]);
     const settings = group(parent, "Aufgaben & Lösungen", false, b);
-    field(settings, b, "label", "Beschriftung");
+    if (!b.example) field(settings, b, "label", "Beschriftung");
     field(settings, b, "detail", "Ausführliche Lösungen", "checkbox");
 
     field(settings, b, "fresh", "Beim Öffnen neu erzeugen", "checkbox");
@@ -814,17 +989,117 @@
       preview();
     });
   }
+  function listEditor(parent, b) {
+    const list = add(parent, "div", "point-list");
+    const controls = add(parent, "div", "point-controls");
+    b.itemMode = Baukasten.itemMode(b);
+    function refresh(index) {
+      inspector();
+      changed();
+      focusContent(b.items[index]);
+    }
+    function insert(index, text = "") {
+      b.items.splice(index, 0, { text });
+      refresh(index);
+    }
+    b.items.forEach((item, index) => {
+      const panel = add(controls, "div", "point-panel");
+      panel.hidden = index !== 0;
+      const box = edit(list, item, "text", "Punkt " + (index + 1), panel);
+      contentFields.set(item, box);
+      box.dataset.point = index + 1;
+      box.title = "Enter für neuen Punkt, Umschalt+Enter für Zeilenumbruch";
+      const pasteText = box.onpaste;
+      box.onpaste = (event) => {
+        const lines = event.clipboardData
+          .getData("text/plain")
+          .trimEnd()
+          .split(/\r?\n/);
+        if (lines.length < 2) return pasteText(event);
+        event.preventDefault();
+        document.execCommand("insertText", false, lines.shift());
+        const items = lines.map((line) => {
+          const span = node("span", "", line);
+          return { text: span.innerHTML };
+        });
+        const replaceEmpty = b.items[index + 1]?.text === "" ? 1 : 0;
+        b.items.splice(index + 1, replaceEmpty, ...items);
+        refresh(index + items.length);
+      };
+      box.onfocus = () => {
+        for (const other of controls.children) other.hidden = other !== panel;
+      };
+      box.onkeydown = (event) => {
+        if (event.isComposing || event.shiftKey) return;
+        if (event.key === "Backspace" && index && !box.textContent) {
+          event.preventDefault();
+          b.items.splice(index, 1);
+          refresh(index - 1);
+        }
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        const range = getSelection().getRangeAt(0);
+        range.deleteContents();
+        range.setEnd(box, box.childNodes.length);
+        const tail = document.createElement("div");
+        tail.append(range.extractContents());
+        item.text = rich(box.innerHTML);
+        if (!tail.textContent && b.items[index + 1]?.text === "") {
+          changed();
+          focusContent(b.items[index + 1]);
+        } else insert(index + 1, rich(tail.innerHTML));
+      };
+      const row = add(panel, "div", "tools");
+      add(row, "span", "hint", "Punkt " + (index + 1));
+      actions(row, b.items, index, refresh);
+      if (b.itemMode === "manual") phase(panel, item);
+    });
+    button(parent, "＋ Punkt", () => insert(b.items.length));
+    field(
+      parent,
+      b,
+      "itemMode",
+      "Listenpunkte",
+      {
+        each: "Nacheinander",
+        together: "Gleichzeitig",
+        manual: "Eigene Schritte",
+      },
+      true,
+    );
+  }
   function properties(parent, b, child = false) {
     const kind = b.kind;
     const types = variants[category(kind)];
     const advanced = group(parent, "Weitere Einstellungen", false, b);
-    if (types?.length > 1) {
+    if (kind === "Titel" || kind === "Zwischenüberschrift") {
+      field(
+        parent,
+        b,
+        "kind",
+        "Größe",
+        {
+          Titel: "Groß · Titel",
+          Zwischenüberschrift: "Klein · Zwischenüberschrift",
+        },
+        true,
+      );
+    } else if (category(kind) === "Formel") {
+      field(
+        parent,
+        b,
+        "kind",
+        "Darstellung",
+        { Formel: "Formel", Formelblock: "Formelblock" },
+        true,
+      );
+    } else if (types?.length > 1 && category(kind) !== "Bruchdarstellung") {
       const choice = { kind };
       field(advanced, choice, "kind", "Baustein wechseln", options(types), () =>
         switchVariant(b, choice.kind),
       );
     }
-    const board = ["Tafel", "Neun Felder"].includes(kind);
+    const board = kind === "Tafel";
     if (kind === "Übung") {
       b.references ||= [];
       field(advanced, b, "refLayout", "Anordnung", {
@@ -863,7 +1138,39 @@
           [0, 999],
         );
         break;
-      case "Zwei Spalten":
+      case "Zwei Spalten": {
+        const layout = { value: "" };
+        const layouts = {
+          "Bild/Text": "Bild links",
+          "Text/Bild": "Bild rechts",
+          "Bild/Bild": "Zwei Bilder",
+        };
+        field(
+          parent,
+          layout,
+          "value",
+          "Layout",
+          {
+            "": "Vorlage anwenden …",
+            ...layouts,
+          },
+          () => {
+            if (!layout.value) return;
+            const kinds = layout.value.split("/");
+            const [left, right] = b.columns;
+            if (
+              left[0]?.kind === kinds[1] &&
+              right[0]?.kind === kinds[0] &&
+              kinds[0] !== kinds[1]
+            )
+              b.columns.reverse();
+            b.columns.forEach((column, i) => {
+              const index = column.findIndex((item) => item.kind === kinds[i]);
+              if (index < 0) column.unshift(make(kinds[i]));
+              else if (index > 0) column.unshift(...column.splice(index, 1));
+            });
+          },
+        );
         field(parent, b, "left", "Links (%)", [15, 81]);
         button(parent, "⇄ Seiten tauschen", () => {
           b.columns.reverse();
@@ -873,6 +1180,7 @@
         nested(parent, b.columns[0], "Links");
         nested(parent, b.columns[1], "Rechts");
         break;
+      }
       case "Bild":
         image(parent, b);
         break;
@@ -887,10 +1195,7 @@
         );
         field(parent, b, "width", "Breite (px)", [20, 1200]);
         field(parent, b, "caption", "Beschriftung");
-        color(parent, b, "fill", "Füllung");
-        color(parent, b, "color", "Kontur");
         if (b.shape === "Radius") {
-          color(parent, b, "radiusColor", "Radius");
           field(parent, b, "radiusStep", "Schritt für Radius", [0, 999]);
         }
         break;
@@ -939,33 +1244,30 @@
         break;
       case "Liste":
       case "Arbeitsauftrag":
-        b.items.forEach((item, i) => {
-          const part = group(parent, "Punkt " + (i + 1), true, item);
-          actions(add(part, "div", "tools"), b.items, i, () => {
-            inspector();
-            changed();
-          });
-          edit(part, item, "text", "Inhalt");
-          phase(group(part, "Einblenden"), item);
-        });
-        button(parent, "＋ Punkt", () => {
-          b.items.push({ text: "" });
-          inspector();
-          changed();
-        });
+        listEditor(parent, b);
         break;
       case "Bruchbild":
       case "Bruchstreifen":
-        if (kind === "Bruchbild")
-          field(parent, b, "model", "Modell", {
+        const model = { value: kind === "Bruchstreifen" ? "label" : b.model };
+        field(
+          parent,
+          model,
+          "value",
+          "Modell",
+          {
             kreis: "Kreis",
             rechteck: "Rechteck",
             streifen: "Streifen",
             strecke: "Zahlenstrahl",
-          });
-        else {
+            label: "Bruchstreifen mit Beschriftung",
+          },
+          () => {
+            b.kind = model.value === "label" ? "Bruchstreifen" : "Bruchbild";
+            if (b.kind === "Bruchbild") b.model = model.value;
+          },
+        );
+        if (kind === "Bruchstreifen") {
           edit(parent, b, "text", "Beschriftung");
-          color(parent, b, "fill", "Füllung");
         }
         field(parent, b, "n", "Zähler", [0, 100]);
         field(parent, b, "d", "Nenner", [1, 100]);
@@ -1092,7 +1394,10 @@
         }
         break;
       default:
-        if ("label" in b)
+        if (kind === "Merksatz") {
+          b.label ??= "Merksatz";
+          field(parent, b, "label", "Titel");
+        } else if ("label" in b && kind !== "Beispiel")
           field(
             ["Tipp", "Formelhilfe"].includes(kind) ? parent : advanced,
             b,
@@ -1108,6 +1413,20 @@
           board ? "Vorgabe" : kind === "Übung" ? "Zusatztext" : "Inhalt",
         );
     }
+    const fields = [
+      ...parent.querySelectorAll(".edit, input, select, textarea"),
+    ].filter((input) => {
+      const closed = input.closest("details:not([open])");
+      return (
+        !advanced.contains(input) &&
+        !input.disabled &&
+        (!closed || closed === parent || !parent.contains(closed))
+      );
+    });
+    contentFields.set(
+      b,
+      fields.find((input) => input.isContentEditable) || fields[0],
+    );
     if (!child) stepField(parent, b);
     const solution = group(
       parent,
@@ -1158,11 +1477,8 @@
       true,
     );
 
-    const style = group(parent, "Farben & Schrift", false, b);
+    const style = group(parent, "Schrift & Ausrichtung", false, b);
     parent.append(advanced);
-    color(style, b, "color", "Schrift");
-    color(style, b, "bg", "Fläche");
-    color(style, b, "border", "Rahmen");
     field(style, b, "scaleText", "Schriftgröße (%)", [50, 250]).placeholder =
       "Auto";
     field(style, b, "align", "Ausrichtung", {
@@ -1172,15 +1488,33 @@
       right: "Rechts",
     });
   }
+  const mainNumberInput = $("mainNumber");
+  mainNumberInput.oninput = () => {
+    project.start = mainNumberInput.value;
+    changed();
+  };
+  function syncMainNumber() {
+    mainNumberInput.value = Baukasten.mainNumber(project) ?? "";
+    mainNumberInput.readOnly =
+      Baukasten.titleNumber(project.title) !== undefined;
+    mainNumberInput.title = mainNumberInput.readOnly
+      ? "Aus dem Präsentationstitel übernommen"
+      : "";
+  }
   function inspector() {
     const panel = $("inspector");
     panel.replaceChildren();
     const b = current().blocks[bi];
     if (!b) {
       add(panel, "h3", "", "Abschnitt bearbeiten");
-      field(panel, current(), "title", "Überschrift");
-      field(panel, current(), "number", "Nummer").placeholder = numbering(pi);
-      field(panel, current(), "chapter", "Kapitel");
+      const label = add(panel, "label", "", "Überschrift");
+      label.htmlFor = "sectionTitle";
+      const row = add(panel, "div", "section-heading");
+      const numberField = field(row, current(), "number", "");
+      numberField.id = "sectionNumber";
+      numberField.ariaLabel = "Abschnittsnummer";
+      field(row, current(), "title", "").id = "sectionTitle";
+      syncSectionNumber();
       button(panel, "＋ Baustein einfügen", () =>
         library(current().blocks),
       ).className = "primary";
@@ -1211,15 +1545,6 @@
         field(section, current(), "rows", "Mindestzeilen", [1, 100]);
         field(section, current(), "size", "Karo (px)", [4, 100]);
       }
-      const theme = group(panel, "Präsentation gestalten", false, project);
-      field(theme, project, "style", "Stil", {
-        "": "Klassisch",
-        folien: "PowerPoint-Vorlagen",
-      });
-      field(theme, project, "start", "Hauptnummer");
-      const palette = group(theme, "Farbpalette", false, project);
-      for (const [key, name] of Object.entries(Baukasten.palette))
-        color(palette, (project.colors ||= {}), key, name);
     } else {
       const row = add(panel, "div", "row");
       add(row, "strong", "", caption(b.kind));
@@ -1230,21 +1555,41 @@
       properties(panel, b);
     }
   }
+  function syncSectionNumber() {
+    const input = $("sectionNumber");
+    if (!input) return;
+    const page = current();
+    const prefix =
+      page.exercise || page.continuation
+        ? undefined
+        : Baukasten.titleNumber(page.title);
+    input.readOnly = prefix !== undefined;
+    input.value = prefix ?? page.number ?? "";
+    input.placeholder = numbering(pi);
+  }
   function outline() {
+    syncSectionNumber();
     $("outline").replaceChildren();
     $("blocks").replaceChildren();
     $("pageTools").replaceChildren();
     project.pages.forEach((p, i) =>
-      button($("outline"), numbering(i) + "  " + p.title, () =>
-        select(i, -1),
+      button(
+        $("outline"),
+        p.exercise || p.continuation
+          ? p.title
+          : Baukasten.numberedTitle(numbering(i), p.title),
+        () => select(i, -1),
       ).setAttribute("aria-pressed", pi === i),
     );
     actions($("pageTools"), project.pages, pi, (i) => {
       select(i, -1);
       changed();
     });
-    current().blocks.forEach((b, i) => {
-      const entry = button($("blocks"), "", () => select(pi, i));
+    Baukasten.sequence(current().blocks).forEach((b, i) => {
+      const entry = button($("blocks"), "", () => {
+        select(pi, i);
+        focusContent(current().blocks[i]);
+      });
       entry.dataset.kind = b.kind;
       entry.setAttribute("aria-pressed", bi === i);
       add(entry, "strong", "", caption(b.kind));
@@ -1268,21 +1613,58 @@
     if (
       list === current().blocks &&
       !list.length &&
-      current().title === "Neuer Abschnitt" &&
+      (!current().title || current().title === "Neuer Abschnitt") &&
       ["Übung", "Übung · Buch & Heft"].includes(kind)
     ) {
       current().title = "Übung";
       current().continuation = true;
     }
-    list.push(make(kind));
+    const block = make(kind);
+    list.push(block);
     if (list === current().blocks) select(pi, list.length - 1);
     else inspector();
     changed();
     preview();
     $("library").close();
+    focusContent(block);
   }
-  for (const kind of ["Text", "Übung", "Bild", "Generator"])
-    button($("quick"), kind, () => insertBlock(current().blocks, kind));
+  function focusContent(block) {
+    const input = contentFields.get(block);
+    if (!input) return;
+    for (
+      let parent = input.parentElement;
+      parent;
+      parent = parent.parentElement
+    ) {
+      if (parent.tagName === "DETAILS") parent.open = true;
+    }
+    input.focus();
+    if (input.isContentEditable)
+      window.getSelection()?.collapse(input, input.childNodes.length);
+  }
+  const favoriteKey = "unterricht.favoriten";
+  const available = new Set(Object.values(groups).flat());
+  let favorites = new Set(defaultFavorites);
+  try {
+    const saved = JSON.parse(localStorage.getItem(favoriteKey));
+    if (Array.isArray(saved))
+      favorites = new Set(
+        saved.map(normalizeKind).filter((kind) => available.has(kind)),
+      );
+  } catch {
+    // Local file access can restrict browser storage.
+  }
+  function showFavorites() {
+    $("quick").replaceChildren();
+    for (const kind of favorites) {
+      const title =
+        kind === "Zwischenüberschrift"
+          ? "Zwischen-Ü"
+          : libraryNames[kind] || caption(kind);
+      button($("quick"), title, () => insertBlock(current().blocks, kind));
+    }
+  }
+  showFavorites();
   function library(list) {
     insert = (kind) => insertBlock(list, kind);
     $("search").value = "";
@@ -1293,22 +1675,48 @@
   }
   for (const [name, kinds] of Object.entries(groups)) {
     add($("choices"), "h3", "", name);
-    kinds.forEach((kind) =>
-      button($("choices"), caption(kind), () => insert(kind)),
-    );
+    for (const kind of kinds) {
+      const title = libraryNames[kind] || caption(kind);
+      const entry = add($("choices"), "span", "choice");
+      entry.dataset.search = [
+        name,
+        title,
+        kind,
+        {
+          Zwischenüberschrift: "Titel",
+          Bruchbild: "Bruchstreifen",
+          Formel: "Formelblock",
+          "Zwei Spalten": "Bild links Bild rechts Zwei Bilder",
+        }[kind],
+      ]
+        .join(" ")
+        .toLowerCase();
+      button(entry, title, () => insert(kind));
+      const star = button(entry, "", () => {
+        if (favorites.has(kind)) favorites.delete(kind);
+        else favorites.add(kind);
+        updateStar();
+        showFavorites();
+        try {
+          localStorage.setItem(favoriteKey, JSON.stringify([...favorites]));
+        } catch {
+          status("Schnellauswahl gilt nur für diese Sitzung.");
+        }
+      });
+      function updateStar() {
+        const active = favorites.has(kind);
+        star.className = "favorite";
+        star.textContent = active ? "★" : "☆";
+        star.setAttribute("aria-pressed", active);
+        star.title = star.ariaLabel =
+          title +
+          (active
+            ? " aus Schnellauswahl entfernen"
+            : " zur Schnellauswahl hinzufügen");
+      }
+      updateStar();
+    }
   }
-  add($("choices"), "h3", "", "Vorlagen");
-  for (const name of [
-    "Übung · Buch & Heft",
-    "Bsp. · geg. / ges. / Lsg.",
-    "Merkhilfe rechts",
-    "Gleichung mit Umformungen",
-    "Bild links",
-    "Bild rechts",
-    "Zwei Bilder",
-    "Rechenbeispiel",
-  ])
-    button($("choices"), name, () => insert(name));
   $("search").oninput = () => {
     const query = $("search").value.trim().toLowerCase();
     let heading;
@@ -1317,9 +1725,7 @@
         heading = el;
         heading.hidden = true;
       } else {
-        el.hidden = !(heading.textContent + " " + el.textContent)
-          .toLowerCase()
-          .includes(query);
+        el.hidden = !el.dataset.search.includes(query);
         if (!el.hidden) heading.hidden = false;
       }
     }
@@ -1327,17 +1733,19 @@
   $("search").onkeydown = (e) => {
     if (e.key === "Enter") {
       e.preventDefault();
-      $("choices").querySelector("button:not([hidden])")?.click();
+      $("choices").querySelector(".choice:not([hidden]) button")?.click();
     }
   };
   $("add").onclick = () => library(current().blocks);
   $("addPage").onclick = () => {
-    project.pages.push({ ...page(), chapter: current().chapter });
+    project.pages.push(page());
     select(project.pages.length - 1, -1);
+    $("sectionTitle").focus();
     changed();
   };
   $("title").oninput = () => {
     project.title = $("title").value;
+    syncMainNumber();
     changed();
   };
   $("play").onclick = () => {
@@ -1346,10 +1754,21 @@
   };
   $("show").onclose = () =>
     $("show").querySelector("iframe").removeAttribute("srcdoc");
+  function normalizeKind(kind) {
+    return kind === "Zwischen-Ü" ? "Zwischenüberschrift" : kind;
+  }
   function reset(data) {
+    function migrateBlock(block) {
+      block.kind = normalizeKind(block.kind);
+      if (block.kind === "Neun Felder") block.kind = "Tafel";
+      block.columns?.flat().forEach(migrateBlock);
+      block.solutionBlocks?.forEach(migrateBlock);
+    }
+    for (const page of data.pages) page.blocks.forEach(migrateBlock);
     project = data;
     dirty = false;
     $("title").value = project.title;
+    syncMainNumber();
     select(0, -1);
     preview();
     status(
