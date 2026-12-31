@@ -1797,6 +1797,30 @@ function renderAdaptiveTaskTable(rows, solution) {
   return `<div class="op-table-wrap op-table-wrap--adaptive"${topSpacing}><table class="op-table${solution ? " op-table--solution" : ""}" style="min-width:0"><tbody>${rows}</tbody></table></div>`;
 }
 
+function renderInterestTable(years, isLoan, solution) {
+  const money = (cents) =>
+    formatUtils.formatNumber(cents / 100, { decimals: 2 }) + "&nbsp;€";
+  const rows = years
+    .map((year, i) => {
+      const cells = year
+        .map((amount, j) => {
+          const given = i === 0 && j === 0;
+          return `<td>${solution || given ? money(amount) : ""}</td>`;
+        })
+        .join("");
+      return `<tr><th scope="row">${i + 1}</th>${cells}</tr>`;
+    })
+    .join("");
+  const labels = isLoan
+    ? ["Schulden", "Jahres<wbr>zinsen", "Rest<wbr>schuld"]
+    : ["Start<wbr>kapital", "Jahres<wbr>zinsen", "End<wbr>kapital"];
+  const columns = labels
+    .map((label) => `<th scope="col">${label}</th>`)
+    .join("");
+  const header = `<tr><th scope="col" class="op-corner">Jahr</th>${columns}</tr>`;
+  return renderAdaptiveTaskTable(header + rows, solution);
+}
+
 // Gemeinsame Ausgabe für Generator und Bruchlabor. Jeder Aufruf verwaltet
 // die Lücke, den Lösungstext und die Qualitätsmerkmale einer Aufgabe.
 function createTaskContext(type, grade, options) {

@@ -156,14 +156,6 @@ createApp({
         )
       : {};
     const stories = window.MTGSachaufgaben.definitions;
-    const shareTypes = { ...window.MTGShareLinkTypeRegistry };
-    for (const [key, story] of Object.entries(stories)) {
-      typeLabels[key] =
-        "Sachaufgabe · " +
-        story.label +
-        (story.multi ? " (mit Teilaufgaben)" : "");
-      shareTypes[key] = story.id;
-    }
     const state = window.MTGStateModule.createState(Vue, typeLabels);
     const variantChoices = taskCatalog?.variantChoices ?? {};
     const taskVariants = reactive(
@@ -193,31 +185,37 @@ createApp({
       )
         return selected;
     };
-    const shareLink = window.MTGShareLinkModule.createCodec(shareTypes);
-    const initialShareConfig = shareLink.read(window.location.href);
-    const storyMulti = ref(
-      initialShareConfig.types?.some((key) => stories[key]?.multi) ?? false,
+    const shareLink = window.MTGShareLinkModule.createCodec(
+      window.MTGShareLinkTypeRegistry,
     );
-    const storyEntries = computed(() => {
-      const grade =
-        selectedGrade.value === "GS"
-          ? "grundschule"
-          : "klasse" + selectedGrade.value;
-      return Object.entries(stories).filter(
-        ([, story]) =>
-          story.multi === storyMulti.value &&
-          taskCatalog.isAvailable(story.reference, "default", grade),
+    const initialShareConfig = shareLink.read(window.location.href);
+    function storyModeFor(types = []) {
+      const modes = new Set(
+        (types ?? [])
+          .filter((key) => stories[key])
+          .map((key) => stories[key].multi),
       );
-    });
+      return modes.size > 1 ? null : modes.has(true);
+    }
+    const storyMulti = ref(storyModeFor(initialShareConfig.types));
+    const storyEntries = computed(() =>
+      visibleTypeKeys.value
+        .filter((key) => stories[key])
+        .map((key) => [key, stories[key]]),
+    );
     const changeStoryMode = (multi) => {
       if (storyMulti.value === multi) return;
       storyMulti.value = multi;
-      state.selectedTypes.value = state.selectedTypes.value.map((key) => {
-        const story = stories[key];
-        if (!story || story.multi === multi) return key;
-        state.taskWeights.value[story.other] = state.taskWeights.value[key];
-        return story.other;
-      });
+      state.selectedTypes.value = [
+        ...new Set(
+          state.selectedTypes.value.map((key) => {
+            const story = stories[key];
+            if (!story || story.multi === multi) return key;
+            state.taskWeights.value[story.other] = state.taskWeights.value[key];
+            return story.other;
+          }),
+        ),
+      ];
     };
     state.taskMode.value = initialShareConfig.taskMode;
     const isQuizEnabled =
@@ -358,7 +356,12 @@ createApp({
           : [];
       return [...catalogKeys, ...dynamicKeys];
       */
-      return [...catalogKeys, ...storyEntries.value.map(([key]) => key)];
+      return catalogKeys.filter(
+        (key) =>
+          !stories[key] ||
+          storyMulti.value === null ||
+          stories[key].multi === storyMulti.value,
+      );
     });
 
     const visibleTypeEntries = computed(() => {
@@ -588,9 +591,7 @@ createApp({
             const typesToSelect =
               metadataTypes.length > 0 ? metadataTypes : importedTypes;
             if (typesToSelect.some((key) => stories[key])) {
-              storyMulti.value = typesToSelect.some(
-                (key) => stories[key]?.multi,
-              );
+              storyMulti.value = storyModeFor(typesToSelect);
             }
             const visibleKeys = new Set(getVisibleKeys());
             setSelectedTypes(

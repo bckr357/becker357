@@ -6,7 +6,7 @@ in die Hilfe oder die Lösung.
 
 ## Gemeinsame Schnittstelle
 
-Für Berechnungen genügt `js/bruchlabor.js`. Für SVGs zusätzlich
+Für Berechnungen genügt `js/solver/fraction-solver.js`. Für SVGs zusätzlich
 `js/renderer/fraction-renderer.js` laden. Die vollständige Aufgabenerzeugung
 benötigt außerdem `js/utils.js` vor `js/bruchlabor-generator.js`. Alle vier
 Skripte funktionieren ohne die Bedienoberfläche des Bruchlabors.
@@ -37,8 +37,8 @@ Die zehn bisherigen Typen behalten ihre Kennungen und Varianten.
 
 Für `brueche_darstellen` kombiniert `variant` die Richtung `mark` oder
 `read` mit `_rechteck`, `_streifen` oder `_strecke`. Ohne Vorgabe wird
-zufällig gewählt. Beim Ablesen zählt die sichtbare Einteilung, also beispielsweise
-2/4 statt 1/2. Im Quiz beschreibt `answer.picker` das anklickbare Modell.
+zufällig gewählt. Beim Ablesen gelten auch wertgleiche
+Brüche wie 1/2 für 2/4. Beim Markieren bleibt die Einteilung vorgegeben. Im Quiz beschreibt `answer.picker` das anklickbare Modell.
 Die Auswertung erhält weiter eine Zeichenfolge wie `2/4`. Das manuell
 ausgewertete Quiz nutzt `manualQuiz: true` für eine statische Grafik.
 

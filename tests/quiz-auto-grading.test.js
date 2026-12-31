@@ -12,7 +12,7 @@ for (const path of [
   "js/renderer/renderer-base.js",
   "js/renderer/line-renderer.js",
   "js/renderer/fraction-renderer.js",
-  "js/bruchlabor.js",
+  "js/solver/fraction-solver.js",
   "js/bruchlabor-generator.js",
   "generator/tasks.js",
   "quiz-auto/grading.js",
@@ -136,6 +136,25 @@ test("Brueche und Listen lassen nur gueltige Werte und angeforderte Schreibweise
     ["5; 2; 3cm", "5;;2;3", "5;2;3;", "5 2 2", "5;2;300%"],
   );
   check({ kind: "list", values: [] }, [], ["", "Keine"]);
+});
+
+test("Termproben unterscheiden unabhängig veränderliche Variablen", () => {
+  check(
+    { kind: "expression", expr: "-5x - 1", termMode: "collect" },
+    ["-1-5x"],
+    ["-5y+4"],
+  );
+  check(
+    { kind: "expression", expr: "-49b + 42", termMode: "expand" },
+    ["42-49b"],
+    ["-49a-7"],
+  );
+  check(
+    { kind: "expression", expr: "a+b", termMode: "collect" },
+    ["b+a"],
+    ["2a+1", "2b-1"],
+  );
+  check({ kind: "expression", expr: "y=2x+1" }, ["2x+1=y"], ["y=x+y"]);
 });
 
 test("Terme und Gleichungen verarbeiten Potenzen und weisen ungueltige Syntax zurueck", () => {

@@ -43,6 +43,8 @@ const TASK_TOPICS = Object.freeze({
   stochastik: "Wahrscheinlichkeitsrechnung und Statistik",
   geometrie: "Geometrie",
   gemischt: "Themenübergreifend",
+  sach: "Sachaufgaben",
+  sach_teile: "Sachaufgaben mit Teilaufgaben",
 });
 
 const taskTypeDefinitions = {
@@ -307,6 +309,41 @@ const taskTypeDefinitions = {
     from: "klasse5",
     modes: ["default", "quiz"],
     hasHelp: true,
+  },
+  zahlenfolgen: {
+    shareLinkId: 152,
+    topic: "zahlen_groessen",
+    label: "Zahlenfolgen",
+    from: "klasse5",
+    modes: ["default", "quiz"],
+  },
+  rechenzeichen: {
+    shareLinkId: 153,
+    topic: "rechnen",
+    label: "Rechenzeichen einsetzen",
+    from: "klasse5",
+    modes: ["default", "quiz"],
+  },
+  uhrzeit: {
+    shareLinkId: 154,
+    topic: "zahlen_groessen",
+    label: "Uhrzeit ablesen",
+    from: "klasse5",
+    modes: ["default"],
+  },
+  zahlenmauern: {
+    shareLinkId: 155,
+    topic: "rechnen",
+    label: "Zahlenmauern",
+    from: "klasse5",
+    modes: ["default"],
+  },
+  magische_quadrate: {
+    shareLinkId: 156,
+    topic: "rechnen",
+    label: "Magische Quadrate",
+    from: "klasse5",
+    modes: ["default"],
   },
   teiler: {
     shareLinkId: 34,
@@ -649,6 +686,78 @@ const taskTypeDefinitions = {
     modes: ["default", "calculator"],
     punkte: 2,
   },
+  lineare_gleichungssysteme_gleichsetzen: {
+    shareLinkId: 158,
+    topic: "gleichungen_funktionen",
+    label: "LGS: Gleichsetzungsverfahren",
+    from: "klasse8",
+    modes: ["default"],
+    punkte: 3,
+  },
+  lineare_gleichungssysteme_gleichsetzen_umformen: {
+    shareLinkId: 159,
+    topic: "gleichungen_funktionen",
+    label: "LGS: Gleichsetzen mit Umformen",
+    from: "klasse8",
+    modes: ["default"],
+    punkte: 4,
+  },
+  lineare_gleichungssysteme_einsetzen: {
+    shareLinkId: 160,
+    topic: "gleichungen_funktionen",
+    label: "LGS: Einsetzungsverfahren",
+    from: "klasse8",
+    modes: ["default"],
+    punkte: 3,
+  },
+  lineare_gleichungssysteme_einsetzen_umformen: {
+    shareLinkId: 161,
+    topic: "gleichungen_funktionen",
+    label: "LGS: Einsetzen mit Umformen",
+    from: "klasse8",
+    modes: ["default"],
+    punkte: 4,
+  },
+  lineare_gleichungssysteme_addition: {
+    shareLinkId: 162,
+    topic: "gleichungen_funktionen",
+    label: "LGS: Additionsverfahren",
+    from: "klasse8",
+    modes: ["default"],
+    punkte: 3,
+  },
+  lineare_gleichungssysteme_addition_umformen: {
+    shareLinkId: 163,
+    topic: "gleichungen_funktionen",
+    label: "LGS: Addition mit Umformen",
+    from: "klasse8",
+    modes: ["default"],
+    punkte: 4,
+  },
+  lineare_gleichungssysteme_frei: {
+    shareLinkId: 164,
+    topic: "gleichungen_funktionen",
+    label: "LGS: freies Verfahren",
+    from: "klasse8",
+    modes: ["default"],
+    punkte: 3,
+  },
+  quadratische_gleichungen: {
+    shareLinkId: 129,
+    topic: "gleichungen_funktionen",
+    label: "Quadratische Gleichungen",
+    from: "klasse9",
+    modes: ["calculator"],
+    punkte: 3,
+  },
+  quadratische_normalform_umgeformt: {
+    shareLinkId: 157,
+    topic: "gleichungen_funktionen",
+    label: "Umgeformte Normalform",
+    from: "klasse9",
+    modes: ["calculator"],
+    punkte: 3,
+  },
   formel_umstellen: {
     shareLinkId: 73,
     topic: "gleichungen_funktionen",
@@ -773,6 +882,48 @@ const taskTypeDefinitions = {
   },
 };
 
+// Stabile ID-Paare für Freigabelinks. Die Klassenstufe folgt dem Basistyp.
+const storyDefinitions = {};
+for (const [id, label, reference, name] of [
+  [150, "Grundrechenarten", "addition_bis_100", "grundschule"],
+  [
+    130,
+    "Grundrechenarten",
+    "natuerliche_zahlen_addieren_subtrahieren",
+    "rechnen",
+  ],
+  [132, "Bruchrechnung", "anteile", "brueche"],
+  [134, "Einheiten", "einheiten", "einheiten"],
+  [136, "Proportionalität", "proportionalitaet", "proportional"],
+  [138, "Prozentrechnung", "prozentrechnung", "prozent"],
+  [140, "Zinsrechnung", "zinsen", "zinsen"],
+  [142, "Gleichungen", "lineare_gleichungen_einfach", "gleichungen"],
+  [144, "Lineare Funktionen", "lineare_funktionen_zeichnen", "funktionen"],
+  [146, "Flächen und Umfang", "geometrie", "flaechen"],
+]) {
+  for (const multi of [false, true]) {
+    const base = "sach_" + name;
+    const key = multi ? base + "_teile" : base;
+    const shareLinkId = id + Number(multi);
+    storyDefinitions[key] = Object.freeze({
+      name,
+      label,
+      reference,
+      multi,
+      id: shareLinkId,
+      other: multi ? base : base + "_teile",
+    });
+    taskTypeDefinitions[key] = {
+      shareLinkId,
+      label: "Sachaufgabe · " + label + (multi ? " (mit Teilaufgaben)" : ""),
+      topic: multi ? "sach_teile" : "sach",
+      from: taskTypeDefinitions[reference].from,
+      modes: ["default", "calculator"],
+    };
+  }
+}
+Object.freeze(storyDefinitions);
+
 // --------------------------------------------------------------
 // Validierung (schlägt beim Laden fehl, wenn die Daten inkonsistent sind)
 // --------------------------------------------------------------
@@ -846,6 +997,7 @@ function validateTaskCases(taskCases) {
     return (
       (definition.modes.includes("default") ||
         definition.modes.includes("quiz")) &&
+      !storyDefinitions[typeId] &&
       !cases.has(typeId)
     );
   });
@@ -942,6 +1094,16 @@ for (const definition of Object.values(taskTypeDefinitions)) {
 Object.freeze(taskTypeDefinitions);
 
 const TASK_VARIANT_CHOICES = {
+  zahlenfolgen: {
+    add: "Addition",
+    sub: "Subtraktion",
+    mul: "Multiplikation",
+    div: "Division",
+    add_sub: "Addition und Subtraktion",
+    add_mul: "Addition und Multiplikation",
+    mul_sub: "Multiplikation und Subtraktion",
+    add_div: "Addition und Division",
+  },
   brueche_verstehen: {
     compare: "Brüche vergleichen",
     complement: "Zum Ganzen ergänzen",
@@ -998,6 +1160,19 @@ const TASK_VARIANT_CHOICES = {
     add: "Addition",
     subtract: "Subtraktion",
   },
+  quadratische_gleichungen: {
+    rein: "Rein quadratisch",
+    rein_koeffizient: "Rein quadratisch mit Koeffizient",
+    rein_konstante: "Rein quadratisch mit Koeffizient und Konstante",
+    nullprodukt: "Satz vom Nullprodukt",
+    normalform: "Normalform",
+    scheitelpunktform: "Scheitelpunktform",
+  },
+  quadratische_normalform_umgeformt: {
+    q_rechts: "q rechts",
+    px_rechts: "px rechts",
+    beides_rechts: "px und q rechts",
+  },
 };
 
 const MTGTaskTypes = {
@@ -1016,6 +1191,7 @@ const MTGTaskTypes = {
   MODES: TASK_MODES,
   TOPICS: TASK_TOPICS,
   definitions: taskTypeDefinitions,
+  stories: storyDefinitions,
   isAvailable: isTaskTypeAvailable,
   forGrade: getTaskTypesForGrade,
   quizGradeKey: getQuizGradeKey,

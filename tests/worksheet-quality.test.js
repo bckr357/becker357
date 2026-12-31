@@ -15,7 +15,7 @@ for (const path of [
   "js/renderer/tree-renderer.js",
   "generator/tasks-true-false.js",
   "js/renderer/fraction-renderer.js",
-  "js/bruchlabor.js",
+  "js/solver/fraction-solver.js",
   "js/bruchlabor-generator.js",
   "generator/tasks.js",
   "js/modules/worksheet-quality.js",

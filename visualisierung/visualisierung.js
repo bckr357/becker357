@@ -10,14 +10,8 @@
     tools.set(link.hash, { name, src, link });
   }
 
-  tools.set("#gleichungsloeser", tools.get("#gleichungswaage"));
-
   function showTool() {
-    const tool = tools.get(
-      location.hash === "#baumdiagramm-zeichner"
-        ? "#baumdiagramm"
-        : location.hash,
-    );
+    const tool = tools.get(location.hash);
     catalog.hidden = !!tool;
     workspace.hidden = !tool;
     document.title = tool ? tool.name + " - Visualisierung" : title;

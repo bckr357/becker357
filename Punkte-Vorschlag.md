@@ -110,6 +110,8 @@ Für einen eigenständig bewertbaren Zwischenschritt gibt es einen weiteren Punk
 | Lin. Gleichungen (2 Schritte) | 2 | Je 1 pro Umformung | `lineare_gleichungen` |
 | Lin. Gleichungen (3 Schritte) | 2 | Variable auf eine Seite bringen und Gleichung lösen | `lineare_gleichungen_beidseitig` |
 | Lin. Gleichungen umstellen | 2 | Variable freistellen und durch den Koeffizienten teilen. 1 bei nur einer Operation. | `lineare_gleichungen_umstellen` |
+| LGS Grundverfahren | 3 | Verfahren anwenden und beide Unbekannten berechnen. | `lineare_gleichungssysteme_*` |
+| LGS mit Umformen | 4 | Zusätzlich eine oder zwei Gleichungen in die passende Form bringen. | `lineare_gleichungssysteme_*_umformen` |
 | Formeln umstellen | 2 | Zwei Umformungen. 1 bei einer, 3 bei drei eigenständigen Umformungen. | `formel_umstellen` |
 
 ## Geometrie, Stochastik und Funktionen

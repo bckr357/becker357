@@ -48,6 +48,596 @@ function unitTableHelp(group) {
   };
 }
 
+function diceSolution(outcomes, total) {
+  const count = outcomes.length;
+  const { num, den } = mathUtils.reduceFraction(count, total);
+  const reduced =
+    den === total ? "" : ` = ${formatUtils.formatFraction(num, den)}`;
+  return String.raw`Günstige Ergebnisse: ${outcomes.join(", ")}<br>\(P(E) = ${formatUtils.formatFraction(count, total)}${reduced}\)`;
+}
+
+const angleExamples = [
+  ["spitz", 45],
+  ["recht", 90],
+  ["stumpf", 120],
+  ["gestreckt", 180],
+  ["überstumpf", 240],
+];
+
+function angleSketch(degrees, labeled = true) {
+  const radians = (degrees * Math.PI) / 180;
+  const point = (r, a) =>
+    [r * Math.cos(a), -r * Math.sin(a)].map((v) => +v.toFixed(3));
+  const [x, y] = point(112, radians);
+  const [tx, ty] = point(degrees < 25 ? 88 : 54, radians / 2);
+  const left = Math.min(-36, x - 8, tx - 24);
+  const top = Math.min(-40, y - 8, ty - 14);
+  const bottom = Math.max(12, y + 8);
+  const width = 120 - left,
+    height = bottom - top;
+  const label = labeled ? `${degrees}°` : "α";
+  return `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Winkel ${label}" viewBox="${left} ${top} ${width} ${height}" width="${width}" height="${height}" style="display:block;margin:0.25em auto;max-width:100%;height:auto">
+    <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+      <path d="M112 0 L0 0 L${x} ${y}"/>
+      <path d="M30 0 A30 30 0 ${degrees > 180 ? 1 : 0} 0 ${point(30, radians)}"/>
+    </g>
+    ${degrees === 90 ? '<circle cx="12" cy="-12" r="2" fill="currentColor"/>' : ""}
+    <text x="${tx}" y="${ty + 5}" font-size="15" font-family="sans-serif" text-anchor="middle" fill="currentColor">${label}</text>
+  </svg>`;
+}
+
+// Feste Muster mit horizontaler Grundseite. Gleiche Striche markieren gleiche Seiten.
+const triangleExamples = {
+  spitzwinkliges: [55, 105, "Alle Winkel kleiner als 90°."],
+  rechtwinkliges: [0, 100, "Ein Winkel gleich 90°."],
+  stumpfwinkliges: [58, 54, "Ein Winkel größer als 90°."],
+  gleichschenkliges: [85, 112, "Zwei Seiten gleich lang."],
+  gleichseitiges: [85, 85 * Math.sqrt(3), "Alle Seiten gleich lang."],
+};
+function triangleSketch(type) {
+  const [x, h] = triangleExamples[type];
+  const vertices = [
+    [0, 0],
+    [170, 0],
+    [x, -h],
+  ];
+  const marks = vertices
+    .map(([a, b], i) => {
+      const [u, v] = vertices[(i + 1) % 3];
+      const [w, z] = vertices[(i + 2) % 3];
+      const length = Math.hypot(u - a, v - b);
+      const dx = (u - a) / length,
+        dy = (v - b) / length;
+      if (type.startsWith("gleich")) {
+        if (i === 0 && type === "gleichschenkliges") return "";
+        const mx = (a + u) / 2,
+          my = (b + v) / 2;
+        return `<path d="M${mx - 6 * dy} ${my + 6 * dx} l${12 * dy} ${-12 * dx}"/>`;
+      }
+      const scale = 19 / Math.hypot(w - a, z - b);
+      return `<path d="M${a + 19 * dx} ${b + 19 * dy} A19 19 0 0 0 ${a + (w - a) * scale} ${b + (z - b) * scale}"/>`;
+    })
+    .join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Dreieck" viewBox="-9 ${-h - 9} 188 ${h + 18}" width="188" height="${h + 18}" style="display:block;margin:0.25em auto;max-width:100%;height:auto">
+    <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+      <path d="M0 0 H170 L${x} ${-h} Z"/>${marks}
+    </g>
+    ${type === "rechtwinkliges" ? '<circle cx="8" cy="-8" r="2" fill="currentColor"/>' : ""}
+  </svg>`;
+}
+
+// Zahlenfolgen und Rechenrätsel
+function numberSequence(variant, isQuizMode) {
+  const step = randInt(2, 9);
+  const factor = pick([2, 3]);
+  const patterns = {
+    add: [randInt(1, 30), ["+", step]],
+    sub: [randInt(20, 60) + 8 * step, ["-", step]],
+    mul: [randInt(1, 6), ["\\cdot", factor]],
+    div: [randInt(1, 5) * factor ** 8, [":", factor]],
+    add_sub: [
+      randInt(1, 30),
+      ["+", step + randInt(1, 5)],
+      ["-", step],
+    ],
+    add_mul: [randInt(1, 5), ["+", step], ["\\cdot", factor]],
+    mul_sub: [
+      step * 2 + randInt(1, 5),
+      ["\\cdot", factor],
+      ["-", step],
+    ],
+    add_div: [16 * randInt(2, 8) - 30, ["+", 2], [":", 2]],
+  };
+  const key =
+    variant && Object.hasOwn(patterns, variant)
+      ? variant
+      : pick(Object.keys(patterns));
+  const [first, ...rules] = patterns[key];
+  const values = [first];
+  for (let i = 0; i < 8; i++) {
+    const [op, n] = rules[i % rules.length];
+    const a = values[i];
+    values.push({ "+": a + n, "-": a - n, "\\cdot": a * n, ":": a / n }[op]);
+  }
+
+  const shown =
+    values.length === 9 && !isQuizMode
+      ? [
+          ...values.slice(0, 5),
+          "\\underline{\\hspace{1cm}}",
+          "\\underline{\\hspace{1cm}}",
+          "\\underline{\\hspace{1cm}}",
+          values[8],
+        ]
+      : [
+          ...values.slice(0, 5),
+          "\\underline{\\hspace{1cm}}",
+          values[6],
+        ];
+  const hiddenValues = isQuizMode ? [values[5]] : values.slice(5, 8);
+  const rule =
+    rules.length === 1
+      ? `Immer ${rules.map(([op, n]) => `\\(${op}${n}\\)`).join("")}.`
+      : `Abwechselnd ${rules.map(([op, n]) => `\\(${op}${n}\\)`).join(" und ")}.`;
+  const steps = hiddenValues.map((value, index) => {
+    const stepIndex = 4 + index;
+    const [op, n] = rules[stepIndex % rules.length];
+    return `${values[stepIndex]} ${op} ${n} = \\boldsymbol{${value}}`;
+  });
+  return {
+    textDisplay: `Setze die Folge fort.<br>\\(${shown.join(";\\; ")}\\)`,
+    s: `${rule}<br>\\(${steps.join(";\\quad ")}\\)`,
+    answer: isQuizMode
+      ? numericAnswer(values[5])
+      : listAnswer(hiddenValues),
+  };
+}
+
+function missingOperator() {
+  const op = pick(["+", "-", "\\cdot", ":"]);
+  const b = randInt(3, 10);
+  const a =
+    op === "+"
+      ? randInt(3, 12)
+      : op === "-"
+        ? randInt(3, 12) + b
+        : op === "\\cdot"
+          ? randInt(3, 12)
+          : randInt(2, 12) * b;
+  const result = { "+": a + b, "-": a - b, "\\cdot": a * b, ":": a / b }[op];
+  return {
+    textDisplay: `Setze \\(+, -, \\cdot\\) oder \\(:\\) ein.<br>\\(${a}\\; \\square \\;${b} = ${result}\\)`,
+    s: `\\(${a} \\boldsymbol{${op}} ${b} = ${result}\\)`,
+    answer: { kind: "operator", value: op },
+  };
+}
+
+function clockReading() {
+  const hour = randInt(1, 12);
+  const minute = chance(0.5) ? 5 * randInt(0, 11) : randInt(0, 59);
+  // Winkel im Uhrzeigersinn ab 12 Uhr, Stundenzeiger kontinuierlich mitführen.
+  const point = (angle, radius) => {
+    const rad = angle * Math.PI / 180;
+    return [(80 + radius * Math.sin(rad)).toFixed(2), (80 - radius * Math.cos(rad)).toFixed(2)];
+  };
+  const line = (angle, start, end, width) => {
+    const [x1, y1] = point(angle, start);
+    const [x2, y2] = point(angle, end);
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="currentColor" stroke-width="${width}" stroke-linecap="round"/>`;
+  };
+  let face = '<circle cx="80" cy="80" r="77" fill="none" stroke="currentColor" stroke-width="2"/>';
+  for (let i = 0; i < 60; i++) {
+    const major = i % 5 === 0;
+    face += line(i * 6, major ? 65 : 70, 74, major ? 2 : 1);
+    if (major) {
+      const [x, y] = point(i * 6, 55);
+      face += `<text x="${x}" y="${Number(y) + 5}" text-anchor="middle" font-size="15" fill="currentColor">${i / 5 || 12}</text>`;
+    }
+  }
+  face += line(hour * 30 + minute / 2, 0, 38, 5);
+  face += line(minute * 6, 0, 68, 2.5);
+  face += '<circle cx="80" cy="80" r="4" fill="currentColor"/>';
+  const minutes = String(minute).padStart(2, "0");
+  return {
+    textDisplay: `Lies die Uhrzeit ab.<br><svg xmlns="http://www.w3.org/2000/svg" width="36mm" height="36mm" viewBox="0 0 160 160" role="img" aria-label="Analoguhr">${face}</svg>`,
+    s: `Kurzer Zeiger: ${hour} Uhr<br>Langer Zeiger: ${minute} min<br><strong>${hour}:${minutes} Uhr</strong>`,
+  };
+}
+
+// Die Reihenfolge der Lücken entspricht der Reihenfolge im Lösungsweg.
+function puzzleGrid(values, gaps, wall, solved) {
+  const w = wall ? 54 : 38;
+  const h = wall ? 32 : 38;
+  let cells = "";
+  values.forEach((value, i) => {
+    const row = wall ? (i < 3 ? 0 : i < 5 ? 1 : 2) : Math.floor(i / 3);
+    const col = wall ? (row === 0 ? i : row === 1 ? i - 2.5 : 1) : i % 3;
+    const x = 1 + col * w;
+    const y = 1 + (wall ? 2 - row : row) * h;
+    const gap = gaps.includes(i);
+    cells += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="currentColor"/>`;
+    if (!gap || solved) {
+      cells += `<text x="${x + w / 2}" y="${y + h / 2 + 6}" text-anchor="middle" font-size="17" font-weight="${gap ? 700 : 400}" fill="currentColor">${value}</text>`;
+    }
+  });
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${wall ? 48 : 34}mm" height="${wall ? 29 : 34}mm" viewBox="0 0 ${3*w+2} ${3*h+2}" role="img" aria-label="${wall ? "Zahlenmauer" : "Magisches Quadrat"}">${cells}</svg>`;
+}
+
+function numberWall(grade) {
+  const baseValues =
+    grade >= 7
+      ? Array.from({ length: 3 }, () => randInt(-20, 20))
+      : Array.from({ length: 3 }, () => randInt(2, 30));
+  if (grade >= 7 && baseValues.every((value) => value >= 0)) {
+    baseValues[randInt(0, 2)] = randInt(-20, -1);
+  }
+  const [a, b, c] = baseValues;
+  const values = [a, b, c, a + b, b + c, a + 2 * b + c];
+  const gaps = pick([[3, 4], [0], [1], [2], [0, 3], [1, 3], [2, 4]]);
+  const signed = (value) => (value < 0 ? `(${value})` : `${value}`);
+  return {
+    textDisplay:
+      "Ergänze die Zahlenmauer. Die Spitze ist als Kontrolle angegeben.<br>" +
+      puzzleGrid(values, gaps, true, false),
+    s:
+      puzzleGrid(values, gaps, true, true) +
+      `<br>\\(${a}+${signed(b)}=${a + b};\\quad ${b}+${signed(c)}=${b + c};\\quad ${a + b}+${signed(b + c)}=${values[5]}\\)`,
+  };
+}
+
+function magicSquare(grade) {
+  // Verschiebung, Skalierung und Spiegelungen erhalten die magische Summe.
+  const offset = grade >= 7 ? randInt(-15, -6) : randInt(0, 3);
+  const step = grade >= 7 ? randInt(1, 4) : randInt(1, 2);
+  const square = [[8, 1, 6], [3, 5, 7], [4, 9, 2]];
+  if (chance(0.5)) square.reverse();
+  if (chance(0.5)) square.forEach(row => row.reverse());
+  const values = square.flat().map(n => offset + step * n);
+  const sum = values[0] + values[1] + values[2];
+  // Die erste Zeile liefert die Summe. Danach ist je eine Lücke lösbar.
+  const plan = pick([
+    [[7,1,4], [6,7,8], [3,0,6], [5,3,4]],
+    [[4,0,8], [7,1,4], [5,2,8], [3,4,5]],
+  ]);
+  const gaps = plan.map(([i]) => i);
+  const operand = (value) => (value < 0 ? `(${value})` : `${value}`);
+  const steps = plan.map(
+    ([i, j, k]) =>
+      `\\(${sum}-${operand(values[j])}-${operand(values[k])}=\\boldsymbol{${values[i]}}\\)`,
+  );
+  return {
+    textDisplay:
+      "Ergänze das magische Quadrat.<br>Alle Zeilen, Spalten und Diagonalen haben dieselbe Summe.<br>" +
+      puzzleGrid(values, gaps, false, false),
+    s:
+      puzzleGrid(values, gaps, false, true) +
+      `<br>Summe: \\(${values.slice(0, 3).map(operand).join("+")}=${sum}\\)<br>` +
+      steps.slice(0, 2).join(", ") +
+      "<br>" +
+      steps.slice(2).join(", "),
+  };
+}
+
+function linearSystemVariableTerm(coefficient, variable) {
+  if (coefficient === 0) return "";
+  const absolute = Math.abs(coefficient);
+  const sign = coefficient < 0 ? "-" : "";
+  return `${sign}${absolute === 1 ? "" : absolute}${variable}`;
+}
+
+function linearSystemExpression(...terms) {
+  let expression = "";
+  terms.forEach(({ coefficient, variable }) => {
+    if (coefficient === 0) return;
+    const term =
+      variable === undefined
+        ? String(Math.abs(coefficient))
+        : linearSystemVariableTerm(Math.abs(coefficient), variable);
+    expression += expression
+      ? ` ${coefficient < 0 ? "-" : "+"} ${term}`
+      : `${coefficient < 0 ? "-" : ""}${term}`;
+  });
+  return expression || "0";
+}
+
+function linearSystemReadyEquation(left, right) {
+  return { left, right, displayed: `${left} = ${right}` };
+}
+
+function linearSystemStandardEquation(a, b, c) {
+  return linearSystemReadyEquation(
+    linearSystemExpression(
+      { coefficient: a, variable: "x" },
+      { coefficient: b, variable: "y" },
+    ),
+    String(c),
+  );
+}
+
+function linearSystemIsolatedEquation(coefficient, constant) {
+  return linearSystemReadyEquation(
+    "y",
+    linearSystemExpression(
+      { coefficient, variable: "x" },
+      { coefficient: constant },
+    ),
+  );
+}
+
+function linearSystemMaskIsolated(ready, slope, constant) {
+  if (chance(0.5)) {
+    const operation =
+      slope >= 0
+        ? `+ ${linearSystemVariableTerm(slope, "x")}`
+        : `- ${linearSystemVariableTerm(Math.abs(slope), "x")}`;
+    return {
+      left: linearSystemExpression(
+        { coefficient: 1, variable: "y" },
+        { coefficient: -slope, variable: "x" },
+      ),
+      right: String(constant),
+      operation,
+      ready,
+    };
+  }
+  const factor = randInt(2, 5);
+  return {
+    left: linearSystemVariableTerm(factor, "y"),
+    right: linearSystemExpression(
+      { coefficient: factor * slope, variable: "x" },
+      { coefficient: factor * constant },
+    ),
+    operation: `: ${factor}`,
+    ready,
+  };
+}
+
+function linearSystemMaskStandard(ready, a, b, c) {
+  const mask = randInt(0, 2);
+  if (mask === 0) {
+    return {
+      left: linearSystemVariableTerm(b, "y"),
+      right: linearSystemExpression(
+        { coefficient: -a, variable: "x" },
+        { coefficient: c },
+      ),
+      operation:
+        a >= 0
+          ? `+ ${linearSystemVariableTerm(a, "x")}`
+          : `- ${linearSystemVariableTerm(Math.abs(a), "x")}`,
+      ready,
+    };
+  }
+  if (mask === 1) {
+    return {
+      left: linearSystemVariableTerm(a, "x"),
+      right: linearSystemExpression(
+        { coefficient: -b, variable: "y" },
+        { coefficient: c },
+      ),
+      operation:
+        b >= 0
+          ? `+ ${linearSystemVariableTerm(b, "y")}`
+          : `- ${linearSystemVariableTerm(Math.abs(b), "y")}`,
+      ready,
+    };
+  }
+  const factor = randInt(2, 5);
+  return {
+    left: linearSystemExpression(
+      { coefficient: factor * a, variable: "x" },
+      { coefficient: factor * b, variable: "y" },
+    ),
+    right: String(factor * c),
+    operation: `: ${factor}`,
+    ready,
+  };
+}
+
+function linearSystemSteps(tasks, masks) {
+  const display = `\\begin{cases}${tasks
+    .map(
+      (equation, index) =>
+        `\\text{${["I", "II"][index]}: } ${equation.left} = ${equation.right}`,
+    )
+    .join(" \\\\ ")}\\end{cases}`;
+  if (!masks) return { display, preparation: "" };
+
+  const masked = tasks.map((equation, index) => masks[index] || equation);
+  const transformedIndices = masks
+    .map((mask, index) => (mask ? index : -1))
+    .filter((index) => index >= 0);
+  const preparation = `Zuerst ${transformedIndices.length === 1 ? "wird die" : "werden die"} betroffene${transformedIndices.length === 1 ? " Gleichung" : "n Gleichungen"} in die passende Form umgestellt:
+    \\[ \\begin{aligned}
+      ${transformedIndices
+        .map(
+          (index) =>
+            `\\text{${["I", "II"][index]}: } ${masked[index].left} &= ${masked[index].right}
+              &&|\\,${masked[index].operation} \\\\
+              &${masked[index].ready.left} = ${masked[index].ready.right}`,
+        )
+        .join(" \\\\[0.4em] ")}
+    \\end{aligned} \\]`;
+  return {
+    display: `\\begin{cases}${masked
+      .map(
+        (equation, index) =>
+          `\\text{${["I", "II"][index]}: } ${equation.left} = ${equation.right}`,
+      )
+      .join(" \\\\ ")}\\end{cases}`,
+    preparation,
+  };
+}
+
+function createLinearSystemTask(type, options = {}) {
+  const configurations = {
+    lineare_gleichungssysteme_gleichsetzen: ["gleichsetzen", false],
+    lineare_gleichungssysteme_gleichsetzen_umformen: ["gleichsetzen", true],
+    lineare_gleichungssysteme_einsetzen: ["einsetzen", false],
+    lineare_gleichungssysteme_einsetzen_umformen: ["einsetzen", true],
+    lineare_gleichungssysteme_addition: ["addition", false],
+    lineare_gleichungssysteme_addition_umformen: ["addition", true],
+    lineare_gleichungssysteme_frei: [
+      options.variant &&
+      ["gleichsetzen", "einsetzen", "addition"].includes(options.variant)
+        ? options.variant
+        : pick(["gleichsetzen", "einsetzen", "addition"]),
+      false,
+    ],
+  };
+  const [method, transformed] = configurations[type];
+  const x = randInt(-9, 9);
+  const y = randInt(-9, 9);
+  const randomNonzero = () =>
+    randIntWhere(-7, 7, (value) => value !== 0);
+  let ready;
+  let masks = null;
+  let solution;
+  let qualityValues = [x, y];
+
+  if (method === "gleichsetzen") {
+    const firstSlope = randomNonzero();
+    let secondSlope = randomNonzero();
+    while (firstSlope === secondSlope) secondSlope = randomNonzero();
+    const firstConstant = y - firstSlope * x;
+    const secondConstant = y - secondSlope * x;
+    qualityValues.push(
+      firstSlope,
+      firstConstant,
+      secondSlope,
+      secondConstant,
+    );
+    ready = [
+      linearSystemIsolatedEquation(firstSlope, firstConstant),
+      linearSystemIsolatedEquation(secondSlope, secondConstant),
+    ];
+    if (transformed) {
+      const count = randInt(1, 2);
+      const indices = count === 2 ? [0, 1] : [randInt(0, 1)];
+      masks = [];
+      indices.forEach((index) => {
+        masks[index] = linearSystemMaskIsolated(
+          ready[index],
+          index === 0 ? firstSlope : secondSlope,
+          index === 0 ? firstConstant : secondConstant,
+        );
+      });
+    }
+    const coefficient = firstSlope - secondSlope;
+    solution = `Die beiden Terme für \\(y\\) werden gleichgesetzt:
+      \\[ \\begin{aligned}
+        ${ready[0].right} &= ${ready[1].right} \\\\
+        ${linearSystemVariableTerm(coefficient, "x")} &= ${secondConstant - firstConstant}
+        ${Math.abs(coefficient) === 1 && coefficient > 0 ? "" : `\\\\ x &= ${x}`}
+      \\end{aligned} \\]
+      Einsetzen in Gleichung I liefert:
+      \\[ y = ${firstSlope}\\cdot (${x}) ${firstConstant >= 0 ? "+" : "-"} ${Math.abs(firstConstant)} = ${y}. \\]`;
+  } else if (method === "einsetzen") {
+    const slope = randomNonzero();
+    const constant = y - slope * x;
+    let a = randomNonzero();
+    const b = randomNonzero();
+    while (a + b * slope === 0) a = randomNonzero();
+    const rhs = a * x + b * y;
+    const coefficient = a + b * slope;
+    qualityValues.push(slope, constant, a, b, rhs);
+    ready = [
+      linearSystemIsolatedEquation(slope, constant),
+      linearSystemStandardEquation(a, b, rhs),
+    ];
+    if (transformed) {
+      const count = randInt(1, 2);
+      const indices = count === 2 ? [0, 1] : [randInt(0, 1)];
+      masks = [];
+      indices.forEach((index) => {
+        masks[index] =
+          index === 0
+            ? linearSystemMaskIsolated(ready[index], slope, constant)
+            : linearSystemMaskStandard(
+                ready[index],
+                a,
+                b,
+                rhs,
+              );
+      });
+    }
+    solution = `Der Term für \\(y\\) aus Gleichung I wird in Gleichung II eingesetzt:
+      \\[ \\begin{aligned}
+        ${linearSystemVariableTerm(a, "x")} ${b >= 0 ? "+" : "-"} ${Math.abs(b)}\\cdot\\left(${ready[0].right}\\right) &= ${ready[1].right} \\\\
+        ${linearSystemExpression(
+          { coefficient, variable: "x" },
+          { coefficient: b * constant },
+        )} &= ${ready[1].right} \\\\
+        ${linearSystemVariableTerm(coefficient, "x")} &= ${rhs - b * constant}
+        ${Math.abs(coefficient) === 1 && coefficient > 0 ? "" : `\\\\ x &= ${x}`}
+      \\end{aligned} \\]
+      Einsetzen in Gleichung I liefert:
+      \\[ y = ${slope}\\cdot (${x}) ${constant >= 0 ? "+" : "-"} ${Math.abs(constant)} = ${y}. \\]`;
+  } else {
+    const a = randomNonzero();
+    const b = randomNonzero();
+    let secondY = randomNonzero();
+    while (b + secondY === 0) secondY = randomNonzero();
+    const firstRhs = a * x + b * y;
+    const secondRhs = -a * x + secondY * y;
+    qualityValues.push(a, b, firstRhs, -a, secondY, secondRhs);
+    ready = [
+      linearSystemStandardEquation(a, b, firstRhs),
+      linearSystemStandardEquation(-a, secondY, secondRhs),
+    ];
+    if (transformed) {
+      const count = randInt(1, 2);
+      const indices = count === 2 ? [0, 1] : [randInt(0, 1)];
+      masks = [];
+      indices.forEach((index) => {
+        masks[index] = linearSystemMaskStandard(
+          ready[index],
+          index === 0 ? a : -a,
+          index === 0 ? b : secondY,
+          index === 0 ? firstRhs : secondRhs,
+        );
+      });
+    }
+    const sumCoefficient = b + secondY;
+    solution = `Die beiden Gleichungen werden addiert. Dadurch fällt \\(x\\) weg:
+      \\[ \\begin{aligned}
+        ${linearSystemVariableTerm(sumCoefficient, "y")} &= ${firstRhs + secondRhs}
+        ${Math.abs(sumCoefficient) === 1 && sumCoefficient > 0 ? "" : `\\\\ y &= ${y}`}
+      \\end{aligned} \\]
+      Einsetzen in Gleichung I liefert:
+      \\[ \\begin{aligned}
+        ${linearSystemVariableTerm(a, "x")} ${b >= 0 ? "+" : "-"} ${Math.abs(b)}\\cdot (${y}) &= ${firstRhs} \\\\
+        ${linearSystemVariableTerm(a, "x")} &= ${firstRhs - b * y} \\\\
+        x &= ${x}
+      \\end{aligned} \\]`;
+  }
+
+  const system = linearSystemSteps(ready, masks);
+  const instruction =
+    type === "lineare_gleichungssysteme_frei"
+      ? "Löse das lineare Gleichungssystem. Wähle ein geeignetes Verfahren:"
+      : `Löse das lineare Gleichungssystem mit dem ${
+          {
+            gleichsetzen: "Gleichsetzungsverfahren",
+            einsetzen: "Einsetzungsverfahren",
+            addition: "Additionsverfahren",
+          }[method]
+        }:`;
+  return {
+    textDisplay: `${instruction}<br>\\(${system.display}\\)`,
+    textPrint: `${instruction}<br>\\(${system.display}\\)${space(2)}`,
+    s: `${system.preparation}${solution}
+      Die Lösung ist \\(\\boldsymbol{\\mathbb{L}=\\{(${x}\\mid ${y})\\}}\\).`,
+    answer: null,
+    qualityData: {
+      values: qualityValues,
+      result: `${x}|${y}`,
+      variant: method,
+      features: [method, transformed ? "umformen" : "normal"],
+    },
+  };
+}
+
 function createTask(type, selectedGrade = 5, options = {}) {
   if (type.startsWith("sach_"))
     return window.MTGSachaufgaben.create(type, options);
@@ -88,6 +678,16 @@ function createTask(type, selectedGrade = 5, options = {}) {
   let punkte;
   let rd;
   switch (type) {
+    case "zahlenfolgen":
+      return finish(numberSequence(options.variant, isQuizMode));
+    case "rechenzeichen":
+      return finish(missingOperator());
+    case "uhrzeit":
+      return finish(clockReading());
+    case "zahlenmauern":
+      return finish(numberWall(grade));
+    case "magische_quadrate":
+      return finish(magicSquare(grade));
     case "wahr_falsch":
       ({ textDisplay, textPrint, solution: s } = createTrueFalseTask(grade));
       break;
@@ -920,7 +1520,7 @@ function createTask(type, selectedGrade = 5, options = {}) {
         result = (pVal / 100) * p;
         textDisplay = `${p} % von ${printNumber(pVal)} ${einheit} sind ${blank(3)}`;
         if (!isQuizMode) {
-          textPrint = `Berechne mit dem Dreisatz: ${p} % von ${printNumber(pVal)} ${einheit} sind . . .<br>${htmlUtils.buildEmptyRatioTable()}`;
+          textPrint = `Berechne mit dem Dreisatz: ${p} % von ${printNumber(pVal)} ${einheit} sind . . .`;
         }
         s = htmlUtils.buildSolutionTable([
           [`100 %`, `${printNumber(pVal)} ${einheit}`],
@@ -943,12 +1543,12 @@ function createTask(type, selectedGrade = 5, options = {}) {
         if (chance(isQuizMode ? 0.5 : 0.4)) {
           textDisplay = `${p} % sind ${printNumber(pVal)} ${einheit} von ${blank(3)}`;
           if (!isQuizMode) {
-            textPrint = `Berechne mit dem Dreisatz: ${p} % sind ${printNumber(pVal)} ${einheit} von . . .<br>${htmlUtils.buildEmptyRatioTable()}`;
+            textPrint = `Berechne mit dem Dreisatz: ${p} % sind ${printNumber(pVal)} ${einheit} von . . .`;
           }
         } else {
           textDisplay = `${printNumber(pVal)} ${einheit} sind ${p} % von ${blank(3)}`;
           if (!isQuizMode) {
-            textPrint = `Berechne mit dem Dreisatz: ${printNumber(pVal)} ${einheit} sind ${p} % von . . .<br>${htmlUtils.buildEmptyRatioTable()}`;
+            textPrint = `Berechne mit dem Dreisatz: ${printNumber(pVal)} ${einheit} sind ${p} % von . . .`;
           }
         }
         s = htmlUtils.buildSolutionTable(
@@ -984,7 +1584,7 @@ function createTask(type, selectedGrade = 5, options = {}) {
 
         textDisplay = `${printNumber(percentageValue)} ${einheit} von ${printNumber(baseValue)} ${einheit} sind ${blank(2)} % `;
         if (!isQuizMode) {
-          textPrint = `Berechne mit dem Dreisatz: ${printNumber(percentageValue)} ${einheit} von ${printNumber(baseValue)} ${einheit} sind . . . %<br>${htmlUtils.buildEmptyRatioTable()}`;
+          textPrint = `Berechne mit dem Dreisatz: ${printNumber(percentageValue)} ${einheit} von ${printNumber(baseValue)} ${einheit} sind . . . %`;
         }
         s = htmlUtils.buildSolutionTable([
           [`100 %`, `${printNumber(baseValue)} ${einheit}`],
@@ -1143,8 +1743,6 @@ function createTask(type, selectedGrade = 5, options = {}) {
           ) * 10
         : 0;
       const rate = formatUtils.formatNumber(rateTenths / 10, { decimals: 1 });
-      const money = (cents) =>
-        formatUtils.formatNumber(cents / 100, { decimals: 2 }) + "&nbsp;€";
       let balance = initial * 100;
       const years = Array.from({ length: duration }, () => {
         const start = balance;
@@ -1152,27 +1750,7 @@ function createTask(type, selectedGrade = 5, options = {}) {
         balance = Math.max(0, start + interest - payment * 100);
         return [start, interest, balance];
       });
-      const table = (solution) => {
-        const rows = years
-          .map((year, i) => {
-            const cells = year
-              .map((amount, j) => {
-                const given = i === 0 && j === 0;
-                return `<td>${solution || given ? money(amount) : ""}</td>`;
-              })
-              .join("");
-            return `<tr><th scope="row">${i + 1}</th>${cells}</tr>`;
-          })
-          .join("");
-        const labels = isLoan
-          ? ["Schulden", "Jahres<wbr>zinsen", "Rest<wbr>schuld"]
-          : ["Start<wbr>kapital", "Jahres<wbr>zinsen", "End<wbr>kapital"];
-        const columns = labels
-          .map((label) => `<th scope="col">${label}</th>`)
-          .join("");
-        const header = `<tr><th scope="col" class="op-corner">Jahr</th>${columns}</tr>`;
-        return renderAdaptiveTaskTable(header + rows, solution);
-      };
+      const table = (solution) => renderInterestTable(years, isLoan, solution);
       const prompt = isLoan
         ? `Bei einem Kredit über ${printNumber(initial)} € zu ${rate} % Zinsen beträgt die jährliche Kreditrate ${printNumber(payment)} €.`
         : `${printNumber(initial)} € werden für 3 Jahre zu ${rate} % angelegt.`;
@@ -2216,6 +2794,297 @@ function createTask(type, selectedGrade = 5, options = {}) {
         textPrint += note;
       }
       answer = numericAnswer(x);
+      break;
+    }
+    case "lineare_gleichungssysteme_gleichsetzen":
+    case "lineare_gleichungssysteme_gleichsetzen_umformen":
+    case "lineare_gleichungssysteme_einsetzen":
+    case "lineare_gleichungssysteme_einsetzen_umformen":
+    case "lineare_gleichungssysteme_addition":
+    case "lineare_gleichungssysteme_addition_umformen":
+    case "lineare_gleichungssysteme_frei": {
+      const systemTask = createLinearSystemTask(type, options);
+      recordQuality(
+        systemTask.qualityData.values,
+        systemTask.qualityData.result,
+        systemTask.qualityData.variant,
+        systemTask.qualityData.features,
+      );
+      return finish(systemTask);
+    }
+    case "quadratische_gleichungen":
+    case "quadratische_normalform_umgeformt": {
+      const rearrangedNormalForm = type === "quadratische_normalform_umgeformt";
+      const variants = rearrangedNormalForm
+        ? ["q_rechts", "px_rechts", "beides_rechts"]
+        : [
+            "rein",
+            "rein_koeffizient",
+            "rein_konstante",
+            "nullprodukt",
+            "normalform",
+            "scheitelpunktform",
+          ];
+      const variant = variants.includes(options.variant)
+        ? options.variant
+        : pick(variants);
+      const exactNumber = (value) =>
+        formatUtils.formatNumber(value, { maxDecimals: 4 });
+      const signedConstant = (value) =>
+        value >= 0
+          ? `+ ${exactNumber(value)}`
+          : `- ${exactNumber(Math.abs(value))}`;
+      const linearFactor = (value) =>
+        value === 0
+          ? "x"
+          : `x ${value > 0 ? "-" : "+"} ${exactNumber(Math.abs(value))}`;
+      const solutionSet = (values) =>
+        values.length
+          ? `\\mathbb{L}=\\left\\{${[...values]
+              .sort((a, b) => a - b)
+              .map(printNumber)
+              .join(";\\,")}\\right\\}`
+          : "\\mathbb{L}=\\varnothing";
+      const roundedResult = (value) =>
+        ` ${formatTaskResult(value, true)}`.trim();
+      const solutionKindRoll = Math.random();
+      const drawnSolutionKind =
+        solutionKindRoll < 0.5
+          ? "integer"
+          : solutionKindRoll < 0.8
+            ? "decimal"
+            : "rounded";
+      const randomDecimal = () => {
+        let numerator;
+        do {
+          numerator = randInt(11, 999);
+        } while (numerator % 100 === 0);
+        return numerator / 100;
+      };
+      const randomNonSquare = () => {
+        let value;
+        do {
+          value = randInt(2, 500);
+        } while (Number.isInteger(Math.sqrt(value)));
+        return value;
+      };
+      const outcomeRoll = Math.random();
+      const outcome =
+        variant === "normalform"
+          ? outcomeRoll < 0.1
+            ? "one"
+            : outcomeRoll < 0.2
+              ? "none"
+              : "two"
+          : "two";
+      const solutionKind =
+        outcome === "one" ? "integer" : outcome === "none" ? "none" : drawnSolutionKind;
+      let equation = "";
+      let valuesForQuality = [];
+
+      if (
+        variant === "rein" ||
+        variant === "rein_koeffizient" ||
+        variant === "rein_konstante"
+      ) {
+        const coefficient = variant === "rein" ? 1 : randInt(2, 12);
+        const root =
+          solutionKind === "integer"
+            ? randInt(1, 20)
+            : solutionKind === "decimal"
+              ? randomDecimal()
+              : Math.sqrt(randomNonSquare());
+        const quotient = root ** 2;
+        const rightHandSide = coefficient * quotient;
+        const constant = -rightHandSide;
+
+        if (variant === "rein") {
+          equation = `x^{2} = ${exactNumber(quotient)}`;
+        } else if (variant === "rein_koeffizient") {
+          equation = `${coefficient}x^{2} = ${exactNumber(rightHandSide)}`;
+        } else {
+          equation =
+            constant === 0
+              ? `${coefficient}x^{2} = 0`
+              : `${coefficient}x^{2} ${signedConstant(constant)} = 0`;
+        }
+
+        const isolationSteps =
+          variant === "rein"
+            ? `x^{2} &= ${exactNumber(quotient)}`
+            : variant === "rein_koeffizient"
+              ? `${coefficient}x^{2} &= ${exactNumber(rightHandSide)}
+                &&|\\,: ${coefficient} \\\\
+                x^{2} &= ${exactNumber(quotient)}`
+              : constant === 0
+                ? `${coefficient}x^{2} &= 0
+                  &&|\\,: ${coefficient} \\\\
+                  x^{2} &= 0`
+                : `${coefficient}x^{2} ${signedConstant(constant)} &= 0
+                  &&|\\,${signedConstant(-constant)} \\\\
+                  ${coefficient}x^{2} &= ${exactNumber(rightHandSide)}
+                  &&|\\,: ${coefficient} \\\\
+                  x^{2} &= ${exactNumber(quotient)}`;
+
+        valuesForQuality = [coefficient, rightHandSide, outcome];
+        {
+          s = `\\[ \\begin{aligned}
+            ${isolationSteps} \\\\
+            x_{1,2} &= \\pm\\sqrt{${exactNumber(quotient)}} \\\\
+            x_1 &${roundedResult(root)};\\qquad x_2 &${roundedResult(-root)}
+          \\end{aligned} \\]
+          \\(\\boldsymbol{${solutionSet([-root, root])}}\\)`;
+        }
+      } else if (variant === "nullprodukt") {
+        let firstRoot;
+        let secondRoot;
+        let first;
+        let second;
+        if (solutionKind === "rounded") {
+          const radicand = randomNonSquare();
+          const root = Math.sqrt(radicand);
+          firstRoot = -root;
+          secondRoot = root;
+          first = `x + \\sqrt{${radicand}}`;
+          second = `x - \\sqrt{${radicand}}`;
+        } else {
+          const createRoot = () => {
+            if (solutionKind === "integer") return randInt(-12, 12);
+            return randomDecimal() * pick([-1, 1]);
+          };
+          firstRoot = createRoot();
+          do {
+            secondRoot = createRoot();
+          } while (secondRoot === firstRoot);
+          first = linearFactor(firstRoot);
+          second = linearFactor(secondRoot);
+        }
+        equation = `(${first})(${second}) = 0`;
+        valuesForQuality = [firstRoot, secondRoot];
+        s = `Nach dem Satz vom Nullprodukt muss mindestens ein Faktor null sein.
+          \\[ \\begin{aligned}
+            ${first} &= 0 &&\\text{oder}& ${second} &= 0 \\\\
+            x_1 &${roundedResult(firstRoot)} &&& x_2 &${roundedResult(secondRoot)}
+          \\end{aligned} \\]
+          \\(\\boldsymbol{${solutionSet(
+            [firstRoot, secondRoot],
+          )}}\\)`;
+      } else if (variant === "normalform" || rearrangedNormalForm) {
+        const center = randIntWhere(-10, 10, (value) => value !== 0);
+        const p = -2 * center;
+        const radicand =
+          outcome === "one"
+            ? 0
+            : outcome === "none"
+              ? -randInt(1, 20)
+              : solutionKind === "integer"
+                ? randInt(1, 20) ** 2
+                : solutionKind === "decimal"
+                  ? Math.round(randomDecimal() ** 2 * 10000) / 10000
+                  : randomNonSquare();
+        const q = p ** 2 / 4 - radicand;
+        const actualRadicand = radicand;
+        const pxTerm = formatUtils.formatCoefficient(p, "x", {
+          format: exactNumber,
+          signed: true,
+        });
+        const qTerm = signedConstant(q);
+        if (variant === "q_rechts") {
+          equation = `x^{2} ${pxTerm} = ${exactNumber(-q)}`;
+        } else if (variant === "px_rechts") {
+          equation = `x^{2}${q === 0 ? "" : ` ${qTerm}`} = ${formatUtils.formatCoefficient(-p, "x", { format: exactNumber })}`;
+        } else if (variant === "beides_rechts") {
+          const rightSide = `${formatUtils.formatCoefficient(-p, "x", { format: exactNumber })}${q === 0 ? "" : ` ${signedConstant(-q)}`}`;
+          equation = `x^{2} = ${rightSide}`;
+        } else {
+          equation = `x^{2} ${pxTerm}` + (q === 0 ? "" : ` ${qTerm}`) + " = 0";
+        }
+        valuesForQuality = [p, q, outcome];
+        const transform = rearrangedNormalForm
+          ? `Bringe alle Terme auf eine Seite:
+              \\[ x^{2} ${pxTerm}${q === 0 ? "" : ` ${qTerm}`} = 0. \\]
+              `
+          : "";
+        const formula = `${transform}Mit der p-q-Formel gilt:
+          \\[ x_{1,2}=-\\frac{p}{2}\\pm
+          \\sqrt{\\left(\\frac{p}{2}\\right)^{2}-q}. \\]`;
+        if (actualRadicand < 0) {
+          s = `${formula}
+            Mit \\(p=${exactNumber(p)}\\) und \\(q=${exactNumber(q)}\\) folgt
+            \\[
+              x_{1,2}
+              = ${exactNumber(center)}
+              \\pm\\sqrt{${exactNumber(actualRadicand)}}.
+            \\]
+            Unter der Wurzel steht eine negative Zahl. Daher gibt es keine reelle Lösung.<br>
+            \\(\\boldsymbol{${solutionSet([])}}\\)`;
+        } else if (actualRadicand === 0) {
+          s = `${formula}
+            Mit \\(p=${exactNumber(p)}\\) und \\(q=${exactNumber(q)}\\) folgt
+            \\[
+              x=${exactNumber(center)}\\pm\\sqrt{0}
+              =${exactNumber(center)}.
+            \\]
+            Die Diskriminante ist null. Es gibt genau eine Lösung.<br>
+            \\(\\boldsymbol{${solutionSet([center])}}\\)`;
+        } else {
+          const rootDelta = Math.sqrt(actualRadicand);
+          const firstResult = center - rootDelta;
+          const secondResult = center + rootDelta;
+          s = `${formula}
+            Mit \\(p=${exactNumber(p)}\\) und \\(q=${exactNumber(q)}\\) folgt
+            \\[ \\begin{aligned}
+              x_1
+              &=${exactNumber(center)}-\\sqrt{${exactNumber(actualRadicand)}}
+              ${roundedResult(firstResult)} \\\\
+              x_2
+              &=${exactNumber(center)}+\\sqrt{${exactNumber(actualRadicand)}}
+              ${roundedResult(secondResult)}
+            \\end{aligned} \\]
+            \\(\\boldsymbol{${solutionSet([firstResult, secondResult])}}\\)`;
+        }
+      } else {
+        const coefficient = randInt(1, 6);
+        const center = randInt(-10, 10);
+        const quotient =
+          solutionKind === "integer"
+            ? randInt(1, 20) ** 2
+            : solutionKind === "decimal"
+              ? Math.round(randomDecimal() ** 2 * 10000) / 10000
+              : randomNonSquare();
+        const constant = -coefficient * quotient;
+        const factor = `(${linearFactor(center)})^{2}`;
+        equation =
+          `${coefficient === 1 ? "" : coefficient}${factor} ${signedConstant(constant)} = 0`;
+        valuesForQuality = [coefficient, center, constant, outcome];
+        {
+          const root = Math.sqrt(quotient);
+          const firstResult = center - root;
+          const secondResult = center + root;
+          s = `\\[ \\begin{aligned}
+            ${coefficient === 1 ? "" : `${coefficient}\\,`}${factor}
+            ${signedConstant(constant)} &= 0 &&|\\,${signedConstant(
+              -constant,
+            )} \\\\
+            ${coefficient === 1 ? "" : `${coefficient}\\,`}${factor}
+            &= ${exactNumber(-constant)}
+            ${coefficient === 1 ? "" : `&&|\\,: ${coefficient} \\\\`}
+            ${factor} &= ${exactNumber(quotient)} \\\\
+            ${linearFactor(center)} &= \\pm\\sqrt{${exactNumber(quotient)}} \\\\
+            x_1 &${roundedResult(firstResult)} \\\\
+            x_2 &${roundedResult(secondResult)}
+          \\end{aligned} \\]
+          \\(\\boldsymbol{${solutionSet([firstResult, secondResult])}}\\)`;
+        }
+      }
+
+      const roundingNote =
+        solutionKind === "rounded"
+          ? "<br>Runde Dezimalwerte auf zwei Nachkommastellen."
+          : "";
+      textDisplay = `Bestimme die Lösungsmenge.<br>\\( ${equation} \\)${roundingNote}`;
+      textPrint = `Bestimme die Lösungsmenge: \\( ${equation} \\)${roundingNote}${space(2)}`;
+      recordQuality(valuesForQuality, variant, outcome, [variant, solutionKind]);
       break;
     }
     case "lineare_gleichungen_umstellen": {
@@ -3269,42 +4138,24 @@ function createTask(type, selectedGrade = 5, options = {}) {
         resStr = `h = \\( ${formatUtils.formatFraction(treffer, gesamt)} \\) = ${printNumber(prozent)} %`;
       } else if (mode === 2) {
         // --- TYP: 12-SEITIGER WÜRFEL (D12) ---
-        let subMode = randInt(0, 2);
-        let ereignis, guenstige;
-
+        const subMode = randInt(0, 2);
+        const faces = Array.from({ length: 12 }, (_, i) => i + 1);
+        let event, outcomes;
         if (subMode === 0) {
-          ereignis = "eine Primzahl";
-          taskStr = `Nenne die Wahrscheinlichkeit für ${ereignis} bei einem 12-seitigen Spielwürfel?`;
-          answerValue = 5 / 12;
-          resStr = `P(Primzahl) = \\( \\dfrac{5}{12} \\)`;
+          event = "eine Primzahl";
+          outcomes = [2, 3, 5, 7, 11];
         } else if (subMode === 1) {
-          let limit = randInt(7, 10);
-          ereignis = `eine Zahl größer als ${limit}`;
-          let count = 12 - limit;
-          taskStr = `Nenne die Wahrscheinlichkeit für ${ereignis} bei einem 12-seitigen Spielwürfel?`;
-          answerValue = count / 12;
-          resStr = `P(x > ${limit}) = \\( ${formatUtils.formatFraction(count, 12)} \\)`;
+          const limit = randInt(7, 10);
+          event = `eine Zahl größer als ${limit}`;
+          outcomes = faces.filter((x) => x > limit);
         } else {
-          // Würfeln: Teilbarkeit durch 3, 4 oder 5
-          let auswahl = [3, 4, 5][randInt(0, 2)];
-          let treffer, gekuerzt;
-
-          if (auswahl === 3) {
-            treffer = 4; // {3, 6, 9, 12}
-            gekuerzt = "\\dfrac{1}{3}";
-          } else if (auswahl === 4) {
-            treffer = 3; // {4, 8, 12}
-            gekuerzt = "\\dfrac{1}{4}";
-          } else {
-            treffer = 2; // {5, 10}
-            gekuerzt = "\\dfrac{1}{6}";
-          }
-
-          let ereignis = `eine durch ${auswahl} teilbare Zahl`;
-          taskStr = `Nenne die Wahrscheinlichkeit für ${ereignis} bei einem 12-seitigen Spielwürfel?`;
-          answerValue = treffer / 12;
-          resStr = `P(durch ${auswahl} teilbar) = \\( ${formatUtils.formatFraction(treffer, 12)} = ${gekuerzt}\\) `;
+          const divisor = pick([3, 4, 5]);
+          event = `eine durch ${divisor} teilbare Zahl`;
+          outcomes = faces.filter((x) => x % divisor === 0);
         }
+        taskStr = `Nenne die Wahrscheinlichkeit für ${event} bei einem 12-seitigen Spielwürfel.`;
+        answerValue = outcomes.length / 12;
+        resStr = diceSolution(outcomes, 12);
       } else if (mode === 3) {
         // --- TYP: GLÜCKSRAD (2 Farben, zweimal drehen) ---
         const farben = ["rote", "blaue", "grüne", "gelbe"];
@@ -3331,20 +4182,14 @@ function createTask(type, selectedGrade = 5, options = {}) {
       } else if (mode === 4) {
         // --- TYP: 2 WÜRFEL - AUGENSUMME ---
         const target = randInt(2, 12);
-        let count = 0;
+        const pairs = [];
         for (let a = 1; a <= 6; a++) {
-          for (let b = 1; b <= 6; b++) {
-            if (a + b === target) count++;
-          }
+          const b = target - a;
+          if (b >= 1 && b <= 6) pairs.push(`(${a}; ${b})`);
         }
-
-        const num = count;
-        const den = 36;
-        answerValue = num / den;
-        const frac =
-          den === 1 ? String(num) : formatUtils.formatFraction(num, den);
+        answerValue = pairs.length / 36;
         taskStr = `Zwei Würfel werden geworfen.<br>Nenne die Wahrscheinlichkeit für die Augensumme ${target}.`;
-        resStr = `P(Summe = ${target}) = \\( ${frac} \\)`;
+        resStr = diceSolution(pairs, 36);
       }
       textDisplay = taskStr;
       s = `${resStr}`;
@@ -3587,7 +4432,17 @@ function createTask(type, selectedGrade = 5, options = {}) {
       const mode = pick(
         isQuizMode
           ? ["uhr", "kreis", "dreieck"]
-          : ["uhr", "kreis", "winkelart", "winkel", "dreieck", "dreiecksart"],
+          : [
+              "uhr",
+              "kreis",
+              "winkelart",
+              "winkel",
+              "dreieck",
+              "dreiecksart",
+              "messen",
+              "winkelart_erkennen",
+              "dreiecksart_erkennen",
+            ],
       );
 
       if (mode === "uhr") {
@@ -3614,39 +4469,50 @@ function createTask(type, selectedGrade = 5, options = {}) {
         s = `10 % ≙ 36° &#x2192; ${p} % ≙ ${result}°`;
         recordQuality([p], result, mode);
         answer = numericAnswer(result, { unit: "°", unitOptional: true });
+      } else if (mode === "messen") {
+        const grad = 5 * randInt(4, 52);
+        recordQuality([grad], grad, mode);
+        textDisplay = `Miss den markierten Winkel α.${angleSketch(grad, false)}`;
+        textPrint = textDisplay + String.raw`\( \alpha = \) ${blank(1.5)}`;
+        s = `α = ${grad}°${angleSketch(grad)}`;
+      } else if (mode === "winkelart_erkennen") {
+        const [kind, grad] = pick(angleExamples);
+        recordQuality([grad], kind, mode);
+        textDisplay = `Bestimme die Winkelart von α.${angleSketch(grad, false)}`;
+        textPrint = textDisplay + blank(4);
+        s = `${kind}er Winkel${angleSketch(grad)}`;
+      } else if (mode === "dreiecksart_erkennen") {
+        const type = pick([
+          "spitzwinkliges",
+          "rechtwinkliges",
+          "stumpfwinkliges",
+        ]);
+        recordQuality([], type, mode);
+        textDisplay = `Bestimme die Dreiecksart anhand der Winkel.${triangleSketch(type)}`;
+        textPrint = textDisplay + blank(4);
+        s = `${type} Dreieck<br>${triangleExamples[type][2]}`;
       } else if (mode === "winkelart") {
-        const pools = [
-          { min: 1, max: 89, name: "spitzen Winkel" },
-          { val: 90, name: "rechten Winkel" },
-          { min: 91, max: 179, name: "stumpfen Winkel" },
-          { val: 180, name: "gestreckten Winkel" },
-          { min: 181, max: 359, name: "überstumpfen Winkel" },
-        ];
-        const choice = pick(pools);
-        const nominative = choice.name.replace("en ", "er ");
-        recordQuality(
-          choice.val === undefined ? [choice.min, choice.max] : [choice.val],
-          choice.val ?? choice.name,
-          mode,
-          [choice.name],
-        );
-        textDisplay = `Zeichne einen ${choice.name}.`;
-        textPrint = `Zeichne einen ${choice.name}.${space(2.5)}`;
-        s =
-          choice.val !== undefined
-            ? `${nominative}: ${choice.val}°`
-            : `${nominative}: ${choice.min}° bis ${choice.max}°`;
+        const [kind, grad] = pick(angleExamples);
+        recordQuality([grad], kind, mode);
+        textDisplay = `Zeichne einen ${kind}en Winkel.`;
+        textPrint = textDisplay + space(2.5);
+        s = `${kind}er Winkel${grad % 90 ? " (Beispiel)" : ""}${angleSketch(grad)}`;
       } else if (mode === "winkel") {
         const grad = chance(0.5) ? randInt(15, 50) : randInt(130, 230);
-        let art = "spitzer Winkel (kleiner als 90°)";
-        if (grad > 90 && grad < 180)
-          art = "stumpfer Winkel (zwischen 90° und 180°)";
-        else if (grad > 180) art = "überstumpfer Winkel (größer als 180°)";
-        else if (grad === 180) art = "gestreckter Winkel (180?)";
+        const art =
+          grad < 90
+            ? "spitzer Winkel"
+            : grad === 90
+              ? "rechter Winkel"
+              : grad < 180
+                ? "stumpfer Winkel"
+                : grad === 180
+                  ? "gestreckter Winkel"
+                  : "überstumpfer Winkel";
         recordQuality([grad], grad, mode, [art]);
         textDisplay = `Zeichne den Winkel \\(\\alpha\\) = ${grad}°.`;
         textPrint = `Zeichne den Winkel \\(\\alpha\\) = ${grad}°.${space(2.5)}`;
-        s = `Kontrolle mit dem Geodreieck: \\(\\alpha\\) = ${grad}° – ${art}`;
+        s = `${art}${angleSketch(grad)}`;
       } else if (mode === "dreieck") {
         const a = rnd(25, 45),
           b = rnd(61, 129);
@@ -3656,17 +4522,11 @@ function createTask(type, selectedGrade = 5, options = {}) {
         recordQuality([a, b], 180 - a - b, mode);
         answer = numericAnswer(180 - a - b, { unit: "°", unitOptional: true });
       } else {
-        const definitions = {
-          spitzwinkliges: "Alle Winkel kleiner als 90°.",
-          stumpfwinkliges: "Ein Winkel größer als 90°.",
-          gleichschenkliges: "Zwei Seiten gleich lang.",
-          gleichseitiges: "Alle Seiten gleich lang.",
-        };
-        const type = pick(Object.keys(definitions));
+        const type = pick(Object.keys(triangleExamples));
         recordQuality([], type, mode);
         textDisplay = `Zeichne ein ${type} Dreieck.`;
         textPrint = `Zeichne ein ${type} Dreieck.${space(2.5)}`;
-        s = `Kontrolle: ${definitions[type]}`;
+        s = `${triangleSketch(type)}${triangleExamples[type][2]}`;
       }
       break;
     }
@@ -4728,6 +5588,20 @@ function createTask(type, selectedGrade = 5, options = {}) {
       );
   }
 
+  const calculatorRatioTable =
+    isCalculatorMode &&
+    [
+      "proportionalitaet",
+      "indirekte_proportionalitaet",
+      "prozentrechnung",
+      "prozentuale_veraenderung",
+      "zinsen",
+    ].includes(type);
+  if (calculatorRatioTable || (type === "prozentrechnung" && !isQuizMode)) {
+    const table = `<br>${htmlUtils.buildEmptyRatioTable()}`;
+    textPrint = (textPrint || textDisplay) + table;
+    if (calculatorRatioTable) textDisplay += table;
+  }
   return finish({ textDisplay, textPrint, s, answer, taskHelp, punkte });
 }
 

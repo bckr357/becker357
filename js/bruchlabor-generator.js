@@ -385,7 +385,8 @@
           ? prompt
           : `${prompt} ${picture(mark ? 0 : num)}`;
         s = `${fraction} ${picture(num)}`;
-        answer = { ...fractionAnswer(num, den), exact: true };
+        answer = fractionAnswer(num, den);
+        if (mark) answer.exact = true;
         if (interactive) answer.picker = { model, den };
         recordQuality([num, den], num / den, variant, [model, direction]);
         break;

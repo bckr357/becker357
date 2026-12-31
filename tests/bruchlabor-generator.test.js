@@ -8,7 +8,7 @@ ctx.window = ctx;
 for (const path of [
   "js/utils.js",
   "js/renderer/fraction-renderer.js",
-  "js/bruchlabor.js",
+  "js/solver/fraction-solver.js",
   "js/bruchlabor-generator.js",
   "generator/task-types.js",
   "generator/tasks.js",
@@ -163,9 +163,29 @@ test("Brüche darstellen ab Klasse 5 mit sechs Varianten in Blatt und Quiz", () 
       assert.equal(quiz.textDisplay.includes("<svg"), !mark);
       assert.equal(quiz.answer.picker?.model, mark ? model : undefined);
       assert(isCorrect(quiz.answer, num + "/" + den));
-      assert(!isCorrect(quiz.answer, 2 * num + "/" + 2 * den));
+      assert.equal(isCorrect(quiz.answer, 2 * num + "/" + 2 * den), !mark);
       assert(!isCorrect(quiz.answer, num + 1 + "/" + den));
       assert(!isCorrect(quiz.answer, ""));
     }
+  }
+});
+
+test("Beim Ablesen von 3/6 zählt auch 1/2, beim Markieren bleibt die Einteilung fest", () => {
+  const original = lab.modelTask;
+  try {
+    lab.modelTask = ({ direction, model }) => ({
+      direction,
+      model,
+      num: 3,
+      den: 6,
+    });
+    for (const variant of Object.keys(catalog.variantChoices[type])) {
+      const { answer } = ctx.createTask(type, 6, { mode: "quiz", variant });
+      assert.equal(isCorrect(answer, "1/2"), variant.startsWith("read_"));
+      assert(isCorrect(answer, "3/6"));
+      assert(!isCorrect(answer, "2/6"));
+    }
+  } finally {
+    lab.modelTask = original;
   }
 });

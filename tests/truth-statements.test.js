@@ -9,7 +9,7 @@ for (const path of [
   "generator/task-types.js",
   "generator/tasks-true-false.js",
   "js/renderer/fraction-renderer.js",
-  "js/bruchlabor.js",
+  "js/solver/fraction-solver.js",
   "js/bruchlabor-generator.js",
   "generator/tasks.js",
 ]) {

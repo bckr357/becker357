@@ -236,7 +236,7 @@
                   class="weight-input"
                   title="Gewichte (0 = einmal pro Satz)"
                 />
-                <span>{{ story.label }}</span>
+                <span>{{ story.label }}{{ storyMulti === null && story.multi ? " (mit Teilaufgaben)" : "" }}</span>
               </label>
             </div>
           </details>
@@ -1201,7 +1201,7 @@
                 type="button"
                 @click="builderGenerateTaskPreview(key)"
               >
-                {{ story.label }}
+                {{ story.label }}{{ storyMulti === null && story.multi ? " (mit Teilaufgaben)" : "" }}
               </button>
             </div>
           </details>
@@ -2303,7 +2303,7 @@
     <script src="./tasks-true-false.js"></script>
     <script src="./tasks-sachaufgaben.js"></script>
     <script src="../js/renderer/fraction-renderer.js"></script>
-    <script src="../js/bruchlabor.js"></script>
+    <script src="../js/solver/fraction-solver.js"></script>
     <script src="../js/bruchlabor-generator.js"></script>
     <script src="./tasks.js"></script>
     <script src="../js/modules/state.js"></script>

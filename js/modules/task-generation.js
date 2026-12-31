@@ -18,6 +18,13 @@ window.MTGTaskGenerationModule = {
     "lineare_gleichungen",
     "lineare_gleichungen_beidseitig",
     "lineare_gleichungen_umstellen",
+    "lineare_gleichungssysteme_gleichsetzen",
+    "lineare_gleichungssysteme_gleichsetzen_umformen",
+    "lineare_gleichungssysteme_einsetzen",
+    "lineare_gleichungssysteme_einsetzen_umformen",
+    "lineare_gleichungssysteme_addition",
+    "lineare_gleichungssysteme_addition_umformen",
+    "lineare_gleichungssysteme_frei",
   ]),
 
   renderWorksheetRow(cells, equalColumns = false) {

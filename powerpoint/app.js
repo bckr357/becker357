@@ -25,16 +25,6 @@
       name,
       keys.filter((key) => catalog.definitions[key].topic === id),
     ]);
-    for (const multi of [false, true]) {
-      groups.push([
-        multi ? "Sachaufgaben mit Teilaufgaben" : "Sachaufgaben",
-        Object.keys(stories).filter(
-          (key) =>
-            stories[key].multi === multi &&
-            catalog.isAvailable(stories[key].reference, "default", grade.value),
-        ),
-      ]);
-    }
     const available = groups.flatMap(([, items]) => items);
     if (!available.includes(selected)) selected = available[0];
     types.replaceChildren();

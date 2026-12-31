@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
-import test from "node:test";
+import { test as nodeTest } from "node:test";
 import vm from "node:vm";
+
+const hasDesigner = existsSync("unterricht");
+const test = hasDesigner
+  ? nodeTest
+  : (name, fn) => nodeTest(name, { skip: "Unterrichtsdesigner fehlt im Checkout" }, fn);
 
 const context = vm.createContext({
   URL,
@@ -16,10 +21,13 @@ const context = vm.createContext({
     }
   },
 });
-for (const name of ["baustein-renderer", "projekt"])
-  vm.runInContext(readFileSync("unterricht/" + name + ".js", "utf8"), context);
-const project = vm.runInContext("Projekt", context);
-const renderer = vm.runInContext("Baukasten", context);
+let project, renderer;
+if (hasDesigner) {
+  for (const name of ["baustein-renderer", "projekt"])
+    vm.runInContext(readFileSync("unterricht/" + name + ".js", "utf8"), context);
+  project = vm.runInContext("Projekt", context);
+  renderer = vm.runInContext("Baukasten", context);
+}
 
 test("Einblendschritte folgen der Reihenfolge von Bausteinen und Listenpunkten", () => {
   const text = { kind: "Text" };

@@ -1,5 +1,5 @@
 ﻿import assert from "node:assert/strict";
-import "../js/bruchlabor.js";
+import "../js/solver/fraction-solver.js";
 import "../js/renderer/fraction-renderer.js";
 import { test } from "node:test";
 

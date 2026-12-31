@@ -302,19 +302,34 @@
       return expectedExpr === userExpr;
     }
 
-    const samples = [0, 1, -1, 2, -2, 3, -3, 5, -5];
-    for (const sample of samples) {
-      const valueMap = Object.fromEntries(
-        vars.map((variable, index) => [variable, sample + index]),
-      );
+    const matchesAt = (valueMap) => {
       const expected = evaluateExpression(expectedExpr, valueMap);
       const actual = evaluateExpression(userExpr, valueMap);
-      if (
-        !Number.isFinite(expected) ||
-        !Number.isFinite(actual) ||
-        Math.abs(expected - actual) > 1e-6
-      ) {
-        return false;
+      return (
+        Number.isFinite(expected) &&
+        Number.isFinite(actual) &&
+        Math.abs(expected - actual) <= 1e-6
+      );
+    };
+
+    // Jede Variable einzeln variieren. Bei festen Abständen bliebe z. B.
+    // a + b für alle Proben mit b = a + 1 ununterscheidbar von 2a + 1.
+    const samples = [0, 1, -1, 2, -2, 3, -3, 5, -5];
+    const values = Object.fromEntries(vars.map((name) => [name, 1]));
+    for (const name of vars) {
+      for (const sample of samples) {
+        values[name] = sample;
+        if (!matchesAt(values)) return false;
+      }
+      values[name] = 1;
+    }
+    // Auch Produkte mit mehreren gleichzeitig veränderten Faktoren prüfen.
+    if (vars.length > 1) {
+      for (const sample of samples) {
+        vars.forEach((name, index) => {
+          values[name] = sample + index;
+        });
+        if (!matchesAt(values)) return false;
       }
     }
     return true;
@@ -381,6 +396,17 @@
     }
 
     if (answer.kind === "geometry") return checkGeometry(answer, raw);
+    if (answer.kind === "operator") {
+      const normalizeOperator = (value) =>
+        String(value ?? "")
+          .trim()
+          .replace(/[−–]/g, "-")
+          .replace(/×|·|⋅|\\cdot/g, "*")
+          .replace(/÷/g, "/")
+          .replace(/:/g, "/")
+          .replace(/⁄/g, "/");
+      return normalizeOperator(raw) === normalizeOperator(answer.value);
+    }
     if (answer.kind === "equation") {
       const sides = normalizeArithmeticEquation(raw);
       if (!sides) return false;
