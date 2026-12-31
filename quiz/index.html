@@ -17,19 +17,13 @@
     <link rel="stylesheet" href="../css/base.css" />
     <link rel="stylesheet" href="../css/shell.css" />
     <link rel="stylesheet" href="./quiz.css" />
+    <script defer data-navigation-only src="../js/modules/site-shell.js"></script>
+    <link rel="stylesheet" href="../css/interface.css" />
   </head>
-  <body>
+  <body data-ui="battle">
     <div id="app">
       <header v-if="!quizActive" class="site-header">
-        <!--
-        <button class="site-hamburger" aria-label="Hauptmenü öffnen" title="Module" type="button">
-            <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-                <line x1="2.5" y1="4" x2="17.5" y2="4"></line>
-                <line x1="2.5" y1="10" x2="17.5" y2="10"></line>
-                <line x1="2.5" y1="16" x2="17.5" y2="16"></line>
-            </svg>
-        </button>
-        -->
+        <button type="button" class="site-hamburger" aria-haspopup="dialog" aria-controls="module-navigation" aria-label="Module öffnen" title="Module"><span class="ui-icon ui-icon--menu" aria-hidden="true"></span></button>
         <a
           href="../index.html"
           class="site-header-brand"
@@ -45,23 +39,23 @@
           Ultra-Elite-Turbo-Ninja-Laser-Mathe-Battle<br />(ohne Hilfsmittel)
         </h1>
         <div class="file-input">
-          <input type="file" @change="handleFileUpload" accept=".json" />
+          <input aria-label="Quizdatei öffnen" type="file" @change="handleFileUpload" accept=".json" />
           <p v-if="importedTasks.length > 0">
-            ✅ {{ importedTasks.length }} Aufgaben geladen!
+            <span class="ui-icon ui-icon--check" aria-hidden="true"></span> {{ importedTasks.length }} Aufgaben geladen!
           </p>
         </div>
         <div class="input-row">
           <div>
             <small><b>Gruppe C</b></small
-            ><input type="number" v-model.number="sizes.C" />
+            ><input type="number" aria-label="Größe der Gruppe C" v-model.number="sizes.C" />
           </div>
           <div>
             <small><b>Gruppe B</b></small
-            ><input type="number" v-model.number="sizes.B" />
+            ><input type="number" aria-label="Größe der Gruppe B" v-model.number="sizes.B" />
           </div>
           <div>
             <small><b>Gruppe A</b></small
-            ><input type="number" v-model.number="sizes.A" />
+            ><input type="number" aria-label="Größe der Gruppe A" v-model.number="sizes.A" />
           </div>
         </div>
         <button
@@ -100,11 +94,11 @@
             </div>
 
             <div class="score-area">
-              <button class="btn--score btn--minus" @click="changeScore(g, -1)">
+              <button class="btn--score btn--minus" :aria-label="'Punkt abziehen für Gruppe ' + g" @click="changeScore(g, -1)">
                 –
               </button>
               <div class="score-display">{{ scores[g] }} Pkt.</div>
-              <button class="btn--score btn--plus" @click="changeScore(g, 1)">
+              <button class="btn--score btn--plus" :aria-label="'Punkt hinzufügen für Gruppe ' + g" @click="changeScore(g, 1)">
                 +
               </button>
             </div>
@@ -112,7 +106,7 @@
         </div>
 
         <div class="task-area">
-          <div v-if="!currentTask" class="prep-text">Macht euch bereit! 🚀</div>
+          <div v-if="!currentTask" class="prep-text">Macht euch bereit! <span class="ui-icon ui-icon--target" aria-hidden="true"></span></div>
           <template v-else>
             <div
               v-if="!showSolution"

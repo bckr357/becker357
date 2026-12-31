@@ -28,8 +28,9 @@
       src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"
     ></script>
     <link rel="stylesheet" href="./live-quiz.css" />
+    <link rel="stylesheet" href="../css/interface.css" />
   </head>
-  <body>
+  <body data-ui="practice">
     <div id="app" v-cloak>
       <main class="quiz-single-main">
         <div
@@ -188,9 +189,9 @@
                       <td>
                         {{
                           r.round && r.round === live.state.round
-                            ? "+" + r.gain + (r.bonus ? " 🔥" : "")
+                            ? "+" + r.gain
                             : "–"
-                        }}
+                        }}<span v-if="r.round && r.round === live.state.round && r.bonus" class="ui-icon ui-icon--fire" role="img" aria-label="Bonus"></span>
                       </td>
                     </tr>
                   </tbody>
@@ -291,7 +292,7 @@
               <strong>{{ live.score?.points || 0 }} Punkte</strong>
               <span>Platz {{ live.score?.rank || "–" }}</span>
               <span
-                >🔥 Serie {{ live.score?.streak || 0 }} · Rekord
+                ><span class="ui-icon ui-icon--fire" aria-hidden="true"></span> Serie {{ live.score?.streak || 0 }} · Rekord
                 {{ live.score?.best || 0 }}</span
               >
               <span>✓ {{ live.score?.correctCount || 0 }} richtig</span>
@@ -405,7 +406,7 @@
                   live.score?.bonus && live.score.round === live.state.round
                 "
               >
-                🔥 Längste Serie · 3 Bonuspunkte enthalten
+                <span class="ui-icon ui-icon--fire" aria-hidden="true"></span> Längste Serie · 3 Bonuspunkte enthalten
               </p>
               <button
                 class="btn"
@@ -421,7 +422,8 @@
 
         <template v-if="!live.joined && (!live.teacher || live.setup)">
           <div v-if="!live.teacher" class="quiz-single-header">
-            <h1 class="quiz-single-title">✅ Mathe-Quiz</h1>
+            <button type="button" class="site-hamburger" aria-haspopup="dialog" aria-controls="module-navigation" aria-label="Module öffnen" title="Module"><span class="ui-icon ui-icon--menu" aria-hidden="true"></span></button>
+            <h1 class="quiz-single-title"><span class="ui-icon ui-icon--check" aria-hidden="true"></span> Mathe-Quiz</h1>
             <a
               class="site-home-button"
               href="../index.html"
@@ -526,8 +528,7 @@
                       : 'Dunklen Modus aktivieren'
                   "
                 >
-                  <span v-if="isDarkMode">&#9728;&#65039;</span
-                  ><span v-else>&#127769;</span>
+                  <span aria-hidden="true" class="ui-icon" :class="isDarkMode ? 'ui-icon--sun' : 'ui-icon--moon'"></span>
                 </button>
               </div>
               <div
@@ -698,8 +699,7 @@
                         : 'Dunklen Modus aktivieren'
                     "
                   >
-                    <span v-if="isDarkMode">&#9728;&#65039;</span
-                    ><span v-else>&#127769;</span>
+                    <span aria-hidden="true" class="ui-icon" :class="isDarkMode ? 'ui-icon--sun' : 'ui-icon--moon'"></span>
                   </button>
                 </div>
                 <input
@@ -831,7 +831,7 @@
                   @click="startQuiz()"
                   :disabled="selectedTypes.length === 0"
                 >
-                  Quiz starten 🎲
+                  Quiz starten <span class="ui-icon ui-icon--dice" aria-hidden="true"></span>
                 </button>
                 <button
                   v-if="live.teacher"
@@ -971,19 +971,19 @@
                   class="quiz-single-streak-badge"
                   title="Aktueller Streak (aufeinanderfolgende richtige Antworten)"
                 >
-                  🔥 Serie: {{ stats.streak }}
+                  <span class="ui-icon ui-icon--fire" aria-hidden="true"></span> Serie: {{ stats.streak }}
                 </div>
                 <!--<button type="button" class="quiz-single-btn-reset" @click="resetCurrentStats" title="Laufende Zähler auf 0 zurücksetzen">🔄 Reset Zähler</button>-->
               </div>
               <div class="quiz-single-stat-group">
                 <div class="quiz-single-stat-item">
                   <span
-                    >🎯 {{ stats.correct }} von
+                    ><span class="ui-icon ui-icon--target" aria-hidden="true"></span> {{ stats.correct }} von
                     {{ stats.totalChecked }} richtig</span
                   >
                 </div>
                 <div class="quiz-single-stat-item">
-                  <span>📈 Quote:</span>
+                  <span><span class="ui-icon ui-icon--trend" aria-hidden="true"></span> Quote:</span>
                   <span class="quiz-single-stat-value">{{ successRate }}%</span>
                 </div>
               </div>
@@ -1095,7 +1095,7 @@
                     :disabled="savingGroup"
                     @click="nextTask"
                   >
-                    Nächste Aufgabe ➡
+                    Nächste Aufgabe <span class="ui-icon ui-icon--arrow" aria-hidden="true"></span>
                   </button>
                 </div>
 
@@ -1109,7 +1109,7 @@
                       : 'quiz-single-feedback--incorrect'
                   "
                 >
-                  {{ currentTask.correct ? "✅ Richtig!" : "❌ Falsch" }}
+                  <span aria-hidden="true" class="ui-icon" :class="currentTask.correct ? 'ui-icon--check' : 'ui-icon--cross'"></span> {{ currentTask.correct ? "Richtig!" : "Falsch" }}
                 </div>
               </div>
 
@@ -1125,9 +1125,8 @@
 
             <!-- CONTROLS UNTEN -->
             <div class="quiz-single-controls">
-              <button class="btn" type="button" @click="toggleDarkMode">
-                <span v-if="isDarkMode">&#9728;&#65039;</span
-                ><span v-else>&#127769;</span>
+              <button class="btn" type="button" @click="toggleDarkMode" aria-label="Farbmodus wechseln">
+                <span aria-hidden="true" class="ui-icon" :class="isDarkMode ? 'ui-icon--sun' : 'ui-icon--moon'"></span>
               </button>
               <button class="btn" type="button" @click="exitQuiz">
                 Quiz beenden
@@ -1175,7 +1174,7 @@
           aria-modal="true"
           aria-labelledby="completion-title"
         >
-          <div class="quiz-completion-icon" aria-hidden="true">🎉</div>
+          <div class="quiz-completion-icon" aria-hidden="true"><span class="ui-icon ui-icon--trophy" aria-hidden="true"></span></div>
           <h2 id="completion-title">Herzlichen Glückwunsch!</h2>
           <p>
             Du hast {{ completionModal.group ? "den" : "die Aufgabe" }}

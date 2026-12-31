@@ -15,10 +15,10 @@
         box-sizing: border-box;
         padding-top: env(safe-area-inset-top, 0px);
         padding-bottom: env(safe-area-inset-bottom, 0px);
-        --bg: #f4f6f9;
-        --card: #fff;
-        --ink: #1d2433;
-        --mute: #667085;
+        --bg: var(--ui-page);
+        --card: var(--ui-surface);
+        --ink: var(--ui-text);
+        --mute: var(--ui-muted);
         --line: #c9d0dc;
         --pos: #1a6fd1;
         --neg: #d9531e;
@@ -30,10 +30,10 @@
       }
       @media (prefers-color-scheme: dark) {
         :root:not([data-theme="light"]) {
-          --bg: #11151c;
-          --card: #1a202b;
-          --ink: #e8ecf3;
-          --mute: #9aa4b5;
+          --bg: var(--ui-page);
+          --card: var(--ui-surface);
+          --ink: var(--ui-text);
+          --mute: var(--ui-muted);
           --line: #3a4354;
           --pos: #5aa2ff;
           --neg: #ff8a5c;
@@ -45,10 +45,10 @@
         }
       }
       :root[data-theme="dark"] {
-        --bg: #11151c;
-        --card: #1a202b;
-        --ink: #e8ecf3;
-        --mute: #9aa4b5;
+        --bg: var(--ui-page);
+        --card: var(--ui-surface);
+        --ink: var(--ui-text);
+        --mute: var(--ui-muted);
         --line: #3a4354;
         --pos: #5aa2ff;
         --neg: #ff8a5c;
@@ -136,9 +136,9 @@
         border-color: var(--pos);
       }
       button.pri {
-        background: var(--pos);
-        border-color: var(--pos);
-        color: #fff;
+        background: var(--ui-action);
+        border-color: var(--ui-action);
+        color: var(--ui-on-action);
       }
       .seg {
         display: flex;
@@ -254,9 +254,9 @@
         --neg: var(--cn);
       }
       button.hl {
-        background: var(--ok);
-        border-color: var(--ok);
-        color: #fff;
+        background: var(--ui-action);
+        border-color: var(--ui-action);
+        color: var(--ui-on-action);
         font-weight: 650;
         padding: 8px 18px;
       }

@@ -61,9 +61,130 @@
   const diagrams = (...parts) =>
     `<div style="display:flex;align-items:center;gap:0.35em;flex-wrap:wrap;justify-content:center">${parts.join("")}</div>`;
 
+  function properNumerator(d) {
+    return pick(
+      MTGBruchlabor.range(1, d - 1).filter((n) => mathUtils.getGcd(n, d) === 1),
+    );
+  }
+
   function understanding(variant, quiz, recordQuality) {
     const operation =
-      variant || pick(["compare", "complement", "equivalent", "line"]);
+      (quiz && variant === "common" ? null : variant) ||
+      pick([
+        "compare",
+        "complement",
+        "equivalent",
+        "line",
+        "reduce_gap",
+        "expand_gap",
+        "between",
+        ...(quiz ? [] : ["common"]),
+      ]);
+    if (operation === "between" || operation === "common") {
+      // Verschiedene gekürzte Brüche, beide müssen erweitert werden.
+      const [d, e] = pick([
+        [2, 3],
+        [3, 4],
+        [4, 6],
+        [3, 5],
+        [4, 5],
+        [6, 9],
+        [6, 8],
+        [8, 12],
+        [5, 6],
+      ]);
+      const n = properNumerator(d);
+      const m = properNumerator(e);
+      const { x, y, common } = calculate("compare", { n, d, m, e });
+      const ordered =
+        x < y
+          ? [
+              [n, d],
+              [m, e],
+            ]
+          : [
+              [m, e],
+              [n, d],
+            ];
+      const [[a, b], [c, f]] = ordered;
+      const left = frac(a, b);
+      const right = frac(c, f);
+      const picture = diagrams(strip(a, b), strip(c, f));
+      const low = Math.min(x, y);
+      const high = Math.max(x, y);
+      const values = [a / b, c / f];
+      if (operation === "common") {
+        recordQuality(values, common, operation, [low, high]);
+        return {
+          textDisplay:
+            "Erweitere beide Brüche auf den kleinsten gemeinsamen Nenner. " +
+            math(left + "\\quad " + right) +
+            picture,
+          s:
+            "Hauptnenner: " +
+            common +
+            ". " +
+            math(
+              left +
+                " = " +
+                frac(low, common) +
+                "\\qquad " +
+                right +
+                " = " +
+                frac(high, common),
+            ) +
+            diagrams(strip(low, common), strip(high, common)),
+          answer: numericAnswer(common),
+          taskHelp: { text: "Bestimme das kgV der beiden Nenner." },
+        };
+      }
+      const mid = frac(x + y, 2 * common);
+      recordQuality(values, (x + y) / (2 * common), operation);
+      return {
+        textDisplay:
+          "Finde einen Bruch dazwischen. " +
+          math(left + " \\lt \\square \\lt " + right) +
+          picture,
+        s:
+          "Zum Beispiel " +
+          math(left + " \\lt " + mid + " \\lt " + right) +
+          picture,
+        answer: {
+          ...fractionAnswer(x + y, 2 * common),
+          bounds: [low, high, common],
+        },
+        taskHelp: {
+          text: "Erweitere auf einen gemeinsamen Nenner. Liegen die Zähler direkt nebeneinander, erweitere beide Brüche nochmals mit 2.",
+        },
+      };
+    }
+    if (operation === "reduce_gap" || operation === "expand_gap") {
+      const reduce = operation === "reduce_gap";
+      const d = randInt(2, 9);
+      const n = properNumerator(d);
+      const k = randInt(2, Math.floor(24 / d));
+      const [a, b, x, y] = reduce ? [n * k, d * k, n, d] : [n, d, n * k, d * k];
+      const top = chance(0.5);
+      const missing = top ? x : y;
+      const gap = top ? frac("\\square", y) : frac(x, "\\square");
+      recordQuality([a, b, top ? y : x], missing, operation, [
+        top ? "num" : "den",
+      ]);
+      return {
+        textDisplay:
+          (reduce ? "Kürze" : "Erweitere") +
+          " und ergänze die fehlende Zahl. " +
+          math(frac(a, b) + " = " + gap) +
+          strip(a, b),
+        s: math(frac(a, b) + " = " + frac(x, y)) + strip(x, y),
+        answer: numericAnswer(missing),
+        taskHelp: {
+          text: reduce
+            ? "Teile Zähler und Nenner durch dieselbe Zahl."
+            : "Multipliziere Zähler und Nenner mit derselben Zahl.",
+        },
+      };
+    }
     const level = operation === "compare" ? 0 : pick([0, 1]);
     const task =
       operation === "line"
@@ -313,6 +434,13 @@
     const fractionGap = (z, n, op, otherZ, otherN, result = "") => {
       const index = randInt(0, otherN === 1 ? 1 : 3);
       const numbers = [z, n, otherZ, otherN];
+      if (type === "brueche_kuerzen") {
+        recordQuality(
+          numbers,
+          numbers[index],
+          z > otherZ ? "reduce_gap" : "expand_gap",
+        );
+      }
       fillGap(
         numbers[index],
         (gap) => {
@@ -325,16 +453,24 @@
       );
     };
 
-    if (type === "brueche_verstehen") {
+    const reduction =
+      type === "brueche_kuerzen"
+        ? options.variant ||
+          (column
+            ? "reduce"
+            : pick(["reduce", "reduce_visual", "reduce_gap", "expand_gap"]))
+        : null;
+    if (type === "brueche_verstehen" || reduction?.endsWith("_gap")) {
       const exercise = understanding(
-        options.variant,
+        reduction || options.variant,
         isQuizMode && !options.manualQuiz,
         recordQuality,
       );
       return finish({ ...exercise, textPrint: "" });
     }
-    if (options.variant?.endsWith("_visual")) {
-      const operation = options.variant.slice(0, -7);
+    const visualVariant = reduction || options.variant;
+    if (visualVariant?.endsWith("_visual")) {
+      const operation = visualVariant.slice(0, -7);
       const exercise = visualArithmetic(operation, grade, recordQuality);
       const graphic = illustration(operation, exercise.task);
       const hints = {
@@ -417,7 +553,7 @@
         const allowNegativeDecimals = grade >= 7;
         // Beide Multiplikationsvarianten bleiben links gleich wahrscheinlich.
         const rdLocal = Math.random();
-        if (column ? useFirstOperation && rdLocal > 0.5 : rdLocal > 0.7) {
+        if (useFirstOperation == null ? rdLocal > 0.7 : useFirstOperation && rdLocal > 0.5) {
           const a = allowNegativeDecimals ? trueDec(-9, 9) : trueDec(0, 9);
           const b = allowNegativeDecimals ? rnd(-7, 7) : rnd(1, 7);
           if (chooseGap(0.3)) {
@@ -806,6 +942,7 @@
         }
 
         textDisplay = `Kürze vollständig: \\( \\quad${formatUtils.formatFraction(Z, N)} = \\)`;
+        recordQuality([Z / N], z_base / n_base, "reduce");
         answer = fractionAnswer(z_base, n_base, true);
 
         // Lösungsweg mit \underset unter dem Gleichheitszeichen

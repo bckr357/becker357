@@ -36,10 +36,9 @@ Jeder Renderer liefert dieses Objekt (erzeugt von `MTGRendererBase.erzeugeRender
 
 | Eintrag | Bedeutung |
 |---|---|
-| `zeichne<Figur>(ziel, ergebnis, optionen)` | `Promise<SVGElement>`; zeichnet in das Ziel und erfüllt sich, nachdem MathJax gesetzt hat |
-| `zeichne<Figur>AlsSvg(ergebnis, optionen)` | SVG-String; synchron, ohne DOM, immer mit Klartext-Beschriftung, CSS ist im SVG eingebettet |
+| `zeichne(ziel, ergebnis, optionen)` | `Promise<SVGElement>`; zeichnet in das Ziel und erfüllt sich, nachdem MathJax gesetzt hat |
+| `zeichneAlsSvg(ergebnis, optionen)` | SVG-String; synchron, ohne DOM, immer mit Klartext-Beschriftung, CSS ist im SVG eingebettet |
 | `zeichneAlsTexSvg(ergebnis, optionen)` | SVG-String zur Einbettung in HTML mit MathJax. Die Beschriftung erscheint zunächst als Klartext und wechselt nach dem Formelsatz zu TeX. |
-| `zeichne(…)` / `zeichneAlsSvg(…)` | dieselben Funktionen unter allgemeinem Namen (für einen späteren Verteiler) |
 | `standardoptionen()` | frische Kopie der Standardoptionen (kein veränderbares Konstantenobjekt) |
 | `figur` | Kennung der Figur, z. B. `'dreieck'` |
 
@@ -50,7 +49,7 @@ Jeder Renderer liefert dieses Objekt (erzeugt von `MTGRendererBase.erzeugeRender
 Der Renderer **rechnet nichts nach**. Er liest nur:
 
 - `zeichnungsmasse` – exakte Maßzahlen für die Geometrie und die Pflichtmaße der Figurdefinition
-- `masse` und `groessen` – Maßzahlen für die Beschriftung sowie Rückfall für ältere Ergebnisse
+- `masse` und `groessen` – Maßzahlen für die Beschriftung
 - `gegeben` – Objekt; nur die Schlüssel zählen (gegebene Maße werden grün, berechnete blau)
 - `einheit` – `{ laenge }`; die Option `einheit` überschreibt sie (`''` = keine Einheit)
 - `rundung` – `{ stellen }`; sie bestimmt die Nachkommastellen, solange die Option `stellen` nicht gesetzt ist (fehlt sie, gelten 2)
@@ -60,11 +59,11 @@ Der Renderer **rechnet nichts nach**. Er liest nur:
 Beispiele:
 
 ```js
-{ figur: 'dreieck', masse: { … }, gegeben: { … }, einheit: { laenge: 'cm' } }
-{ figur: 'viereck', typ: 'raute', masse: { … }, gegeben: { … }, einheit: { laenge: 'cm' } }
+{ figur: 'dreieck', zeichnungsmasse: { … }, masse: { … }, gegeben: { … }, einheit: { laenge: 'cm' } }
+{ figur: 'viereck', typ: 'raute', zeichnungsmasse: { … }, masse: { … }, gegeben: { … }, einheit: { laenge: 'cm' } }
 ```
 
-Auch jede Lösung in `loesungen` trägt `figur` und `typ` (fehlen sie dort, gelten die des Gesamtergebnisses; ein abweichender Typ wirft einen Fehler). Das alte Viereck-Format `{ viereck: '<typ>' }` wird übergangsweise noch gelesen (`veralteteTypkennung` in der Figurdefinition), gilt aber als veraltet und fällt weg, sobald der Solver umgestellt ist.
+Auch jede Lösung in `loesungen` trägt `figur` und `typ` (fehlen sie dort, gelten die des Gesamtergebnisses; ein abweichender Typ wirft einen Fehler).
 
 ## 4. Optionen
 
@@ -147,7 +146,7 @@ Ein Renderer enthält **keine** eigene Optionsprüfung, kein eigenes CSS, keine 
 | Feld | Typ | Bedeutung |
 |---|---|---|
 | `figur` | String | Kennung, z. B. `'dreieck'` (CSS-Klasse und `renderer.figur`) |
-| `name` | String | Namensteil der API, z. B. `'Dreieck'` → `zeichneDreieck` |
+| `name` | String | Name der Figur in Fehlermeldungen |
 | `ecken` | Array | Eckbuchstaben, gegen den Uhrzeigersinn |
 | `seiten` | Array | Maßschlüssel der Seite von Ecke *i* zu Ecke *i+1* |
 | `winkel` | Array | Maßschlüssel des Innenwinkels an Ecke *i* |
@@ -155,7 +154,6 @@ Ein Renderer enthält **keine** eigene Optionsprüfung, kein eigenes CSS, keine 
 | `pflichtmasse` | Array, Objekt oder Funktion | Maße, die im Ergebnis vorhanden und > 0 sein müssen; Objekt `{ alle, alternativen }`; eine Funktion erhält den erkannten Typ |
 | `hilfslinienSchluessel` | Array | alle möglichen Hilfslinien der Figur (für `hilfslinien` und `spiegeln`) |
 | `typen` | Objekt | erlaubte Typen mit Anzeigename, z. B. `{ raute: 'Raute', … }`; ein einziger Eintrag macht `typ` im Ergebnis optional |
-| `veralteteTypkennung(e)` | Funktion, optional | liest ein Ergebnis im alten Format und liefert den Typ oder `null`; nur für die Übergangszeit |
 | `punkte(m)` | Funktion | Eckpunkte `[[x, y], …]`, mathematisch (y nach oben), gegen den Uhrzeigersinn |
 | `hilfslinien(typ)` | Funktion | Liste der Hilfslinien dieses Typs |
 | `zeichne(k, Bausteine)` | Funktion, optional | eigene Zeichenroutine statt `zeichnePolygon` |
@@ -209,58 +207,7 @@ return Basis.erzeugeRenderer({
 - Keine Berechnung der Mathematik im Renderer, die der Solver schon liefert; Geometrie nur für die Lage der Punkte.
 - Typografische Anführungszeichen („…“) in Meldungen, gerade `'` und `"` im Code.
 
-## 9. Was sich gegenüber den alten Dateien geändert hat
-
-### Umbenannte Optionen (alte Namen werfen einen Fehler mit dem neuen Namen)
-
-| Alt | Neu |
-|---|---|
-| Dreieck: `hoehen: { a, b, c, spiegeln }` | `hilfslinien: { ha, hb, hc }`, `spiegeln: { ha, hb, hc }` |
-| Viereck: `zeige.hoehe`, `hoeheA`, `hoeheB` | `hilfslinien.h`, `ha`, `hb` |
-| Viereck: `zeige.diagonalen` | `hilfslinien.e` und `hilfslinien.f` |
-| Dreieck: `winkel: { radius, position[], abstand[] }` | `winkelbeschriftung: { alpha: { position, abstand }, … }` und `stil.winkelradius` |
-| Dreieck: `zeige.unbekannteBeschriftungen` | `zeige.bezeichnungen` |
-| `stil.strichstaerke` (Viereck) | `stil.linienbreite` |
-| `farben.neutral` (Dreieck) | `farben.text` |
-| `farben.fuellung` (Viereck) | `farben.flaeche` |
-| Dreieck: `hervorhebungen.dreieck` | `hervorhebungen.figur` |
-| Dreieck: `formelsatz: true/false` | `formelsatz: 'tex'` / `'html'` |
-| Solver-Ergebnis Viereck: `viereck: '<typ>'` | `figur: 'viereck'`, `typ: '<typ>'` (alt wird übergangsweise gelesen) |
-| Dreieck: `STANDARD_OPTIONEN` (Konstante) | `standardoptionen()` (Funktion) |
-| Klassen `mtg-tri-*`, `mtg-quad-*`, `mtg-fo-*`; Style-IDs der Einzelrenderer | `mtg-r-*`, `#mtg-renderer-css` |
-
-### Neu in beiden Renderern
-
-- Viereck: `zeige.seiten`, `winkel`, `ecken`, `werte`; Hervorhebungen als Objekt mit `linie`, `flaeche`, `marke`, `betont`; `hervorhebungen.figur`.
-- Dreieck: `loesung` (Index) statt manuellem Übergeben der Lösung (ein übergebenes Einzellösungs-Objekt mit `figur: 'dreieck'` funktioniert weiter); strenge Prüfung aller Optionen und Farben; Wettlauf-Schutz und Klartext-Anzeige, bis MathJax da ist; Zielelement darf ein `<svg>` sein (blieb vom Dreieck erhalten, jetzt auch beim Viereck).
-- Beide: Marken `ring`, `unterstrich`, `plakette` auch im Klartext-Modus.
-
-### Änderungen in Version 1.1.0 (`renderer-base.js`, `triangle-renderer.js`)
-
-- **`darstellung`** (`'schraegbild'`, `'netz'`, `'zweitafelbild'`) hatte in keinem Vielecks-Renderer eine Wirkung. Seit 1.2.0 gilt sie nur noch für Figuren, deren Definition `darstellungen` angibt (Körper); beim Dreieck und Viereck ergibt sie den Fehler „gibt es bei dieser Figur nicht“. Die Zeichenroutine eines Körper-Renderers liest `k.o.darstellung`.
-- **Neu dokumentiert:** `seitenbeschriftung` (`'parallel'` / `'waagerecht'`) war schon in der Base vorhanden, fehlte aber hier.
-- `stellen` hat den Standard `null`: Es gilt `rundung.stellen` des Solver-Ergebnisses (sonst 2). Skizze und Rechenweg zeigen damit gleich viele Stellen.
-- `hilfslinien.<maß>` hat den Standard `null` (automatisch): Ein gegebenes Maß, z. B. eine gegebene Höhe, wird gezeichnet, auch wenn der Schalter nicht gesetzt ist. `false` unterdrückt die Linie weiterhin. Das gilt für alle Renderer, auch für gegebene Diagonalen oder Höhen beim Viereck.
-- Rechter Winkel: Maßgebend ist der Winkel aus `masse`. Vorher entschied die gezeichnete Figur, bei „alles auf 2 Stellen“ fehlte deshalb der Punkt (z. B. Katheten 1 und 1, Hypotenuse 1,41).
-- Dreieck: `punkte` toleriert gerundete, beinahe flache Dreiecke (vorher Fehler, z. B. a = b = 5, γ = 179° bei „alles auf 2 Stellen“) und kleine Maße (vorher Fehler ab Seiten unter etwa 0,00003). Eine Verletzung der Dreiecksungleichung um mehr als 1 % der längsten Seite bleibt ein Fehler.
-- `aria-label` heißt jetzt „Skizze: Dreieck ABC“ (vorher fehlte das Leerzeichen: „DreieckABC“).
-- Fehlermeldung bei zu großem `loesung`-Index ist grammatisch richtig („nur eine Lösung“).
-
-### Änderungen in Version 1.3.0 (`renderer-base.js`, `triangle-renderer.js`)
-
-- **`zeichnungsversatz` wirkt jetzt im Renderer.** Vorher war `zeichnungsversatzPunkte` eine leere Funktion; die Oberfläche hat stattdessen die *Eingaben* gestört und neu gerechnet. Das hat rechte Winkel zerstört, bei Fehlern still nichts getan und Skizze und Solver vermischt. Entfernt: die Optionen `beschriftungsmasse` und `beschriftungsgegeben` (undokumentierte Hilfen dafür) sowie der Alias `offset` (Fehlermeldung nennt den neuen Namen).
-- **`eckendrehung` ist dokumentiert und allgemein.** Der Sonderfall `def.figur === 'dreieck'` in der Base und die Zweige in `triangle-renderer.js` (`punkte`) sind weg; die Base ordnet die Ecken um und dreht die Figur. `punkte(m)` hat nur noch einen Parameter.
-
-### Geändertes Verhalten (bitte beachten)
-
-- `zeichneDreieckAlsSvg` liefert jetzt wirklich Klartext. Vorher enthielt der String bei `formelsatz: true` rohe `\( … \)`-Schreibweise.
-- Die Höhenbeschriftung des Dreiecks hängt nicht mehr an `zeige.seiten`, sondern wie alle Maße an `bezeichnungen`/`werte`.
-- `zeige.winkel: false` blendet beim Dreieck auch den Rechtwinkelpunkt aus (vorher blieb er stehen).
-- `hervorhebung: 'keine'` ignoriert `hervorhebungen` jetzt auch beim Dreieck.
-- Abstände der Beschriftungen sind angeglichen (Seiten: `seitenabstand` + 0,8 × Schrift; Winkel und Hilfslinien: nach Textgröße); die Lage kann sich um wenige Pixel verschieben. Die Höhe `hc` liegt wie bisher standardmäßig innen.
-- Eigenfarben werden als CSS-Farbwerte geprüft (kein Einschleusen weiterer CSS-Angaben).
-
-## 10. Offene Punkte
+## 9. Offene Punkte
 
 - **Versatz bei Vierecken:** Rechte Winkel und die Symmetrie von Drachen und gleichschenkligen Trapezen bleiben erhalten.
 - **Überlagerte Beschriftungen:** Bei stumpfen Dreiecken mit eingeschalteten Höhen können sich Beschriftungen von Höhen, Seiten und Winkeln überdecken (z. B. `hb` mit `c`). Die Lage wird nicht gegeneinander geprüft; Abhilfe: `spiegeln`, `winkelbeschriftung.<winkel>.abstand` oder weniger Hilfslinien.
@@ -269,7 +216,7 @@ return Basis.erzeugeRenderer({
 - **Tests:** Die Renderer wurden in Node (Geometrie gegen den alten Viereck-Renderer, Fehlermeldungen, DOM-Ablauf mit jsdom und simuliertem MathJax) und als Klartext-SVG in Chromium geprüft. Version 1.1.0 wurde zusätzlich mit echten Ergebnissen von `triangle-solver.js` (SSS, SWS, WSW, SsW mit zwei Lösungen, Seite-Höhe-Seite; alle drei Rundungsmodi) in Node und in Chromium getestet, einschließlich Zielelement `<svg>`, Wettlauf-Schutz und Klartext-Rückfall ohne MathJax. Der TeX-Modus mit echtem MathJax muss einmal im Browser angesehen werden.
 
 ## Körper-Renderer (`solid-renderer.js`, `MTGKoerperRenderer`)
-`zeichneKoerper(ziel, ergebnis, optionen)` / `zeichneKoerperAlsSvg(…)` zeichnen das Ergebnis von `MTGSolidSolver.berechneKoerper(…)` als reine Linienzeichnung. Der Renderer rechnet keine Körpermaße nach; die Zeichengeometrie folgt aus `zeichnungsmasse` oder einer gewählten Standardvorlage. Fehlen Maße für eine maßstäbliche Zeichnung, meldet der Renderer die fehlenden Angaben. Das Prisma berechnet die Eckpunkte seiner Grundfläche selbst und braucht keine anderen Renderer-Dateien.
+`zeichne(ziel, ergebnis, optionen)` / `zeichneAlsSvg(…)` zeichnen das Ergebnis von `MTGSolidSolver.berechneKoerper(…)` als reine Linienzeichnung. Der Renderer rechnet keine Körpermaße nach; die Zeichengeometrie folgt aus `zeichnungsmasse` oder einer gewählten Standardvorlage. Fehlen Maße für eine maßstäbliche Zeichnung, meldet der Renderer die fehlenden Angaben. Das Prisma berechnet die Eckpunkte seiner Grundfläche selbst und braucht keine anderen Renderer-Dateien.
 
 **Darstellungen** (Option `darstellung`):
 1. **`schraegbild`** (Standard) – Kavalierperspektive: Frontfläche unverzerrt, Tiefenkanten unter 45° (`schraegbild.winkel`) um den Faktor ½ (`schraegbild.faktor`) nach rechts oben (`schraegbild.richtung: 'links'` für links oben). **Kreise (Schulansicht, `schraegbild.kreise: 'schule'`, Standard):** Bei Zylinder, Hohlzylinder, Kegel, Kegelstumpf und Kugel werden die Kreise als achsenparallele Ellipsen gezeichnet: Die Tiefe läuft bei stehenden Körpern senkrecht (90°), bei liegenden waagerecht (0°), jeweils mit dem Faktor `schraegbild.faktor`. Die Mantellinien von Kegel und Kegelstumpf sind echte **Tangenten** an die Ellipsen (Berührpunkte leicht hinter den Eckpunkten); gestrichelt ist nur der hintere Bogen von einem Berührpunkt zum anderen, der Rest der Ellipse ist durchgezogen. Bei Zylinder und Hohlzylinder liegen die Berührpunkte genau an den äußeren Eckpunkten. Die Hilfslinie `mantellinie` ist die rechte Umrisslinie. Die Kugel erscheint als Kreis mit Äquator-Ellipse. `'kavalier'` verzerrt die Kreise wie alle Kanten (45°); bei der Lage `liegend-vorn` ist das immer so, weil der vordere Kreis dort unverzerrt bleibt. Verdeckte Kanten gestrichelt (`verdeckteKanten: false` blendet sie aus). Verdeckt heißt: keine Nachbarfläche der Kante zeigt zum Betrachter; Kreise werden abgetastet, Umrisslinien von Zylinder, Kegel, Stümpfen und Kugel analytisch bestimmt. Bei Hohlzylindern ist der untere Innenkreis nur sichtbar, wenn die Sichtlinie durch die obere Öffnung geht.
@@ -323,7 +270,7 @@ const bild = MTGLineRenderer.zeichneAlsTexSvg(ergebnis, {
 
 ## Exakte Zeichnungsmaße, Vorlagen und Versatz
 
-Der Renderer verwendet `zeichnungsmasse` für die Geometrie und die Pflichtmaßprüfung. Für Beschriftungen gelten weiterhin `masse` und `groessen`. Bei älteren Ergebnisobjekten ohne `zeichnungsmasse` dienen diese Felder auch als Zeichenmaße.
+Der Renderer verwendet `zeichnungsmasse` für die Geometrie und die Pflichtmaßprüfung. Für Beschriftungen gelten weiterhin `masse` und `groessen`.
 
 Eine Figurdefinition mit `zeichenmasse(daten, optionen)` darf vor der Pflichtmaßprüfung eine Standardvorlage einsetzen. So kann der Körperrenderer bei `standardgeometrie: true` auch ein Ergebnis aus Volumen und Dichte zeichnen. In diesem Fall blendet er Zahlenwerte und Legende aus. Eine maßstäbliche Zeichnung erfordert die Maße der konkreten Figur.
 

@@ -1,0 +1,16 @@
+/* Screen UI only. Keep print metrics and generated output independent. */
+@import url("components.css") screen;
+@import url("forms.css") screen;
+@import url("navigation.css") screen;
+@import url("layouts.css") screen;
+
+@media print {
+  [data-site-bar],
+  .site-hamburger,
+  .site-nav-drawer,
+  .ui-screen-note,
+  .site-footer,
+  .cookie-notice {
+    display: none !important;
+  }
+}

@@ -114,9 +114,6 @@ window.MTGStateModule = {
       if (task.visibleCells?.length > 1) {
         return (points || 1) * task.visibleCells.length;
       }
-      if (!task.visibleCells && task.textPrint?.includes('<table class="two-column-task">')) {
-        return (points || 1) * 2;
-      }
       return points;
     };
 

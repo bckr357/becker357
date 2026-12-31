@@ -1,10 +1,10 @@
 ﻿:root {
-  --primary: #0000cc;
+  --primary: var(--ui-emerald);
   --slate-800: #1e293b;
   --slate-100: #f1f5f9;
-  --gold: #ebaf24;
-  --green: #009900;
-  --red: #ef4444;
+  --gold: var(--ui-warning);
+  --green: var(--ui-emerald);
+  --red: #dc2626;
 }
 
 body {
@@ -175,7 +175,7 @@ body {
   background: var(--red);
 }
 .card-b {
-  background: var(--gold);
+  background: #99500b;
 }
 .card-c {
   background: var(--green);
@@ -183,11 +183,11 @@ body {
 
 .btn--plus {
   background: white;
-  color: #16a34a;
+  color: var(--ui-emerald);
   padding: 8px 20px;
 }
 .btn--minus {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgb(0 0 0 / 16%);
   color: white;
   padding: 8px 12px;
   font-size: 0.9rem;
@@ -220,11 +220,11 @@ body {
   background: #fafafa;
 }
 .math-text {
-  font-size: 4.5rem;
+  font-size: clamp(2rem, min(5vw, 8vh), 7rem);
 }
 .prep-text {
-  font-size: 3.5rem;
-  color: #94a3b8;
+  font-size: clamp(1.75rem, 4vw, 4rem);
+  color: var(--ui-muted);
   font-weight: 300;
   font-style: italic;
 }
@@ -303,4 +303,26 @@ mjx-container[jax="CHTML"][display="true"] {
     transform: translateY(350px) rotate(720deg);
     opacity: 0;
   }
+}
+
+@media screen {
+  .quiz-view {height:100dvh; padding:clamp(10px,1.3vw,24px)}
+  .battle-zone {margin-inline:clamp(0px, 12vw - 120px, 12vw); gap:clamp(8px,1.2vw,24px)}
+  .id-row {gap:clamp(8px,2vw,50px)}
+  .score-display {font-size:clamp(1.25rem,2.4vw,3rem)}
+  .task-area {min-height:0; overflow:auto; padding:clamp(12px,3vh,40px)}
+  .math-text {max-width:100%;margin:auto}
+  .control-bar {flex-wrap:wrap; gap:var(--space-2)}
+  .btn-ui {min-width:0;padding:clamp(10px,1.6vh,18px) clamp(12px,1.6vw,30px)}
+  .quiz-title {font-size:clamp(1rem,1.6vw,2rem);text-align:center}
+}
+@media screen and (max-width:1100px), screen and (max-height:750px) {
+  .group-card {padding:10px; min-height:0;gap:8px}
+  .id-row {font-size:1.1rem}
+  .id-badge {height:50px;line-height:50px;min-width:60px;font-size:2rem}
+  .btn--score {min-width:38px; padding:8px}
+  .top-nav,.battle-zone {margin-bottom:var(--space-2)}
+}
+@media (prefers-reduced-motion:reduce) {
+  .confetti {display:none}
 }

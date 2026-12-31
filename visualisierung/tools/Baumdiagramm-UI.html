@@ -12,33 +12,33 @@
     <link rel="stylesheet" href="../../css/typography.css" />
     <style>
       :root {
-        --bg: #fafaf7;
-        --card: #fff;
-        --fg: #1d1d1b;
-        --mut: #6a6a64;
+        --bg: var(--ui-page);
+        --card: var(--ui-surface);
+        --fg: var(--ui-text);
+        --mut: var(--ui-muted);
         --line: #b9b9b0;
-        --bd: #dcdcd2;
+        --bd: var(--ui-line);
         box-sizing: border-box;
         padding-top: env(safe-area-inset-top, 0px);
         padding-bottom: env(safe-area-inset-bottom, 0px);
       }
       @media (prefers-color-scheme: dark) {
         :root:not([data-theme="light"]) {
-          --bg: #17181a;
-          --card: #222426;
-          --fg: #ececea;
-          --mut: #a0a09a;
+          --bg: var(--ui-page);
+          --card: var(--ui-surface);
+          --fg: var(--ui-text);
+          --mut: var(--ui-muted);
           --line: #5b5d60;
-          --bd: #3a3c3f;
+          --bd: var(--ui-line);
         }
       }
       :root[data-theme="dark"] {
-        --bg: #17181a;
-        --card: #222426;
-        --fg: #ececea;
-        --mut: #a0a09a;
+        --bg: var(--ui-page);
+        --card: var(--ui-surface);
+        --fg: var(--ui-text);
+        --mut: var(--ui-muted);
         --line: #5b5d60;
-        --bd: #3a3c3f;
+        --bd: var(--ui-line);
       }
       html {
         scroll-padding-top: env(safe-area-inset-top, 0px);

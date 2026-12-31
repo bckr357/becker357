@@ -11,7 +11,9 @@ vm.runInNewContext(readFileSync("js/modules/share-link.js", "utf8"), {
   btoa,
 });
 const keys = Array.from({ length: 120 }, (_, i) => "type" + i);
-const codec = window.MTGShareLinkModule.createCodec(keys);
+const codec = window.MTGShareLinkModule.createCodec(
+  Object.fromEntries(keys.map((key, index) => [key, index])),
+);
 const write = (types, weights, weightsEnabled = true) =>
   codec.write("?w=old", { grade: 10, types, weights, weightsEnabled });
 
@@ -41,4 +43,53 @@ test("Gewichte benötigen ein Präfix, relative Gewichte zusätzlich t", () => {
   assert.equal(codec.read("?w=.AHI").weights.type7, 2);
   assert.equal(codec.read("?w=Mg").weights, null);
   assert.equal(codec.read("?w=*Mg").weights, null);
+});
+
+test("LGS-Links behalten Varianten, Reihenfolge und Gewichtung", () => {
+  vm.runInNewContext(readFileSync("generator/task-types.js", "utf8"), { window });
+  const codec = window.MTGShareLinkModule.createCodec(window.MTGShareLinkTypeRegistry);
+  const type = "lineare_gleichungssysteme";
+  const variants = ["gleichsetzen", "addition_umformen"];
+  const url = codec.write(window.location.href, {
+    grade: 8,
+    types: [type],
+    variants: { [type]: variants },
+    individualTaskTypeOrder: [type],
+    weights: { [type]: 3 },
+    weightsEnabled: true,
+  });
+  const restored = codec.read(url);
+  assert.deepEqual([...restored.types], [type]);
+  assert.deepEqual([...restored.individualTaskTypeOrder], [type]);
+  assert.deepEqual([...restored.variants[type]], variants);
+  assert.equal(restored.weights[type], 3);
+  assert.equal(codec.write(url, { ...restored, variants: {} }).searchParams.has("v"), false);
+});
+
+test("Unbekannte IDs und Parameter aktivieren keine Aufgaben", () => {
+  const result = codec.read("?t=AQH_&order=255&mode=calculator&group=type");
+  assert.deepEqual([...result.types], []);
+  assert.deepEqual([...result.individualTaskTypeOrder], []);
+  assert.equal(result.taskMode, "standard");
+  assert.equal(result.worksheetGroupByType, false);
+});
+
+test("Alle Variantengruppen lassen sich gemeinsam als Bitmasken teilen", () => {
+  vm.runInNewContext(readFileSync("generator/task-types.js", "utf8"), { window });
+  const { variantChoices, variantBitOrder } = window.MTGTaskTypes;
+  const codec = window.MTGShareLinkModule.createCodec(window.MTGShareLinkTypeRegistry);
+  const types = Object.keys(variantChoices);
+  const variants = {};
+  for (const type of types) {
+    const order = Array.from(variantBitOrder[type]).filter(Boolean);
+    assert.deepEqual([...order].sort(), Object.keys(variantChoices[type]).sort());
+    variants[type] = [order.at(-1)];
+  }
+  variants.zahlenfolgen = ["add", "add_mul"];
+  const url = codec.write(window.location.href, { types, variants });
+  assert.ok(url.searchParams.get("v").split("-").includes("152.33"));
+  const restored = codec.read(url);
+  for (const type of types) {
+    assert.deepEqual(Array.from(restored.variants[type]), variants[type]);
+  }
 });

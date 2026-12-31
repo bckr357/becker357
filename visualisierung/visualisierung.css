@@ -1,6 +1,6 @@
 body {
   color: var(--slate-800);
-  background: #f5f8fa;
+  background: var(--ui-page);
 }
 #catalog {
   max-width: 1000px;
@@ -34,15 +34,15 @@ h1 {
   align-content: center;
 }
 .groups section {
-  --ink: #116654;
+  --ink: var(--ui-brand);
   --tint: #e4f6ef;
 }
 .groups section:nth-child(2) {
-  --ink: #24599a;
+  --ink: var(--ui-blue);
   --tint: #eaf3ff;
 }
 .groups section:nth-child(3) {
-  --ink: #7442a1;
+  --ink: var(--ui-purple);
   --tint: #f4edff;
 }
 h2 {
@@ -67,8 +67,8 @@ h2 {
   margin-top: 9px;
 }
 #catalog .groups a:is(:hover, :focus-visible) {
-  border-color: var(--ink, #116654);
-  color: var(--ink, #116654);
+  border-color: var(--ink, var(--ui-brand));
+  color: var(--ink, var(--ui-brand));
 }
 i {
   grid-row: span 2;
@@ -85,7 +85,7 @@ i {
 }
 .groups span {
   font-size: 0.87rem;
-  color: #526379;
+  color: var(--ui-muted);
   margin-top: 3px;
 }
 
@@ -106,27 +106,27 @@ iframe {
 }
 
 :root[data-theme="dark"] :is(body, #workspace) {
-  background: #0f172a;
+  background: var(--ui-page);
   color: #f1f5f9;
 }
 
 :root[data-theme="dark"] .groups section {
-  --ink: #83dcc1;
+  --ink: var(--ui-brand);
   --tint: #1b3d38;
 }
 
 :root[data-theme="dark"] .groups section:nth-child(2) {
-  --ink: #a4cdfb;
+  --ink: var(--ui-blue);
   --tint: #243f60;
 }
 
 :root[data-theme="dark"] .groups section:nth-child(3) {
-  --ink: #d7b3ff;
+  --ink: var(--ui-purple);
   --tint: #412e58;
 }
 
 :root[data-theme="dark"] #catalog .groups a {
-  background: #1e293b;
+  background: var(--ui-surface);
   border-color: #475569;
 }
 
@@ -135,7 +135,7 @@ iframe {
 }
 
 :root[data-theme="dark"] .groups span {
-  color: #cbd5e1;
+  color: var(--ui-muted);
 }
 
 @media (max-width: 850px) {

@@ -62,7 +62,7 @@ def print_omissions(job, index, attempt):
     config = job["config"]
     planned = job["pages"][index]
     required = set(config["standard"])
-    for group in config.get("groups", []):
+    for group in config["groups"]:
         if group["exact"]:
             required.update(group["types"])
     required.difference_update(job["currentTypes"])
@@ -89,18 +89,16 @@ def check(doc, job, index, removed=None):
     expected = removed if removed is not None else meta.get("omittedForPrint", [])
     valid_reduction = any(omitted == set(print_omissions(job, index, attempt))
                           for attempt, _ in PRINT_REDUCTIONS)
-    # Bereits gespeicherte Blätter mit bis zu drei entfallenen Wechseltypen bleiben lesbar.
-    legacy = removed is None and len(omitted) <= 3 and not omitted & fixed
-    if (omitted != set(expected) or (omitted and not (valid_reduction or legacy))
+    if (omitted != set(expected) or (omitted and not valid_reduction)
             or selected - planned or not selected
             or len(tasks) != c["count"] - len(omitted)
             or set(actual) - selected or meta["grade"] != c["grade"]
             or meta["taskMode"] != c["mode"]
-            or any(not t.get("aufgabe") or "loesung" not in t for t in tasks)):
+            or any(not t.get("textDisplay") or "loesung" not in t for t in tasks)):
         raise ValueError("JSON stimmt nicht mit der Planung überein.")
     if not (fixed - omitted).issubset(actual):
         raise ValueError("Standardaufgaben fehlen. Gewichte oder Aufgabenanzahl anpassen.")
-    for group in c.get("groups", []):
+    for group in c["groups"]:
         types = set(group["types"]) - current
         hits = sum(actual[k] for k in types)
         if hits > 1 or (group["exact"] and types and hits != (0 if valid_reduction and types & omitted else 1)):
@@ -159,7 +157,7 @@ def practice_path(path):
 
 
 def week_folder(folder, config, number):
-    name = (config.get("foldername", "{Nr}").strip()
+    name = (config["foldername"].strip()
             .replace("{Klasse}", f'{config["grade"]:02d}').replace("{Nr}", f"{number:02d}"))
     if (not re.fullmatch(r"[\w .()-]+", name) or name.endswith((".", " "))
             or re.fullmatch(r"CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]", name.split(".")[0], re.I)
@@ -553,8 +551,7 @@ section { margin-bottom: 2rem; }
 
 
 def plan_settings(config):
-    return {k:v for k,v in config.items() if k not in ("pdf","pdfFormat")
-            and (k not in ("groups", "startNumbers") or v)}
+    return {k:v for k,v in config.items() if k not in ("pdf", "pdfFormat")}
 
 
 def prepare(folder, job):
@@ -914,7 +911,7 @@ async def setup(ui, worker, base=None, project=None, settings_dir=ROOT):
                     throw Error('JSON-Import fehlgeschlagen');
                 app.worksheetGrading = grading;
                 if (solutions) await app.toggleWorksheetSolutions();
-            }""", [raw, solutions, config.get("worksheetGrading", "header")])
+            }""", [raw, solutions, config["worksheetGrading"]])
             await page.bring_to_front()
         except Exception:
             await page.close()

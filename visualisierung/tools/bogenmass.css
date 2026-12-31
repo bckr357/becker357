@@ -1,9 +1,9 @@
 ﻿@import url("../../css/typography.css");
 
 :root {
-  color: #203348;
-  background: #f5f8fa;
-  --accent: #145ab0;
+  color: var(--ui-text);
+  background: var(--ui-page);
+  --accent: var(--ui-blue);
   --border: #dce4ec;
 }
 
@@ -29,7 +29,7 @@ h1 {
 .controls {
   padding: clamp(12px, 2.5vw, 20px);
   border: 1px solid var(--border);
-  box-shadow: 0 4px 16px #20334809;
+  box-shadow: 0 4px 16px var(--ui-text)09;
   border-radius: 16px;
   background: white;
 }
@@ -265,14 +265,14 @@ button[aria-pressed="true"] {
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  color: #e2e8f0;
-  background: #0f172a;
-  --accent: #93c5fd;
+  color: var(--ui-text);
+  background: var(--ui-page);
+  --accent: var(--ui-blue);
   --border: #475569;
 }
 
 :root[data-theme="dark"] :is(.diagram, .controls, button) {
-  background: #1e293b;
+  background: var(--ui-surface);
 }
 
 :root[data-theme="dark"]

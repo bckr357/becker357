@@ -157,7 +157,7 @@ createApp({
       : {};
     const stories = window.MTGSachaufgaben.definitions;
     const state = window.MTGStateModule.createState(Vue, typeLabels);
-    const variantChoices = taskCatalog?.variantChoices ?? {};
+    const variantChoices = reactive({ ...taskCatalog.variantChoices });
     const taskVariants = reactive(
       Object.fromEntries(
         Object.entries(variantChoices).map(([key, choices]) => [
@@ -187,8 +187,10 @@ createApp({
     };
     const shareLink = window.MTGShareLinkModule.createCodec(
       window.MTGShareLinkTypeRegistry,
+      taskCatalog.variantBitOrder,
     );
     const initialShareConfig = shareLink.read(window.location.href);
+    Object.assign(taskVariants, initialShareConfig.variants);
     function storyModeFor(types = []) {
       const modes = new Set(
         (types ?? [])
@@ -233,6 +235,18 @@ createApp({
         )
       : Object.keys(typeLabels);
     const selectedGrade = ref(10);
+    watch(
+      selectedGrade,
+      (grade) => {
+        taskCatalog.updateGradeVariants(
+          taskCatalog.variantChoices,
+          grade,
+          variantChoices,
+          taskVariants,
+        );
+      },
+      { flush: "sync" },
+    );
     const collectionGrade = ref("");
     const collectionFrame = ref(null);
     const resizeCollection = (event) => {
@@ -432,17 +446,6 @@ createApp({
       );
     }
 
-    const parseRawTaskArray = (data) =>
-      Array.isArray(data) ? data : Array.isArray(data.tasks) ? data.tasks : [];
-
-    const extractImportedTypes = (rawTasks) => [
-      ...new Set(
-        rawTasks
-          .map((item) => item.aufgabentyp || item.type || "")
-          .filter((type) => typeof type === "string" && type),
-      ),
-    ];
-
     const presentationHeaderVisible = ref(true);
     const worksheetHeaderVisible = ref(true);
 
@@ -461,33 +464,7 @@ createApp({
           -worksheetToolbar.offsetHeight + 12;
     };
 
-    const getImportedGrade = (data) => {
-      if (!data || Array.isArray(data) || typeof data !== "object") {
-        return null;
-      }
-
-      const metadata =
-        data.metadata && typeof data.metadata === "object" ? data.metadata : {};
-      const rawGrade =
-        metadata.grade ?? data.grade ?? data.klasse ?? data.class;
-      if (rawGrade === "GS" || rawGrade === "grundschule") {
-        return "GS";
-      }
-
-      const numericGrade = Number(rawGrade);
-      return gradeOptions.includes(numericGrade) ? numericGrade : null;
-    };
-
-    const getImportMetadata = (data) =>
-      data &&
-      !Array.isArray(data) &&
-      data.metadata &&
-      typeof data.metadata === "object"
-        ? data.metadata
-        : {};
-
-    const applyImportedShareMetadata = (data) => {
-      const metadata = getImportMetadata(data);
+    const applyImportedShareMetadata = (metadata) => {
       if (
         metadata.taskMode === "standard" ||
         metadata.taskMode === "calculator"
@@ -512,8 +489,8 @@ createApp({
       )
         ? [
             ...new Set(
-              metadata.individualTaskTypeOrder.filter(
-                (type) => typeof type === "string",
+              metadata.individualTaskTypeOrder.filter((type) =>
+                Object.hasOwn(taskCatalog.definitions, type),
               ),
             ),
           ]
@@ -535,20 +512,13 @@ createApp({
       const weights =
         metadata.weights && typeof metadata.weights === "object"
           ? metadata.weights
-          : data && typeof data.weights === "object"
-            ? data.weights
-            : null;
+          : null;
       if (weights) {
         Object.assign(state.taskWeights.value, weights);
-        state.weights.value =
-          metadata.weightsEnabled !== undefined
-            ? metadata.weightsEnabled !== false
-            : data.weightsEnabled !== false;
+        state.weights.value = metadata.weightsEnabled;
       }
       if (typeof metadata.detailedSolutions === "boolean") {
         state.detailedSolutions.value = metadata.detailedSolutions;
-      } else if (typeof data?.detailedSolutions === "boolean") {
-        state.detailedSolutions.value = data.detailedSolutions;
       }
     };
 
@@ -569,27 +539,26 @@ createApp({
           }
 
           const data = parseResult.data;
-          const importedGrade = getImportedGrade(data);
-          if (importedGrade !== null) {
-            selectedGrade.value = importedGrade;
-          }
-          applyImportedShareMetadata(data);
           const loaded = loadTasks(data);
           if (!loaded) {
             window.alert("Die JSON-Datei enthält keine gültigen Aufgaben.");
             return false;
           }
-          applyImportedShareMetadata(data);
-
-          const metadata = getImportMetadata(data);
+          const { metadata } = data;
+          if (gradeOptions.includes(metadata.grade)) selectedGrade.value = metadata.grade;
+          applyImportedShareMetadata(metadata);
           if (setSelectedTypes && getVisibleKeys) {
-            const rawTasks = parseRawTaskArray(data);
-            const importedTypes = extractImportedTypes(rawTasks);
-            const metadataTypes = Array.isArray(metadata.types)
-              ? metadata.types.filter((type) => typeof type === "string")
-              : [];
-            const typesToSelect =
-              metadataTypes.length > 0 ? metadataTypes : importedTypes;
+            const typesToSelect = [...new Set(metadata.types)];
+            for (const type of typesToSelect) {
+              const choices = variantChoices[type];
+              if (!choices) continue;
+              const saved = metadata.variants?.[type];
+              const variants = Array.isArray(saved) ? saved : [];
+              const valid = [...new Set(variants)].filter((key) =>
+                Object.hasOwn(choices, key),
+              );
+              taskVariants[type] = valid.length ? valid : Object.keys(choices);
+            }
             if (typesToSelect.some((key) => stories[key])) {
               storyMulti.value = storyModeFor(typesToSelect);
             }
@@ -835,6 +804,9 @@ createApp({
       const url = shareLink.write(window.location.href, {
         grade: selectedGrade.value,
         types,
+        variants: Object.fromEntries(
+          types.map((type) => [type, state.variantFilter(type)]),
+        ),
         taskCount: state.taskCount.value,
         arrangement: state.taskArrangementMode.value,
         individualTaskTypeOrder: state.individualTaskTypeOrder.value,
@@ -1017,7 +989,7 @@ createApp({
       builderAllSolutionsVisible.value;
     const builderDisplayMode = ref("worksheet");
     const builderQuizMode = ref(false);
-    const builderSidebarWidth = ref(585);
+    const builderSidebarWidth = ref(420);
     const builderIsResizing = ref(false);
     let builderResizeStartX = 0;
     let builderResizeStartWidth = 0;
@@ -1120,9 +1092,9 @@ createApp({
     };
 
     const builderInsertEditorMarkup = (field, kind, event) => {
-      const textarea = event.currentTarget.parentElement.querySelector(
-        ".builder-edit-textarea",
-      );
+      const textarea = event.currentTarget
+        .closest(".edit-field")
+        .querySelector(".builder-edit-textarea");
       const { value, selectionStart, selectionEnd } = textarea;
       const mathStart = "\\(";
       const edit =
@@ -1193,18 +1165,201 @@ createApp({
       }));
     });
 
-    const builderTaskTypeRows = computed(() => {
-      const rows = [];
-      const stats = builderTaskTypeStats.value;
-      for (let i = 0; i < stats.length; i += 2) {
-        rows.push({
-          left: stats[i],
-          right: stats[i + 1] || { type: "", label: "", count: 0 },
-        });
+    const readBuilderData = (key, fallback) => {
+      try {
+        return (
+          JSON.parse(localStorage.getItem("mtg.builder." + key)) ?? fallback
+        );
+      } catch {
+        return fallback;
       }
-      return rows;
+    };
+    const savedSheet = readBuilderData("sheet", null);
+    const favorites = readBuilderData("favorites", []);
+    const panel = reactive({
+      open: !window.matchMedia("(max-width: 900px)").matches,
+      query: "",
+      favoritesOnly: false,
+      category: null,
+      favorites: new Set(Array.isArray(favorites) ? favorites : []),
+      count: 1,
+      selection: new Set(),
+      past: [],
+      future: [],
+      restore: Array.isArray(savedSheet?.tasks) && savedSheet.tasks.length > 0,
+      status: "",
+      error: "",
+      menu: null,
+    });
+    const writeBuilderData = (key, value) => {
+      try {
+        localStorage.setItem("mtg.builder." + key, JSON.stringify(value));
+        return true;
+      } catch {
+        panel.error =
+          "Lokales Speichern fehlgeschlagen. Bitte als JSON sichern.";
+        return false;
+      }
+    };
+    const toggleFavorite = (key) => {
+      if (panel.favorites.has(key)) panel.favorites.delete(key);
+      else panel.favorites.add(key);
+      writeBuilderData("favorites", [...panel.favorites]);
+    };
+    const matchesType = (key, label, topic) =>
+      (!panel.favoritesOnly || panel.favorites.has(key)) &&
+      (topic + " " + label)
+        .toLocaleLowerCase("de")
+        .includes(panel.query.trim().toLocaleLowerCase("de"));
+    const builderGroups = computed(() =>
+      activeVisibleTypeGroups.value
+        .map((group) => ({
+          ...group,
+          entries: group.entries.filter(([key, label]) =>
+            matchesType(key, label, group.label),
+          ),
+        }))
+        .filter((group) => group.entries.length),
+    );
+    const builderStories = computed(() =>
+      storyEntries.value.filter(([key, story]) =>
+        matchesType(key, story.label, "Sachaufgaben"),
+      ),
+    );
+    const builderTotals = computed(() => {
+      let points = 0,
+        bonus = 0;
+      for (const task of state.tasks.value) {
+        const n = Number(task.punkte) || 0;
+        if (task.zusatzaufgabe) bonus += n;
+        else points += n;
+      }
+      return (
+        points.toLocaleString("de-DE") +
+        " Punkte" +
+        (bonus ? " + " + bonus.toLocaleString("de-DE") + " Bonus" : "")
+      );
     });
 
+    // Task edits replace entries. Keep the references for undo and solution visibility.
+    let replaying = false;
+    watch(
+      () => state.tasks.value.slice(),
+      (tasks, previous) => {
+        panel.selection.clear();
+        panel.menu = null;
+        if (state.currentView.value !== "worksheet-builder") {
+          panel.past = [];
+          panel.future = [];
+          return;
+        }
+        if (!replaying) {
+          panel.past.push(previous);
+          if (panel.past.length > 50) panel.past.shift();
+          panel.future = [];
+        }
+        replaying = false;
+        if (writeBuilderData("sheet", { tasks, grade: selectedGrade.value })) {
+          panel.restore = false;
+          panel.status = "Lokal gespeichert";
+        }
+      },
+    );
+    const changeHistory = async (direction) => {
+      if (builderActiveEditIndex.value !== null) return;
+      const undo = direction === "undo";
+      const from = undo ? panel.past : panel.future;
+      if (direction === "restore") {
+        if (!panel.restore || state.tasks.value.length) return;
+        if (gradeOptions.includes(savedSheet.grade))
+          selectedGrade.value = savedSheet.grade;
+        // Discard the obsolete lock flag from older local drafts.
+        state.tasks.value = savedSheet.tasks.map(
+          ({ builderLocked, ...task }) => task,
+        );
+      } else {
+        if (!from.length) return;
+        (undo ? panel.future : panel.past).push(state.tasks.value.slice());
+        replaying = true;
+        state.tasks.value = from.pop();
+      }
+      builderReplaceIndex.value = null;
+      syncTaskCountFromTasks();
+      await nextTick();
+      await typesetMathJax();
+    };
+    // Retain a section boundary when only its first exercise is deleted.
+    const withoutSelected = (tasks, selection) => {
+      let pending = {};
+      return tasks.flatMap((task) => {
+        if (task.blockTitle) pending = {};
+        if (selection.has(task)) {
+          for (const [key, value] of Object.entries(layoutOf(task)))
+            if (value) pending[key] = value;
+          return [];
+        }
+        if (!Object.keys(pending).length) return [task];
+        const next = { ...task };
+        for (const [key, value] of Object.entries(pending)) next[key] ||= value;
+        pending = {};
+        builderTaskSolutionOverrides.value.set(
+          next,
+          builderIsTaskSolutionVisible(task),
+        );
+        return [next];
+      });
+    };
+    const bulkChange = async (action) => {
+      if (builderActiveEditIndex.value !== null) return;
+      const tasks = state.tasks.value;
+      const selected = panel.selection;
+      if (!selected.size) return;
+      if (action === "up" || action === "down") {
+        const step = action === "up" ? -1 : 1;
+        const next = tasks.slice();
+        for (
+          let i = step === 1 ? next.length - 2 : 1;
+          i >= 0 && i < next.length && i + step >= 0 && i + step < next.length;
+          i -= step
+        ) {
+          if (selected.has(next[i]) && !selected.has(next[i + step]))
+            [next[i], next[i + step]] = [next[i + step], next[i]];
+        }
+        if (next.every((task, index) => task === tasks[index])) return;
+        state.tasks.value = next;
+      } else if (action === "remove") {
+        state.tasks.value = withoutSelected(tasks, selected);
+      } else if (action === "copy") {
+        state.tasks.value = tasks.flatMap((task) =>
+          selected.has(task)
+            ? [
+                task,
+                {
+                  ...task,
+                  heading: undefined,
+                  blockTitle: undefined,
+                  pageBreak: false,
+                },
+              ]
+            : [task],
+        );
+      }
+      builderReplaceIndex.value = null;
+      syncTaskCountFromTasks();
+      await nextTick();
+      if (action === "up" || action === "down")
+        panel.selection = new Set(selected);
+      await typesetMathJax();
+    };
+    watch([selectedGrade, builderQuizMode, storyMulti], () => {
+      builderDraftTask.value = null;
+      builderDraftType.value = "";
+    });
+    watch(builderSidebarWidth, (width) => writeBuilderData("width", width));
+    builderSidebarWidth.value = Math.min(
+      680,
+      Math.max(320, Number(readBuilderData("width", 420)) || 420),
+    );
     const syncTaskCountFromTasks = () => {
       state.taskCount.value = state.tasks.value.length;
     };
@@ -1217,7 +1372,7 @@ createApp({
         type,
         "default",
         builderTaskOptions(),
-        builderReplaceIndex.value ?? undefined,
+        builderReplaceIndex.value ?? editor.insert ?? undefined,
       );
       if (!task) {
         return;
@@ -1270,8 +1425,314 @@ createApp({
       await typesetMathJax();
     };
 
+    const editor = reactive({
+      insert: null,
+      preview: false,
+      solutions: false,
+      report: null,
+      query: "",
+      search: false,
+      match: 0,
+      busy: false,
+      breaks: [],
+      spacers: {},
+      zoom: 1,
+      layout: null,
+      folded: new Set(),
+    });
+    const rowsForPrint = computed(() =>
+      state.tasks.value.map((task) => state.taskForSourceFormat(task)),
+    );
+    const blockAt = (index) => {
+      const tasks = state.tasks.value;
+      let end = index + 1;
+      while (end < tasks.length && !tasks[end].blockTitle) end++;
+      const rows = tasks.slice(index, end);
+      const points = rows.reduce(
+        (n, t) => n + (t.zusatzaufgabe ? 0 : Number(t.punkte) || 0),
+        0,
+      );
+      return { rows, points: points.toLocaleString("de-DE"), end };
+    };
+    const layoutOf = ({ heading, blockTitle, pageBreak }) => ({
+      heading,
+      blockTitle,
+      pageBreak,
+    });
+    const foldedRows = computed(() => {
+      let folded = false;
+      return state.tasks.value.map((task) => {
+        if (task.blockTitle) folded = editor.folded.has(task);
+        return folded;
+      });
+    });
+    const toggleBlock = async (task) => {
+      if (editor.folded.has(task)) editor.folded.delete(task);
+      else editor.folded.add(task);
+      await nextTick();
+      await typesetMathJax();
+    };
+    const editLayout = (index, key, value) => {
+      const task = state.tasks.value[index];
+      if (key === "pageBreak") value = !task.pageBreak;
+      else if (value === undefined) {
+        editor.layout = { index, key, text: task[key] || "" };
+        nextTick(() => document.getElementById("layoutText")?.select());
+        return;
+      } else value = value.trim();
+      editor.layout = null;
+      if (value === undefined || value === task[key]) return;
+      const updated = { ...task, [key]: value };
+      builderTaskSolutionOverrides.value.set(
+        updated,
+        builderIsTaskSolutionVisible(task),
+      );
+      state.tasks.value.splice(index, 1, updated);
+    };
+    const moveBlock = (index, step) => {
+      const tasks = state.tasks.value.slice();
+      const { end } = blockAt(index);
+      let target = index - 1;
+      if (step < 0) {
+        if (!index) return;
+        while (target > 0 && !tasks[target].blockTitle) target--;
+        if (!tasks[target].blockTitle) return;
+      } else {
+        if (end === tasks.length) return;
+        target = blockAt(end).end - (end - index);
+      }
+      const moved = tasks.splice(index, end - index);
+      tasks.splice(target, 0, ...moved);
+      state.tasks.value = tasks;
+    };
+    const insertBefore = (index) => {
+      builderReplaceIndex.value = null;
+      editor.insert = index;
+      panel.open = true;
+      nextTick(() => document.querySelector(".catalog-search input")?.focus());
+    };
+    const findings = {
+      missing: "Lösung fehlt",
+      text: "Identische Aufgabe",
+      values: "Gleiche Zahlenkombination",
+      pair: "Gleiches Zahlenpaar",
+      family: "Gleiche Aufgabenfamilie",
+      answer: "Gleiches Ergebnis",
+    };
+    const runReport = () => {
+      editor.report = window
+        .createWorksheetQuality()
+        .report(rowsForPrint.value);
+      document.getElementById("builderReport").showModal();
+    };
+    const jumpTo = async (index) => {
+      if (foldedRows.value[index]) {
+        const first = state.tasks.value
+          .slice(0, index + 1)
+          .findLast((t) => t.blockTitle);
+        await toggleBlock(first);
+      }
+      document.getElementById("builderReport")?.close();
+      const card = document.getElementById("builder-row-" + index);
+      card?.scrollIntoView({ block: "center" });
+      card?.animate(
+        [
+          { outline: "3px solid #287bde" },
+          { outline: "3px solid transparent" },
+        ],
+        1600,
+      );
+    };
+    const searchHits = computed(() => {
+      const needle = editor.query.toLowerCase().trim().replace(/\s+/g, "");
+      if (!needle) return [];
+      const text = document.createElement("template");
+      return rowsForPrint.value.flatMap((row, index) => {
+        text.innerHTML = [row.textPrint || row.textDisplay, row.solution].join(
+          " ",
+        );
+        return [
+          row.heading,
+          row.blockTitle,
+          typeLabels[row.type],
+          text.content.textContent,
+        ]
+          .join(" ")
+          .toLowerCase()
+          .replace(/\s+/g, "")
+          .includes(needle)
+          ? [index]
+          : [];
+      });
+    });
+    const findRow = (step = 0) => {
+      const hits = searchHits.value;
+      editor.match =
+        step && hits.length
+          ? (editor.match + step + hits.length) % hits.length
+          : 0;
+      if (hits.length) jumpTo(hits[editor.match]);
+    };
+    const showSearch = () => {
+      editor.search = true;
+      if (window.matchMedia("(max-width: 900px)").matches) panel.open = false;
+      nextTick(() => document.getElementById("sheetSearch")?.select());
+    };
+    const shortcuts = (event) => {
+      if (
+        state.currentView.value !== "worksheet-builder" ||
+        event.defaultPrevented ||
+        event.altKey ||
+        document.querySelector("dialog[open]")
+      )
+        return;
+      const key = event.key.toLowerCase();
+      const mod = event.ctrlKey || event.metaKey;
+      if (key === "escape") {
+        if (editor.preview) {
+          showPreview(false);
+          return;
+        }
+        panel.category = null;
+        editor.layout = null;
+        editor.search = false;
+        panel.menu = null;
+        panel.selection.clear();
+        editor.insert = null;
+        builderReplaceIndex.value = null;
+        if (window.matchMedia("(max-width: 900px)").matches) panel.open = false;
+        return;
+      }
+      if (builderActiveEditIndex.value !== null || editor.preview) return;
+      if (mod && key === "f") {
+        event.preventDefault();
+        if (event.shiftKey || !state.tasks.value.length) {
+          panel.open = true;
+          nextTick(() =>
+            document.querySelector(".catalog-search input")?.select(),
+          );
+        } else showSearch();
+        return;
+      }
+      if (
+        event.target.closest?.(
+          "textarea,select,[contenteditable=true],input:not([type=checkbox])",
+        ) &&
+        !(mod && ["s", "p"].includes(key))
+      )
+        return;
+      const actions = {
+        z: () => changeHistory(event.shiftKey ? "redo" : "undo"),
+        y: () => changeHistory("redo"),
+        s: () => state.tasks.value.length && exportBuilderJSON(),
+        d: () => bulkChange("copy"),
+        p: () => state.tasks.value.length && showPreview(true),
+      };
+      const action = mod
+        ? Object.hasOwn(actions, key) && actions[key]
+        : key === "delete" &&
+          panel.selection.size &&
+          (() => bulkChange("remove"));
+      if (action) {
+        event.preventDefault();
+        if (!event.repeat) action();
+      }
+    };
+    const goToPage = (i) => {
+      const row = document.querySelector(".builder-paper").children[i];
+      window.scrollBy(
+        0,
+        row.getBoundingClientRect().top -
+          document.querySelector(".proof-bar").offsetHeight -
+          24,
+      );
+    };
+    const buildThumbnails = (paper, breaks) => {
+      const rows = Array.from(paper.children);
+      document.querySelectorAll(".page-thumb").forEach((thumb, page) => {
+        const start = page ? breaks[page - 1] : 0;
+        const copy = paper.cloneNode(false);
+        copy.className =
+          "thumb-sheet" +
+          (paper.classList.contains("single-copy") ? " single-copy" : "");
+        copy.style.width = getComputedStyle(paper).width;
+        copy.style.transform = "scale(" + 96 / paper.offsetWidth + ")";
+        for (const row of rows.slice(start, breaks[page] ?? rows.length)) {
+          const clone = row.cloneNode(true);
+          clone.classList.remove("new-page");
+          clone.style.margin = "0";
+          clone
+            .querySelectorAll("[id]")
+            .forEach((node) => node.removeAttribute("id"));
+          copy.append(clone);
+        }
+        thumb.replaceChildren(copy);
+      });
+    };
+    let proofRevision = 0;
+    let previousScroll = 0;
+    const showPreview = async (open) => {
+      if (open && !editor.preview) previousScroll = window.scrollY;
+      const revision = ++proofRevision;
+      editor.preview = open;
+      editor.busy = true;
+      editor.breaks = [];
+      editor.spacers = {};
+      await nextTick();
+      await typesetMathJax();
+      await document.fonts.ready;
+      if (revision !== proofRevision) return;
+      if (!open) window.scrollTo(0, previousScroll);
+      if (open && editor.preview) {
+        window.scrollTo(0, 0);
+        const paper = document.querySelector(".builder-paper");
+        if (paper) {
+          const height =
+            parseFloat(getComputedStyle(paper).width) *
+            (state.worksheetA5Pages.value === 1 ? 283 / 182 : 196 / 269);
+          let used = 0;
+          const breaks = [];
+          for (const [index, row] of [...paper.children].entries()) {
+            const h =
+              row.getBoundingClientRect().height /
+              (parseFloat(getComputedStyle(paper).zoom) || 1);
+            if (
+              index &&
+              (state.tasks.value[index].pageBreak || used + h > height - 2)
+            ) {
+              editor.spacers[index - 1] = Math.max(0, height - used) + "px";
+              breaks.push(index);
+              used = 0;
+            }
+            used += h;
+          }
+          editor.spacers[paper.children.length - 1] =
+            Math.max(0, height - used) + "px";
+          editor.breaks = breaks;
+          await nextTick();
+          if (revision !== proofRevision) return;
+          buildThumbnails(paper, breaks);
+        }
+      }
+      editor.busy = false;
+    };
+    watch([state.worksheetA5Pages, () => editor.solutions], () => {
+      if (editor.preview) showPreview(true);
+    });
+    watch(
+      () => state.tasks.value.slice(),
+      () => {
+        editor.insert = null;
+        editor.layout = null;
+        for (const task of editor.folded)
+          if (!state.tasks.value.includes(task)) editor.folded.delete(task);
+        editor.match = 0;
+        if (editor.preview) showPreview(!!state.tasks.value.length);
+      },
+    );
     const builderAppendTask = (task) => {
-      state.tasks.value.push(task);
+      if (editor.insert === null) state.tasks.value.push(task);
+      else state.tasks.value.splice(editor.insert++, 0, task);
       state.showWorksheetSolutions.value = false;
       state.showSolutions.value = false;
       syncTaskCountFromTasks();
@@ -1282,11 +1743,27 @@ createApp({
         return;
       }
 
-      const task = { ...builderDraftTask.value };
-      if (builderShowPreviewSolution.value)
-        builderTaskSolutionOverrides.value.set(task, true);
-      builderAppendTask(task);
-
+      const amount = Math.max(
+        1,
+        Math.min(30, Math.floor(Number(panel.count) || 1)),
+      );
+      panel.count = amount;
+      for (let i = 0; i < amount; i++) {
+        const task =
+          i === 0
+            ? { ...builderDraftTask.value }
+            : taskGeneration.generateTaskByType(
+                builderDraftType.value,
+                "default",
+                builderTaskOptions(),
+                editor.insert ?? undefined,
+              );
+        if (!task) break;
+        if (builderShowPreviewSolution.value)
+          builderTaskSolutionOverrides.value.set(task, true);
+        builderAppendTask(task);
+      }
+      if (window.matchMedia("(max-width: 900px)").matches) panel.open = false;
       await nextTick();
       await typesetMathJax();
     };
@@ -1300,7 +1777,10 @@ createApp({
         return;
       }
 
-      state.tasks.value.splice(index, 1);
+      state.tasks.value = withoutSelected(
+        state.tasks.value,
+        new Set([state.tasks.value[index]]),
+      );
       if (builderEditingIndex.value === index) {
         builderCancelInlineEdit();
       } else if (
@@ -1397,36 +1877,74 @@ createApp({
         return;
       }
 
-      let tasks;
-      if (mode === "random") {
-        tasks = fisherYatesShuffle(currentTasks);
-      } else {
-        const groups = new Map();
-        for (const task of currentTasks) {
-          if (!groups.has(task.type)) groups.set(task.type, []);
-          groups.get(task.type).push(task);
+      const arrange = (currentTasks) => {
+        let tasks;
+        if (mode === "random") {
+          tasks = fisherYatesShuffle(currentTasks);
+        } else {
+          const groups = new Map();
+          for (const task of currentTasks) {
+            if (!groups.has(task.type)) groups.set(task.type, []);
+            groups.get(task.type).push(task);
+          }
+          const orderedTypes = [
+            ...new Set([
+              ...typeOrder.filter((type) => groups.has(type)),
+              ...groups.keys(),
+            ]),
+          ];
+          const types =
+            mode === "random-ordered"
+              ? fisherYatesShuffle(orderedTypes)
+              : orderedTypes;
+          tasks = types.flatMap((type) => groups.get(type));
         }
-        const orderedTypes = [
-          ...new Set([
-            ...typeOrder.filter((type) => groups.has(type)),
-            ...groups.keys(),
-          ]),
-        ];
-        const types =
-          mode === "random-ordered"
-            ? fisherYatesShuffle(orderedTypes)
-            : orderedTypes;
-        tasks = types.flatMap((type) => groups.get(type));
-      }
 
+        return tasks;
+      };
+      // Keep ordered sections intact when sorting the exercises within them.
+      const sections = [];
+      for (const task of currentTasks) {
+        if (
+          !sections.length ||
+          task.blockTitle ||
+          task.heading ||
+          task.pageBreak
+        )
+          sections.push([]);
+        sections.at(-1).push(task);
+      }
+      const replacements = new Map();
+      const tasks = sections.flatMap((section) => {
+        const sorted = arrange(section);
+        const first = section[0];
+        if (
+          sorted[0] !== first &&
+          (first.blockTitle || first.heading || first.pageBreak)
+        ) {
+          for (const task of [sorted[0], first]) {
+            const updated = {
+              ...task,
+              ...(task === first ? layoutOf({}) : layoutOf(first)),
+            };
+            replacements.set(task, updated);
+            builderTaskSolutionOverrides.value.set(
+              updated,
+              builderIsTaskSolutionVisible(task),
+            );
+            sorted[sorted.indexOf(task)] = updated;
+          }
+        }
+        return sorted;
+      });
       const editingTask = currentTasks[builderEditingIndex.value];
       const replacingTask = currentTasks[builderReplaceIndex.value];
       state.tasks.value = tasks;
       builderEditingIndex.value = editingTask
-        ? tasks.indexOf(editingTask)
+        ? tasks.indexOf(replacements.get(editingTask) ?? editingTask)
         : null;
       builderReplaceIndex.value = replacingTask
-        ? tasks.indexOf(replacingTask)
+        ? tasks.indexOf(replacements.get(replacingTask) ?? replacingTask)
         : null;
       await nextTick();
       await typesetMathJax();
@@ -1461,6 +1979,8 @@ createApp({
         return;
       }
 
+      editor.insert = null;
+      panel.open = true;
       builderReplaceIndex.value = index;
     };
 
@@ -1479,7 +1999,10 @@ createApp({
         return;
       }
 
-      const replacement = { ...builderDraftTask.value };
+      const replacement = {
+        ...builderDraftTask.value,
+        ...layoutOf(state.tasks.value[index]),
+      };
       builderTaskSolutionOverrides.value.set(
         replacement,
         builderIsTaskSolutionVisible(state.tasks.value[index]),
@@ -1487,6 +2010,7 @@ createApp({
       state.tasks.value.splice(index, 1, replacement);
       if (builderEditingIndex.value === index) builderCancelInlineEdit();
       builderReplaceIndex.value = null;
+      if (window.matchMedia("(max-width: 900px)").matches) panel.open = false;
 
       await nextTick();
       await typesetMathJax();
@@ -1518,6 +2042,11 @@ createApp({
         duplicate.punkte = sourceTask.punkte;
       }
 
+      Object.assign(duplicate, {
+        heading: undefined,
+        blockTitle: undefined,
+        pageBreak: false,
+      });
       builderTaskSolutionOverrides.value.set(
         duplicate,
         builderIsTaskSolutionVisible(sourceTask),
@@ -1545,7 +2074,11 @@ createApp({
       await typesetMathJax();
     };
 
-    const builderRerollTask = async (index, forcedType = null) => {
+    const builderRerollTask = async (
+      index,
+      forcedType = null,
+      variant = undefined,
+    ) => {
       if (
         !Number.isInteger(index) ||
         index < 0 ||
@@ -1560,19 +2093,21 @@ createApp({
         return;
       }
 
+      const chosen = variant ?? currentTask.builderVariant;
       const replacement = taskGeneration.generateTaskByType(
         currentType,
         "default",
-        builderTaskOptions(),
+        { ...builderTaskOptions(), variant: chosen || undefined },
         index,
       );
       if (!replacement) {
         return;
       }
-      if (currentTask.zusatzaufgabe) {
-        replacement.zusatzaufgabe = true;
-        replacement.punkte = currentTask.punkte;
-      }
+      Object.assign(replacement, layoutOf(currentTask), {
+        builderVariant: chosen,
+        punkte: currentTask.punkte,
+      });
+      replacement.zusatzaufgabe = currentTask.zusatzaufgabe;
 
       builderTaskSolutionOverrides.value.set(
         replacement,
@@ -1679,9 +2214,9 @@ createApp({
 
         feedback.text = prompt;
         await nextTick();
-        const textarea = button.parentElement?.querySelector(
-          'textarea[name="builderPrompt"]',
-        );
+        const textarea = button
+          .closest(".edit-field")
+          ?.querySelector('textarea[name="builderPrompt"]');
         if (!textarea) return;
         textarea.focus();
         textarea.select();
@@ -1734,6 +2269,7 @@ createApp({
     const builderStartEmptyTask = async () => {
       if (builderActiveEditIndex.value !== null) return;
 
+      if (window.matchMedia("(max-width: 900px)").matches) panel.open = false;
       builderNewTask.value = {
         type: "",
         textDisplay: "",
@@ -1749,6 +2285,7 @@ createApp({
     };
 
     const builderCancelInlineEdit = () => {
+      if (builderNewTask.value) editor.insert = null;
       builderEditingIndex.value = null;
       builderNewTask.value = null;
       builderEditTexts.task = "";
@@ -1786,7 +2323,8 @@ createApp({
       }
       const printText = builderEditTexts.task + spaceMarkup;
       const contentChanged =
-        printText !== row.textPrint || builderEditTexts.solution !== row.solution;
+        printText !== row.textPrint ||
+        builderEditTexts.solution !== row.solution;
       const updatedTask = {
         ...task,
         punkte: builderEditPoints.value ?? 0,
@@ -1798,6 +2336,8 @@ createApp({
         updatedTask.textPrint = printText;
         updatedTask.solution = builderEditTexts.solution;
         delete updatedTask.worksheetCells;
+        delete updatedTask.qualityData;
+        delete updatedTask.builderVariant;
       }
       if (builderNewTask.value) {
         builderAppendTask(updatedTask);
@@ -1884,7 +2424,7 @@ createApp({
         ? event.touches[0].clientX
         : event.clientX;
       const delta = clientX - builderResizeStartX;
-      const minWidth = 500;
+      const minWidth = 320;
       const maxWidth = Math.max(minWidth, Math.floor(window.innerWidth / 2));
       const nextWidth = Math.min(
         Math.max(builderResizeStartWidth + delta, minWidth),
@@ -2260,6 +2800,9 @@ createApp({
         }
 
         if (view !== "worksheet-builder") {
+          editor.preview = false;
+          editor.insert = null;
+          editor.search = false;
           builderReplaceIndex.value = null;
           builderCancelInlineEdit();
           builderHandleDragEnd();
@@ -2286,6 +2829,7 @@ createApp({
 
     watch(state.worksheetGrading, syncShareUrl);
     watch(() => state.taskArrangementMode.value, syncShareUrl);
+    watch(taskVariants, syncShareUrl);
 
     const onWorksheetArrangementChange = async (event) => {
       const mode = event.target.value;
@@ -2351,6 +2895,7 @@ createApp({
     };
 
     onMounted(async () => {
+      window.addEventListener("keydown", shortcuts);
       window.addEventListener("message", resizeCollection);
       await loadRandomSelectionConfig();
       await initializeViewFromUrl();
@@ -2371,6 +2916,7 @@ createApp({
     });
 
     onBeforeUnmount(() => {
+      window.removeEventListener("keydown", shortcuts);
       window.removeEventListener("message", resizeCollection);
       window.removeEventListener("popstate", applyViewFromUrl);
       window.removeEventListener("dragover", handleGlobalJsonDragOver);
@@ -2473,7 +3019,29 @@ createApp({
       builderCancelReplaceTask,
       builderApplyDraftReplacement,
       builderTaskTypeStats,
-      builderTaskTypeRows,
+      editor,
+      blockAt,
+      moveBlock,
+      editLayout,
+      foldedRows,
+      toggleBlock,
+      goToPage,
+      insertBefore,
+      findings,
+      runReport,
+      jumpTo,
+      searchHits,
+      findRow,
+      showSearch,
+      showPreview,
+      rowsForPrint,
+      panel,
+      builderGroups,
+      builderStories,
+      toggleFavorite,
+      builderTotals,
+      changeHistory,
+      bulkChange,
       builderDuplicateTask,
       builderRerollTask,
       builderBeginInlineEdit,

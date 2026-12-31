@@ -18,15 +18,17 @@ for (const path of [
 }
 
 const methods = {
-  lineare_gleichungssysteme_gleichsetzen: "Gleichsetzungsverfahren",
-  lineare_gleichungssysteme_einsetzen: "Einsetzungsverfahren",
-  lineare_gleichungssysteme_addition: "Additionsverfahren",
+  gleichsetzen: "Gleichsetzungsverfahren",
+  einsetzen: "Einsetzungsverfahren",
+  addition: "Additionsverfahren",
 };
+const type = "lineare_gleichungssysteme";
 
-for (const [type, label] of Object.entries(methods)) {
+for (const [variant, label] of Object.entries(methods)) {
   test(`${label}: Grundform nennt Verfahren und berechnet zwei ganze Zahlen`, () => {
     for (let index = 0; index < 200; index++) {
-      const task = context.createTask(type, 8);
+      const task = context.createTask(type, 8, { variant });
+      assert.equal(task.punkte, 3);
       assert.match(task.textDisplay, new RegExp(label));
       assert.match(task.textDisplay, /\\begin\{cases\}/);
       assert.match(task.solution, /\\mathbb\{L\}=\\\{\(-?\d+\\mid -?\d+\)\\}/);
@@ -36,10 +38,10 @@ for (const [type, label] of Object.entries(methods)) {
   });
 
   test(`${label}: schwierige Form erfordert einen oder zwei Umformungsschritte`, () => {
-    const transformedType = `${type}_umformen`;
     const counts = new Set();
     for (let index = 0; index < 500; index++) {
-      const task = context.createTask(transformedType, 8);
+      const task = context.createTask(type, 8, { variant: `${variant}_umformen` });
+      assert.equal(task.punkte, 4);
       const operationCount = (task.solution.match(/&&\|\\,/g) || []).length;
       assert.ok(operationCount === 1 || operationCount === 2);
       counts.add(operationCount);
@@ -50,18 +52,39 @@ for (const [type, label] of Object.entries(methods)) {
 }
 
 test("Freie Auswahl gibt kein Verfahren in der Aufgabe vor", () => {
-  const seenMethods = new Set();
-  for (const method of ["gleichsetzen", "einsetzen", "addition"]) {
-    const task = context.createTask("lineare_gleichungssysteme_frei", 8, {
-      variant: method,
+  const task = context.createTask(type, 8, { variant: "frei" });
+  assert.match(task.textDisplay, /Wähle ein geeignetes Verfahren/);
+  assert.equal(task.punkte, 3);
+  for (let i = 0; i < 10; i++) {
+    const task = context.createTask("lineare_gleichungssysteme", 8, {
+      variant: "frei",
     });
     assert.match(task.textDisplay, /Wähle ein geeignetes Verfahren/);
     assert.doesNotMatch(
       task.textDisplay,
       /Gleichsetzungs|Einsetzungs|Additionsverfahren/,
     );
-    assert.equal(task.qualityData.variant, method);
-    seenMethods.add(method);
+    assert.ok(Object.hasOwn(methods, task.qualityData.variant));
   }
-  assert.equal(seenMethods.size, 3);
+});
+
+test("Der Katalog führt LGS ab Klasse 8 als einen Typ mit sieben Varianten", () => {
+  const catalog = context.MTGTaskTypes;
+  assert.deepEqual(
+    Array.from(catalog.forGrade("default", "klasse8")).filter((key) =>
+      key.startsWith(type),
+    ),
+    [type],
+  );
+  assert.equal(catalog.isAvailable(type, "default", "klasse7"), false);
+  assert.equal(catalog.isAvailable(type, "quiz", "klasse8"), false);
+  assert.deepEqual(Object.keys(catalog.variantChoices[type]), [
+    "gleichsetzen",
+    "gleichsetzen_umformen",
+    "einsetzen",
+    "einsetzen_umformen",
+    "addition",
+    "addition_umformen",
+    "frei",
+  ]);
 });

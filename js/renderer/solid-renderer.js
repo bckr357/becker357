@@ -11,8 +11,8 @@
  * mindestens eine Nachbarfläche zum Betrachter zeigt). Kreise werden abgetastet, die Umrisslinien von Zylinder, Kegel,
  * Stümpfen und der Kugel analytisch berechnet. Der Renderer rechnet keine Körpermaße nach.
  *
- *   zeichneKoerper(ziel, ergebnis, optionen)       → Promise<SVGElement>
- *   zeichneKoerperAlsSvg(ergebnis, optionen)       → SVG-String (synchron, Klartext-Beschriftung)
+ *   zeichne(ziel, ergebnis, optionen)       → Promise<SVGElement>
+ *   zeichneAlsSvg(ergebnis, optionen)       → SVG-String (synchron, Klartext-Beschriftung)
  *   MTGKoerperRenderer.lagen(typ, darstellung)     → [{ wert, bezeichnung }] (leer: keine Auswahl)
  *
  * Zusatzoptionen (neben den gemeinsamen Optionen, siehe RENDERER-FORMAT.md):

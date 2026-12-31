@@ -14,11 +14,11 @@
         box-sizing: border-box;
         padding-top: env(safe-area-inset-top, 0px);
         padding-bottom: env(safe-area-inset-bottom, 0px);
-        --bg: #f4f6f8;
-        --card: #fff;
-        --tx: #1b1f24;
-        --mu: #5b6573;
-        --bd: #d5dae1;
+        --bg: var(--ui-page);
+        --card: var(--ui-surface);
+        --tx: var(--ui-text);
+        --mu: var(--ui-muted);
+        --bd: var(--ui-line);
         --grid: #e1e5ea;
         --ax: #1b1f24;
         --l1: #0891b2;
@@ -28,11 +28,11 @@
       }
       @media (prefers-color-scheme: dark) {
         :root:not([data-theme="light"]) {
-          --bg: #14171b;
-          --card: #1d2127;
-          --tx: #e8ebef;
-          --mu: #9aa5b3;
-          --bd: #343b45;
+          --bg: var(--ui-page);
+          --card: var(--ui-surface);
+          --tx: var(--ui-text);
+          --mu: var(--ui-muted);
+          --bd: var(--ui-line);
           --grid: #2c333b;
           --ax: #e8ebef;
           --l1: #22d3ee;
@@ -42,11 +42,11 @@
         }
       }
       :root[data-theme="dark"] {
-        --bg: #14171b;
-        --card: #1d2127;
-        --tx: #e8ebef;
-        --mu: #9aa5b3;
-        --bd: #343b45;
+        --bg: var(--ui-page);
+        --card: var(--ui-surface);
+        --tx: var(--ui-text);
+        --mu: var(--ui-muted);
+        --bd: var(--ui-line);
         --grid: #2c333b;
         --ax: #e8ebef;
         --l1: #22d3ee;
@@ -188,9 +188,9 @@
         cursor: pointer;
       }
       .top button.on {
-        background: var(--ac);
-        border-color: var(--ac);
-        color: #fff;
+        background: var(--ui-action);
+        border-color: var(--ui-action);
+        color: var(--ui-on-action);
       }
       .fr {
         display: inline-block;
@@ -261,9 +261,9 @@
         font-size: 13px;
       }
       .tools button.on {
-        background: var(--ac);
-        border-color: var(--ac);
-        color: #fff;
+        background: var(--ui-action);
+        border-color: var(--ui-action);
+        color: var(--ui-on-action);
       }
       .tools input[type="text"] {
         padding: 4px 7px;
@@ -481,6 +481,7 @@
       .res {
         font-weight: 700;
       }
+    :root[data-theme="dark"] .card .term {color:color-mix(in srgb,var(--c) 50%,white)}
     </style>
     <link rel="stylesheet" href="../../css/shell.css" />
     <script defer src="../tool-home.js"></script>
@@ -495,7 +496,7 @@
         <option value="s">Sinusfunktion</option>
         <option value="z">Zuordnungen</option>
       </select>
-      <button id="rb">🎲 Zufallsaufgabe</button>
+      <button id="rb"><span class="ui-icon ui-icon--dice" aria-hidden="true"></span> Zufallsaufgabe</button>
       <button id="mb">Fokus</button>
       <button
         id="preferences"
@@ -503,7 +504,7 @@
         aria-label="Einstellungen"
         title="Einstellungen"
       >
-        ⚙
+        <span aria-hidden="true" class="ui-icon ui-icon--settings"></span>
       </button>
       <div id="settings" popover>
         <div class="hd">
@@ -1045,7 +1046,7 @@
                         : termG(f.a, f.b, f.c);
       // Karten
       const at = (m, i, p) =>
-        `data-m="${m}" data-i="${i}" data-p="${p}" id="${m}${i}${p}`;
+        `data-m="${m}" data-i="${i}" data-p="${p}" aria-labelledby="${m}${i}${p}L" id="${m}${i}${p}`;
       const rg = (m, p) =>
         m === "e" && p === "b"
           ? [0.1, 5]

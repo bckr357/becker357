@@ -402,17 +402,15 @@ export async function recordResult(
   const assignedStudentIds = classSettings.assignedStudentIds;
   const recipientCheck =
     assignedStudentIds == null ||
-    (Array.isArray(assignedStudentIds)
-      ? assignedStudentIds.includes(studentId)
-      : !!assignedStudentIds[studentId]);
+    (Array.isArray(assignedStudentIds) && assignedStudentIds.includes(studentId));
   const effective = {
-    enabled: recipientCheck && (classSettings.enabled ?? false),
+    enabled: recipientCheck && !!classSettings.assignmentId && !!classSettings.enabled,
     target: classSettings.target ?? 0,
     targetMode: assignmentTargetMode(classSettings),
     dueAt: classSettings.dueAt ?? null,
     assignedAt: classSettings.assignedAt ?? null,
     effectiveUntil: classSettings.effectiveUntil ?? classSettings.dueAt ?? null,
-    assignmentId: classSettings.assignmentId ?? `legacy-${taskType}`,
+    assignmentId: classSettings.assignmentId,
     minimumGrade: classSettings.minimumGrade ?? null,
   };
 
@@ -518,15 +516,6 @@ export async function recordResult(
         correct: progress.correct,
       };
     }
-
-    const legacyProgressRef = ref(
-      db,
-      `institutions/${SCHOOL_ID}/students/${studentId}/progress/${taskType}`,
-    );
-    await runTransaction(legacyProgressRef, (current) => ({
-      ...updateAssignmentProgress(current, effective, correct, now),
-      completedAt: progress?.completedAt ?? null,
-    }));
   }
 
   await recordActivity(taskType, taskId);
@@ -558,10 +547,8 @@ export async function getStudentDashboard() {
       const assignedStudentIds = classSetting.assignedStudentIds;
       const recipientCheck =
         assignedStudentIds == null ||
-        (Array.isArray(assignedStudentIds)
-          ? assignedStudentIds.includes(studentId)
-          : !!assignedStudentIds[studentId]);
-      if (!recipientCheck) return null;
+        (Array.isArray(assignedStudentIds) && assignedStudentIds.includes(studentId));
+      if (!recipientCheck || !classSetting.assignmentId) return null;
       const setting = {
         enabled: classSetting.enabled ?? false,
         target: classSetting.target ?? 0,
@@ -570,7 +557,7 @@ export async function getStudentDashboard() {
         assignedAt: classSetting.assignedAt ?? null,
         effectiveUntil:
           classSetting.effectiveUntil ?? classSetting.dueAt ?? null,
-        assignmentId: classSetting.assignmentId ?? `legacy-${taskType}`,
+        assignmentId: classSetting.assignmentId,
       };
       if (!setting.enabled) return null;
       const values = assignmentProgress[setting.assignmentId]?.[taskType] || {};
@@ -690,10 +677,6 @@ export function onStudentDashboard(cb) {
   const refresh = async () => {
     cb(await getStudentDashboard());
   };
-  const unsubProgress = onValue(
-    ref(db, `institutions/${SCHOOL_ID}/students/${studentId}/progress`),
-    refresh,
-  );
   const unsubAssignmentProgress = onValue(
     ref(
       db,
@@ -710,7 +693,6 @@ export function onStudentDashboard(cb) {
     refresh,
   );
   return () => {
-    unsubProgress();
     unsubAssignmentProgress();
     unsubClassSettings();
     unsubStudentSettings();
@@ -801,15 +783,11 @@ export async function getClassStudents() {
     for (const studentId of Object.keys(membersSnap.val() || {})) {
       const [
         profileSnap,
-        progressSnap,
         assignmentProgressSnap,
         practiceStatsSnap,
         activitySnap,
       ] = await Promise.all([
         get(ref(db, `institutions/${SCHOOL_ID}/students/${studentId}/profile`)),
-        get(
-          ref(db, `institutions/${SCHOOL_ID}/students/${studentId}/progress`),
-        ),
         get(
           ref(
             db,
@@ -830,7 +808,6 @@ export async function getClassStudents() {
         studentId,
         classId,
         profile: profileSnap.val(),
-        progress: progressSnap.val() || {},
         assignmentProgress: assignmentProgressSnap.val() || {},
         practiceStats: practiceStatsSnap.val() || {},
         activity: activitySnap.val() || null,
@@ -950,17 +927,15 @@ export async function getStudentDashboardConfig(studentId, classId, taskType) {
   const assignedStudentIds = classSetting.assignedStudentIds;
   const recipientCheck =
     assignedStudentIds == null ||
-    (Array.isArray(assignedStudentIds)
-      ? assignedStudentIds.includes(studentId)
-      : !!assignedStudentIds[studentId]);
+    (Array.isArray(assignedStudentIds) && assignedStudentIds.includes(studentId));
   return {
-    enabled: recipientCheck && (classSetting.enabled ?? false),
+    enabled: recipientCheck && !!classSetting.assignmentId && !!classSetting.enabled,
     target: classSetting.target ?? 0,
     targetMode: assignmentTargetMode(classSetting),
     dueAt: classSetting.dueAt ?? null,
     assignedAt: classSetting.assignedAt ?? null,
     effectiveUntil: classSetting.effectiveUntil ?? classSetting.dueAt ?? null,
-    assignmentId: classSetting.assignmentId ?? `legacy-${taskType}`,
+    assignmentId: classSetting.assignmentId,
     minimumGrade: classSetting.minimumGrade ?? null,
   };
 }
@@ -1049,7 +1024,7 @@ export async function setClassTaskSetting(classId, taskType, setting) {
       ? now
       : oldSetting.assignedAt || now
     : null;
-  if (isActivation) {
+  if (isActivation && oldSetting.assignmentId) {
     const membersSnap = await get(
       ref(db, `institutions/${SCHOOL_ID}/classes/${classId}/memberIds`),
     );
@@ -1062,24 +1037,12 @@ export async function setClassTaskSetting(classId, taskType, setting) {
       : memberIds;
     await Promise.all(
       [...new Set([...oldRecipientIds, ...recipientIds])].map((studentId) =>
-        Promise.all([
-          ...(oldSetting.assignmentId
-            ? [
-                remove(
-                  ref(
-                    db,
-                    `institutions/${SCHOOL_ID}/students/${studentId}/assignmentProgress/${oldSetting.assignmentId}/${taskType}`,
-                  ),
-                ),
-              ]
-            : []),
-          remove(
-            ref(
-              db,
-              `institutions/${SCHOOL_ID}/students/${studentId}/progress/${taskType}`,
-            ),
+        remove(
+          ref(
+            db,
+            `institutions/${SCHOOL_ID}/students/${studentId}/assignmentProgress/${oldSetting.assignmentId}/${taskType}`,
           ),
-        ]),
+        ),
       ),
     );
   }
@@ -1140,14 +1103,8 @@ export async function clearClassTaskSetting(classId, taskType) {
 
   const memberIds = Object.keys(membersSnap.val() || {});
   const assignedStudentIds = setting.assignedStudentIds;
-  const recipients = Array.isArray(assignedStudentIds)
-    ? new Set(assignedStudentIds.map(String))
-    : new Set(
-        Object.keys(assignedStudentIds || {}).filter(
-          (studentId) => assignedStudentIds[studentId],
-        ),
-      );
-  const assignmentId = setting.assignmentId ?? `legacy-${taskType}`;
+  const recipients = new Set(assignedStudentIds ?? []);
+  const assignmentId = setting.assignmentId;
   const removals = { [settingPath]: null };
   if (setting.groupId) {
     const settings = await getClassTaskSettings(classId);
@@ -1158,7 +1115,6 @@ export async function clearClassTaskSetting(classId, taskType) {
         removals[
           `students/${id}/assignmentProgress/${part.assignmentId}/${type}`
         ] = null;
-        removals[`students/${id}/progress/${type}`] = null;
         removals[`studentTaskSettings/${id}/${type}`] = null;
       }
     }
@@ -1166,7 +1122,6 @@ export async function clearClassTaskSetting(classId, taskType) {
   for (const studentId of memberIds) {
     if (assignedStudentIds != null && !recipients.has(studentId)) continue;
     removals[`studentTaskSettings/${studentId}/${taskType}`] = null;
-    removals[`students/${studentId}/progress/${taskType}`] = null;
     removals[
       `students/${studentId}/assignmentProgress/${assignmentId}/${taskType}`
     ] = null;
@@ -1211,7 +1166,7 @@ export async function setStudentTaskSetting(
       dueAt,
       assignedAt: classSetting.assignedAt || now,
       effectiveUntil: dueAt,
-      assignmentId: classSetting.assignmentId || `legacy-${taskType}`,
+      assignmentId: classSetting.assignmentId,
       minimumGrade,
     },
   );
@@ -1235,20 +1190,12 @@ export async function clearStudentTaskSetting(studentId, classId, taskType) {
   ]);
   const classSetting = classSnap.val() || {};
   if (classSetting.assignmentId) {
-    await Promise.all([
-      remove(
-        ref(
-          db,
-          `institutions/${SCHOOL_ID}/students/${studentId}/assignmentProgress/${classSetting.assignmentId}/${taskType}`,
-        ),
+    await remove(
+      ref(
+        db,
+        `institutions/${SCHOOL_ID}/students/${studentId}/assignmentProgress/${classSetting.assignmentId}/${taskType}`,
       ),
-      remove(
-        ref(
-          db,
-          `institutions/${SCHOOL_ID}/students/${studentId}/progress/${taskType}`,
-        ),
-      ),
-    ]);
+    );
   }
   await remove(
     ref(

@@ -481,6 +481,15 @@
     if (answer.kind === "either") return answer.options.some(matches);
 
     if (answer.kind === "fraction") {
+      if (answer.bounds) {
+        const { num, den } = parsed;
+        if (!Number.isSafeInteger(num) || !Number.isSafeInteger(den) || den <= 0)
+          return false;
+        // Auf den gemeinsamen Nenner bringen, ohne an den Grenzen zu runden.
+        const [low, high, common] = answer.bounds.map(BigInt);
+        const scaled = BigInt(num) * common;
+        return low * BigInt(den) < scaled && scaled < high * BigInt(den);
+      }
       if (answer.exact || answer.requireReduced) {
         const num = parsed.num ?? parsed.value;
         const den = parsed.den ?? 1;

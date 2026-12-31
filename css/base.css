@@ -1,11 +1,11 @@
 ﻿@import url("typography.css");
 
 :root {
-  --primary: #008000;
-  --primary-dark: #4ade80;
-  --slate-800: #1e293b;
+  --primary: var(--ui-emerald);
+  --primary-dark: var(--ui-mint);
+  --slate-800: #14213d;
   --slate-700: #334155;
-  --slate-500: #64748b;
+  --slate-500: #52627a;
   --slate-300: #cbd5e1;
   --slate-100: #f1f5f9;
 }

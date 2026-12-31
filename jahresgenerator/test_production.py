@@ -340,13 +340,15 @@ async def check_series(base):
 
         await ui.select_option("#grade", "8")
         await ui.select_option("#mode", "standard")
-        await ui.fill("#sheets", "8")
+        # Allow a full rotation of the growing catalog after sheet 3.
+        sheets = 18
+        await ui.fill("#sheets", str(sheets))
         await ui.fill("#size", "13")
         await ui.fill("#count", "13")
         await ui.uncheck('#pdf input[value="tasks"]')
         new_type = ui.locator("#newTypes select").first
         assert await new_type.input_value() == "0"
-        assert await new_type.locator("option").count() == 9
+        assert await new_type.locator("option").count() == sheets + 1
         await new_type.select_option("3")
         released = base / "Mit Aufgaben aus Klasse 8"
         await choose_folder(released)
@@ -354,7 +356,7 @@ async def check_series(base):
         config = json.loads((released / "config.json").read_bytes())
         [key] = [key for key, start in config["startNumbers"].items() if start == 3]
         found = False
-        for i in range(1, 9):
+        for i in range(1, sheets + 1):
             doc = json.loads((released / f"Blatt 08-{i:02d}" / f"GU_08_{i:02d}.json").read_bytes())
             types = {task["aufgabentyp"] for task in doc["tasks"]}
             assert len(types) == 13

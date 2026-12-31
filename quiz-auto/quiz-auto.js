@@ -101,7 +101,8 @@ const app = createApp({
   setup() {
     const grade = ref(10);
     const selectedTypes = ref([]);
-    const variantChoices = window.MTGTaskTypes.quizVariantChoices;
+    const catalog = window.MTGTaskTypes;
+    const variantChoices = reactive({ ...catalog.quizVariantChoices });
     let activeAssignment = null;
     const taskVariants = reactive(
       Object.fromEntries(
@@ -111,6 +112,11 @@ const app = createApp({
         ]),
       ),
     );
+    watch(grade, (level) => {
+      catalog.updateGradeVariants(
+        catalog.quizVariantChoices, level, variantChoices, taskVariants,
+      );
+    }, { flush: "sync" });
     const expandedVariants = reactive({});
     const resetTaskVariants = (type) => {
       if (variantChoices[type])
@@ -225,6 +231,11 @@ const app = createApp({
       selectedTypes.value = initialShareConfig.types.filter((type) =>
         allowed.has(type),
       );
+      for (const type of selectedTypes.value) {
+        const saved = initialShareConfig.variants?.[type];
+        const valid = saved?.filter((id) => Object.hasOwn(variantChoices[type] ?? {}, id));
+        if (valid?.length) taskVariants[type] = valid;
+      }
     }
     if (directTaskType) {
       const allowed = new Set(availableTypes.value);
@@ -327,20 +338,6 @@ const app = createApp({
       worksheetImportInput.value?.click();
     };
 
-    const getImportedGrade = (data) => {
-      if (!data || Array.isArray(data) || typeof data !== "object") {
-        return null;
-      }
-
-      const rawGrade = data.grade ?? data.klasse ?? data.class;
-      if (rawGrade === "GS" || rawGrade === "grundschule") {
-        return "GS";
-      }
-
-      const numericGrade = Number(rawGrade);
-      return [5, 6, 7, 8, 9, 10].includes(numericGrade) ? numericGrade : null;
-    };
-
     const importWorksheetJSON = (event) => {
       const file = event.target.files?.[0];
       if (!file) return;
@@ -357,20 +354,19 @@ const app = createApp({
           }
 
           const data = parseResult.data;
-          const importedGrade = getImportedGrade(data);
-          if (importedGrade !== null) {
+          const importedGrade = data?.metadata?.grade;
+          if (["GS", 5, 6, 7, 8, 9, 10].includes(importedGrade)) {
             grade.value = importedGrade;
           }
-          const rawTasks = Array.isArray(data)
-            ? data
-            : Array.isArray(data?.tasks)
+          const rawTasks =
+            Array.isArray(data?.tasks) && Array.isArray(data.metadata?.types)
               ? data.tasks
               : [];
           const importedTypes = [
             ...new Set(
               rawTasks
                 .filter((item) => item && typeof item === "object")
-                .map((item) => item.aufgabentyp || item.type || "")
+                .map((item) => item.aufgabentyp)
                 .filter((type) => typeof type === "string" && type),
             ),
           ];
@@ -411,6 +407,10 @@ const app = createApp({
       const url = shareLink.write(window.location.href, {
         grade: grade.value,
         types,
+        variants: Object.fromEntries(
+          types.filter((type) => taskVariants[type]?.length < Object.keys(variantChoices[type] ?? {}).length)
+            .map((type) => [type, taskVariants[type]]),
+        ),
       });
       const nextUrl = `${url.pathname}${url.search}${url.hash}`;
       const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
@@ -423,7 +423,7 @@ const app = createApp({
       }
     };
 
-    watch([grade, selectedTypes], syncShareUrl, { deep: true });
+    watch([grade, selectedTypes, taskVariants], syncShareUrl, { deep: true });
 
     const typesetMathJax = async () => {
       const waitForMathJax = async (maxAttempts = 30) => {

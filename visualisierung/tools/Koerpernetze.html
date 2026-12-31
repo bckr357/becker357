@@ -14,18 +14,18 @@
         box-sizing: border-box;
       }
       :root {
-        --bg: #eff5fa;
-        --card: white;
+        --bg: var(--ui-page);
+        --card: var(--ui-surface);
         --line: #cbd9e7;
-        --ink: #16344d;
+        --ink: var(--ui-text);
         --blue: #1367b2;
       }
       :root[data-theme="dark"] {
         color-scheme: dark;
-        --bg: #101926;
-        --card: #1b2b40;
+        --bg: var(--ui-page);
+        --card: var(--ui-surface);
         --line: #465d77;
-        --ink: #edf5ff;
+        --ink: var(--ui-text);
         --blue: #216cbf;
       }
       body {

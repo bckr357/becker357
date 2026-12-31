@@ -18,13 +18,7 @@ window.MTGTaskGenerationModule = {
     "lineare_gleichungen",
     "lineare_gleichungen_beidseitig",
     "lineare_gleichungen_umstellen",
-    "lineare_gleichungssysteme_gleichsetzen",
-    "lineare_gleichungssysteme_gleichsetzen_umformen",
-    "lineare_gleichungssysteme_einsetzen",
-    "lineare_gleichungssysteme_einsetzen_umformen",
-    "lineare_gleichungssysteme_addition",
-    "lineare_gleichungssysteme_addition_umformen",
-    "lineare_gleichungssysteme_frei",
+    "lineare_gleichungssysteme",
   ]),
 
   renderWorksheetRow(cells, equalColumns = false) {
@@ -139,10 +133,14 @@ window.MTGTaskGenerationModule = {
       if (isQuizMode)
         return generate({ ...effectiveOptions, manualQuiz: true });
       const variants = state.variantFilter?.(type);
-      if (variants) effectiveOptions.variant = pick(variants);
+      if (variants && effectiveOptions.variant == null)
+        effectiveOptions.variant = pick(variants);
       const choose = (settings, penalty) =>
         quality.choose(() => generate(settings), penalty, type);
-      if (!usesCentralTwoColumns && !window.MTGTaskGenerationModule.a4PairTypes.has(type)) {
+      if (
+        !usesCentralTwoColumns &&
+        !window.MTGTaskGenerationModule.a4PairTypes.has(type)
+      ) {
         return choose(effectiveOptions);
       }
 
@@ -186,7 +184,9 @@ window.MTGTaskGenerationModule = {
       );
 
       const third = choose(columnOptions(pick([true, false])), (task) =>
-        [generated, second].some((cell) => cell.textDisplay === task.textDisplay)
+        [generated, second].some(
+          (cell) => cell.textDisplay === task.textDisplay,
+        )
           ? 100
           : 0,
       );
@@ -194,7 +194,9 @@ window.MTGTaskGenerationModule = {
       return {
         ...generated,
         worksheetCells,
-        ...window.MTGTaskGenerationModule.renderWorksheetRow(worksheetCells.slice(0, 2)),
+        ...window.MTGTaskGenerationModule.renderWorksheetRow(
+          worksheetCells.slice(0, 2),
+        ),
       };
     };
 
@@ -231,7 +233,9 @@ window.MTGTaskGenerationModule = {
         textDisplay: generated.textDisplay ?? "",
         textPrint: generated.textPrint ?? "",
         solution: generated.solution,
-        ...(generated.worksheetCells && { worksheetCells: generated.worksheetCells }),
+        ...(generated.worksheetCells && {
+          worksheetCells: generated.worksheetCells,
+        }),
         ...(generated.qualityData && { qualityData: generated.qualityData }),
         punkte: normalizeTaskPoints(
           generated.punkte ?? window.MTGTaskTypes?.definitions?.[type]?.punkte,
@@ -239,10 +243,19 @@ window.MTGTaskGenerationModule = {
       };
     };
 
+    const builderMetadata = (item) => ({
+      ...(item.pageBreak === true && { pageBreak: true }),
+      ...Object.fromEntries(
+        ["heading", "blockTitle", "builderVariant"]
+          .filter((key) => typeof item[key] === "string" && item[key])
+          .map((key) => [key, item[key]]),
+      ),
+    });
+
     const getTaskExportData = () =>
       state.tasks.value.map((task) => ({
+        ...builderMetadata(task),
         aufgabentyp: task.type,
-        aufgabe: task.textDisplay ?? "",
         textDisplay: task.textDisplay ?? "",
         textPrint: task.textPrint ?? "",
         loesung: task.solution,
@@ -277,6 +290,9 @@ window.MTGTaskGenerationModule = {
       const metadata = {
         grade: selectedGrade?.value ?? null,
         types: [...activeTypes],
+        variants: Object.fromEntries(
+          activeTypes.map((type) => [type, state.variantFilter?.(type)]),
+        ),
         detailedSolutions: state.detailedSolutions?.value !== false,
         taskCount: state.taskCount.value,
         arrangement: state.taskArrangementMode.value,
@@ -293,19 +309,14 @@ window.MTGTaskGenerationModule = {
       return {
         pageUrl,
         metadata,
-        grade: metadata.grade,
-        weights: metadata.weights,
-        weightsEnabled: metadata.weightsEnabled,
         tasks: getTaskExportData(),
       };
     };
 
     const parseTaskImportData = (data) => {
-      const rawArray = Array.isArray(data)
-        ? data
-        : Array.isArray(data.tasks)
-          ? data.tasks
-          : [];
+      if (!Array.isArray(data?.tasks) || !Array.isArray(data.metadata?.types))
+        return [];
+      const rawArray = data.tasks;
 
       const sanitize = (value) => {
         if (typeof sanitizeImportedHtml === "function") {
@@ -314,33 +325,21 @@ window.MTGTaskGenerationModule = {
         return String(value ?? "");
       };
 
-      const knownTypes =
-        typeof typeLabels === "object" && typeLabels
-          ? new Set(Object.keys(typeLabels))
-          : null;
-
+      const catalog = window.MTGTaskTypes.definitions;
       return rawArray
-        .filter((item) => {
-          if (typeof item !== "object" || item === null) return false;
-          const rawText = item.textDisplay ?? item.aufgabe ?? item.task ?? "";
-          if (!rawText && !(item.loesung ?? item.solution ?? "")) return false;
-          const type = item.aufgabentyp || item.type || "";
-          if (knownTypes && type && !knownTypes.has(type)) {
-            console.warn(
-              `MTG Import: Unbekannter Aufgabentyp "${type}" – Aufgabe wird trotzdem geladen.`,
-            );
-          }
-          return true;
-        })
+        .filter((item) =>
+          (item?.aufgabentyp === "" || Object.hasOwn(catalog, item?.aufgabentyp)) &&
+          typeof item.textDisplay === "string" &&
+          typeof item.textPrint === "string" &&
+          typeof item.loesung === "string" &&
+          (item.textDisplay || item.loesung),
+        )
         .map((item) => ({
-          type: item.aufgabentyp || item.type || "",
-          textDisplay: sanitize(
-            item.textDisplay ?? item.aufgabe ?? item.task ?? "",
-          ),
-          textPrint: sanitize(
-            item.textPrint ?? item.aufgabe ?? item.task ?? "",
-          ),
-          solution: sanitize(item.loesung ?? item.solution ?? ""),
+          ...builderMetadata(item),
+          type: item.aufgabentyp,
+          textDisplay: sanitize(item.textDisplay),
+          textPrint: sanitize(item.textPrint),
+          solution: sanitize(item.loesung),
           ...(Array.isArray(item.worksheetCells) &&
             [2, 3].includes(item.worksheetCells.length) &&
             item.worksheetCells.every((cell) =>

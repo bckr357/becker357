@@ -1,0 +1,44 @@
+@media screen {
+  :root
+    :is(
+      a,
+      button,
+      input,
+      select,
+      textarea,
+      summary,
+      [tabindex],
+      [contenteditable]
+    ):focus-visible {
+    outline: 3px solid var(--ui-focus) !important;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--ui-surface);
+  }
+  :where(button, a, input, select, summary) {
+    scroll-margin-block: var(--space-4);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(
+    button,
+    a,
+    input,
+    select,
+    summary,
+    .portal-card,
+    .site-nav-drawer,
+    .settings-drawer
+  ) {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+@media (forced-colors: active) {
+  .ui-icon {
+    forced-color-adjust: none;
+    background-color: ButtonText;
+  }
+  :root :focus-visible {
+    outline-color: Highlight !important;
+  }
+}

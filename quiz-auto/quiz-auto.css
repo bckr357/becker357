@@ -40,19 +40,9 @@
 }
 
 @media (max-width: 650px) {
-  .quiz-single-header {
-    grid-template-columns: minmax(0, 1fr) 44px;
-    padding-inline: 8px;
-  }
-
-  .quiz-single-title {
-    grid-column: 1;
-    text-align: left;
-  }
-
-  .quiz-single-header .site-home-button {
-    grid-column: 2;
-  }
+  .quiz-single-header { padding-inline: 0; gap: var(--space-1); }
+  .quiz-single-title { font-size: clamp(1.15rem, 5vw, 1.65rem); }
+  .quiz-single-title .ui-icon { display: none; }
 }
 
 .quiz-single-subtitle {
@@ -1338,16 +1328,16 @@
    Gemeinsame Dark-Mode-Farben für alle Quiz-Auto-Seiten
    ============================================================ */
 :root[data-theme="dark"] {
-  --qa-bg: #0f172a;
-  --qa-surface: #1e293b;
+  --qa-bg: var(--ui-page);
+  --qa-surface: var(--ui-surface);
   --qa-surface-raised: #334155;
   --qa-surface-soft: #253449;
   --qa-border: #475569;
   --qa-border-soft: #334155;
-  --qa-text: #f1f5f9;
+  --qa-text: var(--ui-text);
   --qa-text-muted: #a9b8c9;
-  --qa-primary: #38bdf8;
-  --qa-primary-text: #082f49;
+  --qa-primary: var(--ui-action);
+  --qa-primary-text: var(--ui-on-action);
   --slate-800: #f1f5f9;
   --slate-700: #e2e8f0;
   --slate-500: #a9b8c9;
@@ -1359,16 +1349,16 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --qa-bg: #0f172a;
-    --qa-surface: #1e293b;
+    --qa-bg: var(--ui-page);
+    --qa-surface: var(--ui-surface);
     --qa-surface-raised: #334155;
     --qa-surface-soft: #253449;
     --qa-border: #475569;
     --qa-border-soft: #334155;
-    --qa-text: #f1f5f9;
+    --qa-text: var(--ui-text);
     --qa-text-muted: #a9b8c9;
-    --qa-primary: #38bdf8;
-    --qa-primary-text: #082f49;
+    --qa-primary: var(--ui-action);
+    --qa-primary-text: var(--ui-on-action);
     --slate-800: #f1f5f9;
     --slate-700: #e2e8f0;
     --slate-500: #a9b8c9;
@@ -1479,9 +1469,9 @@
 :root:not([data-theme="light"]) .btn--primary,
 :root:not([data-theme="light"]) .quiz-single-check-button,
 :root:not([data-theme="light"]) .quiz-single-next-button {
-  background: linear-gradient(135deg, #0369a1 0%, #0284c7 100%);
-  color: #fff;
-  border-color: #38bdf8;
+  background: var(--ui-action);
+  color: var(--ui-on-action);
+  border-color: var(--ui-action);
 }
 
 :root[data-theme="dark"] .quiz-single-card--correct,
@@ -1784,13 +1774,13 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --qa-bg: #0f172a;
-    --qa-surface: #1e293b;
+    --qa-bg: var(--ui-page);
+    --qa-surface: var(--ui-surface);
     --qa-surface-raised: #334155;
     --qa-surface-soft: #253449;
     --qa-border: #475569;
     --qa-border-soft: #334155;
-    --qa-text: #f1f5f9;
+    --qa-text: var(--ui-text);
     --qa-text-muted: #a9b8c9;
   }
 

@@ -5,8 +5,8 @@
  * Gelesen werden `figur` (= 'dreieck'), `typ`, `masse`, `gegeben`, `einheit`, `rundung.stellen` und – bei mehreren
  * Lösungen – `loesungen`. Die Ecken liegen gegen den Uhrzeigersinn: A = (0|0), B = (c|0), C ergibt sich aus a, b, c.
  *
- *   zeichneDreieck(ziel, ergebnis, optionen)   → Promise<SVGElement>
- *   zeichneDreieckAlsSvg(ergebnis, optionen)   → SVG-String (synchron, ohne DOM, Klartext-Beschriftung)
+ *   zeichne(ziel, ergebnis, optionen)   → Promise<SVGElement>
+ *   zeichneAlsSvg(ergebnis, optionen)   → SVG-String (synchron, ohne DOM, Klartext-Beschriftung)
  *
  * Optionen: siehe RENDERER-FORMAT.md, Abschnitt „Optionen“ (gemeinsames Schema aller Renderer).
  * Dreieck-spezifisch:

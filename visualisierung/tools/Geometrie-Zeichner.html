@@ -55,7 +55,7 @@
           --onf: #111;
           --c-draw: #1a3154;
           --c-draw-bd: #3a69b0;
-          --c-draw-on: #4a89e8;
+          --c-draw-on: #245db0;
           --c-edit: #143827;
           --c-edit-bd: #2a7350;
           --c-edit-on: #24a868;
@@ -83,7 +83,7 @@
         --onf: #111;
         --c-draw: #1a3154;
         --c-draw-bd: #3a69b0;
-        --c-draw-on: #4a89e8;
+        --c-draw-on: #245db0;
         --c-edit: #143827;
         --c-edit-bd: #2a7350;
         --c-edit-on: #24a868;
@@ -765,7 +765,7 @@
         <span class="sh">Aktionen</span>
         <div class="g" id="acts">
           <button id="clr" class="cat-act" title="Alles löschen">
-            <span class="ic">🗑</span><span class="lb">Alles löschen</span>
+            <span class="ic"><span class="ui-icon ui-icon--trash" aria-hidden="true"></span></span><span class="lb">Alles löschen</span>
           </button>
           <button id="fit" class="cat-act" title="Zeichnung einpassen">
             <span class="ic">⤢</span><span class="lb">Einpassen</span>
@@ -775,14 +775,14 @@
             class="cat-act"
             title="Konstruktion aus Datei öffnen"
           >
-            <span class="ic">📂</span><span class="lb">Öffnen</span>
+            <span class="ic"><span class="ui-icon ui-icon--folder" aria-hidden="true"></span></span><span class="lb">Öffnen</span>
           </button>
           <button
             id="docSave"
             class="cat-act"
             title="Konstruktion samt allen Einstellungen als Datei speichern"
           >
-            <span class="ic">💾</span><span class="lb">Speichern</span>
+            <span class="ic"><span class="ui-icon ui-icon--save" aria-hidden="true"></span></span><span class="lb">Speichern</span>
           </button>
           <button
             id="protoBtn"
@@ -791,7 +791,7 @@
             aria-controls="proto"
             aria-expanded="false"
           >
-            <span class="ic">📋</span><span class="lb">Protokoll</span>
+            <span class="ic"><span class="ui-icon ui-icon--sheet" aria-hidden="true"></span></span><span class="lb">Protokoll</span>
           </button>
           <input
             type="file"
@@ -800,10 +800,10 @@
             style="display: none"
           />
           <!-- vorerst deaktiviert: Link-Export
-  <button id="docLink" class="cat-act" title="Link zur Konstruktion kopieren"><span class="ic">🔗</span><span class="lb">Link</span></button>
+  <button id="docLink" class="cat-act" title="Link zur Konstruktion kopieren"><span class="ic ui-icon ui-icon--link" aria-hidden="true"></span><span class="lb">Link</span></button>
   -->
           <!-- vorerst deaktiviert: PNG-Export
-  <button id="docPng" class="cat-act" title="Zeichenfläche als Bild (PNG) speichern"><span class="ic">🖼</span><span class="lb">PNG</span></button>
+  <button id="docPng" class="cat-act" title="Zeichenfläche als Bild (PNG) speichern"><span class="ic ui-icon ui-icon--image" aria-hidden="true"></span><span class="lb">PNG</span></button>
   -->
           <button
             id="themeBtn"
@@ -812,7 +812,7 @@
             title="Hell/Dunkel wechseln"
             aria-label="Hell/Dunkel wechseln"
           >
-            <span class="ic">☾</span><span class="lb">Dunkelmodus</span>
+            <span class="ic ui-icon ui-icon--moon" aria-hidden="true"></span><span class="lb">Dunkelmodus</span>
           </button>
         </div>
       </nav>
@@ -929,7 +929,7 @@
             <div class="pal-row">
               <span>Farbe</span><span id="mainSwatches" class="pal-row"></span
               ><span class="rainbow-pick" title="Eigene Farbe wählen"
-                ><input type="color" id="fc" value="#1a1a1a"
+                ><input type="color" id="fc" aria-label="Eigene Zeichenfarbe" value="#1a1a1a"
               /></span>
             </div>
           </div>
@@ -1299,8 +1299,8 @@
 
       function syncThemeIcon() {
         $("themeBtn").innerHTML = window.MTGSiteTheme.isDark()
-          ? '<span class="ic">☀</span><span class="lb">Hellmodus</span>'
-          : '<span class="ic">☾</span><span class="lb">Dunkelmodus</span>';
+          ? '<span class="ic ui-icon ui-icon--sun" aria-hidden="true"></span><span class="lb">Hellmodus</span>'
+          : '<span class="ic ui-icon ui-icon--moon" aria-hidden="true"></span><span class="lb">Dunkelmodus</span>';
       }
       $("themeBtn").onclick = (e) => {
         e.currentTarget.blur();
@@ -4446,7 +4446,7 @@ $('docPng').onclick=e=>{
   ${hasVis ? `<div class="ctx-row"><label title="${canHide ? "" : "Ausblenden nur, wenn das Objekt einen Namen hat und in der Legende steht"}"><input type="checkbox" id="ctxVis" ${allVis ? "checked" : ""} ${allVis && !canHide ? "disabled" : ""}> Sichtbar</label></div>` : ""}
   ${single ? `<div class="ctx-row"><button type="button" class="ctx-dup" id="ctxDup">⧉ Duplizieren</button></div>` : ""}
   ${single && o.lo ? `<div class="ctx-row"><button type="button" class="ctx-dup" id="ctxLo">↺ Beschriftung zurücksetzen</button></div>` : ""}
-  <div class="ctx-row"><button type="button" class="ctx-dup" id="ctxDel">🗑 Löschen</button></div>
+  <div class="ctx-row"><button type="button" class="ctx-dup" id="ctxDel"><span class="ui-icon ui-icon--trash" aria-hidden="true"></span> Löschen</button></div>
  `;
         ctxMenu.style.display = "flex";
         const mw = 255,

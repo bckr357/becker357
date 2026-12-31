@@ -15,18 +15,18 @@
     <script defer src="bruchlabor.js"></script>
     <style>
       :root {
-        --paper: white;
-        --edge: #cedae6;
-        --ink: #19304a;
-        --bg: #f1f5fa;
+        --paper: var(--ui-surface);
+        --edge: var(--ui-line);
+        --ink: var(--ui-text);
+        --bg: var(--ui-page);
         --accent: #175eb3;
       }
       :root[data-theme="dark"] {
         color-scheme: dark;
-        --paper: #192639;
-        --edge: #425570;
-        --ink: #edf5ff;
-        --bg: #101926;
+        --paper: var(--ui-surface);
+        --edge: var(--ui-line);
+        --ink: var(--ui-text);
+        --bg: var(--ui-page);
         --accent: #246ac2;
       }
       * {

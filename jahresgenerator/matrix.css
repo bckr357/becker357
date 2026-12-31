@@ -4,7 +4,7 @@
 }
 .year-matrix table {
   border-spacing: 0;
-  font: 13px/1.45 system-ui;
+  font: 13px/1.45 var(--font-ui, system-ui);
   table-layout: fixed;
   width: calc(268px + var(--sheets) * 32px);
 }
@@ -12,7 +12,7 @@
 .year-matrix td {
   box-sizing: border-box;
   min-width: 0;
-  border-bottom: 1px solid #dee7ee;
+  border-bottom: 1px solid var(--ui-line, #dee7ee);
   padding: 6px;
   text-align: center;
 }
@@ -26,7 +26,7 @@
 .year-matrix th {
   position: sticky;
   top: 0;
-  background: #edf3fa;
+  background: var(--ui-soft, #edf3fa);
   z-index: 1;
 }
 .year-matrix thead th:first-child {
@@ -40,7 +40,7 @@
 }
 .year-matrix tfoot {
   font-weight: bold;
-  background: #edf3fa;
+  background: var(--ui-soft, #edf3fa);
 }
 .year-matrix tfoot th {
   top: auto;
@@ -70,4 +70,24 @@
 }
 .year-matrix .hit {
   background: var(--hit-bg);
+}
+
+@media screen {
+  :root[data-theme="dark"] .year-matrix tbody tr {
+    --tone: var(--ui-muted);
+    --label-bg: color-mix(in srgb, var(--tone) 12%, var(--ui-surface));
+    --hit-bg: color-mix(in srgb, var(--tone) 28%, var(--ui-surface));
+  }
+  :root[data-theme="dark"] .year-matrix tr.standard {
+    --tone: var(--ui-brand);
+  }
+  :root[data-theme="dark"] .year-matrix tr.exact {
+    --tone: var(--ui-blue);
+  }
+  :root[data-theme="dark"] .year-matrix tr.at-most-one {
+    --tone: var(--ui-warning);
+  }
+  :root[data-theme="dark"] .year-matrix .excluded {
+    color: var(--ui-muted);
+  }
 }

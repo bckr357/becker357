@@ -19,6 +19,57 @@ for (const path of [
   );
 }
 
+test("Maßstab ergibt in allen Varianten exakte Lösungen ohne Grafik", () => {
+  for (const variant of ["bild", "original", "kleiner", "groesser"]) {
+    for (const mode of ["default", "calculator", "quiz"]) {
+      for (let i = 0; i < 50; i++) {
+        const task = context.createTask("massstab", 5, { variant, mode });
+        const text = task.textDisplay;
+        assert.doesNotMatch(text + task.solution, /<(svg|img|table)/i);
+        const numbers = text.match(/\d+/g).map(Number);
+        const cm = text.includes("km") ? 100000 : 100;
+        const [a, b, c] = numbers;
+        const expected = {
+          bild: (a * cm) / c,
+          original: (a * c) / cm,
+          kleiner: (b * cm) / a,
+          groesser: (b * 10) / a,
+        }[variant];
+        assert.ok(Number.isInteger(expected) && expected > 0, text);
+        assert.ok(task.solution.includes(String(expected)), text);
+        if (mode === "quiz") assert.equal(task.answer.value, expected, text);
+      }
+    }
+  }
+});
+
+test("kgV und ggT berücksichtigen die gewählte Variante in allen Modi", () => {
+  for (const variant of ["kgv", "ggt"]) {
+    for (const mode of ["default", "calculator", "quiz"]) {
+      for (let i = 0; i < 50; i++) {
+        const task = context.createTask("kgv_ggt", 5, { variant, mode });
+        const [a, b] = task.textDisplay.match(/\d+/g).map(Number);
+        assert.ok(a > 1 && a < b);
+        const name = variant === "kgv" ? "kgV" : "ggT";
+        assert.ok(task.textDisplay.includes(name));
+        let expected = variant === "kgv" ? b : a;
+        if (variant === "kgv") {
+          while (expected % a) expected += b;
+        } else {
+          while (a % expected || b % expected) expected--;
+        }
+        assert.ok(
+          task.solution.includes(
+            name + "(" + a + ", " + b + ") = " + expected + "<",
+          ),
+          task.solution,
+        );
+        if (mode === "quiz") assert.equal(task.answer.value, expected);
+      }
+    }
+  }
+});
+
 const blanks = (text) =>
   (text.match(/\\underline\{\\hspace\{1cm\}\}/g) ?? []).length;
 

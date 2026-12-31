@@ -1,17 +1,9 @@
 :root {
-  --paper: white;
-  --wash: #f5f8fa;
-  --ink: #1e293b;
-  --line: #d7e0e8;
-  --accent: #096b43;
-}
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --paper: #182537;
-  --wash: #101927;
-  --ink: #e6edf5;
-  --line: #34445a;
-  --accent: #75e6b1;
+  --paper: var(--ui-surface);
+  --wash: var(--ui-page);
+  --ink: var(--ui-text);
+  --line: var(--ui-line);
+  --accent: var(--ui-brand);
 }
 * {
   box-sizing: border-box;

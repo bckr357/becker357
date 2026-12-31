@@ -22,16 +22,6 @@
           "activity": {
             "_structureOnly": true
           },
-          "progress": {
-            "__structureOnly": {
-              "_structureOnly": true
-            }
-          },
-          "practiceStats": {
-            "__structureOnly": {
-              "_structureOnly": true
-            }
-          },
           "assignmentProgress": {
             "__structureOnly": {
               "__structureOnly": {

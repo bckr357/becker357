@@ -32,6 +32,9 @@ window.createWorksheetQuality = (tasks = [], position = tasks.length) => {
     typeof value === "number" ? Number(value.toPrecision(12)) : value;
 
   const fingerprint = (task, type = "") => {
+    // Umgestellte Normalformen gehören zu denselben quadratischen Gleichungen.
+    if (type === "quadratische_normalform_umgeformt")
+      type = "quadratische_gleichungen";
     const text = task.textDisplay || task.textPrint || "";
     const keys = new Set([
       "text:" + (text.includes("<") ? text : normalize(text)),
@@ -230,30 +233,53 @@ window.createWorksheetQuality = (tasks = [], position = tasks.length) => {
     });
 
   // Beim Austausch auch die Nachbarn rechts und unterhalb berücksichtigen.
-  const cells = (value) =>
-    [
-      ...String(value).matchAll(
-        /<td class="two-column-task-cell">([\s\S]*?)<\/td>/g,
-      ),
-    ].map((match) => match[1]);
-  tasks.forEach((task, index) => {
-    if (task.worksheetCells?.length) {
-      for (const cell of task.worksheetCells) {
-        remember(fingerprint(cell, task.type), index);
-      }
-      return;
-    }
+  const visit = (task, index, record) => {
+    for (const cell of task.worksheetCells || [task])
+      record(fingerprint(cell, task.type), index);
+  };
+  tasks.forEach((task, index) => visit(task, index, remember));
 
-    const texts = cells(task.textDisplay);
-    if (!texts.length) return remember(fingerprint(task, task.type), index);
-    const solutions = cells(task.solution);
-    texts.forEach((textDisplay, i) =>
-      remember(
-        fingerprint({ textDisplay, solution: solutions[i] }, task.type),
-        index,
-      ),
-    );
-  });
+  // Use the generator's fingerprints and row scoring without changing its index.
+  const report = (rows) => {
+    const index = window.createWorksheetQuality();
+    const findings = [];
+    rows.forEach((row, i) => {
+      const cells = row.visibleCells || row.worksheetCells || [row];
+      if (cells.some((cell) => !String(cell.solution ?? "").trim()))
+        findings.push({ index: i, kind: "missing" });
+      const matches = new Map();
+      visit(
+        { ...row, worksheetCells: row.visibleCells || row.worksheetCells },
+        i,
+        (keys) => {
+          for (const hit of index.inspect(keys)) {
+            if (
+              !matches.has(hit.other) ||
+              matches.get(hit.other).cost < hit.cost
+            )
+              matches.set(hit.other, hit);
+          }
+        },
+      );
+      for (const hit of matches.values()) findings.push({ index: i, ...hit });
+      index.nextRow();
+    });
+    return findings;
+  };
+  const inspect = (keys) => {
+    const hits = [];
+    for (const key of keys) {
+      const kind = key.split(":", 1)[0];
+      if (
+        !seen.has(key) ||
+        !["text", "values", "pair", "family", "answer"].includes(kind)
+      )
+        continue;
+      hits.push({ kind, other: seen.get(key).index, cost: score([key]) });
+    }
+    remember(keys, position);
+    return hits;
+  };
 
   const score = (keys) => {
     let cost = 0;
@@ -341,6 +367,8 @@ window.createWorksheetQuality = (tasks = [], position = tasks.length) => {
   };
   return {
     choose,
+    report,
+    inspect,
     nextRow: () => {
       position++;
     },

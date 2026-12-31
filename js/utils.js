@@ -10,9 +10,8 @@
 //   6. writtenCalc    (schriftliche Rechenverfahren als Lösungstabelle)
 //   7. svgUtils       (Zahlenstrahl und Funktionsgraph)
 //   8. Import-Sicherheit, Parsing, Shuffle
-//   9. Veraltete Aliase (Abwärtskompatibilität)
-//  10. geoUtils       (Solver, Renderer und Zahlentripel)
-//  11. Exporte
+//   9. geoUtils       (Solver, Renderer und Zahlentripel)
+//  10. Exporte
 // ============================================================
 
 // ============================================================
@@ -45,9 +44,6 @@ const EINHEITEN_ALLTAG = [
   "km",
   "dm",
 ];
-
-// Veraltete Funktionsnamen: einmalige Warnung in der Konsole (false = still).
-const DEPRECATION_WARNINGS = true;
 
 // ============================================================
 // 2. ZUFALLSZAHLEN-GENERATOREN
@@ -1535,83 +1531,7 @@ const fisherYatesShuffle = (items) => {
 };
 
 // ============================================================
-// 9. VERALTETE ALIASE (Abwärtskompatibilität)
-// ============================================================
-// Alte Namen funktionieren weiter, melden sich aber einmalig in der Konsole.
-// Nach der Migration der Aufrufer diesen Abschnitt löschen.
-
-const _deprecationWarned = new Set();
-const deprecated =
-  (oldName, newName, fn) =>
-  (...args) => {
-    if (DEPRECATION_WARNINGS && !_deprecationWarned.has(oldName)) {
-      _deprecationWarned.add(oldName);
-      console.warn(
-        `[utils] ${oldName} ist veraltet – bitte ${newName} verwenden.`,
-      );
-    }
-    return fn(...args);
-  };
-
-Object.assign(formatUtils, {
-  comma: deprecated(
-    "formatUtils.comma",
-    "formatNumber (separator: ',')",
-    toDecimalComma,
-  ),
-
-  fmt: deprecated("formatUtils.fmt", "formatUtils.wrapNegative", (value) =>
-    formatUtils.wrapNegative(value),
-  ),
-
-  formatDecimal: deprecated(
-    "formatUtils.formatDecimal",
-    "formatNumber(val, { maxDecimals })",
-    (val, maxDecimals = 2) => formatNumber(val, { maxDecimals }),
-  ),
-
-  formatFixedDecimal: deprecated(
-    "formatUtils.formatFixedDecimal",
-    "formatNumber(val, { decimals })",
-    (val, decimals = 2) => formatNumber(val, { decimals }),
-  ),
-
-  toCleanString: deprecated(
-    "formatUtils.toCleanString",
-    "formatNumber(val, { maxDecimals: 3 })",
-    (val) => formatNumber(val, { maxDecimals: 3 }),
-  ),
-
-  formatSignedValue: deprecated(
-    "formatUtils.formatSignedValue",
-    "formatUtils.formatSigned",
-    (value, options = {}) => formatUtils.formatSigned(value, options),
-  ),
-
-  formatByUnit: deprecated(
-    "formatUtils.formatByUnit",
-    "formatNumber(val, { decimals | maxDecimals, unit })",
-    (val, unit, maxDecimals = 2) =>
-      unit === "€"
-        ? formatNumber(val, { decimals: 2 })
-        : formatNumber(val, { maxDecimals }),
-  ),
-
-  buildSolutionTable: deprecated(
-    "formatUtils.buildSolutionTable",
-    "htmlUtils.buildSolutionTable",
-    (...args) => htmlUtils.buildSolutionTable(...args),
-  ),
-
-  generateCoprimeFraction: deprecated(
-    "formatUtils.generateCoprimeFraction",
-    "mathUtils.generateCoprimeFraction",
-    (...args) => mathUtils.generateCoprimeFraction(...args),
-  ),
-});
-
-// ============================================================
-// 10. GEOMETRIE-HILFEN (Zahlentripel, Aufzählungen)
+// 9. GEOMETRIE-HILFEN (Zahlentripel, Aufzählungen)
 // ============================================================
 
 // Die Renderer sind optional: Fehlt einer auf der Seite (oder wirft er einen Fehler), liefert die Funktion
@@ -1700,6 +1620,7 @@ const zeichneSchraegbild = (typ, masse, lagen = [null]) => {
     figur: "koerper",
     typ,
     masse,
+    zeichnungsmasse: masse,
     gegeben: Object.fromEntries(Object.keys(masse).map((k) => [k, true])),
     einheit: { laenge: "cm" },
   };
@@ -1840,7 +1761,8 @@ function createTaskContext(type, grade, options) {
     requested && !isQuizMode ? `\\boldsymbol{${value}}` : value;
   // Nur bei Aufgabenpaaren die Rechenart vorgeben und die Lückenwahl je Zelle behalten.
   const column = options?.worksheetColumn;
-  const useFirstOperation = column?.isLeft;
+  const operations = { add: true, subtract: false, multiply: true, divide: false };
+  const useFirstOperation = operations[options?.variant] ?? column?.isLeft;
   const chooseGap = (probability) =>
     column ? (column.gap ??= chance(probability)) : chance(probability);
   if (typeof grade === "string") {
@@ -1919,7 +1841,7 @@ function createTaskContext(type, grade, options) {
 }
 
 // ============================================================
-// 11. EXPORTE
+// 10. EXPORTE
 // ============================================================
 
 const _utilsExports = {

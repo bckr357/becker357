@@ -4,32 +4,24 @@ const MTG_SHARE_DEFAULT_GRADE = 10;
 const MTG_SHARE_DEFAULT_TASK_COUNT = 20;
 
 window.MTGShareLinkModule = {
-  createCodec(typeRegistry) {
+  createCodec(typeRegistry, bitOrder = window.MTGTaskTypes?.variantBitOrder ?? {}) {
     const keyToIndex = new Map();
     const indexToKey = [];
 
-    if (Array.isArray(typeRegistry)) {
-      typeRegistry.forEach((key, index) => {
-        keyToIndex.set(key, index);
-        indexToKey[index] = key;
-      });
-    } else {
-      Object.entries(typeRegistry || {}).forEach(([key, index]) => {
-        if (
-          !Number.isInteger(index) ||
-          index < 0 ||
-          keyToIndex.has(key) ||
-          indexToKey[index]
-        ) {
-          throw new Error(
-            `MTG: Ungueltige oder doppelte Share-Link-ID fuer "${key}".`,
-          );
-        }
-        keyToIndex.set(key, index);
-        indexToKey[index] = key;
-      });
-    }
-
+    Object.entries(typeRegistry || {}).forEach(([key, index]) => {
+      if (
+        !Number.isInteger(index) ||
+        index < 0 ||
+        keyToIndex.has(key) ||
+        indexToKey[index]
+      ) {
+        throw new Error(
+          `MTG: Ungueltige oder doppelte Share-Link-ID fuer "${key}".`,
+        );
+      }
+      keyToIndex.set(key, index);
+      indexToKey[index] = key;
+    });
     const maxIndex = indexToKey.length - 1;
     const byteToBase64Url = (bytes) => {
       let binary = "";
@@ -240,17 +232,13 @@ window.MTGShareLinkModule = {
     const read = (urlLike) => {
       try {
         const url = new URL(urlLike, window.location.href);
-        const taskMode =
-          url.searchParams.has("c") ||
-          url.searchParams.get("mode") === "calculator"
-            ? "calculator"
-            : "standard";
+        const taskMode = url.searchParams.has("c") ? "calculator" : "standard";
         let grade = null,
           arrangement = null,
           pages = null,
           presentationColumns = null,
           taskCount = null;
-        let worksheetGroupByType = url.searchParams.get("group") === "type";
+        let worksheetGroupByType = false;
         let worksheetGrading = "none";
         const m = url.searchParams.get("m");
         if (m && m.length >= 4) {
@@ -263,7 +251,7 @@ window.MTGShareLinkModule = {
           const tail = /^(\d*)(g?)([hpb]?)$/.exec(m.slice(4));
           if (tail) {
             const [, count, group, grading] = tail;
-            worksheetGroupByType ||= group === "g";
+            worksheetGroupByType = group === "g";
             worksheetGrading =
               Object.keys(gradingCodes).find(
                 (key) => gradingCodes[key] === grading,
@@ -286,9 +274,25 @@ window.MTGShareLinkModule = {
         ];
         const worksheetTitle = url.searchParams.get("h");
         const weights = decodeWeights(url.searchParams.get("w"), types);
+        const variants = {};
+        const encodedVariants = url.searchParams.get("v") ?? "";
+        for (const entry of encodedVariants.split("-")) {
+          const match = /^(\d+)\.(\d+)$/.exec(entry);
+          if (!match) continue;
+          const type = indexToKey[Number(match[1])];
+          const order = bitOrder[type];
+          if (!order || !types.includes(type)) continue;
+          const mask = Number(match[2]);
+          if (!Number.isSafeInteger(mask)) continue;
+          const selected = order.filter(
+            (key, position) => key && Math.floor(mask / 2 ** position) % 2,
+          );
+          if (selected.length) variants[type] = selected;
+        }
         return {
           grade,
           types,
+          variants,
           taskCount,
           arrangement,
           individualTaskTypeOrder,
@@ -305,6 +309,7 @@ window.MTGShareLinkModule = {
         return {
           grade: null,
           types: [],
+          variants: {},
           taskCount: null,
           arrangement: null,
           individualTaskTypeOrder: [],
@@ -324,6 +329,7 @@ window.MTGShareLinkModule = {
       {
         grade,
         types,
+        variants,
         taskCount,
         arrangement,
         individualTaskTypeOrder = [],
@@ -345,19 +351,8 @@ window.MTGShareLinkModule = {
         url.pathname = url.pathname.slice(0, -"index.html".length);
       }
       url.searchParams.delete("view");
-      url.searchParams.delete("klasse");
-      url.searchParams.delete("grade");
-      url.searchParams.delete("typen");
-      url.searchParams.delete("types");
-      url.searchParams.delete("title");
-      url.searchParams.delete("ueberschrift");
-      url.searchParams.delete("mode");
       url.searchParams.delete("c");
       url.searchParams.delete("m");
-      url.searchParams.delete("n");
-      url.searchParams.delete("a");
-      url.searchParams.delete("p");
-      url.searchParams.delete("col");
 
       // build m
       const isDefaultGrade = grade === 10 || grade === "10" || grade === null;
@@ -402,6 +397,21 @@ window.MTGShareLinkModule = {
       } else {
         url.searchParams.delete("t");
       }
+      const masks = [];
+      for (const type of new Set(types ?? [])) {
+        const order = bitOrder[type];
+        const selection = variants?.[type];
+        if (!order || !selection?.length || !keyToIndex.has(type)) continue;
+        if (order.every((key) => !key || selection.includes(key))) continue;
+        const mask = order.reduce(
+          (sum, key, position) =>
+            key && selection.includes(key) ? sum + 2 ** position : sum,
+          0,
+        );
+        if (mask) masks.push(`${keyToIndex.get(type)}.${mask}`);
+      }
+      if (masks.length) url.searchParams.set("v", masks.join("-"));
+      else url.searchParams.delete("v");
 
       const order = individualTaskTypeOrder
         .map((type) => keyToIndex.get(type))
@@ -413,8 +423,6 @@ window.MTGShareLinkModule = {
         typeof worksheetTitle === "string" ? worksheetTitle.trim() : "";
       if (normalizedTitle) url.searchParams.set("h", normalizedTitle);
       else url.searchParams.delete("h");
-
-      url.searchParams.delete("group");
 
       const selectedSet = new Set(Array.isArray(types) ? types : []);
       const filteredWeights = {};

@@ -16,7 +16,7 @@ export async function buildClassLeaderboard(read, classId, dateKey) {
   const settings = classSettings || {};
 
   const activeSettings = Object.entries(settings).filter(([, setting]) => {
-    if (!setting.enabled) return false;
+    if (!setting.enabled || !setting.assignmentId) return false;
     const assignedAt = setting.assignedAt || 0;
     const effectiveUntil = setting.effectiveUntil || setting.dueAt || null;
     return (
@@ -36,26 +36,14 @@ export async function buildClassLeaderboard(read, classId, dateKey) {
     const recipientSettings = activeSettings.filter(([, setting]) => {
       const recipientIds = setting.assignedStudentIds;
       if (recipientIds == null) return true;
-      return Array.isArray(recipientIds)
-        ? recipientIds.includes(studentId)
-        : !!recipientIds[studentId];
+      return Array.isArray(recipientIds) && recipientIds.includes(studentId);
     });
     if (!recipientSettings.length) continue;
 
     const settingByAssignment = new Map(
       recipientSettings.map(([taskType, setting]) => [
-        setting.assignmentId || `legacy-${taskType}`,
+        setting.assignmentId,
         { taskType, setting },
-      ]),
-    );
-    const settingByLegacyTask = new Map(
-      recipientSettings.map(([taskType, setting]) => [
-        taskType,
-        {
-          assignmentId: setting.assignmentId || `legacy-${taskType}`,
-          taskType,
-          setting,
-        },
       ]),
     );
     const events = Object.values(results || {})
@@ -63,14 +51,10 @@ export async function buildClassLeaderboard(read, classId, dateKey) {
         if (!event || event.timestamp < dayStart || event.timestamp > dayEnd)
           return false;
 
-        if (event.countedForAssignment === false) return false;
-
-        if (settingByAssignment.has(event.assignmentId)) return true;
-
-        const legacySetting = event.assignmentId
-          ? null
-          : settingByLegacyTask.get(event.taskType);
-        return !!legacySetting && event.countedForAssignment !== false;
+        return (
+          event.countedForAssignment === true &&
+          settingByAssignment.get(event.assignmentId)?.taskType === event.taskType
+        );
       })
       .sort((left, right) => (left.timestamp || 0) - (right.timestamp || 0));
 

@@ -25,7 +25,6 @@ htmlcov/
 !MTG.code-workspace
 temp/
 debug.log
-/tests/legacy/
 /jahresgenerator/projektpfad.txt
 /jahresgenerator/*-[Cc]onfig.json
 

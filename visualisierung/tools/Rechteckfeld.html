@@ -12,10 +12,10 @@
     <link rel="stylesheet" href="../../css/typography.css" />
     <style>
       :root {
-        --bg: #fbfaf7;
+        --bg: var(--ui-page);
         --dot: #e0ddd5;
-        --ink: #2b2a27;
-        --panel: #ffffffee;
+        --ink: var(--ui-text);
+        --panel: var(--ui-surface);
         --line: #e2dfd6;
         box-sizing: border-box;
         padding-top: env(safe-area-inset-top, 0px);
@@ -23,18 +23,18 @@
       }
       @media (prefers-color-scheme: dark) {
         :root:not([data-theme="light"]) {
-          --bg: #1e1d1b;
+          --bg: var(--ui-page);
           --dot: #3a3834;
-          --ink: #ecebe6;
-          --panel: #2a2927ee;
+          --ink: var(--ui-text);
+          --panel: var(--ui-surface);
           --line: #3d3b36;
         }
       }
       :root[data-theme="dark"] {
-        --bg: #1e1d1b;
+        --bg: var(--ui-page);
         --dot: #3a3834;
-        --ink: #ecebe6;
-        --panel: #2a2927ee;
+        --ink: var(--ui-text);
+        --panel: var(--ui-surface);
         --line: #3d3b36;
       }
       html,

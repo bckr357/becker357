@@ -9,49 +9,65 @@
     {
       key: "home",
       label: "Startseite",
-      icon: "🏠",
+      icon: "home",
       url: "index.html",
       desc: "Alle Module im Überblick",
     },
     {
       key: "generator",
       label: "Aufgabengenerator",
-      icon: "📝",
+      icon: "sheet",
       url: "generator/",
       desc: "Aufgaben ohne TR & TW",
     },
     {
       key: "visualisierung",
       label: "Visualisierung",
-      icon: "📊",
+      icon: "chart",
       url: "visualisierung/",
       desc: "Interaktive Mathe-Werkzeuge",
     },
     {
       key: "quiz",
       label: "Quiz für die ganze Klasse",
-      icon: "⚔️",
+      icon: "group",
       url: "quiz/",
       desc: "Gemeinsam im Unterricht spielen",
     },
     {
       key: "quiz-auto",
       label: "Mathe-Quiz",
-      icon: "🎯",
+      icon: "target",
       url: "quiz-auto/",
       desc: "Kostenloses freies Üben",
     },
     {
       key: "teacher-dashboard",
       label: "Lehrer-Dashboard",
-      icon: "👩‍🏫",
+      icon: "group",
       url: "quiz-auto/teacher-dashboard.html",
       desc: "Klassen und Anwesenheit",
+    },
+    {
+      key: "lexikon",
+      label: "Mathe-Lexikon",
+      icon: "book",
+      url: "lexikon/",
+      desc: "Begriffe und Beispiele",
+    },
+    {
+      key: "powerpoint",
+      label: "PowerPoint",
+      icon: "sheet",
+      url: "powerpoint/",
+      desc: "Aufgaben für Folien kopieren",
     },
   ];
 
   let _drawer = null;
-  let _overlay = null;
+  const navigationOnly = document.currentScript?.hasAttribute(
+    "data-navigation-only",
+  );
 
   function getBaseHref() {
     // Zuverlässig für file:// (Windows) UND http:// (Live Server):
@@ -61,7 +77,8 @@
     const lastSegment = dir.split("/").filter(Boolean).pop() || "";
     const SUBFOLDERS = [
       "generator",
-      "generator-plus",
+      "lexikon",
+      "powerpoint",
       "quiz",
       "quiz-auto",
       "kompetenzraster",
@@ -78,6 +95,8 @@
 
     const dirMap = {
       generator: "generator",
+      lexikon: "lexikon",
+      powerpoint: "powerpoint",
       quiz: "quiz",
       "quiz-auto": "quiz-auto",
       visualisierung: "visualisierung",
@@ -88,30 +107,55 @@
   }
 
   function openNav() {
-    if (!_drawer) return;
-    _drawer.classList.add("is-open");
-    _overlay.classList.add("is-open");
+    if (!_drawer || _drawer.open) return;
+    _drawer.showModal();
     document.body.classList.add("site-nav-is-open");
-    const first = _drawer.querySelector(".site-nav-item");
-    if (first) first.focus();
+    _drawer.querySelector("[aria-current=page]")?.focus();
   }
 
   function closeNav() {
-    if (!_drawer) return;
-    _drawer.classList.remove("is-open");
-    _overlay.classList.remove("is-open");
-    document.body.classList.remove("site-nav-is-open");
-    const btn = document.querySelector(".site-hamburger");
-    if (btn) btn.focus();
+    _drawer?.close();
+  }
+
+  function themeButton() {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "ui-theme";
+    const update = () => {
+      const dark = window.MTGSiteTheme.isDark();
+      button.title = dark
+        ? "Hellen Modus aktivieren"
+        : "Dunklen Modus aktivieren";
+      button.setAttribute("aria-label", button.title);
+      button.innerHTML =
+        '<span aria-hidden="true" class="ui-icon ui-icon--' +
+        (dark ? "sun" : "moon") +
+        '"></span>';
+    };
+    update();
+    window.MTGSiteTheme.onChange(update);
+    button.addEventListener("click", () => window.MTGSiteTheme.toggle());
+    return button;
   }
 
   function buildDrawer() {
     const activeKey = getCurrentKey();
     const base = getBaseHref();
 
-    const drawer = document.createElement("div");
+    const drawer = document.createElement("dialog");
     drawer.className = "site-nav-drawer";
-    drawer.setAttribute("aria-hidden", "true");
+    drawer.id = "module-navigation";
+    drawer.setAttribute("aria-label", "Module");
+    drawer.addEventListener("close", () =>
+      document.body.classList.remove("site-nav-is-open"),
+    );
+    drawer.addEventListener("click", (e) => {
+      if (
+        e.target === drawer &&
+        e.clientX > drawer.getBoundingClientRect().right
+      )
+        closeNav();
+    });
 
     const hdr = document.createElement("div");
     hdr.className = "site-nav-header";
@@ -123,11 +167,12 @@
     const closeBtn = document.createElement("button");
     closeBtn.className = "site-nav-close";
     closeBtn.setAttribute("aria-label", "Menü schließen");
-    closeBtn.innerHTML = "&#x2715;";
+    closeBtn.innerHTML =
+      '<span aria-hidden="true" class="ui-icon ui-icon--cross"></span>';
     closeBtn.addEventListener("click", closeNav);
 
     hdr.appendChild(title);
-    hdr.appendChild(closeBtn);
+    hdr.append(themeButton(), closeBtn);
 
     const nav = document.createElement("nav");
     nav.className = "site-nav-list";
@@ -135,13 +180,15 @@
 
     MODULES.forEach(function (mod) {
       const a = document.createElement("a");
-      a.href = base + mod.url;
+      a.href = base + mod.url + (mod.url.endsWith("/") ? "index.html" : "");
       a.className =
         "site-nav-item" + (mod.key === activeKey ? " is-active" : "");
       a.setAttribute("aria-current", mod.key === activeKey ? "page" : "false");
       a.innerHTML =
         '<span class="site-nav-item-icon" aria-hidden="true">' +
+        '<span class="ui-icon ui-icon--' +
         mod.icon +
+        '"></span>' +
         "</span>" +
         '<span class="site-nav-item-text">' +
         "<strong>" +
@@ -215,12 +262,33 @@
   }
 
   function init() {
-    _overlay = document.createElement("div");
-    _overlay.className = "site-nav-overlay";
-    _overlay.addEventListener("click", closeNav);
-
     _drawer = buildDrawer();
-
+    document.body.append(_drawer);
+    document.addEventListener("click", (e) => {
+      if (e.target.closest(".site-hamburger")) openNav();
+    });
+    const bar = document.querySelector("[data-site-bar]");
+    if (bar) {
+      const nav = document.createElement("nav");
+      nav.setAttribute("aria-label", "Schnellzugriff");
+      for (const [key, label] of [
+        ["quiz-auto", "Üben"],
+        ["generator", "Arbeitsblätter"],
+        ["lexikon", "Lexikon"],
+        ["visualisierung", "Werkzeuge"],
+      ]) {
+        const link = document.createElement("a");
+        link.href =
+          getBaseHref() +
+          MODULES.find((mod) => mod.key === key).url +
+          "index.html";
+        link.textContent = label;
+        if (key === getCurrentKey()) link.setAttribute("aria-current", "page");
+        nav.append(link);
+      }
+      bar.append(nav, themeButton());
+    }
+    if (navigationOnly) return;
     initCookieNotice();
 
     if (!document.querySelector(".site-footer")) {
@@ -274,19 +342,6 @@
 
       document.body.appendChild(footer);
     }
-
-    document.body.appendChild(_overlay);
-    document.body.appendChild(_drawer);
-
-    // Event-Delegation – funktioniert auch für Vue-gerenderte Buttons
-    document.addEventListener("click", function (e) {
-      if (e.target.closest(".site-hamburger")) openNav();
-    });
-
-    document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && _drawer.classList.contains("is-open"))
-        closeNav();
-    });
   }
 
   if (document.readyState === "loading") {

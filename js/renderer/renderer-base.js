@@ -160,27 +160,6 @@
       "loesung",
     ];
 
-    // Frühere Optionsnamen: Der Fehlertext nennt den neuen Namen.
-    const UMBENANNT = {
-      hoehen: "hilfslinien (Schalter je Maß: ha, hb, hc) und spiegeln",
-      winkel:
-        "winkelbeschriftung (je Winkel { position, abstand }) und stil.winkelradius",
-      "zeige.unbekannteBeschriftungen": "zeige.bezeichnungen",
-      "zeige.hoehe": "hilfslinien.h",
-      "zeige.hoeheA": "hilfslinien.ha",
-      "zeige.hoeheB": "hilfslinien.hb",
-      "zeige.diagonalen": "hilfslinien.e und hilfslinien.f",
-      "stil.strichstaerke": "stil.linienbreite",
-      "farben.neutral": "farben.text",
-      "farben.fuellung": "farben.flaeche",
-      "hervorhebungen.dreieck": "hervorhebungen.figur",
-      offset: "zeichnungsversatz",
-      beschriftungsmasse:
-        "zeichnungsversatz (die Zeichnung wird jetzt im Renderer verzogen, die Beschriftung bleibt unverändert)",
-      beschriftungsgegeben:
-        "zeichnungsversatz (die Zeichnung wird jetzt im Renderer verzogen, die Beschriftung bleibt unverändert)",
-    };
-
     // -------------------------------------------------------------------------
     // Kleine Helfer
     // -------------------------------------------------------------------------
@@ -262,10 +241,6 @@
       for (const k of Object.keys(obj)) {
         if (erlaubt.includes(k)) continue;
         const voll = pfad ? `${pfad}.${k}` : k;
-        if (UMBENANNT[voll])
-          throw fehler(
-            `Die Option „${voll}“ heißt jetzt „${UMBENANNT[voll]}“.`,
-          );
         throw fehler(
           `Unbekannte Option „${voll}“. Erlaubt sind: ${erlaubt.join(", ")}.`,
         );
@@ -824,7 +799,7 @@
     // -------------------------------------------------------------------------
     // Solver-Ergebnis lesen (der Renderer rechnet nichts nach)
     // -------------------------------------------------------------------------
-    // Einheitliches Ergebnisformat: { figur: '<figur>', typ: '<typ>', masse, gegeben, einheit }.
+    // Einheitliches Ergebnisformat: { figur: '<figur>', typ: '<typ>', masse, zeichnungsmasse, gegeben, einheit }.
     // Hat die Figur nur einen Typ, darf `typ` fehlen. Liefert die Typkennung oder null.
     function erkenneTyp(def, e) {
       const typen = Object.keys(def.typen);
@@ -881,10 +856,12 @@
         };
       }
       const grundflaechenart = e.grundflaechenart ?? ergebnis.grundflaechenart;
+      if (!istObjekt(e.zeichnungsmasse))
+        throw fehler("Im Ergebnis fehlt das Feld zeichnungsmasse.");
       const exakt = {
         typ,
         grundflaechenart,
-        m: istObjekt(e.zeichnungsmasse) ? e.zeichnungsmasse : m,
+        m: e.zeichnungsmasse,
       };
       const zeichenmasse = def.zeichenmasse
         ? def.zeichenmasse(exakt, o)
@@ -2333,8 +2310,6 @@
           ? { punkte: (masse, optionen) => def.punkte(masse, optionen || {}) }
           : {}),
       };
-      renderer[`zeichne${def.name}`] = zeichne;
-      renderer[`zeichne${def.name}AlsSvg`] = zeichneAlsSvg;
       return renderer;
     }
 

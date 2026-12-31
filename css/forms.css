@@ -1,0 +1,72 @@
+/* Do not resize answer fields embedded in equations or printable worksheets. */
+:is(
+    .filters,
+    .settings-drawer,
+    .worksheet-toolbar,
+    .quiz-single-setup,
+    .login-form,
+    .dashboard-header,
+    .setup-screen,
+    [data-ui="planner"] #form,
+    [data-ui="slides"] header,
+    .ui-form
+  )
+  :is(
+    select,
+    textarea,
+    input:not([type]),
+    input:is(
+      [type="text"],
+      [type="search"],
+      [type="email"],
+      [type="password"],
+      [type="number"],
+      [type="date"]
+    )
+  ) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--control-size, var(--control-normal));
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--ui-field-line);
+  border-radius: var(--radius-field);
+  background-color: var(--ui-surface);
+  color: var(--ui-text);
+  font-family: var(--font-ui);
+  transition: border-color var(--ui-speed);
+}
+[data-ui] :is(input, textarea)::placeholder {
+  color: var(--ui-muted);
+  opacity: 1;
+}
+[data-ui] :is(input, select, textarea)[aria-invalid="true"] {
+  border-color: var(--ui-error);
+}
+[data-ui] :is(input, select, textarea):disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+[data-ui] input:is([type="checkbox"], [type="radio"], [type="range"]) {
+  accent-color: var(--ui-brand);
+  cursor: pointer;
+}
+[data-ui]
+  :is(.filters, .quiz-single-setup, .login-form, .ui-form)
+  input:is([type="checkbox"], [type="radio"]) {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+@media (pointer: coarse) {
+  :is(
+      .filters,
+      .settings-drawer,
+      .worksheet-toolbar,
+      .quiz-single-setup,
+      .login-form,
+      .ui-form
+    )
+    :is(input, textarea, select) {
+    font-size: 1rem;
+  }
+}

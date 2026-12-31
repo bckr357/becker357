@@ -6,6 +6,7 @@ const context = vm.createContext({ performance });
 context.window = context;
 for (const path of [
   "js/utils.js",
+  "generator/task-types.js",
   "quiz-auto/grading.js",
   "js/solver/solver-base.js",
   "js/solver/line-solver.js",
@@ -366,7 +367,11 @@ preferAlternative([first], task("7 - 2 = 5"), other);
   const type = "brueche_addieren_subtrahieren";
   const illustrated = (equation) => {
     const entry = task(equation);
-    return { ...entry, type, solution: "<div><svg></svg></div>" + entry.solution };
+    return {
+      ...entry,
+      type,
+      solution: "<div><svg></svg></div>" + entry.solution,
+    };
   };
   preferAlternative(
     [illustrated("\\frac{1}{4} + \\frac{1}{4} = \\frac{1}{2}")],
@@ -394,7 +399,11 @@ preferAlternative([first], task("7 - 2 = 5"), other);
 }
 {
   const type = "wahr_falsch";
-  const statement = (textDisplay, solution) => ({ type, textDisplay, solution });
+  const statement = (textDisplay, solution) => ({
+    type,
+    textDisplay,
+    solution,
+  });
   const original = statement("Aussage A", "Wahr. Beispiel A.");
   preferAlternative(
     [original],
@@ -558,6 +567,12 @@ vm.runInContext(
 const type = "natuerliche_zahlen_addieren_subtrahieren";
 const state = Object.fromEntries(
   Object.entries({
+    currentView: "worksheet",
+    worksheetA5Pages: 1,
+    worksheetGroupByType: false,
+    individualTaskTypeOrder: [],
+    presentationColumns: 2,
+    worksheetTitle: "",
     selectedTypes: [type],
     taskCounts: { [type]: 20 },
     taskCount: 20,
@@ -590,6 +605,19 @@ for (let i = 0; i < 200; i++) {
   }
 }
 assert.ok(bothGaps > 280 && bothGaps < 440);
+for (const [variant, operator] of [
+  ["add", " + "],
+  ["subtract", " - "],
+]) {
+  state.variantFilter = () => [variant];
+  assert.ok(generator.buildTasks());
+  for (const entry of state.tasks.value) {
+    for (const cell of entry.worksheetCells) {
+      assert.ok(cell.textDisplay.includes(operator), cell.textDisplay);
+    }
+  }
+}
+delete state.variantFilter;
 const previous = JSON.stringify(state.tasks.value);
 generator.generateTaskByType(type, "default", {}, 3);
 assert.equal(JSON.stringify(state.tasks.value), previous);
@@ -654,6 +682,11 @@ const qualityTask = (type, values, result, variant = type) => ({
 }
 
 for (const type of [
+  "kgv_ggt",
+  "massstab",
+  "lineare_gleichungssysteme",
+  "quadratische_gleichungen",
+  "quadratische_normalform_umgeformt",
   "zinseszins",
   "indirekte_proportionalitaet",
   "teilbarkeitsregeln",
@@ -705,4 +738,114 @@ for (let i = 0; i < 100; i++) {
   assert.equal(denominators.length, 3);
   assert.equal(new Set(denominators).size, 3);
 }
+
+// Customizer: explicit row variants take precedence over the catalog filter.
+state.variantFilter = () => ["add"];
+const customized = generator.generateTaskByType(type, "default", {
+  variant: "subtract",
+});
+assert.ok(
+  customized.worksheetCells.every((cell) => cell.textDisplay.includes(" - ")),
+);
+delete state.variantFilter;
+const layout = {
+  heading: "Rechnen",
+  blockTitle: "Teil A",
+  pageBreak: true,
+  builderVariant: "subtract",
+};
+state.tasks.value = [{ ...customized, ...layout }];
+const importContext = { window: { MTGTaskTypes: context.MTGTaskTypes } };
+vm.runInNewContext(
+  readFileSync(
+    new URL("../js/modules/task-generation.js", import.meta.url),
+    "utf8",
+  ),
+  importContext,
+);
+const importer =
+  importContext.window.MTGTaskGenerationModule.createTaskGenerationModule({
+    state,
+  });
+context.location = { href: "https://example.org/generator/" };
+const exported = JSON.parse(JSON.stringify(generator.getTaskExportDocument()));
+assert.equal(importer.loadTasksFromJSON(exported.tasks), false);
+assert.equal(importer.loadTasksFromJSON({
+  ...exported,
+  tasks: [{ ...exported.tasks[0], aufgabentyp: "unbekannt" }],
+}), false);
+assert.ok(importer.loadTasksFromJSON(exported));
+for (const [key, value] of Object.entries(layout)) {
+  assert.equal(state.tasks.value[0][key], value);
+}
+
+const repeated = { textDisplay: "Identisch", solution: "OK" };
+const single = { textDisplay: "Einmalig", solution: "OK" };
+const formatted = {
+  worksheetCells: [single, repeated],
+  visibleCells: [single],
+};
+const audit = context.createWorksheetQuality();
+assert.equal(audit.report([repeated, formatted]).length, 0);
+const messages = audit.report([
+  repeated,
+  { ...formatted, visibleCells: [single, repeated] },
+  { textDisplay: "Ohne Lösung" },
+]);
+assert.ok(
+  messages.some(
+    (hit) => hit.kind === "text" && hit.index === 1 && hit.other === 0,
+  ),
+);
+assert.ok(messages.some((hit) => hit.kind === "missing" && hit.index === 2));
+assert.equal(
+  audit.report([{ worksheetCells: [repeated, repeated] }])[0].other,
+  0,
+);
+assert.equal(audit.report([repeated]).length, 0);
+
+for (const variant of ["reduce", "reduce_visual", "reduce_gap", "expand_gap"]) {
+  const type = "brueche_kuerzen";
+  const task = context.createTask(type, 6, {
+    variant,
+    worksheetColumn: { gap: false },
+  });
+  assert.ok(Number.isFinite(task.qualityData.result), variant);
+  assert.equal(
+    audit.report([
+      { ...task, type },
+      { ...task, type, textDisplay: "Anderer Wortlaut" },
+    ])[0].kind,
+    "values",
+  );
+}
+
+for (const gap of [true, false]) {
+  const task = context.createTask("brueche_kuerzen", 6, {
+    variant: "reduce",
+    worksheetColumn: { gap },
+  });
+  const { values, result } = task.qualityData;
+  assert.ok(gap ? values.includes(result) : values[0] === result);
+}
+
+const quadratic = context.createTask("quadratische_gleichungen", 9, {
+  variant: "normalform",
+  mode: "calculator",
+});
+assert.ok(quadratic.solution.includes(quadratic.qualityData.result));
+assert.equal(quadratic.qualityData.variant, "normalform");
+assert.equal(
+  audit.report([
+    { ...quadratic, type: "quadratische_gleichungen" },
+    {
+      ...quadratic,
+      type: "quadratische_normalform_umgeformt",
+      textDisplay: "Andere Gleichung",
+      qualityData: { ...quadratic.qualityData, values: [999, 888] },
+    },
+  ])[0].kind,
+  "answer",
+);
+
 console.log("Arbeitsblattprüfung erfolgreich");

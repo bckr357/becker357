@@ -34,8 +34,9 @@ function noInvalidSvg(svg, name) {
 }
 
 noInvalidSvg(
-  Triangle.zeichneDreieckAlsSvg({
+  Triangle.zeichneAlsSvg({
     figur: "dreieck",
+    get zeichnungsmasse() { return this.masse; },
     masse: { a: 5, b: 4, c: 3 },
     gegeben: { a: true, b: true, c: true },
     einheit: { laenge: "cm" },
@@ -43,9 +44,10 @@ noInvalidSvg(
   "dreieck",
 );
 
-const fettGrossSvg = Triangle.zeichneDreieckAlsSvg(
+const fettGrossSvg = Triangle.zeichneAlsSvg(
   {
     figur: "dreieck",
+    get zeichnungsmasse() { return this.masse; },
     masse: { a: 5, b: 4, c: 3 },
     gegeben: { a: true, b: true, c: true },
     einheit: { laenge: "cm" },
@@ -58,9 +60,10 @@ assert(
   "fette, größere Beschriftung fehlt",
 );
 
-const beschriftungOhneWerteSvg = Triangle.zeichneDreieckAlsSvg(
+const beschriftungOhneWerteSvg = Triangle.zeichneAlsSvg(
   {
     figur: "dreieck",
+    get zeichnungsmasse() { return this.masse; },
     masse: { a: 5, b: 4, c: 3, alpha: 90, beta: 53.13, gamma: 36.87 },
     gegeben: { a: true, b: true, c: true },
     einheit: { laenge: "cm" },
@@ -73,9 +76,10 @@ assert(
   "Beschriftung enthält unerwartete Zahlenwerte",
 );
 
-const dreieckWaagerecht = Triangle.zeichneDreieckAlsSvg(
+const dreieckWaagerecht = Triangle.zeichneAlsSvg(
   {
     figur: "dreieck",
+    get zeichnungsmasse() { return this.masse; },
     masse: { a: 5, b: 4, c: 3 },
     gegeben: { a: true, b: true, c: true },
     einheit: { laenge: "cm" },
@@ -86,6 +90,7 @@ noInvalidSvg(dreieckWaagerecht, "dreieck-waagerecht");
 
 const linienTestDaten = {
   figur: "dreieck",
+  get zeichnungsmasse() { return this.masse; },
   masse: { a: 5, b: 4, c: 6 },
   gegeben: { a: true, b: true, c: true },
 };
@@ -153,6 +158,7 @@ const mitMass = (c, anker) =>
     {
       ...linienTestDaten,
       masse: { ...linienTestDaten.masse, c },
+      zeichnungsmasse: { ...linienTestDaten.masse, c },
     },
     {
       standardgeometrie: "allgemein",
@@ -181,9 +187,10 @@ assert(
 );
 
 const winkelSvg = (abstand) =>
-  Triangle.zeichneDreieckAlsSvg(
+  Triangle.zeichneAlsSvg(
     {
       figur: "dreieck",
+      get zeichnungsmasse() { return this.masse; },
       masse: { a: 7, b: 5, c: 6 },
       gegeben: {},
       einheit: { laenge: "cm" },
@@ -233,9 +240,10 @@ const dreieckDrehungen = [
   [2, ["C", "A", "B"]],
 ];
 for (const [eckendrehung, ecken] of dreieckDrehungen) {
-  const svg = Triangle.zeichneDreieckAlsSvg(
+  const svg = Triangle.zeichneAlsSvg(
     {
       figur: "dreieck",
+      get zeichnungsmasse() { return this.masse; },
       masse: { a: 5, b: 4, c: 3 },
       gegeben: { a: true, b: true, c: true },
       einheit: { laenge: "cm" },
@@ -252,9 +260,10 @@ for (const [eckendrehung, ecken] of dreieckDrehungen) {
 }
 
 noInvalidSvg(
-  Triangle.zeichneDreieckAlsSvg(
+  Triangle.zeichneAlsSvg(
     {
       figur: "dreieck",
+      get zeichnungsmasse() { return this.masse; },
       masse: { a: 5, b: 4, c: 3, alpha: 53.13, beta: 36.87, gamma: 90 },
       gegeben: { a: true, c: true, alpha: true },
       einheit: { laenge: "cm" },
@@ -266,6 +275,7 @@ noInvalidSvg(
 
 const originalGeometrie = {
   figur: "dreieck",
+  get zeichnungsmasse() { return this.masse; },
   masse: { a: 5, b: 4, c: 3 },
   gegeben: { a: true, b: true, c: true },
   einheit: { laenge: "cm" },
@@ -285,8 +295,9 @@ assert(
 );
 
 noInvalidSvg(
-  Quadrilateral.zeichneViereckAlsSvg({
+  Quadrilateral.zeichneAlsSvg({
     figur: "viereck",
+    get zeichnungsmasse() { return this.masse; },
     typ: "rechteck",
     masse: {
       a: 4,
@@ -305,9 +316,10 @@ noInvalidSvg(
 );
 
 noInvalidSvg(
-  Quadrilateral.zeichneViereckAlsSvg(
+  Quadrilateral.zeichneAlsSvg(
     {
       figur: "viereck",
+      get zeichnungsmasse() { return this.masse; },
       typ: "rechteck",
       masse: {
         a: 4,
@@ -327,9 +339,10 @@ noInvalidSvg(
   "viereck-waagerecht",
 );
 
-const rechteckGleicheLaengen = Quadrilateral.zeichneViereckAlsSvg(
+const rechteckGleicheLaengen = Quadrilateral.zeichneAlsSvg(
   {
     figur: "viereck",
+    get zeichnungsmasse() { return this.masse; },
     typ: "rechteck",
     masse: {
       a: 4,
@@ -356,9 +369,10 @@ assert(
   "Rechteck: zweite gleiche Seitenlänge fehlt als b",
 );
 
-const quadratGleicheLaengen = Quadrilateral.zeichneViereckAlsSvg(
+const quadratGleicheLaengen = Quadrilateral.zeichneAlsSvg(
   {
     figur: "viereck",
+    get zeichnungsmasse() { return this.masse; },
     typ: "quadrat",
     masse: {
       a: 4,
@@ -382,9 +396,10 @@ assert(
 );
 
 noInvalidSvg(
-  Solid.zeichneKoerperAlsSvg(
+  Solid.zeichneAlsSvg(
     {
       figur: "koerper",
+      get zeichnungsmasse() { return this.masse; },
       typ: "wuerfel",
       masse: { a: 2 },
       gegeben: { a: true },
@@ -440,9 +455,10 @@ const standardGeometrieVarianten = [
 
 for (const [typ, masse1, masse2] of standardGeometrieVarianten) {
   const zeichne = (masse) =>
-    Solid.zeichneKoerperAlsSvg(
+    Solid.zeichneAlsSvg(
       {
         figur: "koerper",
+        get zeichnungsmasse() { return this.masse; },
         typ,
         masse,
         gegeben: Object.fromEntries(
@@ -536,8 +552,9 @@ const viereckTypen = [
 
 for (const typ of viereckTypen) {
   noInvalidSvg(
-    Quadrilateral.zeichneViereckAlsSvg({
+    Quadrilateral.zeichneAlsSvg({
       figur: "viereck",
+      get zeichnungsmasse() { return this.masse; },
       typ,
       masse: {
         a: 4,
@@ -563,8 +580,9 @@ for (const typ of viereckTypen) {
 
 let fehlendesMassAbgelehnt = false;
 try {
-  Solid.zeichneKoerperAlsSvg({
+  Solid.zeichneAlsSvg({
     figur: "koerper",
+    get zeichnungsmasse() { return this.masse; },
     typ: "wuerfel",
     masse: {},
     gegeben: {},

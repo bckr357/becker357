@@ -25,10 +25,13 @@
     <script defer src="begriffe.js"></script>
     <script defer src="themen.js"></script>
     <script defer src="lexikon.js"></script>
+    <link rel="stylesheet" href="../css/shell.css" />
+    <script defer data-navigation-only src="../js/modules/site-shell.js"></script>
+    <link rel="stylesheet" href="../css/interface.css" />
   </head>
-  <body>
+  <body data-ui="lexicon">
     <main>
-      <a href="../index.html">← Startseite</a>
+      <div data-site-bar><button type="button" class="site-hamburger" aria-haspopup="dialog" aria-controls="module-navigation" aria-label="Module öffnen" title="Module"><span class="ui-icon ui-icon--menu" aria-hidden="true"></span></button><a class="ui-brand" href="../index.html">becker357</a></div>
       <h1>Mathe-Lexikon</h1>
       <div class="filters">
         <label

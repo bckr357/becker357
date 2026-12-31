@@ -138,7 +138,7 @@ section > div + div {
   color-scheme: light;
 }
 #output .preview.math-a {
-  color: #008000;
+  color: var(--ui-brand);
 }
 #output.black .preview.math-a {
   color: #000;
@@ -189,8 +189,8 @@ span:empty {
   }
 }
 #optimize[aria-pressed="true"] {
-  background: var(--primary);
-  color: white;
+  background: var(--ui-action);
+  color: var(--ui-on-action);
 }
 #optimize[aria-pressed="true"]::before {
   content: "✓ ";

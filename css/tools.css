@@ -1,0 +1,27 @@
+/* Keep plotting areas, draggable objects and tool-specific colours independent. */
+body:has([data-tool-home])
+  :where(button, select, input[type="number"], input[type="text"]) {
+  font-family: var(--font-ui);
+  border-radius: var(--radius-field);
+  transition:
+    background-color var(--ui-speed),
+    border-color var(--ui-speed);
+}
+body:has([data-tool-home]) :is(button.pri, button.primary) {
+  background: var(--ui-action);
+  border-color: var(--ui-action);
+  color: var(--ui-on-action);
+}
+body:has([data-tool-home]) button:is(.pri, .primary):hover:not(:disabled) {
+  background: var(--ui-action-hover);
+}
+body:has([data-tool-home]) :is(button, select):disabled {
+  cursor: not-allowed;
+}
+@media (pointer: coarse) {
+  body:has([data-tool-home])
+    :is(header, .controls, .actions)
+    > :is(button, select) {
+    min-height: var(--control-normal);
+  }
+}

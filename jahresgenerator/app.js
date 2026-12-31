@@ -58,7 +58,7 @@
     ),
   });
   function validate(c) {
-    const groups = c?.groups === undefined ? [] : c.groups;
+    const groups = c?.groups;
     if (
       !Array.isArray(groups) ||
       groups.some(
@@ -94,8 +94,7 @@
           c[k] > Number(el(k).max || 10),
       ) ||
       !Number.isInteger(c.seed) ||
-      (c.weightsEnabled !== undefined &&
-        typeof c.weightsEnabled !== "boolean") ||
+      typeof c.weightsEnabled !== "boolean" ||
       !c.weights ||
       Array.isArray(c.weights) ||
       typeof c.weights !== "object" ||
@@ -580,16 +579,6 @@
     }
   };
   function applyConfig(c) {
-    c.numbering ??= "grouped";
-    c.worksheetGrading ??= "header";
-    c.foldername ??= "{Nr}";
-    c.startNumbers ??= {};
-    const previous = {
-      off: [],
-      tasks: ["tasks"],
-      solutions: ["tasks", "solutions"],
-    };
-    if (typeof c.pdf === "string") c.pdf = previous[c.pdf];
     validate(c);
     for (const box of pdfOptions) box.checked = c.pdf.includes(box.value);
     const { standard, excluded, weights, seed } = c;
@@ -598,10 +587,10 @@
       excluded,
       weights,
       seed,
-      groups: c.groups ?? [],
+      groups: c.groups,
       startNumbers: c.startNumbers,
     };
-    el("weightsEnabled").checked = c.weightsEnabled ?? false;
+    el("weightsEnabled").checked = c.weightsEnabled;
     fields.forEach((k) => (el(k).value = c[k]));
     el("search").value = "";
     refresh(true);

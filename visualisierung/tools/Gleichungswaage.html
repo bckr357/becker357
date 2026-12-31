@@ -12,10 +12,10 @@
     <link rel="stylesheet" href="../../css/typography.css" />
     <style>
       :root {
-        --bg: #f4f6fb;
-        --card: #fff;
-        --ink: #1d2433;
-        --mut: #667089;
+        --bg: var(--ui-page);
+        --card: var(--ui-surface);
+        --ink: var(--ui-text);
+        --mut: var(--ui-muted);
         --acc: #3b6fd4;
         --acc2: #e6eefc;
         --line: #dbe1ee;
@@ -29,10 +29,10 @@
       }
       @media (prefers-color-scheme: dark) {
         :root:not([data-theme="light"]) {
-          --bg: #141824;
-          --card: #1e2433;
-          --ink: #e8ecf5;
-          --mut: #9aa5bf;
+          --bg: var(--ui-page);
+          --card: var(--ui-surface);
+          --ink: var(--ui-text);
+          --mut: var(--ui-muted);
           --acc: #7aa2f7;
           --acc2: #27324d;
           --line: #33405c;
@@ -43,10 +43,10 @@
         }
       }
       :root[data-theme="dark"] {
-        --bg: #141824;
-        --card: #1e2433;
-        --ink: #e8ecf5;
-        --mut: #9aa5bf;
+        --bg: var(--ui-page);
+        --card: var(--ui-surface);
+        --ink: var(--ui-text);
+        --mut: var(--ui-muted);
         --acc: #7aa2f7;
         --acc2: #27324d;
         --line: #33405c;
@@ -130,9 +130,9 @@
         border-radius: 9px;
       }
       .pri {
-        background: var(--acc);
-        border-color: var(--acc);
-        color: #fff;
+        background: var(--ui-action);
+        border-color: var(--ui-action);
+        color: var(--ui-on-action);
       }
       .nav button:disabled {
         opacity: 0.35;

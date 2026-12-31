@@ -25,7 +25,6 @@ const {
  - Funktionen (Fktswert, Arguemnt, Punktprobe, fehlende Koordninaten berechnen, Wertetaeblle, Graoh zeichnen, Nullstellen usw.)
  - Verschiedenes mit Bildern zum Einbinden (z. B. Geometrie, Funktionen, Statistik)
  - Zahl zwischen Brüchen
- - Bruch zwischen zwei Brüchen
 */
 
 function unitTableHelp(group) {
@@ -320,7 +319,7 @@ function magicSquare(grade) {
   );
   return {
     textDisplay:
-      "Ergänze das magische Quadrat.<br>Alle Zeilen, Spalten und Diagonalen haben dieselbe Summe.<br>" +
+      "Ergänze das magische Quadrat. Alle Zeilen, Spalten und Diagonalen haben dieselbe Summe.<br>" +
       puzzleGrid(values, gaps, false, false),
     s:
       puzzleGrid(values, gaps, false, true) +
@@ -482,23 +481,22 @@ function linearSystemSteps(tasks, masks) {
   };
 }
 
-function createLinearSystemTask(type, options = {}) {
-  const configurations = {
-    lineare_gleichungssysteme_gleichsetzen: ["gleichsetzen", false],
-    lineare_gleichungssysteme_gleichsetzen_umformen: ["gleichsetzen", true],
-    lineare_gleichungssysteme_einsetzen: ["einsetzen", false],
-    lineare_gleichungssysteme_einsetzen_umformen: ["einsetzen", true],
-    lineare_gleichungssysteme_addition: ["addition", false],
-    lineare_gleichungssysteme_addition_umformen: ["addition", true],
-    lineare_gleichungssysteme_frei: [
-      options.variant &&
-      ["gleichsetzen", "einsetzen", "addition"].includes(options.variant)
-        ? options.variant
-        : pick(["gleichsetzen", "einsetzen", "addition"]),
-      false,
-    ],
+function createLinearSystemTask(requestedVariant) {
+  const methods = {
+    gleichsetzen: "Gleichsetzungsverfahren",
+    einsetzen: "Einsetzungsverfahren",
+    addition: "Additionsverfahren",
   };
-  const [method, transformed] = configurations[type];
+  const variants = Object.keys(
+    window.MTGTaskTypes.variantChoices.lineare_gleichungssysteme,
+  );
+  const variant = variants.includes(requestedVariant)
+    ? requestedVariant
+    : pick(variants);
+  const [baseMethod, transformation] = variant.split("_");
+  const isFree = variant === "frei";
+  const transformed = transformation === "umformen";
+  const method = isFree ? pick(Object.keys(methods)) : baseMethod;
   const x = randInt(-9, 9);
   const y = randInt(-9, 9);
   const randomNonzero = () =>
@@ -627,21 +625,16 @@ function createLinearSystemTask(type, options = {}) {
 
   const system = linearSystemSteps(ready, masks);
   const instruction =
-    type === "lineare_gleichungssysteme_frei"
+    isFree
       ? "Löse das lineare Gleichungssystem. Wähle ein geeignetes Verfahren:"
-      : `Löse das lineare Gleichungssystem mit dem ${
-          {
-            gleichsetzen: "Gleichsetzungsverfahren",
-            einsetzen: "Einsetzungsverfahren",
-            addition: "Additionsverfahren",
-          }[method]
-        }:`;
+      : `Löse das lineare Gleichungssystem mit dem ${methods[method]}:`;
   return {
     textDisplay: `${instruction}<br>\\(${system.display}\\)`,
     textPrint: `${instruction}<br>\\(${system.display}\\)${space(2)}`,
     s: `${system.preparation}${solution}
       Die Lösung ist \\(\\boldsymbol{\\mathbb{L}=\\{(${x}\\mid ${y})\\}}\\).`,
     answer: null,
+    punkte: transformed ? 4 : 3,
     qualityData: {
       values: qualityValues,
       result: `${x}|${y}`,
@@ -1783,13 +1776,8 @@ function createTask(type, selectedGrade = 5, options = {}) {
     }
     case "zinsen": {
       // Fünf Aufgabenarten (vorher: zwei verschiedene Listen für Quiz und Arbeitsblatt mit doppelten Varianten).
-      const subType = pick([
-        "jahreszinsen",
-        "endkapital",
-        "zinssatz",
-        "kapital",
-        "monate",
-      ]);
+      const types = ["jahreszinsen", "endkapital", "zinssatz", "kapital", "monate", "laufzeit"];
+      const subType = types.includes(options.variant) ? options.variant : pick(types);
       const pList = [2, 3, 4, 5, 6, 7, 8];
       const kBase = [
         450, 650, 750, 850, 1200, 1400, 1500, 1600, 1750, 1800, 2400, 2500,
@@ -1872,11 +1860,11 @@ function createTask(type, selectedGrade = 5, options = {}) {
         recordQuality([K, p], K, subType);
         answer = numericAnswer(K, { unit: "€" });
       } else {
-        // 'monate': Zinsen für einen Teil des Jahres
+        // Ganze Monatszinsen ermöglichen eine exakte Rückrechnung der Laufzeit.
         const m = randInt(1, 11);
         const pMonat = isCalculatorMode ? p : pick([2, 3, 4, 5, 6, 8]);
         let KMonat, zJahr, zMonat;
-        if (isCalculatorMode) {
+        if (isCalculatorMode && subType !== "laufzeit") {
           KMonat = randInt(500, 25000);
           zJahr = (KMonat * pMonat) / 100;
           zMonat = zJahr / 12;
@@ -1889,6 +1877,17 @@ function createTask(type, selectedGrade = 5, options = {}) {
         }
         const zTotal = zMonat * m;
         const monateWord = m === 1 ? "1 Monat" : `${m} Monate`;
+        if (subType === "laufzeit") {
+          textDisplay = `${printNumber(KMonat)} € bringen bei ${pMonat} % Jahreszins ${zTotal} € Zinsen. Wie viele Monate war das Geld angelegt?`;
+          s = htmlUtils.buildSolutionTable([
+            ["Jahreszinsen", `${printNumber(KMonat)} € · ${pMonat} : 100 = ${zJahr} €`],
+            ["Monatszinsen", `${zJahr} € : 12 = ${zMonat} €`],
+            ["Laufzeit", `${zTotal} : ${zMonat} = <b>${monateWord}</b>`],
+          ]);
+          recordQuality([KMonat, pMonat, zTotal], m, subType);
+          answer = numericAnswer(m);
+          break;
+        }
         textDisplay = `${printNumber(KMonat)} € werden zu ${printNumber(pMonat)} % für ${monateWord} angelegt. <br>Zinsen Z = ${blank(3)}`;
         s = htmlUtils.buildSolutionTable([
           [`100 %`, `${printNumber(KMonat)} €`],
@@ -1906,7 +1905,7 @@ function createTask(type, selectedGrade = 5, options = {}) {
       break;
     }
     case "schriftliche_addition_subtraktion": {
-      const isAdd = chance(0.5);
+      const isAdd = useFirstOperation ?? chance(0.5);
       let v1, v2;
       if (grade <= 5) {
         // Natürliche Zahlen: Summand 4- bzw. 5-stellig, Minuend 5-stellig und Subtrahend bis 4-stellig
@@ -2056,7 +2055,8 @@ function createTask(type, selectedGrade = 5, options = {}) {
       }
 
       // 2. Zufällige Gruppe wählen
-      const group = pick(unitGroups);
+      const unitType = window.MTGTaskTypes?.variantChoices?.einheiten?.[options.variant];
+      const group = unitGroups.find((entry) => entry.type === unitType) ?? pick(unitGroups);
       taskHelp = unitTableHelp(group);
       const displayUnits =
         group.type === "Volumen"
@@ -2158,16 +2158,25 @@ function createTask(type, selectedGrade = 5, options = {}) {
     }
 
     case "geometrie": {
-      const shapeType = randInt(0, grade >= 7 ? 2 : 1);
-      const goal = Math.random() > 0.5 ? "A" : "u";
+      const [figure, target] = (options.variant ?? "").split("_");
+      const index = ["quadrat", "rechteck", "dreieck"].indexOf(figure);
+      const maximum = grade >= 7 ? 2 : 1;
+      const fixed = index >= 0 && index <= maximum;
+      const shapeType = fixed ? index : randInt(0, maximum);
+      const goal = fixed && (target === "A" || target === "u")
+        ? target
+        : fixed && figure === "dreieck" && target === "seite"
+          ? "A"
+          : pick(["A", "u"]);
       const lengthUnits = ["cm", "dm", "m"];
       const unit = pick(lengthUnits);
       const shape = ["quadrat", "rechteck", "dreieck"][shapeType];
-      const reverse = chance(0.4);
+      const reverse = fixed ? ["seite", "offen"].includes(target) : chance(0.4);
       const triangle = shapeType === 2;
       const area = goal === "A";
       const trianglePerimeter = triangle && !area;
-      if (reverse && shapeType !== 0 && (trianglePerimeter || chance(0.5))) {
+      const open = fixed ? target === "offen" : reverse && shapeType !== 0 && (trianglePerimeter || chance(0.5));
+      if (open) {
         const single = isQuizMode && !options.manualQuiz;
         const n = randInt(4, isCalculatorMode ? 30 : 12);
         // Beide Beispiele unterscheiden sich auch nach Sortieren der Maße.
@@ -2450,6 +2459,42 @@ function createTask(type, selectedGrade = 5, options = {}) {
       );
       textDisplay = `Setze ein Häkchen, wenn die Zahl links durch die Zahl oben teilbar ist. ${table(false)}`;
       s = table(true);
+      break;
+    }
+    case "kgv_ggt": {
+      const variant = options.variant ?? pick(["kgv", "ggt"]);
+      const isLcm = variant === "kgv";
+      // Kleine Faktoren halten die Vielfachenlisten überschaubar.
+      const factor = randInt(1, isLcm ? 5 : 10);
+      const first = randInt(2, 8);
+      const a = factor * first;
+      const b = factor * randInt(first + 1, 10);
+      const result = isLcm ? mathUtils.getLcm(a, b) : mathUtils.getGcd(a, b);
+      const name = isLcm ? "kgV" : "ggT";
+      const target = isLcm
+        ? "das kleinste gemeinsame Vielfache"
+        : "den größten gemeinsamen Teiler";
+      textDisplay = `Bestimme ${target} (${name}) von ${a} und ${b}.`;
+
+      const list = (n) => {
+        const values = [];
+        if (isLcm) {
+          for (let i = n; i <= result; i += n) values.push(i);
+        } else {
+          for (let i = 1; i <= n; i++) {
+            if (n % i === 0) values.push(i);
+          }
+        }
+        const entries = values.map((value) =>
+          value === result ? `<strong>${value}</strong>` : value,
+        );
+        return isLcm
+          ? `Vielfache von ${n}: ${entries.join(", ")}, …`
+          : `Teiler von ${n}: ${entries.join(", ")}`;
+      };
+      s = `${list(a)}<br>${list(b)}<br><strong>${name}(${a}, ${b}) = ${result}</strong>`;
+      recordQuality([a, b], result, variant);
+      if (isQuizMode) answer = numericAnswer(result);
       break;
     }
     case "teiler": {
@@ -2809,14 +2854,8 @@ function createTask(type, selectedGrade = 5, options = {}) {
       answer = numericAnswer(x);
       break;
     }
-    case "lineare_gleichungssysteme_gleichsetzen":
-    case "lineare_gleichungssysteme_gleichsetzen_umformen":
-    case "lineare_gleichungssysteme_einsetzen":
-    case "lineare_gleichungssysteme_einsetzen_umformen":
-    case "lineare_gleichungssysteme_addition":
-    case "lineare_gleichungssysteme_addition_umformen":
-    case "lineare_gleichungssysteme_frei": {
-      const systemTask = createLinearSystemTask(type, options);
+    case "lineare_gleichungssysteme": {
+      const systemTask = createLinearSystemTask(options.variant);
       recordQuality(
         systemTask.qualityData.values,
         systemTask.qualityData.result,
@@ -2851,13 +2890,7 @@ function createTask(type, selectedGrade = 5, options = {}) {
         value === 0
           ? "x"
           : `x ${value > 0 ? "-" : "+"} ${exactNumber(Math.abs(value))}`;
-      const solutionSet = (values) =>
-        values.length
-          ? `\\mathbb{L}=\\left\\{${[...values]
-              .sort((a, b) => a - b)
-              .map(printNumber)
-              .join(";\\,")}\\right\\}`
-          : "\\mathbb{L}=\\varnothing";
+      let roots;
       const roundedResult = (value) =>
         ` ${formatTaskResult(value, true)}`.trim();
       const solutionKindRoll = Math.random();
@@ -2891,7 +2924,11 @@ function createTask(type, selectedGrade = 5, options = {}) {
               : "two"
           : "two";
       const solutionKind =
-        outcome === "one" ? "integer" : outcome === "none" ? "none" : drawnSolutionKind;
+        outcome === "one"
+          ? "integer"
+          : outcome === "none"
+            ? "none"
+            : drawnSolutionKind;
       let equation = "";
       let valuesForQuality = [];
 
@@ -2939,14 +2976,14 @@ function createTask(type, selectedGrade = 5, options = {}) {
                   &&|\\,: ${coefficient} \\\\
                   x^{2} &= ${exactNumber(quotient)}`;
 
-        valuesForQuality = [coefficient, rightHandSide, outcome];
+        valuesForQuality = [coefficient, rightHandSide];
         {
           s = `\\[ \\begin{aligned}
             ${isolationSteps} \\\\
             x_{1,2} &= \\pm\\sqrt{${exactNumber(quotient)}} \\\\
             x_1 &${roundedResult(root)};\\qquad x_2 &${roundedResult(-root)}
-          \\end{aligned} \\]
-          \\(\\boldsymbol{${solutionSet([-root, root])}}\\)`;
+          \\end{aligned} \\]`;
+          roots = [-root, root];
         }
       } else if (variant === "nullprodukt") {
         let firstRoot;
@@ -2978,10 +3015,8 @@ function createTask(type, selectedGrade = 5, options = {}) {
           \\[ \\begin{aligned}
             ${first} &= 0 &&\\text{oder}& ${second} &= 0 \\\\
             x_1 &${roundedResult(firstRoot)} &&& x_2 &${roundedResult(secondRoot)}
-          \\end{aligned} \\]
-          \\(\\boldsymbol{${solutionSet(
-            [firstRoot, secondRoot],
-          )}}\\)`;
+          \\end{aligned} \\]`;
+        roots = [firstRoot, secondRoot];
       } else if (variant === "normalform" || rearrangedNormalForm) {
         const center = randIntWhere(-10, 10, (value) => value !== 0);
         const p = -2 * center;
@@ -3012,7 +3047,7 @@ function createTask(type, selectedGrade = 5, options = {}) {
         } else {
           equation = `x^{2} ${pxTerm}` + (q === 0 ? "" : ` ${qTerm}`) + " = 0";
         }
-        valuesForQuality = [p, q, outcome];
+        valuesForQuality = [p, q];
         const transform = rearrangedNormalForm
           ? `Bringe alle Terme auf eine Seite:
               \\[ x^{2} ${pxTerm}${q === 0 ? "" : ` ${qTerm}`} = 0. \\]
@@ -3029,8 +3064,8 @@ function createTask(type, selectedGrade = 5, options = {}) {
               = ${exactNumber(center)}
               \\pm\\sqrt{${exactNumber(actualRadicand)}}.
             \\]
-            Unter der Wurzel steht eine negative Zahl. Daher gibt es keine reelle Lösung.<br>
-            \\(\\boldsymbol{${solutionSet([])}}\\)`;
+            Unter der Wurzel steht eine negative Zahl. Daher gibt es keine reelle Lösung.<br>`;
+          roots = [];
         } else if (actualRadicand === 0) {
           s = `${formula}
             Mit \\(p=${exactNumber(p)}\\) und \\(q=${exactNumber(q)}\\) folgt
@@ -3038,8 +3073,8 @@ function createTask(type, selectedGrade = 5, options = {}) {
               x=${exactNumber(center)}\\pm\\sqrt{0}
               =${exactNumber(center)}.
             \\]
-            Die Diskriminante ist null. Es gibt genau eine Lösung.<br>
-            \\(\\boldsymbol{${solutionSet([center])}}\\)`;
+            Die Diskriminante ist null. Es gibt genau eine Lösung.<br>`;
+          roots = [center];
         } else {
           const rootDelta = Math.sqrt(actualRadicand);
           const firstResult = center - rootDelta;
@@ -3053,8 +3088,8 @@ function createTask(type, selectedGrade = 5, options = {}) {
               x_2
               &=${exactNumber(center)}+\\sqrt{${exactNumber(actualRadicand)}}
               ${roundedResult(secondResult)}
-            \\end{aligned} \\]
-            \\(\\boldsymbol{${solutionSet([firstResult, secondResult])}}\\)`;
+            \\end{aligned} \\]`;
+          roots = [firstResult, secondResult];
         }
       } else {
         const coefficient = randInt(1, 6);
@@ -3067,9 +3102,8 @@ function createTask(type, selectedGrade = 5, options = {}) {
               : randomNonSquare();
         const constant = -coefficient * quotient;
         const factor = `(${linearFactor(center)})^{2}`;
-        equation =
-          `${coefficient === 1 ? "" : coefficient}${factor} ${signedConstant(constant)} = 0`;
-        valuesForQuality = [coefficient, center, constant, outcome];
+        equation = `${coefficient === 1 ? "" : coefficient}${factor} ${signedConstant(constant)} = 0`;
+        valuesForQuality = [coefficient, center, constant];
         {
           const root = Math.sqrt(quotient);
           const firstResult = center - root;
@@ -3086,18 +3120,28 @@ function createTask(type, selectedGrade = 5, options = {}) {
             ${linearFactor(center)} &= \\pm\\sqrt{${exactNumber(quotient)}} \\\\
             x_1 &${roundedResult(firstResult)} \\\\
             x_2 &${roundedResult(secondResult)}
-          \\end{aligned} \\]
-          \\(\\boldsymbol{${solutionSet([firstResult, secondResult])}}\\)`;
+          \\end{aligned} \\]`;
+          roots = [firstResult, secondResult];
         }
       }
 
+      const solutionSet = roots.length
+        ? `\\mathbb{L}=\\left\\{${roots
+            .sort((a, b) => a - b)
+            .map(printNumber)
+            .join(";\\,")}\\right\\}`
+        : "\\mathbb{L}=\\varnothing";
+      s += `\n          \\(\\boldsymbol{${solutionSet}}\\)`;
       const roundingNote =
         solutionKind === "rounded"
           ? "<br>Runde Dezimalwerte auf zwei Nachkommastellen."
           : "";
       textDisplay = `Bestimme die Lösungsmenge.<br>\\( ${equation} \\)${roundingNote}`;
       textPrint = `Bestimme die Lösungsmenge: \\( ${equation} \\)${roundingNote}${space(2)}`;
-      recordQuality(valuesForQuality, variant, outcome, [variant, solutionKind]);
+      recordQuality(valuesForQuality, solutionSet, variant, [
+        outcome,
+        solutionKind,
+      ]);
       break;
     }
     case "lineare_gleichungen_umstellen": {
@@ -3378,30 +3422,17 @@ function createTask(type, selectedGrade = 5, options = {}) {
     }
 
     case "terme_zusammenfassen":
-    case "terme_umformen":
-    case "terme": {
+    case "terme_umformen": {
       const vars = ["x", "y", "z", "a", "b"];
       let selectedVars = fisherYatesShuffle(vars).slice(0, 2);
       if (chance(0.5)) selectedVars[1] = "";
 
       const isSummaryTask = type === "terme_zusammenfassen";
-      const isLegacyTask = type === "terme";
       // Benannte Modi statt Zahlen: collect = zusammenfassen, expand = ausmultiplizieren, factor = ausklammern,
       // expandCollect = Klammer auflösen und zusammenfassen (nur Arbeitsblatt), minusBracket = Minusklammer.
       let modePool;
       if (isSummaryTask) modePool = ["collect"];
-      else if (isLegacyTask) {
-        if (isQuizMode)
-          modePool =
-            grade >= 8
-              ? ["collect", "expand", "factor", "minusBracket"]
-              : ["collect"];
-        else
-          modePool =
-            grade >= 9
-              ? ["collect", "expand", "factor", "expandCollect", "minusBracket"]
-              : ["collect"];
-      } else {
+      else {
         modePool = isQuizMode
           ? ["expand", "factor", "minusBracket"]
           : ["expand", "factor", "expandCollect", "minusBracket"];
@@ -4114,7 +4145,8 @@ function createTask(type, selectedGrade = 5, options = {}) {
       break;
     }
     case "wahrscheinlichkeiten": {
-      const mode = randInt(0, 4);
+      const modes = { urne: 0, relativ: 1, prim: 2, groesser: 2, teilbar: 2, rad: 3, summe: 4 };
+      const mode = modes[options.variant] ?? randInt(0, 4);
       let taskStr, resStr, answerValue;
 
       if (mode === 0) {
@@ -4151,7 +4183,8 @@ function createTask(type, selectedGrade = 5, options = {}) {
         resStr = `h = \\( ${formatUtils.formatFraction(treffer, gesamt)} \\) = ${printNumber(prozent)} %`;
       } else if (mode === 2) {
         // --- TYP: 12-SEITIGER WÜRFEL (D12) ---
-        const subMode = randInt(0, 2);
+        const events = { prim: 0, groesser: 1, teilbar: 2 };
+        const subMode = events[options.variant] ?? randInt(0, 2);
         const faces = Array.from({ length: 12 }, (_, i) => i + 1);
         let event, outcomes;
         if (subMode === 0) {
@@ -4212,8 +4245,10 @@ function createTask(type, selectedGrade = 5, options = {}) {
       break;
     }
     case "funktionen": {
-      const subType = isQuizMode ? randInt(0, 1) : randInt(0, 2); // Wertetabelle hat keine Quiz-Antwort
-      const isLinear = randInt(0, 1) === 0;
+      const [family, task] = (options.variant ?? "").split("_");
+      const forms = isQuizMode ? ["wert", "punkt"] : ["wert", "punkt", "tabelle"];
+      const subType = forms.includes(task) ? forms.indexOf(task) : randInt(0, forms.length - 1);
+      const isLinear = family ? family === "linear" : randInt(0, 1) === 0;
       const m = rnd(-8, 8) / 2;
       const b = rnd(-5, 5);
 
@@ -4306,7 +4341,10 @@ function createTask(type, selectedGrade = 5, options = {}) {
         ];
       }
       const displayData = data;
-      const taskType = randInt(0, 3);
+      const metrics = ["mittel", "median", "modal", "spanne"];
+      const taskType = metrics.includes(options.variant)
+        ? metrics.indexOf(options.variant)
+        : randInt(0, 3);
       let taskName, loesung, resultValue;
       switch (taskType) {
         case 0:
@@ -4571,8 +4609,7 @@ function createTask(type, selectedGrade = 5, options = {}) {
         try {
           const loesung = Tri.berechne("dreieck", masse, { rundung: "exakt" })
             .loesungen[0];
-          // Solver-Format: Maße stehen unter `masse` (ältere Solver lieferten sie flach im Ergebnis)
-          const sol = loesung.masse || loesung;
+          const sol = loesung.masse;
           const grundseitenIndex = [0, 1, 2]
             .filter((i) => gegeben[i])
             .reduce((max, i) => (sol[SK[i]] > sol[SK[max]] ? i : max));
@@ -4770,6 +4807,7 @@ function createTask(type, selectedGrade = 5, options = {}) {
             beta: resA[1],
             gamma: resA[2],
           },
+          get zeichnungsmasse() { return this.masse; },
           gegeben: Object.fromEntries([
             ...SK.filter((_, i) => givenSides[i]).map((k) => [k, true]),
             ...AK.filter((_, i) => givenAngles[i]).map((k) => [k, true]),
@@ -4813,6 +4851,7 @@ function createTask(type, selectedGrade = 5, options = {}) {
           figur: "dreieck",
           typ: "dreieck",
           masse: { a: 2, b: 2, c: 2 },
+          get zeichnungsmasse() { return this.masse; },
           gegeben: Object.fromEntries([
             ...SK.filter((_, i) => givenSides[i]).map((k) => [k, true]),
             ...AK.filter((_, i) => givenAngles[i]).map((k) => [k, true]),
@@ -5177,6 +5216,67 @@ function createTask(type, selectedGrade = 5, options = {}) {
       }
 
       s = `${figure}`;
+      break;
+    }
+    case "massstab": {
+      const variants = Object.keys(window.MTGTaskTypes.variantChoices.massstab);
+      const variant = variants.includes(options.variant)
+        ? options.variant
+        : pick(variants);
+      if (variant === "groesser") {
+        const object = pick(["Eine Ameise", "Ein Reiskorn", "Eine Blattlaus"]);
+        const mm = object === "Eine Blattlaus" ? randInt(2, 4) : randInt(5, 9);
+        const factor = pick([10, 20, 30]);
+        const cm = (mm * factor) / 10;
+        textDisplay = `${object} ist ${mm} mm lang. Auf einem Foto beträgt die Länge ${cm} cm. Bestimme die fehlende Zahl im Maßstab □ : 1.`;
+        s = `${cm} cm = ${cm * 10} mm<br>Bild : Original = ${cm * 10} : ${mm} = ${factor} : 1`;
+        recordQuality([mm, cm], factor, variant);
+        if (isQuizMode) answer = numericAnswer(factor);
+        break;
+      }
+
+      // Die Schrittweite ergibt ganzzahlige Längen in beiden Einheiten.
+      const [object, place, unit, cmPerUnit, scale] = pick([
+        [
+          "Ein Wanderweg",
+          "auf der Wanderkarte",
+          "km",
+          100000,
+          pick([25000, 50000, 100000]),
+        ],
+        [
+          "Eine Bahnstrecke",
+          "auf der Landkarte",
+          "km",
+          100000,
+          pick([200000, 500000, 1000000]),
+        ],
+        ["Eine Wand", "im Grundriss", "m", 100, pick([50, 100])],
+        ["Ein Gartenweg", "auf dem Lageplan", "m", 100, pick([200, 500])],
+        ["Eine Brücke", "im Modell", "m", 100, pick([100, 200, 500])],
+      ]);
+      const step = cmPerUnit / mathUtils.getGcd(cmPerUnit, scale);
+      const image = step * randInt(2, Math.floor(16 / step));
+      const realCm = image * scale;
+      const real = realCm / cmPerUnit;
+      const ratio = `1 : ${scale}`;
+      const conversion = `${real} ${unit} = ${realCm} cm`;
+      let result;
+      if (variant === "original") {
+        textDisplay = `${object} ist ${place} ${image} cm lang. Der Maßstab beträgt ${ratio}. Wie lang ist die Strecke in Wirklichkeit (in ${unit})?`;
+        s = `${image} cm · ${scale} = ${realCm} cm = ${real} ${unit}`;
+        result = real;
+      } else if (variant === "bild") {
+        textDisplay = `${object} ist in Wirklichkeit ${real} ${unit} lang. Wie lang ist die Strecke ${place} im Maßstab ${ratio} (in cm)?`;
+        s = `${conversion}<br>${realCm} cm : ${scale} = ${image} cm`;
+        result = image;
+      } else {
+        textDisplay = `${object} ist ${place} ${image} cm lang und in Wirklichkeit ${real} ${unit} lang. Bestimme die fehlende Zahl im Maßstab 1 : □.`;
+        s = `${conversion}<br>Bild : Original = ${image} : ${realCm} = ${ratio}`;
+        result = scale;
+      }
+      recordQuality([image, real, scale], result, variant);
+      if (isQuizMode) answer = numericAnswer(result);
       break;
     }
     case "proportionalitaet": {

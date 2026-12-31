@@ -25,6 +25,70 @@ const type = "brueche_darstellen";
 const catalog = ctx.MTGTaskTypes;
 const { isCorrect } = ctx.quizAutoGrading;
 
+test("Lücken beim Kürzen und Erweitern erhalten den Bruchwert", () => {
+  for (const variant of ["reduce_gap", "expand_gap"]) {
+    for (let i = 0; i < 50; i++) {
+      const task = ctx.createTask(
+        i % 2 ? "brueche_verstehen" : "brueche_kuerzen",
+        6,
+        {
+          variant,
+          mode: "quiz",
+        },
+      );
+      const filled = task.textDisplay.replace("\\square", task.answer.value);
+      const [, a, b, x, y] = filled
+        .match(/\\frac{(\d+)}{(\d+)} = \\frac{(\d+)}{(\d+)}/)
+        .map(Number);
+      assert.equal(a * y, b * x);
+      assert(variant === "reduce_gap" ? b > y : b < y);
+      assert(!isCorrect(task.answer, String(task.answer.value + 1)));
+    }
+  }
+});
+
+test("Hauptnenner bleibt im manuellen Quiz und Zwischenbrüche im automatischen Quiz", () => {
+  assert(!("common" in catalog.quizVariantChoices.brueche_verstehen));
+  const automatic = ctx.createTask("brueche_verstehen", 6, {
+    variant: "common",
+    mode: "quiz",
+  });
+  assert.doesNotMatch(automatic.textDisplay, /gemeinsamen Nenner/);
+  for (const variant of ["common", "between"]) {
+    const sheet = ctx.createTask("brueche_verstehen", 6, { variant });
+    assert.match(
+      sheet.textPrint,
+      variant === "common" ? /gemeinsamen Nenner/ : /dazwischen/,
+    );
+    for (let i = 0; i < 50; i++) {
+      const task = ctx.createTask("brueche_verstehen", 6, {
+        variant,
+        mode: "quiz",
+        manualQuiz: variant === "common",
+      });
+      const [[a, b], [c, d]] = [
+        ...task.textDisplay.matchAll(/\\frac{(\d+)}{(\d+)}/g),
+      ].map((match) => match.slice(1).map(Number));
+      assert(!isCorrect(task.answer, a + "/" + b));
+      if (variant === "common") {
+        assert.match(task.textDisplay, /gemeinsamen Nenner/);
+        const den = task.answer.value;
+        assert(isCorrect(task.answer, String(den)));
+        assert(!isCorrect(task.answer, String(2 * den)));
+        assert.equal((den % b) + (den % d), 0);
+        for (let k = 1; k < den; k++) assert(k % b || k % d);
+      } else {
+        assert(a * d < b * c);
+        assert(isCorrect(task.answer, a * d + b * c + "/" + 2 * b * d));
+        assert(isCorrect(task.answer, a + c + "/" + (b + d)));
+        assert(isCorrect(task.answer, 2 * (a + c) + "/" + 2 * (b + d)));
+        for (const input of [c + "/" + d, "0/1", "1/1", "1/0", "abc"])
+          assert(!isCorrect(task.answer, input));
+      }
+    }
+  }
+});
+
 test("Zahlenstrahlen zeigen drei Einheiten und markieren gemischte Zahlen korrekt", () => {
   const original = lab.generateNumberLine;
   lab.generateNumberLine = () => ({ n: 9, d: 4, k: 2, mixed: true });
@@ -62,7 +126,8 @@ test("Verständnisaufgaben und Bildvarianten in Arbeitsblatt und Quiz", () => {
   ]) {
     for (const variant of Object.keys(catalog.variantChoices[type])) {
       const illustrated =
-        type === "brueche_verstehen" || variant.endsWith("_visual");
+        type === "brueche_verstehen" || variant.endsWith("_visual") ||
+        variant.endsWith("_gap");
       for (const grade of [6, 7]) {
         const sheet = ctx.createTask(type, grade, { variant });
         assert.equal(sheet.textPrint.includes("<svg"), illustrated, variant);

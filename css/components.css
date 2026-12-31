@@ -1,0 +1,128 @@
+/* Use the existing module classes as adapters. Leave drawing and math controls alone. */
+[data-ui]
+  :is(
+    .btn,
+    .btn--start,
+    .settings-compact-btn,
+    .settings-drawer-close,
+    .ui-button,
+    .cookie-notice__accept
+  ),
+[data-ui="dashboard"]
+  :is(button.primary, button.danger, .header-actions button),
+[data-ui="planner"] :is(header, #form, .actions) button {
+  box-sizing: border-box;
+  min-height: var(--control-size, var(--control-normal));
+  border-radius: var(--radius-button);
+  font-weight: 700;
+  line-height: 1.25;
+  gap: var(--space-2);
+  cursor: pointer;
+  transition:
+    background-color var(--ui-speed),
+    color var(--ui-speed),
+    border-color var(--ui-speed);
+}
+[data-ui]
+  :is(.btn--export, .btn--back, .ui-secondary, .btn:not([class*="btn--"])),
+[data-ui="planner"] :is(header, #form, .actions) button:not(#save) {
+  background: var(--ui-soft);
+  color: var(--ui-text);
+  border: var(--ui-border);
+}
+[data-ui]
+  :is(
+    .btn--primary,
+    .btn--start,
+    .ui-primary,
+    button.primary,
+    .cookie-notice__accept
+  ),
+[data-ui="planner"] button#save {
+  background: var(--ui-action);
+  border-color: var(--ui-action);
+  color: var(--ui-on-action);
+}
+[data-ui]
+  :is(
+    .btn--primary,
+    .ui-primary,
+    .btn--start,
+    button.primary,
+    .cookie-notice__accept
+  ):hover:not(:disabled) {
+  background: var(--ui-action-hover);
+  color: var(--ui-on-action);
+}
+[data-ui] :is(.ui-outline, .ui-ghost, .ui-danger, button.danger) {
+  background: transparent;
+  color: var(--ui-text);
+  border: var(--ui-border);
+}
+[data-ui] .ui-ghost {
+  border-color: transparent;
+}
+[data-ui] :is(.ui-danger, button.danger) {
+  color: var(--ui-error);
+  border-color: currentColor;
+}
+[data-ui]
+  :is(
+    .btn--export,
+    .btn--back,
+    .ui-secondary,
+    .ui-ghost,
+    .ui-outline
+  ):hover:not(:disabled),
+[data-ui] .btn[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--ui-brand) 12%, var(--ui-surface));
+  color: var(--ui-brand);
+  border-color: currentColor;
+}
+[data-ui] button:is(:disabled, [aria-disabled="true"]) {
+  cursor: not-allowed;
+  opacity: 0.6;
+  transform: none;
+}
+[data-ui] button[aria-busy="true"] {
+  cursor: progress;
+}
+[data-ui] :is(.ui-button, .btn):active:not(:disabled) {
+  transform: translateY(1px);
+}
+[data-ui]
+  :is(.portal-card, .empty-state, .quiz-single-card, .panel, .mode-card) {
+  border-radius: var(--radius-card);
+  box-shadow: var(--ui-shadow);
+}
+[data-ui]
+  :is(
+    .worksheet-toolbar,
+    .settings-selection-bar,
+    .builder-sidebar,
+    .ui-compact
+  ),
+[data-ui="slides"],
+[data-ui="planner"] {
+  --control-size: var(--control-small);
+}
+[data-ui]
+  :is(
+    .quiz-single-check-button,
+    .quiz-single-next-button,
+    .btn--start,
+    .ui-large
+  ) {
+  --control-size: var(--control-large);
+}
+@media (pointer: coarse) {
+  [data-ui]
+    :is(
+      .worksheet-toolbar,
+      .settings-selection-bar,
+      .builder-sidebar,
+      .ui-compact
+    ) {
+    --control-size: var(--control-normal);
+  }
+}

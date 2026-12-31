@@ -1,6 +1,5 @@
 (() => {
   const storageKey = "mtg-site-theme";
-  const legacyKey = "quiz-auto-theme";
   const root = document.documentElement;
   const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
   const changeEvent = "mtg-theme-change";
@@ -10,8 +9,6 @@
     try {
       const saved = localStorage.getItem(storageKey);
       if (isTheme(saved)) return saved;
-      const legacy = localStorage.getItem(legacyKey);
-      if (isTheme(legacy)) return legacy;
     } catch {}
     return null;
   }
@@ -52,12 +49,7 @@
 
   systemTheme.addEventListener("change", applyTheme);
   window.addEventListener("storage", (event) => {
-    if (
-      event.key === storageKey ||
-      event.key === legacyKey ||
-      event.key === null
-    )
-      refreshPreference();
+    if (event.key === storageKey || event.key === null) refreshPreference();
   });
   window.addEventListener("pageshow", (event) => {
     if (event.persisted) refreshPreference();

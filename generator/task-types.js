@@ -5,8 +5,7 @@
 // Einzige Quelle der Wahrheit für alle Aufgabentypen.
 //
 // - Die Reihenfolge der Einträge ist die Anzeigereihenfolge (Dropdown usw.).
-// - shareLinkId: eindeutige Nummer für Share-Links. Neue Typen bekommen eine
-//   neue, unbenutzte ID. Bestehende IDs nie ändern oder wiederverwenden.
+// - shareLinkId: eindeutige Nummer zur Kodierung in Freigabelinks.
 // - label: Anzeigename.
 // - topic: Themen-ID für die Aufgabenauswahl. Die Reihenfolge steht in TASK_TOPICS.
 // - from: erste Klassenstufe, ab der der Typ angeboten wird (gilt für alle
@@ -16,7 +15,6 @@
 //     calculator = mit Taschenrechner
 //     quiz       = automatisches Quiz
 // - hasHelp: optional; true, wenn Aufgaben dieses Typs Hinweise enthalten können.
-//   Leeres modes = Typ ist (noch) nirgends registriert; from darf dann null sein.
 // - punkte: optionale Maximalpunktzahl für den Arbeitsblattdruck, z. B. punkte: 3.
 //   Ohne Angabe gilt 0. Ein erzeugter Aufgabenwert kann die Vorgabe überschreiben.
 // - 'grundschule' ist eine eigene Stufe vor Klasse 5: Ein Typ mit
@@ -38,6 +36,7 @@ const TASK_TOPICS = Object.freeze({
   rechnen: "Arithmetik",
   zahlen_groessen: "Zahlen und Größen",
   brueche: "Brüche",
+  proportionalitaet: "Proportionalität",
   terme: "Terme",
   gleichungen_funktionen: "Gleichungen und Funktionen",
   stochastik: "Wahrscheinlichkeitsrechnung und Statistik",
@@ -353,6 +352,13 @@ const taskTypeDefinitions = {
     modes: ["default"],
     hasHelp: true,
   },
+  kgv_ggt: {
+    shareLinkId: 167,
+    topic: "zahlen_groessen",
+    label: "kgV und ggT",
+    from: "klasse5",
+    modes: ["default", "calculator", "quiz"],
+  },
   primzahlen: {
     shareLinkId: 35,
     topic: "zahlen_groessen",
@@ -523,7 +529,7 @@ const taskTypeDefinitions = {
     hasHelp: true,
     shareLinkId: 52,
     topic: "brueche",
-    label: "Brüche kürzen",
+    label: "Brüche kürzen und erweitern",
     from: "klasse6",
     modes: ["default", "quiz"],
   },
@@ -579,28 +585,35 @@ const taskTypeDefinitions = {
   },
   anteile: {
     shareLinkId: 60,
-    topic: "rechnen",
+    topic: "proportionalitaet",
     label: "Anteile berechnen",
     from: "klasse6",
     modes: ["default", "calculator", "quiz"],
   },
+  massstab: {
+    shareLinkId: 166,
+    topic: "rechnen",
+    label: "Maßstab",
+    from: "klasse5",
+    modes: ["default", "calculator", "quiz"],
+  },
   proportionalitaet: {
     shareLinkId: 61,
-    topic: "rechnen",
+    topic: "proportionalitaet",
     label: "Proportionalitäten",
     from: "klasse6",
     modes: ["default", "calculator", "quiz"],
   },
   indirekte_proportionalitaet: {
     shareLinkId: 124,
-    topic: "rechnen",
+    topic: "proportionalitaet",
     label: "Indirekte Proportionalität",
     from: "klasse6",
     modes: ["default", "calculator", "quiz"],
   },
   prozentrechnung: {
     shareLinkId: 62,
-    topic: "rechnen",
+    topic: "proportionalitaet",
     label: "Prozentrechnung",
     from: "klasse7",
     modes: ["default", "calculator", "quiz"],
@@ -608,14 +621,14 @@ const taskTypeDefinitions = {
   },
   prozentuale_veraenderung: {
     shareLinkId: 63,
-    topic: "rechnen",
+    topic: "proportionalitaet",
     label: "Prozentuale Veränderung",
     from: "klasse7",
     modes: ["default", "calculator", "quiz"],
   },
   zinsen: {
     shareLinkId: 64,
-    topic: "rechnen",
+    topic: "proportionalitaet",
     label: "Zinsrechnung",
     from: "klasse7",
     modes: ["default", "calculator", "quiz"],
@@ -626,13 +639,6 @@ const taskTypeDefinitions = {
     label: "Zinseszins",
     from: "klasse7",
     modes: ["calculator"],
-  },
-  terme: {
-    shareLinkId: 65,
-    topic: "terme",
-    label: "Terme",
-    from: null,
-    modes: [],
   },
   terme_zusammenfassen: {
     shareLinkId: 66,
@@ -686,58 +692,10 @@ const taskTypeDefinitions = {
     modes: ["default", "calculator"],
     punkte: 2,
   },
-  lineare_gleichungssysteme_gleichsetzen: {
-    shareLinkId: 158,
+  lineare_gleichungssysteme: {
+    shareLinkId: 165,
     topic: "gleichungen_funktionen",
-    label: "LGS: Gleichsetzungsverfahren",
-    from: "klasse8",
-    modes: ["default"],
-    punkte: 3,
-  },
-  lineare_gleichungssysteme_gleichsetzen_umformen: {
-    shareLinkId: 159,
-    topic: "gleichungen_funktionen",
-    label: "LGS: Gleichsetzen mit Umformen",
-    from: "klasse8",
-    modes: ["default"],
-    punkte: 4,
-  },
-  lineare_gleichungssysteme_einsetzen: {
-    shareLinkId: 160,
-    topic: "gleichungen_funktionen",
-    label: "LGS: Einsetzungsverfahren",
-    from: "klasse8",
-    modes: ["default"],
-    punkte: 3,
-  },
-  lineare_gleichungssysteme_einsetzen_umformen: {
-    shareLinkId: 161,
-    topic: "gleichungen_funktionen",
-    label: "LGS: Einsetzen mit Umformen",
-    from: "klasse8",
-    modes: ["default"],
-    punkte: 4,
-  },
-  lineare_gleichungssysteme_addition: {
-    shareLinkId: 162,
-    topic: "gleichungen_funktionen",
-    label: "LGS: Additionsverfahren",
-    from: "klasse8",
-    modes: ["default"],
-    punkte: 3,
-  },
-  lineare_gleichungssysteme_addition_umformen: {
-    shareLinkId: 163,
-    topic: "gleichungen_funktionen",
-    label: "LGS: Addition mit Umformen",
-    from: "klasse8",
-    modes: ["default"],
-    punkte: 4,
-  },
-  lineare_gleichungssysteme_frei: {
-    shareLinkId: 164,
-    topic: "gleichungen_funktionen",
-    label: "LGS: freies Verfahren",
+    label: "Lineare Gleichungssysteme",
     from: "klasse8",
     modes: ["default"],
     punkte: 3,
@@ -1093,7 +1051,90 @@ for (const definition of Object.values(taskTypeDefinitions)) {
 }
 Object.freeze(taskTypeDefinitions);
 
+const additionChoices = { add: "Addition", subtract: "Subtraktion" };
+const productChoices = { multiply: "Multiplikation", divide: "Division" };
+
 const TASK_VARIANT_CHOICES = {
+  statistik: {
+    mittel: "Arithmetisches Mittel",
+    median: "Median",
+    modal: "Modalwert",
+    spanne: "Spannweite",
+  },
+  einheiten: {
+    laenge: "Länge",
+    flaeche: "Fläche",
+    volumen: "Volumen",
+    masse: "Masse",
+    zeit: "Zeit",
+  },
+  zinsen: {
+    jahreszinsen: "Jahreszinsen",
+    endkapital: "Endkapital",
+    zinssatz: "Zinssatz",
+    kapital: "Anfangskapital",
+    monate: "Monatszinsen",
+    laufzeit: "Laufzeit in Monaten",
+  },
+  geometrie: {
+    quadrat_A: "Quadrat · Flächeninhalt",
+    quadrat_u: "Quadrat · Umfang",
+    quadrat_seite: "Quadrat · Seitenlänge",
+    rechteck_A: "Rechteck · Flächeninhalt",
+    rechteck_u: "Rechteck · Umfang",
+    rechteck_seite: "Rechteck · Seitenlänge",
+    rechteck_offen: "Rechteck · Mögliche Maße",
+    dreieck_A: "Dreieck · Flächeninhalt",
+    dreieck_seite: "Dreieck · Grundseite oder Höhe",
+    dreieck_offen: "Dreieck · Mögliche Maße",
+  },
+  funktionen: {
+    linear_wert: "Linear · Funktionswert",
+    linear_punkt: "Linear · Punkt ergänzen",
+    linear_tabelle: "Linear · Wertetabelle",
+    quadratisch_wert: "Quadratisch · Funktionswert",
+    quadratisch_punkt: "Quadratisch · Punkt ergänzen",
+    quadratisch_tabelle: "Quadratisch · Wertetabelle",
+  },
+  wahrscheinlichkeiten: {
+    urne: "Kugeln aus einer Urne",
+    relativ: "Relative Häufigkeit",
+    prim: "Würfel · Primzahl",
+    groesser: "Würfel · größer als",
+    teilbar: "Würfel · Teilbarkeit",
+    rad: "Glücksrad",
+    summe: "Zwei Würfel · Augensumme",
+  },
+  addition_subtraktion_bis_20: additionChoices,
+  addition_subtraktion_bis_100: additionChoices,
+  addition_subtraktion_bis_1000: additionChoices,
+  schriftliche_addition_subtraktion: additionChoices,
+  natuerliche_zahlen_addieren_subtrahieren: additionChoices,
+  dezimalbrueche_addieren_subtrahieren: additionChoices,
+  kleines_1x1_komplett: productChoices,
+  natuerliche_zahlen_multiplizieren_dividieren: productChoices,
+  ganze_zahlen_multiplizieren_dividieren: productChoices,
+  dezimalbrueche_multiplizieren_dividieren: productChoices,
+  zehnerpotenzen_multiplizieren_dividieren: productChoices,
+  kgv_ggt: {
+    kgv: "Kleinstes gemeinsames Vielfaches (kgV)",
+    ggt: "Größter gemeinsamer Teiler (ggT)",
+  },
+  massstab: {
+    original: "Länge in Wirklichkeit",
+    bild: "Länge auf der Abbildung",
+    kleiner: "Maßstab bestimmen (Verkleinerung)",
+    groesser: "Maßstab bestimmen (Vergrößerung)",
+  },
+  lineare_gleichungssysteme: {
+    gleichsetzen: "Gleichsetzungsverfahren",
+    gleichsetzen_umformen: "Gleichsetzen mit Umformen",
+    einsetzen: "Einsetzungsverfahren",
+    einsetzen_umformen: "Einsetzen mit Umformen",
+    addition: "Additionsverfahren",
+    addition_umformen: "Addition mit Umformen",
+    frei: "Freie Verfahrenswahl",
+  },
   zahlenfolgen: {
     add: "Addition",
     sub: "Subtraktion",
@@ -1109,10 +1150,16 @@ const TASK_VARIANT_CHOICES = {
     complement: "Zum Ganzen ergänzen",
     equivalent: "Gleichwertige Brüche erkennen",
     line: "Zahlenstrahlen",
+    reduce_gap: "Fehlender Zähler oder Nenner beim Kürzen",
+    expand_gap: "Fehlender Zähler oder Nenner beim Erweitern",
+    between: "Bruch zwischen zwei Brüchen",
+    common: "Brüche gleichnamig machen",
   },
   brueche_kuerzen: {
     reduce: "Kürzen",
     reduce_visual: "Kürzen mit Bild",
+    reduce_gap: "Fehlender Zähler oder Nenner beim Kürzen",
+    expand_gap: "Fehlender Zähler oder Nenner beim Erweitern",
   },
   brueche_addieren_subtrahieren: {
     add: "Addieren",
@@ -1175,7 +1222,130 @@ const TASK_VARIANT_CHOICES = {
   },
 };
 
+// Feste Bitpositionen für Freigabelinks, unabhängig von der Menüsortierung.
+// Neue Varianten hinten anfügen, entfernte Positionen mit null belegen.
+const variantBitOrder = {
+  statistik: ["mittel", "median", "modal", "spanne"],
+  einheiten: ["laenge", "flaeche", "volumen", "masse", "zeit"],
+  zinsen: ["jahreszinsen", "endkapital", "zinssatz", "kapital", "monate", "laufzeit"],
+  geometrie: ["quadrat_A", "quadrat_u", "quadrat_seite", "rechteck_A", "rechteck_u", "rechteck_seite", "rechteck_offen", "dreieck_A", "dreieck_seite", "dreieck_offen"],
+  funktionen: ["linear_wert", "linear_punkt", "linear_tabelle", "quadratisch_wert", "quadratisch_punkt", "quadratisch_tabelle"],
+  wahrscheinlichkeiten: ["urne", "relativ", "prim", "groesser", "teilbar", "rad", "summe"],
+  addition_subtraktion_bis_20: ["add", "subtract"],
+  addition_subtraktion_bis_100: ["add", "subtract"],
+  addition_subtraktion_bis_1000: ["add", "subtract"],
+  schriftliche_addition_subtraktion: ["add", "subtract"],
+  natuerliche_zahlen_addieren_subtrahieren: ["add", "subtract"],
+  dezimalbrueche_addieren_subtrahieren: ["add", "subtract"],
+  kleines_1x1_komplett: ["multiply", "divide"],
+  natuerliche_zahlen_multiplizieren_dividieren: ["multiply", "divide"],
+  ganze_zahlen_multiplizieren_dividieren: ["multiply", "divide"],
+  dezimalbrueche_multiplizieren_dividieren: ["multiply", "divide"],
+  zehnerpotenzen_multiplizieren_dividieren: ["multiply", "divide"],
+  kgv_ggt: ["kgv", "ggt"],
+  massstab: ["original", "bild", "kleiner", "groesser"],
+  lineare_gleichungssysteme: [
+    "gleichsetzen",
+    "gleichsetzen_umformen",
+    "einsetzen",
+    "einsetzen_umformen",
+    "addition",
+    "addition_umformen",
+    "frei",
+  ],
+  zahlenfolgen: [
+    "add",
+    "sub",
+    "mul",
+    "div",
+    "add_sub",
+    "add_mul",
+    "mul_sub",
+    "add_div",
+  ],
+  brueche_verstehen: ["compare", "complement", "equivalent", "line", "reduce_gap", "expand_gap", "between", "common"],
+  brueche_kuerzen: ["reduce", "reduce_visual", "reduce_gap", "expand_gap"],
+  brueche_addieren_subtrahieren: [
+    "add",
+    "subtract",
+    "add_visual",
+    "subtract_visual",
+  ],
+  brueche_darstellen: [
+    "mark_rechteck",
+    "mark_streifen",
+    "mark_strecke",
+    "read_rechteck",
+    "read_streifen",
+    "read_strecke",
+  ],
+  zinseszins: ["anlage", "kredit"],
+  brueche_multiplizieren_dividieren: [
+    "multiply",
+    "divide",
+    "scale",
+    "share",
+    "multiply_visual",
+    "divide_visual",
+    "scale_visual",
+    "share_visual",
+  ],
+  brueche_umwandeln: [
+    "frac_to_dec",
+    "dec_to_frac",
+    "frac_to_perc",
+    "perc_to_frac",
+    "frac_to_mixed",
+    "mixed_to_frac",
+    "dec_to_perc",
+    "perc_to_dec",
+  ],
+  schriftliche_multiplikation_division: ["multiply", "divide"],
+  ganze_zahlen_addieren_subtrahieren: ["add", "subtract"],
+  quadratische_gleichungen: [
+    "rein",
+    "rein_koeffizient",
+    "rein_konstante",
+    "nullprodukt",
+    "normalform",
+    "scheitelpunktform",
+  ],
+  quadratische_normalform_umgeformt: ["q_rechts", "px_rechts", "beides_rechts"],
+};
+
+function variantsForGrade(choices, grade) {
+  const level = Number(String(grade).replace(/\D/g, "")) || 10;
+  const result = { ...choices };
+  for (const [type, entries] of Object.entries(choices)) {
+    if (type !== "geometrie" && type !== "einheiten") continue;
+    result[type] = Object.fromEntries(
+      Object.entries(entries).filter(([key]) => {
+        if (key.startsWith("dreieck_")) return level >= 7;
+        if (["flaeche", "volumen"].includes(key)) return level >= 6;
+        return true;
+      }),
+    );
+  }
+  return result;
+}
+
+function updateGradeVariants(catalog, grade, choices, selections) {
+  const available = variantsForGrade(catalog, grade);
+  for (const type of ["einheiten", "geometrie"]) {
+    if (!available[type]) continue;
+    const keys = Object.keys(available[type]);
+    const selected = selections[type];
+    const allSelected = selected.length === Object.keys(choices[type]).length;
+    const valid = selected.filter((key) => keys.includes(key));
+    choices[type] = available[type];
+    selections[type] = allSelected || !valid.length ? keys : valid;
+  }
+}
+
 const MTGTaskTypes = {
+  updateGradeVariants,
+  variantsForGrade,
+  variantBitOrder,
   variantChoices: TASK_VARIANT_CHOICES,
   quizVariantChoices: Object.fromEntries(
     Object.entries(TASK_VARIANT_CHOICES)
@@ -1183,7 +1353,12 @@ const MTGTaskTypes = {
       .map(([type, choices]) => [
         type,
         Object.fromEntries(
-          Object.entries(choices).filter(([id]) => id !== "frac_to_mixed"),
+          Object.entries(choices).filter(
+            ([id]) =>
+              id !== "frac_to_mixed" &&
+              !id.endsWith("_tabelle") &&
+              !(type === "brueche_verstehen" && id === "common"),
+          ),
         ),
       ]),
   ),
@@ -1208,10 +1383,9 @@ if (typeof window !== "undefined") {
   window.MTGTaskTypes = MTGTaskTypes;
   window.MTGShareLinkTypeRegistry = Object.freeze(
     Object.fromEntries(
-      Object.entries(taskTypeDefinitions).map(([typeId, definition]) => [
-        typeId,
-        definition.shareLinkId,
-      ]),
+      Object.entries(taskTypeDefinitions).map(
+        ([typeId, definition]) => [typeId, definition.shareLinkId],
+      ),
     ),
   );
 }
