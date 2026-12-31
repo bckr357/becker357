@@ -103,6 +103,40 @@ test("Magische Quadrate bleiben klein beziehungsweise können ganze Zahlen entha
   }
 });
 
+test("Die Zeiger der Analoguhr passen minutengenau zur Lösung", () => {
+  for (let i = 0; i < 120; i++) {
+    const task = context.createTask("uhrzeit", 5);
+    const [, h, m] = task.solution.match(/<strong>(\d+):(\d\d) Uhr/);
+    const lines = [...task.textPrint.matchAll(/<line [^>]*x2="([\d.]+)" y2="([\d.]+)"/g)];
+    assert.equal(lines.length, 62);
+    const hands = [[30 * h + m / 2, 38], [6 * m, 68]];
+    lines.slice(-2).forEach(([, x, y], index) => {
+      const [angle, length] = hands[index];
+      const radians = angle * Math.PI / 180;
+      assert.ok(Math.abs(x - 80 - length * Math.sin(radians)) < 0.01);
+      assert.ok(Math.abs(y - 80 + length * Math.cos(radians)) < 0.01);
+    });
+  }
+});
+
+test("Die Lücken der Mauer sind ohne die Spitze der Reihe nach lösbar", () => {
+  for (let i = 0; i < 120; i++) {
+    const task = context.createTask("zahlenmauern", 8);
+    const cells = task.textPrint.split("<rect ").slice(1).map(cell => {
+      const match = cell.match(/<text [^>]*>(-?\d+)<\/text>/);
+      return match ? Number(match[1]) : null;
+    });
+    const top = cells.pop();
+    const results = [...task.solution.matchAll(/\\boldsymbol\{(-?\d+)\}/g)];
+    assert.equal(results.length, cells.filter(n => n === null).length);
+    for (const [, result] of results) cells[cells.indexOf(null)] = Number(result);
+    assert.equal(cells[0] + cells[1], cells[3]);
+    assert.equal(cells[1] + cells[2], cells[4]);
+    assert.equal(cells[3] + cells[4], top);
+    assert.match(task.solution, /Probe:/);
+  }
+});
+
 test("Neue Quiztypen sind ab Klasse 5 registriert", () => {
   for (const grade of [5, 6, 7]) {
     const types = context.MTGTaskTypes.forGrade("quiz", `klasse${grade}`);

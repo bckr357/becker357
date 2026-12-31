@@ -146,7 +146,8 @@ function numberSequence(variant, isQuizMode) {
       ["\\cdot", factor],
       ["-", step],
     ],
-    add_div: [16 * randInt(2, 8) - 30, ["+", 2], [":", 2]],
+    // Nach jedem Schrittpaar halbiert sich der Abstand zum Summanden.
+    add_div: [step + 16 * randInt(1, 5), ["+", step], [":", 2]],
   };
   const key =
     variant && Object.hasOwn(patterns, variant)
@@ -161,7 +162,7 @@ function numberSequence(variant, isQuizMode) {
   }
 
   const shown =
-    values.length === 9 && !isQuizMode
+    !isQuizMode
       ? [
           ...values.slice(0, 5),
           "\\underline{\\hspace{1cm}}",
@@ -185,8 +186,8 @@ function numberSequence(variant, isQuizMode) {
     return `${values[stepIndex]} ${op} ${n} = \\boldsymbol{${value}}`;
   });
   return {
-    textDisplay: `Setze die Folge fort.<br>\\(${shown.join(";\\; ")}\\)`,
-    s: `${rule}<br>\\(${steps.join(";\\quad ")}\\)`,
+    textDisplay: `Ergänze die Folge.<br>\\(${shown.join(";\\; ")}\\)`,
+    s: `${rule}<br>${steps.map(step => `\\(${step}\\)`).join("; ")}`,
     answer: isQuizMode
       ? numericAnswer(values[5])
       : listAnswer(hiddenValues),
@@ -273,15 +274,27 @@ function numberWall(grade) {
   }
   const [a, b, c] = baseValues;
   const values = [a, b, c, a + b, b + c, a + 2 * b + c];
-  const gaps = pick([[3, 4], [0], [1], [2], [0, 3], [1, 3], [2, 4]]);
-  const signed = (value) => (value < 0 ? `(${value})` : `${value}`);
+  // Die Spitze bleibt eine unabhängige Probe, auch bei zwei Lücken.
+  const gaps = pick([[3, 4], [0], [1], [2], [0, 4], [1, 3], [2, 3]]);
+  const calculations = [
+    [a + b, "-", b],
+    [b + c, "-", c],
+    [b + c, "-", b],
+    [a, "+", b],
+    [b, "+", c],
+  ];
+  const steps = gaps.map((index) => {
+    const [left, op, right] = calculations[index];
+    return `\\(${left}${op}${wrapNegative(right)}=\\boldsymbol{${values[index]}}\\)`;
+  });
   return {
     textDisplay:
-      "Ergänze die Zahlenmauer. Die Spitze ist als Kontrolle angegeben.<br>" +
+      "Ergänze die Zahlenmauer. Prüfe mit der Spitze.<br>" +
       puzzleGrid(values, gaps, true, false),
     s:
       puzzleGrid(values, gaps, true, true) +
-      `<br>\\(${a}+${signed(b)}=${a + b};\\quad ${b}+${signed(c)}=${b + c};\\quad ${a + b}+${signed(b + c)}=${values[5]}\\)`,
+      "<br>" + steps.join("; ") +
+      `<br>Probe: \\(${a + b}+${wrapNegative(b + c)}=${values[5]}\\)`,
   };
 }
 
