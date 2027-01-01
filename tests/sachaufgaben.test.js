@@ -57,6 +57,7 @@ test("Einzelfragen und feste Teilaufgabenzahlen ohne Grafiken", () => {
     for (let i = 0; i < 50; i++) {
       const task = stories.create(key, {
         mode: i % 2 ? "standard" : "calculator",
+        variant: story.name === "prozent" ? "allgemein" : undefined,
       });
       assert.equal(task.textDisplay, task.textPrint);
       assert.doesNotMatch(
@@ -103,6 +104,43 @@ test("Zwei aufeinanderfolgende Rabatte und Zuschuss nur auf die Unterkunft", () 
       );
       assert.deepEqual(rows[6], ["100 %", "84,00 €"]);
     }
+  }
+});
+
+test("Alltagsprozente ab Klasse 7 mit Teilaufgaben und Quiz-Hilfen", () => {
+  for (const path of ["generator/tasks.js", "quiz-auto/grading.js"])
+    runInNewContext(readFileSync(new URL("../" + path, import.meta.url), "utf8"), context);
+  assert(!catalog.isAvailable("prozent_alltag", "quiz", "klasse6"));
+  assert(catalog.isAvailable("prozent_alltag", "quiz", "klasse7"));
+  const expected = {
+    mwst: [100, "Netto"],
+    skonto: [100, "Skonto"],
+    angebote: [5, "Differenz"],
+    wertverlust: [20000, "Restwert"],
+  };
+  const old = context.Math.random;
+  try {
+    context.Math.random = () => 0;
+    for (const [variant, [result, term]] of Object.entries(expected)) {
+      const options = { variant, mode: "calculator" };
+      const sheet = stories.create("sach_prozent_teile", options);
+      assert.equal(sheet.punkte, 3);
+      assert.match(sheet.textPrint, /<br>a\).*<br>b\).*<br>c\)/);
+      assert.doesNotMatch(sheet.solution, /NaN|undefined|Infinity/);
+      const quiz = context.createTask("prozent_alltag", 7, { mode: "quiz", variant });
+      assert.equal(quiz.textDisplay, stories.create("sach_prozent", options).textPrint);
+      assert.equal(quiz.answer.value, result);
+      assert.ok(quiz.help.text.includes(term));
+      assert.ok(context.quizAutoGrading.isCorrect(quiz.answer, result + " €"));
+      assert.ok(!context.quizAutoGrading.isCorrect(quiz.answer, result + 1));
+      assert.match(stories.create("sach_prozent", { mode: "standard", variant }).textPrint, /Klassenfahrt/);
+    }
+    context.Math.random = () => 0.99;
+    const discount = stories.percentQuiz("skonto");
+    assert.equal(discount.answer.value, 225);
+    assert.equal(stories.percentQuiz("wertverlust").answer.value, 54562.5);
+  } finally {
+    context.Math.random = old;
   }
 });
 

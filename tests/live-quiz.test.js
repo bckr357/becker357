@@ -25,6 +25,16 @@ function game() {
   };
 }
 
+test("Live: Vorzeichenfehler gibt weder Punkte noch Serienbonus", () => {
+  const g = game();
+  g.entries.r.a.input = "-7";
+  evaluate(g, check, globalThis.quizAutoGrading.isPartial);
+  assert.equal(g.scores.a.partial, true);
+  assert.equal(g.scores.a.correct, false);
+  assert.equal(g.scores.a.streak, 0);
+  assert.equal(g.scores.a.gain, 0);
+});
+
 test("Live: Gleichstand der Serien, Hilfe, kein Zeitbonus und einmalige Wertung", () => {
   const g = game();
   evaluate(g, check);

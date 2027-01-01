@@ -205,3 +205,28 @@ Jede Lösung enthält `zeichnungsmasse` aus der exakten Berechnung derselben Ein
 `darstellbar` und `darstellbarFehlt` sind für alle Familien vorhanden. Sie beziehen sich auf die exakten Maße der konkreten Figur. Ob zusätzlich eine Standardvorlage verfügbar ist, entscheidet der Renderer.
 
 `loesungFuer` akzeptiert auch gegebene Größen. Sie behalten `gegeben: true`, erhalten `ziel: true` und einen Eintrag in `hinweise`. Der kurze und der ausführliche Lösungsweg zeigen den Hinweis auch bei ausgeblendetem Gegeben-Block. Der Geradensolver verwendet für berechnete Winkel standardmäßig zwei Nachkommastellen, auch bei `rundung: 'zwischen'`.
+
+## Funktionen
+
+`function-solver.js` stellt `MTGFunctionSolver` ohne DOM-Abhängigkeit bereit. Die UI wählt die zufälligen Parameter. Eine Berechnung für die Gerade f(x) = 2x + 1 und drei Tabellenwerte sieht so aus.
+
+```js
+const S = MTGFunctionSolver.create({ unit: "rad", dec: true, rounding: "exakt" });
+const f = { a: 2, b: 1 };
+const result = S.berechne("l", f, [-1, 0, 1]);
+const weg = S.loesung("l", [f], { hinweis: false });
+const punkt = S.lineIntersection(f, { a: -1, b: 7 });
+```
+
+| Schlüssel | Parameter | Term |
+| --- | --- | --- |
+| l | a, b | ax + b |
+| q | a, b, c, form = g | ax² + bx + c |
+| q | a, b, form = n oder v | x² + ax + b bzw. (x + a)² + b |
+| q | a, b, c, form = w | a(x + b)² + c |
+| p | a, n | a · xⁿ mit n aus −2, −1, 1, 2, 3 |
+| e | a, b | a · bˣ |
+| s | a, b | a · sin(bx) im Bogenmaß oder mit unit = deg |
+| z | a, type = d oder i | ax bzw. a/x im nichtnegativen bzw. positiven Bereich |
+
+Das Ergebnis enthält `term`, `tex`, `domain.contains(x)` und `werte`. Bei Geraden und Parabeln liefert `roots` die isolierten Nullstellen, bei echten Parabeln enthält `vertex` den Scheitelpunkt. `fnOf(md, f)` liefert die Auswertungsfunktion. `pruefe(md, f, parseF(text))` vergleicht Eingaben stichprobenartig. Die Schnittstelle des Renderers steht im [Renderer-Format](../renderer/RENDERER-FORMAT.md#funktionen).

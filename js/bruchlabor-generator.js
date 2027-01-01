@@ -493,9 +493,17 @@
     }
     let graphic = "";
     switch (type) {
+      case "prozentsaetze_darstellen":
       case "brueche_darstellen": {
-        const [action, shape] = options.variant?.split("_") ?? [];
+        const percent = type === "prozentsaetze_darstellen";
+        const quiz = isQuizMode && !options.manualQuiz;
+        const catalog = quiz ? MTGTaskTypes.quizVariantChoices : MTGTaskTypes.variantChoices;
+        const choices = catalog[type];
+        const selected = Object.hasOwn(choices, options.variant)
+          ? options.variant : pick(Object.keys(choices));
+        const [action, shape] = selected.split("_");
         const { num, den, direction, model } = MTGBruchlabor.modelTask({
+          percent,
           direction: action,
           model: shape,
           grade,
@@ -513,15 +521,20 @@
               endpoints: false,
             },
           );
-        const fraction = `\\( ${formatUtils.formatFraction(num, den)} \\)`;
+        const rate = (100 * num) / den;
+        const fraction = percent ? `${rate} %` : `\\( ${formatUtils.formatFraction(num, den)} \\)`;
         const prompt = mark
           ? `Markiere ${fraction}.`
-          : "Nenne den dargestellten Bruch.";
+          : percent ? "Gib den dargestellten Anteil in Prozent an." : "Nenne den dargestellten Bruch.";
         textDisplay = interactive
           ? prompt
           : `${prompt} ${picture(mark ? 0 : num)}`;
-        s = `${fraction} ${picture(num)}`;
-        answer = fractionAnswer(num, den);
+        s = percent
+          ? `1 Teil = ${100 / den} % → ${num} · ${100 / den} % = ${rate} % ${picture(num)}`
+          : `${fraction} ${picture(num)}`;
+        answer = percent && !mark
+          ? numericAnswer(rate, { unit: "%", unitOptional: true })
+          : fractionAnswer(num, den);
         if (mark) answer.exact = true;
         if (interactive) answer.picker = { model, den };
         recordQuality([num, den], num / den, variant, [model, direction]);
@@ -1596,8 +1609,7 @@
             inline: !isQuizMode,
           });
           textDisplay = `\\( ${fraction} \\) von ${printNumber(G)} ${einheit} sind ${blank(3)}`;
-          s = `\\( ${fraction} \\) von ${printNumber(G)}  ${einheit} sind <b>${formatTaskResult(W)} ${einheit}</b><br>
-			\\((${printNumber(G)} : ${n} \\cdot ${z} ${formatTaskResult(W, true)})\\)`;
+          s = `\\( ${printNumber(G)} : ${n} \\cdot ${z} ${formatTaskResult(W, true)} \\) ${einheit}`;
           recordQuality([G, W], W, "anteil", [z / n]);
           if (isQuizMode) {
             answer = numericAnswer(W, { unit: einheit });
@@ -1613,8 +1625,7 @@
           } else {
             textDisplay = `${printNumber(W)} ${einheit} sind \\( ${formatUtils.formatFraction(z, n, { inline: true })} \\) von ${blank(3)}`;
           }
-          s = `\\( ${formatUtils.formatFraction(z, n, { inline: true })} \\) sind ${printNumber(W)} ${einheit} von <b>${formatTaskResult(G)} ${einheit}</b><br>
-			\\((${printNumber(W)} : ${z} \\cdot ${n} ${formatTaskResult(G, true)})\\)`;
+          s = `\\( ${printNumber(W)} : ${z} \\cdot ${n} ${formatTaskResult(G, true)} \\) ${einheit}`;
           recordQuality([G, W], G, "ganzes", [z / n]);
           if (isQuizMode) {
             answer = numericAnswer(G, { unit: einheit });
@@ -1748,7 +1759,10 @@
 
         const expression = term.render((value) => value.text);
         textDisplay = `\\( ${expression} = \\)`;
-        s = `\\[ ${expression} = ${term.render(asDecimal)} = ${term.step} = ${asDecimal(term.result)} \\]`;
+        s = `\\[ \\begin{aligned}
+          &${expression} = ${term.render(asDecimal)} \\\\
+          &{}= ${term.step} = ${asDecimal(term.result)}
+        \\end{aligned} \\]`;
         if (isQuizMode)
           answer = fractionAnswer(term.result.num, term.result.den);
         break;

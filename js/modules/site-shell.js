@@ -212,9 +212,11 @@
     notice.innerHTML = `
             <div class="cookie-notice__text">
                 <strong id="cookie-notice-title">Hinweis zu Cookies und lokalen Daten</strong>
-                <span>
-                    Diese Website verwendet für die Anmeldung und Sitzungsverwaltung technisch notwendige Browserdaten sowie Firebase-Dienste.
-                    Es werden keine Cookies für Werbung oder Analyse eingesetzt.
+                <span class="cookie-notice__body">
+                  <span class="cookie-notice__message">
+                    Für Anmeldung und Sitzungsverwaltung nutzen wir technisch notwendige Browserdaten und Firebase.
+                    Wir setzen keine Werbe- oder Analyse-Cookies ein.
+                  </span>
                     <button type="button" class="cookie-notice__privacy">Mehr zum Datenschutz</button>
                 </span>
             </div>

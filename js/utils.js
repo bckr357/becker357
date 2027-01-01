@@ -8,10 +8,11 @@
 //   4. formatUtils    (Zahlenformatierung)
 //   5. htmlUtils      (HTML-Bausteine), answerUtils (Antwort-Objekte für den Quiz-Modus)
 //   6. writtenCalc    (schriftliche Rechenverfahren als Lösungstabelle)
-//   7. svgUtils       (Zahlenstrahl und Funktionsgraph)
+//   7. svgUtils       (Zahlenstrahl)
 //   8. Import-Sicherheit, Parsing, Shuffle
 //   9. geoUtils       (Solver, Renderer und Zahlentripel)
-//  10. Exporte
+//  10. Bausteine für Aufgabenvarianten
+//  11. Exporte
 // ============================================================
 
 // ============================================================
@@ -1016,116 +1017,8 @@ const createNumberLineHelp = (
   return help;
 };
 
-const renderLinearGraph = (m, b) => {
-  const f = (x) => m * x + b;
-  // SVG-Grafik für Koordinatensystem
-  const svgWidth = 345;
-  const svgHeight = 285;
-  const centerX = 360 / 2 - 15;
-  const centerY = 300 / 2;
-  const scale = 30; // Pixel pro Einheit
-
-  // Konvertiere Koordinaten von mathematisch zu SVG
-  const toSVG = (x, y) => ({
-    x: centerX + x * scale,
-    y: centerY - y * scale, // SVG y ist invertiert
-  });
-
-  // Erstelle SVG
-  let svgContent = `<svg width="${svgWidth}" height="${svgHeight}" xmlns="http://www.w3.org/2000/svg" style="border: 1px solid #ccc; background: white;">`;
-
-  // Gitter: kariertes Papier mit 2 Kästchen pro Einheit
-  for (let i = -11; i <= 12; i++) {
-    const posX = toSVG(i / 2, 0);
-    svgContent += `<line x1="${posX.x}" y1="${centerY - 150}" x2="${posX.x}" y2="${centerY + 150}" stroke="#bbb" stroke-width="0.5"/>`;
-  }
-  for (let i = -9; i <= 10; i++) {
-    const posY = toSVG(0, i / 2);
-    svgContent += `<line x1="0" y1="${posY.y}" x2="${svgWidth}" y2="${posY.y}" stroke="#bbb" stroke-width="0.5"/>`;
-  }
-
-  // Achsen
-  // Zeichne die x-Achse als horizontale Linie
-  svgContent += `<line x1="0" y1="${centerY}" x2="${svgWidth}" y2="${centerY}" stroke="black" stroke-width="2"/>`;
-  // Zeichne die y-Achse als vertikale Linie
-  svgContent += `<line x1="${centerX}" y1="0" x2="${centerX}" y2="${svgHeight}" stroke="black" stroke-width="2"/>`;
-  // Pfeilspitze für die x-Achse nach rechts
-  svgContent += `<polygon points="${svgWidth - 10},${centerY - 6} ${svgWidth},${centerY} ${svgWidth - 10},${centerY + 6}" fill="black"/>`;
-  // Pfeilspitze für die y-Achse nach oben
-  svgContent += `<polygon points="${centerX - 6},10 ${centerX},0 ${centerX + 6},10" fill="black"/>`;
-  // Beschriftung für die x-Achse im Quadranten IV
-  svgContent += `<text x="${svgWidth - 5}" y="${centerY + 16}" text-anchor="end" font-size="14" fill="black">x</text>`;
-  // Beschriftung für die y-Achse im Quadranten II
-  svgContent += `<text x="${centerX - 10}" y="10" text-anchor="end" font-size="14" fill="black">y</text>`;
-
-  // Achsenticks für ganze Zahlen auf x- und y-Achse
-  for (let i = -5; i <= 5; i++) {
-    if (i !== 0) {
-      const xPos = toSVG(i, 0);
-      svgContent += `<line x1="${xPos.x}" y1="${centerY - 4}" x2="${xPos.x}" y2="${centerY + 4}" stroke="black" stroke-width="1"/>`;
-    }
-  }
-  for (let i = -4; i <= 4; i++) {
-    if (i !== 0) {
-      const yPos = toSVG(0, i);
-      svgContent += `<line x1="${centerX - 4}" y1="${yPos.y}" x2="${centerX + 4}" y2="${yPos.y}" stroke="black" stroke-width="1"/>`;
-    }
-  }
-
-  // Achsen-Beschriftungen (ganze Zahlen)
-  for (let i = -5; i <= 5; i++) {
-    if (i !== 0) {
-      const xPos = toSVG(i, 0);
-      svgContent += `<text x="${xPos.x}" y="${centerY + 15}" text-anchor="middle" font-size="11" fill="black">${i}</text>`;
-    }
-  }
-  for (let i = -4; i <= 4; i++) {
-    if (i !== 0) {
-      const yPos = toSVG(0, i);
-      svgContent += `<text x="${centerX - 15}" y="${yPos.y + 4}" text-anchor="end" font-size="11" fill="black">${i}</text>`;
-    }
-  }
-
-  // Gerade zeichnen
-  const leftPoint = toSVG(-6, f(-6));
-  const rightPoint = toSVG(6, f(6));
-  svgContent += `<line x1="${leftPoint.x}" y1="${leftPoint.y}" x2="${rightPoint.x}" y2="${rightPoint.y}" stroke="#e74c3c" stroke-width="2.5"/>`;
-
-  // y-Achsenabschnitt markieren
-  const yIntPos = toSVG(0, b);
-  svgContent += `<circle cx="${yIntPos.x}" cy="${yIntPos.y}" r="3" fill="#3498db" stroke="#2980b9" stroke-width="2"/>`;
-
-  // Horizontale Strecke von (0,b) nach (1,b)
-  const rightFromYAxis = toSVG(1, b);
-  svgContent += `<line x1="${yIntPos.x}" y1="${yIntPos.y}" x2="${rightFromYAxis.x}" y2="${rightFromYAxis.y}" stroke="#2980b9" stroke-width="2"/>`;
-  svgContent += `<polygon points="${rightFromYAxis.x - 6},${rightFromYAxis.y - 4} ${rightFromYAxis.x},${rightFromYAxis.y} ${rightFromYAxis.x - 6},${rightFromYAxis.y + 4}" fill="#2980b9"/>`;
-  svgContent += `<text x="${(yIntPos.x + rightFromYAxis.x) / 2}" y="${yIntPos.y - 6}" text-anchor="middle" font-size="16" fill="#2980b9">1</text>`;
-
-  // Vertikale Strecke von (1,b) nach (1,b+m)
-  const upFromPoint = toSVG(1, b + m);
-  svgContent += `<line x1="${rightFromYAxis.x}" y1="${rightFromYAxis.y}" x2="${upFromPoint.x}" y2="${upFromPoint.y}" stroke="#2980b9" stroke-width="2"/>`;
-  if (m >= 0) {
-    svgContent += `<polygon points="${upFromPoint.x - 4},${upFromPoint.y + 6} ${upFromPoint.x},${upFromPoint.y} ${upFromPoint.x + 4},${upFromPoint.y + 6}" fill="#2980b9"/>`;
-  } else {
-    svgContent += `<polygon points="${upFromPoint.x - 4},${upFromPoint.y - 6} ${upFromPoint.x},${upFromPoint.y} ${upFromPoint.x + 4},${upFromPoint.y - 6}" fill="#2980b9"/>`;
-  }
-
-  svgContent += `<text x="${upFromPoint.x + 12}" y="${(rightFromYAxis.y + upFromPoint.y) / 2 + 6}" text-anchor="start" font-size="16" fill="#2980b9">${formatUtils.printNumber(m)}</text>`;
-
-  // Punkt bei x = 1 markieren (1, b + m)
-  const highlightPos = toSVG(1, f(1));
-  svgContent += `<circle cx="${highlightPos.x}" cy="${highlightPos.y}" r="3" fill="#27ae60" stroke="#229954" stroke-width="2"/>`;
-
-  // Ursprung
-  svgContent += `<circle cx="${centerX}" cy="${centerY}" r="3" fill="black"/>`;
-
-  svgContent += `</svg>`;
-  return svgContent;
-};
-
 const svgUtils = {
   createNumberLineHelp,
-  renderLinearGraph,
   renderNumberLine: ({
     tickCount,
     tickValues = null,
@@ -1456,6 +1349,20 @@ const sanitizeImportedHtml = (input) => {
     }
 
     const tagName = node.tagName.toLowerCase();
+    // Nur eingebettete Rasterbilder eigener Aufgaben übernehmen.
+    if (tagName === "img" && node.matches(".task-with-image > img.task-side-image")) {
+      const src = node.getAttribute("src") || "";
+      if (/^data:image\/(png|jpeg|gif|webp);base64,[a-z0-9+/]+=*$/i.test(src)) {
+        const image = document.createElement("img");
+        image.className = "task-side-image";
+        image.alt = "Aufgabenbild";
+        image.src = src;
+        const width = parseInt(node.style.width, 10);
+        image.style.width = (width > 0 && width < 100 ? width : 40) + "%";
+        node.replaceWith(image);
+        return;
+      }
+    }
     const isSvg = node.namespaceURI === SVG_NAMESPACE;
     const isRendererLabel =
       isSvg &&
@@ -1803,8 +1710,8 @@ function createTaskContext(type, grade, options) {
     if (
       isCalculatorMode &&
       (type === "prozentrechnung" ||
-        type === "prozentuale_veraenderung" ||
-        type === "zinsen" ||
+        (type === "prozentuale_veraenderung" && qualityData?.variant !== "multiple") ||
+        (type === "zinsen" && qualityData?.variant !== "laufzeit") ||
         (type === "anteile" && qualityData?.variant !== "bruch"))
     ) {
       const roundingNote = "<br>Gib das Ergebnis mit zwei Nachkommastellen an.";
@@ -1841,10 +1748,202 @@ function createTaskContext(type, grade, options) {
 }
 
 // ============================================================
-// 10. EXPORTE
+// 10. BAUSTEINE FÜR AUFGABENVARIANTEN
+// ============================================================
+
+function diceSolution(outcomes, total) {
+  const count = outcomes.length;
+  const { num, den } = mathUtils.reduceFraction(count, total);
+  const reduced =
+    den === total ? "" : ` = ${formatUtils.formatFraction(num, den)}`;
+  return String.raw`Günstige Ergebnisse: ${outcomes.join(", ")}<br>\(P(E) = ${formatUtils.formatFraction(count, total)}${reduced}\)`;
+}
+
+// Die Reihenfolge der Lücken entspricht der Reihenfolge im Lösungsweg.
+function puzzleGrid(values, gaps, wall, solved) {
+  const w = wall ? 54 : 38;
+  const h = wall ? 32 : 38;
+  let cells = "";
+  values.forEach((value, i) => {
+    const row = wall ? (i < 3 ? 0 : i < 5 ? 1 : 2) : Math.floor(i / 3);
+    const col = wall ? (row === 0 ? i : row === 1 ? i - 2.5 : 1) : i % 3;
+    const x = 1 + col * w;
+    const y = 1 + (wall ? 2 - row : row) * h;
+    const gap = gaps.includes(i);
+    cells += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="currentColor"/>`;
+    if (!gap || solved) {
+      cells += `<text x="${x + w / 2}" y="${y + h / 2 + 6}" text-anchor="middle" font-size="17" font-weight="${gap ? 700 : 400}" fill="currentColor">${value}</text>`;
+    }
+  });
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${wall ? 48 : 34}mm" height="${wall ? 29 : 34}mm" viewBox="0 0 ${3*w+2} ${3*h+2}" role="img" aria-label="${wall ? "Zahlenmauer" : "Magisches Quadrat"}">${cells}</svg>`;
+}
+
+// Lineare Gleichungssysteme
+function linearSystemVariableTerm(coefficient, variable) {
+  if (coefficient === 0) return "";
+  const absolute = Math.abs(coefficient);
+  const sign = coefficient < 0 ? "-" : "";
+  return `${sign}${absolute === 1 ? "" : absolute}${variable}`;
+}
+
+function linearSystemExpression(...terms) {
+  let expression = "";
+  terms.forEach(({ coefficient, variable }) => {
+    if (coefficient === 0) return;
+    const term =
+      variable === undefined
+        ? String(Math.abs(coefficient))
+        : linearSystemVariableTerm(Math.abs(coefficient), variable);
+    expression += expression
+      ? ` ${coefficient < 0 ? "-" : "+"} ${term}`
+      : `${coefficient < 0 ? "-" : ""}${term}`;
+  });
+  return expression || "0";
+}
+
+function linearSystemReadyEquation(left, right) {
+  return { left, right, displayed: `${left} = ${right}` };
+}
+
+function linearSystemStandardEquation(a, b, c) {
+  return linearSystemReadyEquation(
+    linearSystemExpression(
+      { coefficient: a, variable: "x" },
+      { coefficient: b, variable: "y" },
+    ),
+    String(c),
+  );
+}
+
+function linearSystemIsolatedEquation(coefficient, constant) {
+  return linearSystemReadyEquation(
+    "y",
+    linearSystemExpression(
+      { coefficient, variable: "x" },
+      { coefficient: constant },
+    ),
+  );
+}
+
+function linearSystemMaskIsolated(ready, slope, constant) {
+  if (chance(0.5)) {
+    const operation =
+      slope >= 0
+        ? `+ ${linearSystemVariableTerm(slope, "x")}`
+        : `- ${linearSystemVariableTerm(Math.abs(slope), "x")}`;
+    return {
+      left: linearSystemExpression(
+        { coefficient: 1, variable: "y" },
+        { coefficient: -slope, variable: "x" },
+      ),
+      right: String(constant),
+      operation,
+      ready,
+    };
+  }
+  const factor = randInt(2, 5);
+  return {
+    left: linearSystemVariableTerm(factor, "y"),
+    right: linearSystemExpression(
+      { coefficient: factor * slope, variable: "x" },
+      { coefficient: factor * constant },
+    ),
+    operation: `: ${factor}`,
+    ready,
+  };
+}
+
+function linearSystemMaskStandard(ready, a, b, c) {
+  const mask = randInt(0, 2);
+  if (mask === 0) {
+    return {
+      left: linearSystemVariableTerm(b, "y"),
+      right: linearSystemExpression(
+        { coefficient: -a, variable: "x" },
+        { coefficient: c },
+      ),
+      operation:
+        a >= 0
+          ? `+ ${linearSystemVariableTerm(a, "x")}`
+          : `- ${linearSystemVariableTerm(Math.abs(a), "x")}`,
+      ready,
+    };
+  }
+  if (mask === 1) {
+    return {
+      left: linearSystemVariableTerm(a, "x"),
+      right: linearSystemExpression(
+        { coefficient: -b, variable: "y" },
+        { coefficient: c },
+      ),
+      operation:
+        b >= 0
+          ? `+ ${linearSystemVariableTerm(b, "y")}`
+          : `- ${linearSystemVariableTerm(Math.abs(b), "y")}`,
+      ready,
+    };
+  }
+  const factor = randInt(2, 5);
+  return {
+    left: linearSystemExpression(
+      { coefficient: factor * a, variable: "x" },
+      { coefficient: factor * b, variable: "y" },
+    ),
+    right: String(factor * c),
+    operation: `: ${factor}`,
+    ready,
+  };
+}
+
+function linearSystemSteps(tasks, masks) {
+  const display = `\\begin{cases}${tasks
+    .map(
+      (equation, index) =>
+        `\\text{${["I", "II"][index]}: } ${equation.left} = ${equation.right}`,
+    )
+    .join(" \\\\ ")}\\end{cases}`;
+  if (!masks) return { display, preparation: "" };
+
+  const masked = tasks.map((equation, index) => masks[index] || equation);
+  const transformedIndices = masks
+    .map((mask, index) => (mask ? index : -1))
+    .filter((index) => index >= 0);
+  const preparation = `Umformen:
+    \\[ \\begin{aligned}
+      ${transformedIndices
+        .map(
+          (index) =>
+            `\\text{${["I", "II"][index]}: } ${masked[index].left} &= ${masked[index].right}
+              &&|\\,${masked[index].operation} \\\\
+              &${masked[index].ready.left} = ${masked[index].ready.right}`,
+        )
+        .join(" \\\\[0.4em] ")}
+    \\end{aligned} \\]`;
+  return {
+    display: `\\begin{cases}${masked
+      .map(
+        (equation, index) =>
+          `\\text{${["I", "II"][index]}: } ${equation.left} = ${equation.right}`,
+      )
+      .join(" \\\\ ")}\\end{cases}`,
+    preparation,
+  };
+}
+
+// ============================================================
+// 11. EXPORTE
 // ============================================================
 
 const _utilsExports = {
+  diceSolution,
+  puzzleGrid,
+  linearSystemVariableTerm,
+  linearSystemExpression,
+  linearSystemStandardEquation,
+  linearSystemIsolatedEquation,
+  linearSystemMaskIsolated,
+  linearSystemMaskStandard,
+  linearSystemSteps,
   EINHEIT_DEFAULT,
   EINHEITEN_ALLTAG,
   NBSP,

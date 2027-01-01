@@ -1378,6 +1378,7 @@
     <script src="../../js/renderer/circle-renderer.js"></script>
     <script src="../../js/renderer/line-renderer.js"></script>
     <script src="../../js/geometrie-aufgaben.js"></script>
+    <script src="../../js/geometrie-ausgabe.js"></script>
     <script>
       window.MathJax = {
         tex: { inlineMath: [["\\(", "\\)"]] },
@@ -2728,35 +2729,8 @@
           v.mitHoehe ? "mitHoehe" : v.rechtwinklig ? "rechtwinklig" : v.typ;
         const templates = () =>
           geometrieAufgaben[st.dom].filter((v) => figurtyp(v) === st.typ);
-        const beideFlaechenziele = "__flaecheninhaltUndUmfang";
-        const flaechenThema = { ziel: beideFlaechenziele };
-        const dreieckThemen = {
-          rechtwinklig: {
-            "Satz des Pythagoras": { ziel: "c", varianten: [["a", "b"]] },
-            "Sinus, Kosinus, Tangens": {
-              ziel: "alpha",
-              varianten: [
-                ["a", "c"],
-                ["b", "c"],
-                ["a", "b"],
-              ],
-            },
-            "Flächeninhalt und Umfang": flaechenThema,
-          },
-          dreieck: {
-            Sinussatz: {
-              ziel: "b",
-              varianten: [["a", "alpha", "beta"]],
-              vorlagenZiel: "gamma",
-            },
-            Kosinussatz: {
-              ziel: "c",
-              varianten: [["a", "b", "gamma"]],
-              vorlagenZiel: "c",
-            },
-            "Flächeninhalt und Umfang": flaechenThema,
-          },
-        };
+        const { beideFlaechenziele, flaechenThema, dreieckThemen } =
+          MTGGeometryOutput;
         const aktuelleDreieckThemen = () =>
           st.dom === "dreieck" ? dreieckThemen[st.typ] : undefined;
         const alleZiele = "__alle";
@@ -2855,42 +2829,7 @@
         }
         const groundKey = (k) => (k === "hG" ? "h" : k);
         function compute(input, options, goals) {
-          const rechtwinklig =
-            st.dom === "dreieck" && st.typ === "rechtwinklig";
-          const typ = st.dom === "dreieck" ? "dreieck" : st.typ;
-          if (rechtwinklig) {
-            const n = (key) =>
-              input[key] === undefined
-                ? undefined
-                : Base.zahlAus(
-                    input[key],
-                    key,
-                    key === "alpha" || key === "beta"
-                      ? "°"
-                      : options.einheit?.laenge,
-                  );
-            const c = n("c");
-            for (const key of ["a", "b"])
-              if (c > 0 && n(key) >= c)
-                throw Error(
-                  "Die Hypotenuse c muss länger als die Kathete " +
-                    key +
-                    " sein.",
-                );
-            for (const key of ["alpha", "beta"])
-              if (n(key) >= 90)
-                throw Error(
-                  "Gib für " +
-                    (key === "alpha" ? "α" : "β") +
-                    " einen spitzen Winkel kleiner als 90° ein.",
-                );
-          }
-          const masse = rechtwinklig ? { ...input, gamma: 90 } : input;
-          return D().S.berechne(
-            typ,
-            masse,
-            goals?.length ? { ...options, loesungFuer: goals } : options,
-          );
+          return MTGGeometryOutput.compute(st, D().S, input, options, goals);
         }
         function exercise(kind, goal, hard, v = template()) {
           const opt = practiceOptions();
@@ -3607,47 +3546,8 @@
         }
 
         // Die Gleichungen bleiben vollständig beim Solver. Die UI gruppiert nur die Abschnitte.
-        function sequence(sections) {
-          const list = [];
-          let intro = [];
-          for (const section of sections) {
-            for (const el of section.elemente) {
-              if (el.typ === "text") {
-                intro.push(el);
-                continue;
-              }
-              list.push({ title: section.titel, el, intro });
-              intro = [];
-            }
-          }
-          return list;
-        }
-        function stepList(l) {
-          const sizes = new Map(
-            [...l.groessen, ...l.zwischenwerte].map((g) => [g.schluessel, g]),
-          );
-          return sequence(l.schritte).map((step) => {
-            const g = sizes.get(step.el.schluessel);
-            const satz = l.saetze?.[step.el.schluessel];
-            const name = g?.bezeichnung || step.title;
-            return {
-              ...step,
-              brief: step.el.kurz,
-              g,
-              label: satz ? name + " - " + esc(satz) : name,
-            };
-          });
-        }
-        function math(elements) {
-          const l = display();
-          return Base.schritteZuHtml(
-            l.typ,
-            l.bezeichnung,
-            {},
-            [{ titel: "", elemente: elements }],
-            { einheit: l.einheit, formelsatz: "tex", given: false },
-          );
-        }
+        const { sequence, stepList } = MTGGeometryOutput;
+        const math = (elements) => MTGGeometryOutput.math(display(), elements);
         function formula(el) {
           return el ? '<div class="math">' + math([el]) + "</div>" : "";
         }
@@ -3809,13 +3709,11 @@
             table = $("#table");
           const mode = $("#columns").selectedIndex;
           const expanded = !!table.querySelector("details[open]");
-          const groups = [[], [], [], []];
           const list = nachZielSortiert(
             [...l.groessen, ...l.zwischenwerte],
             (g) => g.schluessel,
           );
-          for (const g of list)
-            groups[g.gegeben ? 1 : g.ziel ? 0 : g.benoetigt ? 2 : 3].push(g);
+          const groups = MTGGeometryOutput.groups(list);
           const headings = [
             practice ? "Gesucht" : "Berechnete Größen",
             "Gegeben",
@@ -4477,69 +4375,19 @@
         });
         // Die Verschiebung wird in SVG-Koordinaten gespeichert, unabhängig vom Seitenzoom.
         const drawing = $("#skizze");
-        let drag = null;
-        function editableLabel(e) {
-          if (!expert() || document.body.classList.contains("focus"))
-            return null;
-          return e.target.closest("[data-label]");
-        }
-        drawing.onpointerdown = (e) => {
-          const node = editableLabel(e);
-          if (!node || drag || e.button !== 0) return;
-          const id = node.dataset.label;
-          const inverse = node.parentNode.getScreenCTM().inverse();
-          const start = new DOMPoint(e.clientX, e.clientY).matrixTransform(
-            inverse,
-          );
-          drag = {
-            node,
-            id,
-            inverse,
-            start,
-            pointer: e.pointerId,
-            initial: sk.labelversatz[id] || { x: 0, y: 0 },
-          };
-          node.setPointerCapture(e.pointerId);
-          e.preventDefault();
-        };
-        drawing.onpointermove = (e) => {
-          if (!drag || drag.pointer !== e.pointerId) return;
-          const { node, initial, start, inverse } = drag;
-          const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(inverse);
-          const x = initial.x + p.x - start.x,
-            y = initial.y + p.y - start.y;
-          if (!drag.offset && Math.hypot(x - initial.x, y - initial.y) < 1)
-            return;
-          drag.offset = {
-            x: Math.round(x * 10) / 10,
-            y: Math.round(y * 10) / 10,
-          };
-          node.setAttribute("transform", `translate(${x} ${y})`);
-        };
-        drawing.onpointerup =
-          drawing.onlostpointercapture =
-          drawing.onpointercancel =
-            (e) => {
-              if (!drag || drag.pointer !== e.pointerId) return;
-              const { id, offset, node } = drag;
-              drag = null;
-              if (!offset) return;
-              if (e.type === "pointerup" && node.isConnected) {
-                remember();
-                sk.labelversatz[id] = offset;
-                save();
-              }
-              skizze();
-            };
-        drawing.ondblclick = (e) => {
-          const id = editableLabel(e)?.dataset.label;
-          if (id && sk.labelversatz[id]) {
+        const labelEvents = MTGGeometryOutput.labelEvents(
+          () => sk.labelversatz,
+          (id, offset) => {
             remember();
-            delete sk.labelversatz[id];
+            if (offset) sk.labelversatz[id] = offset;
+            else delete sk.labelversatz[id];
             save();
             skizze();
-          }
-        };
+          },
+          () => expert() && !document.body.classList.contains("focus"),
+        );
+        for (const [event, handler] of Object.entries(labelEvents))
+          drawing.addEventListener(event, handler);
         $("#resetLabels").onclick = () => {
           remember();
           sk.labelversatz = {};

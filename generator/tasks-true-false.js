@@ -71,13 +71,6 @@ const truthStatements = [
     "Ein Dreieck mit Seiten von 3,4 cm, 5,6 cm und 12,2 cm ist konstruierbar.",
     "Die kurzen Seiten reichen zusammen nur 9 cm weit. Sie können die 12,2 cm nicht überbrücken.",
   ],
-  [
-    5,
-    "decision",
-    false,
-    "Die Zahl 2 ist keine Primzahl.",
-    "2 hat genau zwei positive Teiler, nämlich 1 und 2.",
-  ],
   [5, "decision", true, "777 ist durch 3 teilbar.", "\\(777=3\\cdot259\\)."],
   [
     9,
@@ -192,7 +185,6 @@ const truthStatements = [
     "Grund- und Deckfläche eines Kreiszylinders sind kongruent.",
     "Beide Kreise haben denselben Radius, zum Beispiel je 3 cm. Sie passen genau aufeinander.",
   ],
-  [5, "decision", false, "51 ist eine Primzahl.", "\\(51=3\\cdot17\\)."],
   [
     8,
     "example",
@@ -673,11 +665,23 @@ const truthStatements = [
   ],
 ];
 
-function createTrueFalseTask(grade) {
-  const [, format, truth, statement, explanation] = pick(
-    truthStatements.filter(([minimum]) => minimum <= grade),
-  );
-  const needsExample = format === "example";
+function primeStatement() {
+  const n = randInt(2, 50);
+  const prime = mathUtils.isPrime(n);
+  let explanation = `Die einzigen positiven Teiler von ${n} sind 1 und ${n}.`;
+  if (!prime) {
+    let divisor = 2;
+    while (n % divisor !== 0) divisor++;
+    explanation = `${n} = ${divisor} · ${n / divisor}.`;
+  }
+  return [5, "decision", prime, `${n} ist eine Primzahl.`, explanation];
+}
+
+function createTrueFalseTask(grade, quiz = false) {
+  const rows = truthStatements.filter(([minimum]) => minimum <= grade);
+  const [, format, truth, statement, explanation] =
+    pick([...rows, null]) ?? primeStatement();
+  const needsExample = !quiz && format === "example";
   const instruction = "Entscheide, ob die Aussage wahr oder falsch ist.";
   const prompt = needsExample
     ? instruction + " Belege oder widerlege sie mit einem Beispiel."
@@ -685,6 +689,7 @@ function createTrueFalseTask(grade) {
   const textDisplay = prompt + "<br>" + statement;
   return {
     textDisplay,
+    answer: quiz ? { kind: "truth", value: truth } : null,
     textPrint: needsExample
       ? textDisplay + '<div style="height: 0.8cm;"></div>'
       : textDisplay,

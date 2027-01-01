@@ -73,27 +73,76 @@ test("kgV und ggT berücksichtigen die gewählte Variante in allen Modi", () => 
 const blanks = (text) =>
   (text.match(/\\underline\{\\hspace\{1cm\}\}/g) ?? []).length;
 
+const patterns = [
+  "add", "add_sub", "mul_sub", "double_minus",
+  "increasing_add", "decreasing_add", "previous_sum",
+];
+
+function sequenceTask(variant, grade, mode) {
+  const math = vm.runInContext("Math", context);
+  const random = math.random;
+  math.random = () => {
+    math.random = random;
+    return (patterns.indexOf(variant) + 0.5) / patterns.length;
+  };
+  try {
+    return context.createTask("zahlenfolgen", grade, { mode });
+  } finally {
+    math.random = random;
+  }
+}
+
 test("Zahlenfolgen verwenden das Generator- und Quiz-Lückenschema", () => {
-  for (const variant of [
-    "add",
-    "sub",
-    "mul",
-    "div",
-    "add_sub",
-    "add_mul",
-    "mul_sub",
-    "add_div",
-  ]) {
-    const worksheet = context.createTask("zahlenfolgen", 5, { variant });
-    const quiz = context.createTask("zahlenfolgen", 5, {
-      variant,
-      mode: "quiz",
-    });
+  assert.equal(context.MTGTaskTypes.variantChoices.zahlenfolgen, undefined);
+  assert.equal(context.MTGTaskTypes.quizVariantChoices.zahlenfolgen, undefined);
+  for (const variant of patterns) {
+    const worksheet = sequenceTask(variant, 5, "default");
+    const quiz = sequenceTask(variant, 5, "quiz");
     assert.equal(blanks(worksheet.textDisplay), 3, variant);
     assert.equal(blanks(quiz.textDisplay), 1, variant);
     assert.match(worksheet.textDisplay, /;\\; [^;]+\\\)$/);
     assert.equal(quiz.answer.kind, "number");
     assert.ok(Number.isInteger(quiz.answer.value), variant);
+    if (variant === "double_minus") {
+      const [a, b, c, d, e, , control] = quiz.textDisplay.match(/\d+/g).map(Number);
+      const offset = 2 * a - b;
+      assert.deepEqual([c, d, e, quiz.answer.value, control],
+        [b, c, d, e, quiz.answer.value].map(value => 2 * value - offset));
+    }
+  }
+});
+
+test("Zahlenfolgen variieren die Startwerte und erlauben negative Zahlen ab Klasse 7", () => {
+  for (const variant of patterns) {
+    for (const grade of [5, 6, 7]) {
+      const starts = new Set();
+      for (let trial = 0; trial < 50; trial++) {
+        const mode = trial % 2 ? "quiz" : "default";
+        const task = sequenceTask(variant, grade, mode);
+        const parts = task.textDisplay.split("\\(")[1].split(";\\; ");
+        const missing = [...task.solution.matchAll(/\\boldsymbol\{(-?\d+)\}/g)]
+          .map(match => Number(match[1]));
+        assert.equal(missing.length, mode === "quiz" ? 1 : 3);
+        if (mode === "quiz") assert.equal(task.answer.value, missing[0]);
+        const values = [...parts.slice(0, 5).map(Number), ...missing, parseInt(parts.at(-1), 10)];
+        starts.add(values[0]);
+        assert.ok(values.every(Number.isInteger));
+        if (grade < 7) assert.ok(values.every(value => value >= 0));
+        for (let i = 2; i < values.length; i++) {
+          if (variant === "previous_sum") {
+            assert.equal(values[i], values[i - 1] + values[i - 2]);
+          }
+          if (variant === "increasing_add" || variant === "decreasing_add") {
+            const difference = values[i] - values[i - 1];
+            assert.ok(difference > 0);
+            assert.equal(difference - (values[i - 1] - values[i - 2]),
+              variant === "increasing_add" ? 1 : -1);
+          }
+        }
+      }
+      assert.ok(starts.size > 1);
+      if (grade >= 7) assert.ok([...starts].some(value => value < 0));
+    }
   }
 });
 

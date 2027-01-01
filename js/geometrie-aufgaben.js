@@ -248,7 +248,7 @@ function aufgabenMasse(vorlage, optionen) {
 }
 
 // Eingabeschlüssel, die im Solver-Ergebnis anders heißen.
-function ergebnisSchluessel(typ, key) {
+globalThis.ergebnisSchluessel = function (typ, key) {
   const alias = {
     V: "volumen",
     AO: "oberflaecheninhalt",
@@ -262,7 +262,7 @@ function ergebnisSchluessel(typ, key) {
   if (key === "s") return typ === "pyramide" ? "seitenkante" : "mantellinie";
   if (key === "b" && ["sektor", "bogen"].includes(typ)) return "bogenlaenge";
   return alias[key] ?? key;
-}
+};
 
 globalThis.generiereExpertenWerte = function ({
   vorlage,

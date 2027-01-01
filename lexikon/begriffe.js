@@ -196,6 +196,11 @@
     ],
   ],
   Prozentrechnung: [
+    ["Netto und Brutto", "Netto ist der Preis ohne Mehrwertsteuer. Brutto ist der Preis einschließlich Steuer."],
+    ["Mehrwertsteuer (MwSt.)", "Die Steuer wird als Prozentsatz des Nettopreises berechnet. Bei 19 % MwSt. entspricht der Bruttopreis 119 %."],
+    ["Skonto", "Ein Nachlass für schnelle Zahlung. Nach einem Rabatt wird Skonto vom bereits reduzierten Preis berechnet."],
+    ["Endpreis", "Der Betrag, den du nach allen Nachlässen und zusätzlichen Kosten wie Versand bezahlst."],
+    ["Wertverlust und Restwert", "Der Wertverlust ist der Betrag, um den der Wert sinkt. Der verbleibende Wert heißt Restwert."],
     ["Grundwert", tex`Das Ganze entspricht $100\,\%$.`],
     ["Prozentwert", tex`Der Teil des Ganzen, etwa der Rabatt in Euro.`],
     ["Prozentsatz", tex`Der Anteil in Hundertsteln, etwa $15\,\%$.`],

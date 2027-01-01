@@ -75,7 +75,7 @@ const relatedSections = {
   vierecke_zeichnen: ["geometrie"],
   geometrie: ["einheiten", "formel_umstellen"],
   formel_umstellen: ["geometrie"],
-  schraegbild: ["geometrie"],
+  koerper: ["geometrie"],
   ueberschlag: ["runden"],
 };
 const lexikonTopics = [
@@ -271,6 +271,10 @@ const lexikonTopics = [
         "Prozentuale Veränderung",
         "Dreisatz Tabelle vermehrter und verminderter Grundwert Rabatt Aufschlag",
       ),
+      quizVariant("prozent_alltag", "mwst", 1, "Mehrwertsteuer, Netto und Brutto"),
+      quizVariant("prozent_alltag", "skonto", 2, "Rabatt und Skonto"),
+      quizVariant("prozent_alltag", "angebote", 3, "Angebote vergleichen"),
+      quizVariant("prozent_alltag", "wertverlust", 4, "Jährlicher Wertverlust"),
     ],
   },
   {
@@ -415,11 +419,15 @@ const lexikonTopics = [
     "anteile",
     "formel_umstellen",
     "geometrie",
-    "schraegbild",
+    "koerper",
     "vierecke_zeichnen",
     "wahr_falsch",
   ].map((type) => {
     const part = section(type);
+    if (type === "koerper") {
+      part.title = part.video = "Schrägbilder";
+      part.quiz = [];
+    }
     if (type === "geometrie")
       part.title = part.video = "Flächeninhalt und Umfang ebener Figuren";
     if (type === "anteile")

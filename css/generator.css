@@ -900,7 +900,7 @@ textarea {
   line-height: 1;
   padding: 8px;
   cursor: pointer;
-  text-align: left;
+  text-align: center;
   transition:
     transform 0.14s ease,
     border-color 0.14s ease,
@@ -1000,7 +1000,6 @@ textarea {
 
 .builder-edit-textarea {
   width: 100%;
-  min-height: 150px;
   resize: vertical;
   box-sizing: border-box;
   border: 1px solid rgba(148, 163, 184, 0.45);
@@ -1011,11 +1010,76 @@ textarea {
   line-height: 1.4;
 }
 
+.builder-edit-textarea[name^="builderEdit-"] {
+  field-sizing: content;
+  min-height: calc(1.4em + 14px);
+  max-height: 150px;
+  padding: 6px 9px;
+  resize: none;
+  overflow-y: auto;
+}
+
+.task-with-image {
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+}
+.task-with-image > div {
+  flex: 1;
+  min-width: 0;
+  margin-right: min(0.75em, 1%);
+  overflow-wrap: anywhere;
+}
+.task-with-image > .task-side-image {
+  flex: none;
+  height: auto;
+  max-width: 100%;
+}
+.builder-image-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: .85rem;
+}
+.builder-image-drop {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 1 1 12rem;
+  padding: 8px;
+  border: 1px dashed currentColor;
+  border-radius: 8px;
+  background: #578eed18;
+}
+.builder-image-drop:is(:hover, :focus-within) {
+  background: #578eed35;
+  outline: 1px solid currentColor;
+}
+.builder-image-drop input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.builder-image-drop img {
+  max-width: 5rem;
+  max-height: 4rem;
+}
+.builder-image-tools input[type="number"] {
+  width: 4rem;
+}
+
 .builder-inline-edit-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 12px;
+  gap: 8px;
+  margin-bottom: 8px;
 }
 
 .builder-edit-tool {
@@ -1041,8 +1105,13 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
-  gap: 12px;
-  margin-bottom: 12px;
+  gap: 8px;
+  margin-bottom: 0;
+}
+
+.builder-space-fields .builder-task-actions {
+  margin-inline-start: auto;
+  justify-content: flex-end;
 }
 
 .builder-space-number {
@@ -1228,16 +1297,6 @@ ol.task-letter-list {
     background-color 0.25s ease,
     color 0.25s ease,
     background 0.25s ease;
-}
-
-.top-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding-bottom: 15px;
-  /* border-bottom: 2px solid var(--slate-100); */
-  flex-wrap: wrap;
-  gap: 10px;
 }
 
 /* === Einheitlicher Button-Stil – alle Ansichten === */
@@ -2370,7 +2429,7 @@ ol.task-letter-list {
   flex: 0 0 auto;
 }
 
-.worksheet-view > .worksheet-toolbar .settings-topbar-label {
+:is(.worksheet-view, .presentation-view) > .worksheet-toolbar .settings-topbar-label {
   --control-size: calc(var(--control-normal) - 4px);
 }
 
@@ -2398,48 +2457,54 @@ ol.task-letter-list {
 }
 
 @media screen and (min-width: 1200px) {
-  .worksheet-view > .worksheet-toolbar {
+  :is(.worksheet-view > .worksheet-toolbar, .presentation-view > .worksheet-toolbar, .builder-toolbar) {
     --control-size: 38px;
     --space-2: 6px;
   }
 
-  .worksheet-view > .worksheet-toolbar
-    :is(.toolbar-main-controls, .worksheet-toolbar-actions, .worksheet-print-actions) {
+  :is(.worksheet-view > .worksheet-toolbar, .presentation-view > .worksheet-toolbar, .builder-toolbar)
+    :is(.toolbar-main-controls, .worksheet-toolbar-actions, .worksheet-print-actions, .tool-categories) {
     gap: 6px;
     align-items: center;
   }
 
-  .worksheet-view > .worksheet-toolbar :is(.btn, .settings-drawer-section-title) {
+  :is(.worksheet-view > .worksheet-toolbar, .presentation-view > .worksheet-toolbar, .builder-toolbar)
+    :is(.btn, .settings-drawer-section-title) {
     font-size: 0.8125rem;
     padding: 6px 9px;
     margin: 0;
   }
 
-  .worksheet-view > .worksheet-toolbar .worksheet-file-action {
+  :is(.worksheet-view > .worksheet-toolbar, .presentation-view > .worksheet-toolbar, .builder-toolbar)
+    .worksheet-file-action {
     inline-size: 38px;
     block-size: 38px;
     padding: 0;
   }
 
-  .worksheet-view > .worksheet-toolbar .view-switch-select {
+  :is(.worksheet-view, .presentation-view) > .worksheet-toolbar .view-switch-select {
     width: 122px;
     font-size: 0.8125rem;
   }
 
-  .worksheet-view > .worksheet-toolbar .settings-topbar-settings {
+  :is(.worksheet-view, .presentation-view) > .worksheet-toolbar .settings-topbar-settings {
     display: grid;
     grid-template-columns: 64px 96px 132px 54px 92px 122px;
     gap: 5px;
   }
 
-  [data-ui="editor"] .worksheet-view > .worksheet-toolbar .settings-topbar-label {
+  .presentation-view > .worksheet-toolbar .settings-topbar-settings {
+    grid-template-columns: 64px 96px 132px 68px 54px;
+  }
+
+  [data-ui="editor"] :is(.worksheet-view, .presentation-view) > .worksheet-toolbar .settings-topbar-label {
     --control-size: 34px;
     min-width: 0;
     font-size: 0.75rem;
     gap: 2px;
   }
 
-  #app .worksheet-view > .worksheet-toolbar .settings-topbar-label :is(input, select) {
+  #app :is(.worksheet-view, .presentation-view) > .worksheet-toolbar .settings-topbar-label :is(input, select) {
     font-size: 0.8125rem;
     padding: 3px 4px;
   }
@@ -2759,6 +2824,11 @@ ol.task-letter-list {
   color: var(--primary);
 }
 
+.worksheet-content .number-line-svg {
+  max-width: 100%;
+  height: auto;
+}
+
 .number-line-solution-display {
   display: none;
 }
@@ -2844,6 +2914,10 @@ ol.task-letter-list {
   height: 30px;
   white-space: nowrap;
   font-size: 18px;
+}
+
+.worksheet-content .mtg-tree {
+  width: 100%;
 }
 
 .mtg-tree {
@@ -3774,21 +3848,22 @@ ol.task-letter-list {
 .builder-navigation {
   display: flex;
   align-items: center;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 10px;
+  max-width: 100%;
   margin-inline-start: auto;
 }
 .builder-navigation .tool-categories {
   justify-content: flex-end;
 }
+.builder-icon-actions {
+  align-items: center;
+  justify-content: flex-end;
+  margin-inline-start: auto;
+}
 .builder-toolbar > .batch {
   flex-basis: 100%;
 }
-.builder-toolbar .toolbar-main-controls,
-.builder-toolbar .worksheet-toolbar-actions {
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.builder-toolbar .btn,
 .builder-sidebar .settings-compact-btn {
   font-size: 0.85rem;
   padding: 6px 9px;
@@ -3885,9 +3960,6 @@ ol.task-letter-list {
   gap: 5px;
   flex-wrap: wrap;
 }
-.row-divider {
-  margin-bottom: 5px;
-}
 .row-divider .mini {
   font-size: 0.77rem;
   min-height: 26px;
@@ -3934,9 +4006,6 @@ ol.task-letter-list {
 .proof-bar select {
   width: auto;
   max-width: 100%;
-}
-.tool-group summary {
-  cursor: pointer;
 }
 .builder-report {
   color: #243349;
@@ -4069,19 +4138,14 @@ ol.task-letter-list {
   }
 }
 @media (max-width: 900px) {
-  .builder-toolbar .mini,
   .row-divider .mini {
     min-height: 36px;
   }
   .builder-toolbar .settings-topbar-label {
     flex: 1 1 140px;
   }
-  .builder-toolbar .tool-group {
-    gap: 4px;
-  }
 }
 .tool-categories,
-.tool-group,
 .format-tools,
 .layout-form {
   display: flex;
@@ -4089,12 +4153,40 @@ ol.task-letter-list {
   align-items: center;
   gap: 6px;
 }
-.tool-group {
-  width: 100%;
-  padding: 6px 0;
-  border-top: 1px solid #94a3b855;
+.builder-format {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: .85rem;
 }
-.tool-categories .mini[aria-expanded="true"],
+.builder-format .settings-input {
+  width: auto;
+  min-width: 0;
+  min-height: var(--control-size, var(--control-normal));
+  font-size: inherit;
+}
+.builder-sidebar .builder-sidebar-controls {
+  gap: 4px;
+  margin-bottom: 0;
+}
+.builder-sidebar .builder-sidebar-controls > :is(label, button) {
+  height: 30px;
+  min-height: 30px;
+  padding: 2px 6px;
+  font-size: .8rem;
+  gap: 4px;
+  margin: 0;
+  border-radius: 7px;
+}
+.builder-sidebar-controls .settings-grade-input {
+  width: 4em;
+  min-width: 0;
+  height: 24px;
+  min-height: 0;
+  padding: 0 3px;
+  font-size: inherit;
+}
 .plus-menu[aria-expanded="true"] {
   background: #1759ad;
   color: white;
@@ -4122,8 +4214,6 @@ ol.task-letter-list {
 }
 .row-divider {
   position: relative;
-  float: left;
-  margin-right: 6px;
 }
 .row-divider .plus-menu {
   font-size: 18px;
@@ -4222,13 +4312,265 @@ ol.task-letter-list {
   .tool-categories {
     gap: 3px;
   }
-  .tool-categories .mini {
-    flex: auto;
-    font-size: 0.8rem;
-    padding: 4px;
-  }
   .proof-bar {
     gap: 4px;
     font-size: 0.85rem;
   }
 }
+
+/* Geometrie im Customizer und auf dem Lösungsblatt */
+.geo-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .25rem;
+  padding: .2rem;
+  font-size: .86rem;
+  line-height: 1.25;
+}
+.geo-form .builder-inline {
+  display: grid;
+  grid-template-columns: 6em minmax(0, 1fr);
+  align-items: center;
+}
+.geo-form :is(.geo-actions, .geo-pair) { gap: .25rem .4rem; }
+.geo-form .builder-type-btn {
+  min-height: 1.8rem;
+  padding: .25rem .45rem;
+  border-radius: .4rem;
+}
+.geo-form details summary { padding: .3rem 0; }
+.geo-form details .geo-actions { margin: .2rem 0 .35rem; }
+.geo-form label:has(> input:is([type="checkbox"], [type="radio"])) {
+  display: flex;
+  align-items: center;
+  gap: .3rem;
+  min-height: 1.55rem;
+}
+.geo-form input:is([type="checkbox"], [type="radio"]) {
+  margin: 0;
+  flex: none;
+}
+.geo-form select,
+.geo-form input:not([type]),
+.geo-pair input[type="number"],
+.geo-dialog select {
+  display: block;
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  padding: 0.3rem;
+  border: 1px solid #94a3b880;
+  border-radius: 0.4rem;
+  background: var(--surface, transparent);
+  color: inherit;
+  font: inherit;
+}
+.geo-entry, .geo-form .geo-value, .geo-width {
+  display: flex;
+  align-items: center;
+  gap: .3rem;
+}
+.geo-entry { flex-wrap: wrap; }
+.geo-entry .geo-value { margin-left: auto; }
+.geo-entry .geo-value span { min-width: 2em; }
+.geo-form .geo-entry .geo-value { flex-wrap: nowrap; gap: .2rem; }
+.geo-width { grid-column: 1 / -1; }
+.geo-width input { flex: 1; min-width: 0; }
+.geo-form .geo-value input:not([type]) {
+  width: 4.5em;
+  padding: .1rem .25rem;
+}
+.geo-form .geo-value,
+.geo-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.geo-form table,
+.geo-values {
+  border-collapse: collapse;
+}
+.geo-form :is(th, td),
+.geo-values :is(th, td) {
+  padding: 0.3em;
+  border-bottom: 1px solid #94a3b855;
+  text-align: left;
+}
+.geo-form :is(th, td):not(:first-child) {
+  width: 5em;
+  text-align: center;
+}
+.geo-form input[type="checkbox"] {
+  width: 1.1em;
+  height: 1.1em;
+}
+.geo-form :is(th, td) {
+  padding: 0.13em 0.25em;
+}
+.geo-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 0.35rem 0.55rem;
+}
+.geo-pair label {
+  min-width: 0;
+}
+.geo-pair label:has(input[type="checkbox"]) {
+  align-self: center;
+}
+.geo-form details small {
+  display: block;
+  margin-top: 0.3rem;
+}
+.geo-edit-actions {
+  justify-content: center;
+  gap: 0.25rem;
+}
+.geo-edit-actions .mini {
+  font-size: 0.78rem;
+  min-height: 26px;
+}
+.geo-dialog {
+  box-sizing: border-box;
+  width: min(94vw, 850px);
+  max-height: 95dvh;
+  padding: 1rem;
+  color: inherit;
+  background: var(--surface, Canvas);
+  border: 1px solid #94a3b880;
+  border-radius: 1rem;
+  text-align: left;
+}
+.geo-dialog::backdrop {
+  background: #0f172a99;
+}
+.geo-dialog .geo-actions {
+  justify-content: space-between;
+}
+.geo-dialog .geo-pair {
+  margin: 0.6rem 0;
+}
+.geo-dialog .geo-sketch svg.mtg-r-svg {
+  max-width: 100%;
+  max-height: 56dvh;
+}
+:is(.builder-draft-math, .geo-dialog) .geo-sketch [data-label] {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+:is(.builder-draft-math, .geo-dialog) .geo-sketch [data-label]:active {
+  cursor: grabbing;
+}
+:is(.builder-draft-math, .geo-dialog)
+  .geo-sketch
+  [data-label]
+  .mtg-r-tex-inner {
+  pointer-events: auto;
+}
+.builder-draft-header:has(.geo-edit-actions) {
+  margin-bottom: 0.3rem;
+}
+.builder-draft-math:has(.geo-sketch) {
+  max-height: 28dvh;
+  padding: 0.35rem 0.6rem;
+  font-size: 1rem;
+  margin-bottom: 0.3rem;
+}
+
+.geo-form [role="alert"] {
+  color: var(--danger, #bc4848);
+  margin: 0;
+}
+.geo-task {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  break-inside: avoid;
+}
+.geo-text {
+  flex: 1;
+  min-width: 0;
+  padding-right: .4em;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.geo-task .geo-sketch { flex: none; }
+.geo-dialog .geo-task { display: block; }
+.geo-dialog .geo-sketch { width: 100% !important; }
+.geo-sketch svg.mtg-r-svg {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+.geo-solution {
+  text-align: left;
+}
+.geo-solution .lw,
+.geo-solution h3:empty {
+  display: none;
+}
+.geo-step,
+.geo-values tbody {
+  break-inside: avoid;
+}
+.geo-step + .geo-step {
+  margin-top: 0.6em;
+}
+.geo-step .eq {
+  border-collapse: collapse;
+  margin: 0;
+}
+.geo-step .eq td {
+  padding: 0.1em 0.2em;
+  border: 0;
+  text-align: left;
+}
+.geo-step .eq td.l {
+  text-align: right;
+}
+.geo-solution .kg {
+  color: #168457;
+}
+@media screen {
+  .geo-step {
+    overflow-x: auto;
+  }
+}
+
+.tool-categories .builder-solution-toggle,
+.tool-categories .builder-solution-toggle:hover {
+  background: var(--slate-800);
+  color: white;
+}
+.fn-options, div.fn-fields {
+  display: grid;
+  gap: .2rem .5rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid #94a3b855;
+  padding-top: .25rem;
+}
+.fn-options label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+.fn-fields label {
+  align-items: center;
+  gap: .4rem;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 1em minmax(0, 1fr);
+}
+.geo-form :is(select, input:not([type]), input[type="number"]) {
+  padding: .18rem .3rem;
+}
+.function-table { border-collapse:collapse; margin:.5em auto; }
+.function-table :is(td,th) { border:1px solid currentColor; padding:.25em; min-width:2.4em; text-align:center; }
+.function-solution svg[aria-label="Funktionsgraph"] { display:block; margin:auto; }
+.function-solution .st { display:flex; flex-wrap:wrap; gap:1em; }
+.function-solution :is(h4,.sub) { margin:.5em 0 .2em; font-weight:600; }

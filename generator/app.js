@@ -126,7 +126,31 @@ if (missingModules.length > 0) {
   );
 }
 
+// Fallback für Browser ohne automatische Höhenanpassung von Textfeldern.
+const fitEditorHeight = (field) => {
+  if (CSS.supports("field-sizing", "content")) return;
+  field.style.height = "auto";
+  field.style.height = field.scrollHeight + field.offsetHeight - field.clientHeight + "px";
+};
+
 createApp({
+  directives: {
+    fitContent: {
+      mounted(field) {
+        if (CSS.supports("field-sizing", "content")) return;
+        field.sizeObserver = new ResizeObserver(() => {
+          if (field.lastWidth === field.offsetWidth) return;
+          field.lastWidth = field.offsetWidth;
+          fitEditorHeight(field);
+        });
+        field.sizeObserver.observe(field);
+      },
+      updated: fitEditorHeight,
+      unmounted(field) {
+        field.sizeObserver?.disconnect();
+      },
+    },
+  },
   components: {
     VariantPicker: {
       template: "#variant-picker",
@@ -213,6 +237,7 @@ createApp({
           state.selectedTypes.value.map((key) => {
             const story = stories[key];
             if (!story || story.multi === multi) return key;
+            if (taskVariants[key]) taskVariants[story.other] = [...taskVariants[key]];
             state.taskWeights.value[story.other] = state.taskWeights.value[key];
             return story.other;
           }),
@@ -220,15 +245,27 @@ createApp({
       ];
     };
     state.taskMode.value = initialShareConfig.taskMode;
+    watch(
+      state.taskMode,
+      (mode) => {
+        for (const type of ["prozentuale_veraenderung", "sach_prozent", "sach_prozent_teile"]) {
+          if (mode === "calculator") {
+            variantChoices[type] = taskCatalog.variantChoices[type];
+            taskVariants[type] ??= Object.keys(variantChoices[type]);
+          } else {
+            delete variantChoices[type];
+            delete taskVariants[type];
+          }
+        }
+      },
+      { immediate: true, flush: "sync" },
+    );
     const isQuizEnabled =
       quizEnabledByPage &&
       typeof window.MTGQuizModeModule?.createQuizMode === "function";
-    const viewTabs =
-      state.taskMode.value === "calculator"
-        ? state.viewTabs.filter((tab) => tab.key !== "quiz")
-        : isQuizEnabled
-          ? state.viewTabs
-          : state.viewTabs.filter((tab) => tab.key !== "quiz");
+    const viewTabs = isQuizEnabled
+      ? state.viewTabs
+      : state.viewTabs.filter((tab) => tab.key !== "quiz");
     const allTypes = taskCatalog
       ? taskCatalog.forMode(
           state.taskMode.value === "calculator" ? "calculator" : "default",
@@ -395,9 +432,6 @@ createApp({
         selectedGrade.value === "GS"
           ? "grundschule"
           : `klasse${selectedGrade.value}`;
-      if (state.taskMode.value === "calculator") {
-        return [];
-      }
       return taskCatalog ? taskCatalog.forGrade("quiz", gradeKey) : [];
     });
 
@@ -1035,6 +1069,63 @@ createApp({
         : builderEditingIndex.value,
     );
     const builderEditTexts = reactive({ task: "", solution: "" });
+    const builderImage = reactive({ src: "", width: 40, error: "", busy: false });
+    let imageRequest = 0;
+    const resetBuilderImage = (image) => {
+      imageRequest++;
+      Object.assign(builderImage, {
+        src: image?.getAttribute("src") || "",
+        width: parseInt(image?.style.width, 10) || 40,
+        error: "",
+        busy: false,
+      });
+    };
+    const loadBuilderImage = (file) => {
+      if (!file) return;
+      const request = ++imageRequest;
+      const fail = () => {
+        if (request !== imageRequest) return;
+        builderImage.busy = false;
+        builderImage.error = "Bitte ein lesbares PNG-, JPEG-, GIF- oder WebP-Bild auswählen.";
+      };
+      if (!/^image\/(png|jpeg|gif|webp)$/i.test(file.type)) return fail();
+      builderImage.busy = true;
+      builderImage.error = "";
+      const reader = new FileReader();
+      reader.onerror = fail;
+      reader.onload = async () => {
+        const image = new Image();
+        image.src = reader.result;
+        try {
+          await image.decode();
+          if (request !== imageRequest) return;
+          builderImage.src = reader.result;
+          builderImage.busy = false;
+        } catch {
+          fail();
+        }
+      };
+      reader.readAsDataURL(file);
+    };
+    const splitBuilderImage = (text) => {
+      if (!text.startsWith('<div class="task-with-image">')) return { text };
+      const template = document.createElement("template");
+      template.innerHTML = text;
+      const wrapper = template.content.firstElementChild;
+      const image = wrapper.lastElementChild;
+      if (wrapper.nextSibling || !image?.matches("img.task-side-image"))
+        return { text };
+      return { text: wrapper.firstElementChild.innerHTML, image };
+    };
+    const withBuilderImage = (text) => {
+      if (!builderImage.src) return text;
+      const image = document.createElement("img");
+      image.className = "task-side-image";
+      image.src = builderImage.src;
+      image.alt = "Aufgabenbild";
+      image.style.width = builderImage.width + "%";
+      return `<div class="task-with-image"><div>${text}</div>${image.outerHTML}</div>`;
+    };
     const builderEditPoints = ref(null);
     const builderEditBonus = ref(false);
     const builderPointsValid = computed(
@@ -1171,7 +1262,9 @@ createApp({
 
       const task = state.tasks.value[index];
       const typeKey = task?.type;
-      return typeLabels[typeKey] || typeKey || "Eigene Aufgabe";
+      return task.functionConfig ? "Funktionen" : task.geometry
+        ? "Geometrie"
+        : typeLabels[typeKey] || typeKey || "Eigene Aufgabe";
     });
 
     const readBuilderData = (key, fallback) => {
@@ -1187,13 +1280,11 @@ createApp({
     const panel = reactive({
       open: !window.matchMedia("(max-width: 900px)").matches,
       query: "",
-      category: null,
       count: 1,
       selection: new Set(),
       past: [],
       future: [],
       restore: Array.isArray(savedSheet?.tasks) && savedSheet.tasks.length > 0,
-      status: "",
       error: "",
       menu: null,
     });
@@ -1267,7 +1358,6 @@ createApp({
         replaying = false;
         if (writeBuilderData("sheet", { tasks, grade: selectedGrade.value })) {
           panel.restore = false;
-          panel.status = "Lokal gespeichert";
         }
       },
     );
@@ -1373,6 +1463,190 @@ createApp({
     const builderTaskOptions = () =>
       builderQuizMode.value ? { mode: "quiz" } : {};
 
+    const functions = window.MTGFunctionBuilder;
+    const fnForm = ref(functions.normalize({}));
+    const fnOptions = computed(() => functions.options(fnForm.value));
+    const fnSelectedGoals = computed(() => {
+      const selected = Object.entries(fnOptions.value.properties)
+        .filter(([key]) => fnForm.value[key])
+        .map(([, label]) => label);
+      return selected.length > 2 || selected.join(", ").length > 32
+        ? selected.length + " gewählt"
+        : selected.join(", ") || "keine gewählt";
+    });
+    const fnResetType = () => {
+      const {md, manual, second, source} = fnForm.value;
+      fnForm.value = functions.normalize({md, manual, second:md==="l" && second, source, b:md==="e"?2:1});
+    };
+    const fnSource = () => {
+      fnForm.value = functions.normalize(fnForm.value);
+    };
+    const fnError = ref("");
+    const fnVisible = computed(() => Object.values(functions.types).some(
+      ([name]) => matchesType(name, "Funktionen-Baukasten Wertetabelle Funktionsgleichung aus Graph ablesen Nullstelle Schnittpunkt Punktprobe Argument Scheitelpunkt Monotonie Symmetrie Transformation"),
+    ));
+    const fnGenerate = (config, reroll) => {
+      const c = { ...config };
+      if (reroll) {
+        c.swap = Math.random() < 0.5;
+        c.offPoint = Math.random() < 0.5;
+      }
+      if (reroll && !c.manual) {
+        const pick = (values) => values[Math.floor(Math.random() * values.length)];
+        c.a = pick([-2, -1, 1, 2]);
+        c.b = pick([-3, -2, -1, 0, 1, 2, 3]);
+        if (c.md === "l" && c.second) {
+          c.m = -c.a;
+          c.d = c.b + pick([-2, 0, 2]);
+        }
+        if (c.md === "q") {
+          const r = pick([-2, -1, 0, 1, 2]), t = pick([-1, 0, 1]);
+          c.b = -c.a * (r + t);
+          c.c = c.a * r * t;
+        }
+        if (c.md === "s") c.b = pick([0.5, 1, 2]);
+        if (c.md === "e") c.b = pick(c.source==="data" ? [0.5, 2] : [0.5, 1.5, 2, 3]);
+        if (c.md === "p") c.n = pick(functions.powers);
+        if (c.md === "z") c.a = pick([1, 2, 3, 4]);
+      }
+      try {
+        return functions.generate(c);
+      } catch (error) {
+        fnError.value = error.message;
+        return null;
+      }
+    };
+    watch(fnForm, () => {
+      fnError.value = "";
+      if (builderDraftTask.value?.functionConfig) builderDraftTask.value = null;
+    }, { deep: true, flush: "sync" });
+    const fnPreview = async (reroll = true) => {
+      fnError.value = "";
+      builderDraftTask.value = null;
+      const task = fnGenerate(fnForm.value, reroll);
+      if (!task) return;
+      fnForm.value = { ...task.functionConfig };
+      builderDraftTask.value = task;
+      builderDraftType.value = "functions";
+      builderDraftGrade.value = selectedGrade.value;
+      await nextTick();
+      await typesetMathJax();
+    };
+    const fnEdit = async (index) => {
+      const config = state.tasks.value[index].functionConfig;
+      builderStartReplaceTask(index);
+      panel.query = "";
+      fnForm.value = { ...config };
+      await fnPreview(false);
+      const box = document.getElementById("function-builder");
+      box.open = true;
+      box.scrollIntoView({ block: "start" });
+    };
+
+    const geo = window.MTGGeometryBuilder;
+    const geoForm = ref(geo?.defaults());
+    const geoError = ref("");
+    const geoDialog = ref(null);
+    const geoZoom = ref(false);
+    const geoEnlarge = async () => {
+      geoZoom.value = true;
+      await nextTick();
+      geoDialog.value.showModal();
+      await typesetMathJax();
+    };
+    const geoSetSize = (input) => {
+      const size = input.valueAsNumber;
+      if (Number.isFinite(size))
+        geoForm.value.fontSize = Math.min(60, Math.max(6, Math.round(size)));
+      input.value = geoForm.value.fontSize;
+    };
+    const geoLabelEvents =
+      window.MTGGeometryOutput?.labelEvents(
+        () => geoForm.value.offsets,
+        (id, offset) => {
+          if (offset) geoForm.value.offsets[id] = offset;
+          else delete geoForm.value.offsets[id];
+        },
+        () => !!builderDraftTask.value?.geometry?.draw,
+      ) ?? {};
+
+    const geoSpec = computed(() =>
+      geo.spec(geoForm.value.id, geoForm.value.gf),
+    );
+    const geoVisible = computed(() =>
+      geo.figures.some((f) =>
+        matchesType(f.name, "Geometrie-Baukasten " + f.group),
+      ),
+    );
+    const geoSelect = (id, gf) => {
+      const current = geoForm.value;
+      geoForm.value = {
+        ...geo.defaults(id, gf),
+        mode: current.mode,
+        unit: current.unit,
+        round: current.round,
+        draw: current.draw,
+        width: current.width,
+        fontSize: current.fontSize,
+        labels: current.labels,
+        manual: current.manual,
+      };
+    };
+    const geoGenerate = (config, reroll) => {
+      try {
+        return geo.generate(config, reroll);
+      } catch (error) {
+        geoError.value = error.message;
+        return null;
+      }
+    };
+    const geoPreview = async (reroll = false) => {
+      geoError.value = "";
+      const task = geoGenerate(geoForm.value, reroll);
+      if (!task) {
+        builderDraftTask.value = null;
+        return;
+      }
+      builderDraftTask.value = null;
+      geoForm.value = JSON.parse(JSON.stringify(task.geometry));
+      builderDraftTask.value = task;
+      builderDraftType.value = "geometry";
+      builderDraftGrade.value = selectedGrade.value;
+      await nextTick();
+      await typesetMathJax();
+    };
+    watch(
+      geoForm,
+      (form) => {
+        geoError.value = "";
+        const previous = builderDraftTask.value?.geometry;
+        if (!previous) return;
+        if (
+          ["id", "gf", "given", "manual", "values"].some(
+            (k) => JSON.stringify(form[k]) !== JSON.stringify(previous[k]),
+          )
+        ) {
+          builderDraftTask.value = null;
+        } else geoPreview();
+      },
+      { deep: true, flush: "sync" },
+    );
+    const geoEdit = async (index) => {
+      const task = state.tasks.value[index];
+      const config = task.geometry;
+      if (!geoGenerate(config, false)) {
+        panel.error = geoError.value;
+        return;
+      }
+      builderStartReplaceTask(index);
+      panel.query = "";
+      builderDraftTask.value = null;
+      geoForm.value = JSON.parse(JSON.stringify(config));
+      await geoPreview();
+      const box = document.getElementById("geometry-builder");
+      box.open = true;
+      box.scrollIntoView({ block: "start" });
+    };
     const builderGenerateTaskPreview = async (type) => {
       const task = taskGeneration.generateTaskByType(
         type,
@@ -1597,7 +1871,6 @@ createApp({
           showPreview(false);
           return;
         }
-        panel.category = null;
         editor.layout = null;
         editor.search = false;
         panel.menu = null;
@@ -1756,12 +2029,16 @@ createApp({
         const task =
           i === 0
             ? { ...builderDraftTask.value }
-            : taskGeneration.generateTaskByType(
-                builderDraftType.value,
-                "default",
-                builderTaskOptions(),
-                editor.insert ?? undefined,
-              );
+            : builderDraftTask.value.functionConfig
+              ? fnGenerate(builderDraftTask.value.functionConfig, true)
+              : builderDraftTask.value.geometry
+              ? geoGenerate(builderDraftTask.value.geometry, true)
+              : taskGeneration.generateTaskByType(
+                  builderDraftType.value,
+                  "default",
+                  builderTaskOptions(),
+                  editor.insert ?? undefined,
+                );
         if (!task) break;
         if (builderShowPreviewSolution.value)
           builderTaskSolutionOverrides.value.set(task, true);
@@ -1992,6 +2269,13 @@ createApp({
       builderReplaceIndex.value = null;
     };
 
+    const keepGeometrySpace = (task, previous) => {
+      const template = document.createElement("template");
+      template.innerHTML = previous.textPrint;
+      const space = template.content.lastElementChild;
+      if (space?.matches("div.task-answer-space"))
+        task.textPrint += space.outerHTML;
+    };
     const builderApplyDraftReplacement = async () => {
       const index = builderReplaceIndex.value;
       if (
@@ -2005,8 +2289,15 @@ createApp({
 
       const replacement = {
         ...builderDraftTask.value,
+        ...(((builderDraftTask.value.geometry && state.tasks.value[index].geometry) ||
+          (builderDraftTask.value.functionConfig && state.tasks.value[index].functionConfig)) && {
+            punkte: state.tasks.value[index].punkte,
+            zusatzaufgabe: state.tasks.value[index].zusatzaufgabe,
+          }),
         ...layoutOf(state.tasks.value[index]),
       };
+      if (replacement.geometry && state.tasks.value[index].geometry)
+        keepGeometrySpace(replacement, state.tasks.value[index]);
       builderTaskSolutionOverrides.value.set(
         replacement,
         builderIsTaskSolutionVisible(state.tasks.value[index]),
@@ -2093,18 +2384,24 @@ createApp({
 
       const currentTask = state.tasks.value[index];
       const currentType = forcedType || currentTask?.type;
-      if (!currentType) {
+      if (!currentType && !currentTask.geometry && !currentTask.functionConfig) {
         return;
       }
 
       const chosen = variant ?? currentTask.builderVariant;
-      const replacement = taskGeneration.generateTaskByType(
-        currentType,
-        "default",
-        { ...builderTaskOptions(), variant: chosen || undefined },
-        index,
-      );
+      const replacement =
+        currentTask.functionConfig && !forcedType
+          ? fnGenerate(currentTask.functionConfig, true)
+          : currentTask.geometry && !forcedType
+          ? geoGenerate(currentTask.geometry, true)
+          : taskGeneration.generateTaskByType(
+              currentType,
+              "default",
+              { ...builderTaskOptions(), variant: chosen || undefined },
+              index,
+            );
       if (!replacement) {
+        if (currentTask.geometry) panel.error = geoError.value;
         return;
       }
       Object.assign(replacement, layoutOf(currentTask), {
@@ -2112,6 +2409,7 @@ createApp({
         punkte: currentTask.punkte,
       });
       replacement.zusatzaufgabe = currentTask.zusatzaufgabe;
+      if (replacement.geometry) keepGeometrySpace(replacement, currentTask);
 
       builderTaskSolutionOverrides.value.set(
         replacement,
@@ -2259,7 +2557,9 @@ createApp({
       );
       builderResetPrompt();
       builderEditingIndex.value = builderNewTask.value ? null : index;
-      builderEditTexts.task = text;
+      const content = task.type ? { text } : splitBuilderImage(text);
+      resetBuilderImage(content.image);
+      builderEditTexts.task = content.text;
       builderEditTexts.solution = row.solution || "";
       builderEditPoints.value = task.punkte > 0 ? task.punkte : null;
       builderEditBonus.value = task.zusatzaufgabe === true;
@@ -2288,15 +2588,17 @@ createApp({
         ?.focus();
     };
 
-    const builderCancelInlineEdit = () => {
+    const builderCancelInlineEdit = (render = false) => {
       if (builderNewTask.value) editor.insert = null;
       builderEditingIndex.value = null;
       builderNewTask.value = null;
       builderEditTexts.task = "";
+      resetBuilderImage();
       builderEditTexts.solution = "";
       builderEditPoints.value = null;
       builderEditBonus.value = false;
       builderResetPrompt();
+      if (render) nextTick(typesetMathJax);
     };
 
     const builderSaveInlineEdit = async () => {
@@ -2306,6 +2608,7 @@ createApp({
         !task ||
         !builderSpaceValid.value ||
         !builderPointsValid.value ||
+        builderImage.busy ||
         (builderNewTask.value && !builderEditTexts.task.trim())
       ) {
         return;
@@ -2325,7 +2628,7 @@ createApp({
       } else if (builderEditSpace.kind === "grid") {
         spaceMarkup = `<div class="task-answer-space">${htmlUtils.karo(builderEditSpace.rows, builderEditSpace.columns)}</div>`;
       }
-      const printText = builderEditTexts.task + spaceMarkup;
+      const printText = withBuilderImage(builderEditTexts.task) + spaceMarkup;
       const contentChanged =
         printText !== row.textPrint ||
         builderEditTexts.solution !== row.solution;
@@ -2336,7 +2639,7 @@ createApp({
       };
 
       if (contentChanged) {
-        updatedTask.textDisplay = displayText;
+        updatedTask.textDisplay = withBuilderImage(displayText);
         updatedTask.textPrint = printText;
         updatedTask.solution = builderEditTexts.solution;
         delete updatedTask.worksheetCells;
@@ -2975,6 +3278,20 @@ createApp({
       refreshCurrentView,
       openViewDropdown,
       onModuleSelect,
+      geo,
+      functions, fnForm, fnOptions, fnSelectedGoals, fnResetType, fnSource, fnVisible, fnPreview, fnEdit, fnError,
+      geoForm,
+      geoSpec,
+      geoVisible,
+      geoSelect,
+      geoError,
+      geoPreview,
+      geoEdit,
+      geoDialog,
+      geoZoom,
+      geoEnlarge,
+      geoLabelEvents,
+      geoSetSize,
       builderDraftTask,
       builderDraftType,
       builderDraftMarkup,
@@ -2991,6 +3308,9 @@ createApp({
       builderNewTask,
       builderTasks,
       builderEditTexts,
+      builderImage,
+      loadBuilderImage,
+      resetBuilderImage,
       builderPrompts,
       builderPromptFeedback,
       builderCanCopyPrompt,
@@ -3037,7 +3357,6 @@ createApp({
       jumpTo,
       searchHits,
       findRow,
-      showSearch,
       showPreview,
       rowsForPrint,
       panel,

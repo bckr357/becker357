@@ -297,6 +297,7 @@
           phase: "open",
           factor,
           mode: task.answer.kind || "advanced",
+          choices: task.answer.choices ?? null,
           fractionPicker: task.answer.picker ?? null,
           help: !!task.help,
         });
@@ -313,7 +314,7 @@
     return run(async () => {
       if (live.state.phase === "open") await phase("locked");
       await change((game) =>
-        LiveScoring.evaluate(game, quizAutoGrading.isCorrect),
+        LiveScoring.evaluate(game, quizAutoGrading.isCorrect, quizAutoGrading.isPartial),
       );
     });
   }

@@ -26,6 +26,29 @@ for (const path of [
 }
 const { isCorrect } = context.quizAutoGrading;
 
+test("Teilweise richtig bei fehlenden Werten, Vorzeichen und Kürzen", () => {
+  const { isPartial } = context.quizAutoGrading;
+  for (const [answer, partial, wrong, correct] of [
+    [{ kind: "list", values: [-3, 3] }, "3", "3;4", "-3;3"],
+    [{ kind: "list", values: [2, 3, 6, 9] }, "2, 3", "2, 2", "2 3 6 9"],
+    [{ kind: "number", value: -4 }, "4", "5", "-4"],
+    [{ kind: "number", value: 4, unit: "m" }, "−4 m", "-4 cm", "4 m"],
+    [{ kind: "linear", value: 4 }, "x=-4", "x=-5", "x=4"],
+    [{ kind: "fraction", num: 1, den: 2, requireReduced: true }, "2/4", "2/5", "1/2"],
+    [{ kind: "fraction", num: -1, den: 2 }, "1/2", "1/3", "-1/2"],
+    [{ kind: "either", options: [4, -4] }, null, "5", "-4"],
+  ]) {
+    if (partial) {
+      assert.equal(isCorrect(answer, partial), false);
+      assert.equal(isPartial(answer, partial), true, partial);
+    }
+    assert.equal(isPartial(answer, wrong), false, wrong);
+    assert.equal(isCorrect(answer, correct), true, correct);
+    assert.equal(isPartial(answer, correct), false, correct);
+    assert.equal(isPartial(answer, ""), false);
+  }
+});
+
 test("Mathe-Tastatur behält bei Fokuswechsel die Eingabereihenfolge und Cursorposition", () => {
   const component = context.MathKeyInputComponent;
   let focused = false;

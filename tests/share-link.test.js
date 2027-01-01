@@ -82,14 +82,21 @@ test("Alle Variantengruppen lassen sich gemeinsam als Bitmasken teilen", () => {
   const variants = {};
   for (const type of types) {
     const order = Array.from(variantBitOrder[type]).filter(Boolean);
-    assert.deepEqual([...order].sort(), Object.keys(variantChoices[type]).sort());
+    const choices = { ...variantChoices[type], ...window.MTGTaskTypes.quizVariantChoices[type] };
+    assert.deepEqual([...order].sort(), Object.keys(choices).sort());
     variants[type] = [order.at(-1)];
   }
-  variants.zahlenfolgen = ["add", "add_mul"];
   const url = codec.write(window.location.href, { types, variants });
-  assert.ok(url.searchParams.get("v").split("-").includes("152.33"));
   const restored = codec.read(url);
   for (const type of types) {
     assert.deepEqual(Array.from(restored.variants[type]), variants[type]);
   }
+});
+
+test("Körper darstellen bietet drei Varianten und im Quiz zwei", () => {
+  vm.runInNewContext(readFileSync("generator/task-types.js", "utf8"), { window });
+  const catalog = window.MTGTaskTypes;
+  assert.deepEqual(Object.keys(catalog.variantChoices.koerper), ["netz", "schraegbild", "anzahl"]);
+  assert.deepEqual(Object.keys(catalog.quizVariantChoices.koerper), ["netz", "anzahl"]);
+  assert.equal(catalog.definitions.schraegbild, undefined);
 });

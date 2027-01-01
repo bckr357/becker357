@@ -4,9 +4,9 @@ import test from "node:test";
 import vm from "node:vm";
 
 function generator() {
-  const ctx = vm.createContext({});
+  const ctx = vm.createContext({ console });
   ctx.window = ctx;
-  for (const file of ["js/utils.js", "generator/tasks.js"])
+  for (const file of ["js/utils.js", "js/renderer/renderer-base.js", "js/renderer/line-renderer.js", "js/renderer/triangle-renderer.js", "generator/tasks.js"])
     vm.runInContext(
       readFileSync(new URL("../" + file, import.meta.url), "utf8"),
       ctx,
@@ -77,6 +77,11 @@ test("Winkel: maßhaltige Schenkel, feste Dreiecke und verdeckte Lösungen", () 
     if (variant === "dreiecksart") {
       if (types.has(result)) assert.equal(types.get(result), solution);
       types.set(result, solution);
+      const ticks = { gleichschenkliges: 2, gleichseitiges: 3 }[result] ?? 0;
+      assert.equal((solution.match(/<line class="mtg-r-bogen"/g) ?? []).length, ticks);
+      assert.equal((solution.match(/<path /g) ?? []).length, ticks ? 0 : 3);
+      assert.equal(solution.includes("<circle "), result === "rechtwinkliges");
+      assert.doesNotMatch(solution, /<text /);
       assert.match(solution, /<svg/);
     }
     if (variant === "winkelart") angles.add(result);
@@ -88,7 +93,17 @@ test("Winkel: maßhaltige Schenkel, feste Dreiecke und verdeckte Lösungen", () 
         variant === "messen" || variant === "winkelart_erkennen"
           ? textDisplay
           : solution;
-      const [, x, y] = svg.match(/M112 0 L0 0 L([-\d.]+) ([-\d.]+)/);
+      const rays = [...svg.matchAll(/<line [^>]*x1="([^"]+)" y1="([^"]+)" x2="([^"]+)" y2="([^"]+)"/g)];
+      assert.equal(rays.length, 2);
+      const [, vx, vy, endX, endY] = rays[1];
+      const x = endX - vx, y = endY - vy;
+      if (svg === textDisplay) assert.match(svg, />\u03b1<\/text>/);
+      assert.equal(Number(svg.match(/ A[\d.]+ [\d.]+ 0 ([01]) 0 /)[1]), Number(degrees > 180));
+      const [, ox, oy] = svg.match(/translate\(([-\d.]+) ([-\d.]+)\)/);
+      const [, tx, ty] = svg.match(/<text [^>]*x="([^"]+)" y="([^"]+)"/);
+      const radius = Number(svg.match(/ A([\d.]+)/)[1]);
+      assert.ok(Math.hypot(tx - ox - vx, ty - oy - vy) < radius);
+      assert.equal(svg.includes("<circle "), degrees === 90);
       const actual = (360 + (Math.atan2(-y, x) * 180) / Math.PI) % 360;
       assert.ok(Math.abs(actual - degrees) < 0.001);
       if (variant === "messen" || variant === "winkel")

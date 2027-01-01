@@ -9,6 +9,8 @@
     <link rel="stylesheet" href="../../css/shell.css" />
     <script defer data-navigation-only src="../../js/modules/site-shell.js"></script>
     <script defer src="../tool-home.js"></script>
+    <script defer src="../../js/solver/net-solver.js"></script>
+    <script defer src="../../js/renderer/net-renderer.js"></script>
     <script defer src="koerpernetze.js"></script>
     <style>
       * {
@@ -204,6 +206,7 @@
           <option value="s">Seitenkante s</option>
         </select>
         <div id="fields"></div>
+        <button id="netSvg" title="Aktuelles Netz vollständig aufgeklappt speichern">Netz als SVG</button>
         <button id="random">Zufallsmaße</button>
         <button id="view" aria-pressed="false">Schrägbild</button>
         <button id="wireframe" aria-pressed="false">Kantenmodell</button>

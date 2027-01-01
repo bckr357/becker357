@@ -54,6 +54,7 @@
 
   function zeichnungsgeometrie(mode, m, svg, versatz, o) {
     const versetze = (P, art) => svg.zeichnungsversatzPunkte(P, versatz, art);
+    if (mode === "angle") return { a: m.alpha };
     const winkel = (P) => P.map((_, i) => svg.messeBogen(P, i).it / R);
     if (mode === "cross" || mode === "parallel") {
       return { a: svg.schnittwinkel(m.alpha, versatz) };
@@ -100,7 +101,7 @@
     const halbeSchnittgerade = ctx.o.schnittgeradenlaenge / 2;
     const ueberstand = ctx.o.schnittgeradenueberstand;
     const maxRadius =
-      { cross: halbeSchnittgerade, parallel: ueberstand }[mode] ?? 200;
+      { angle: 125, cross: halbeSchnittgerade, parallel: ueberstand }[mode] ?? 200;
     const geraden = [];
     const ln = (a, b, c) =>
       '<line class="mtg-r-bogen" stroke-width="' +
@@ -156,11 +157,11 @@
           scale;
       const punkt = (a) => {
         const p = [V[0] + rad * Math.cos(a * R), V[1] - rad * Math.sin(a * R)];
-        sichereSchenkel(V, p);
+        if (mode !== "angle") sichereSchenkel(V, p);
         return p.join(",");
       };
       const d =
-        "M" + punkt(a1) + " A" + rad + " " + rad + " 0 0 0 " + punkt(a1 + sw);
+        "M" + punkt(a1) + " A" + rad + " " + rad + " 0 " + (sw > 180 ? 1 : 0) + " 0 " + punkt(a1 + sw);
       const w = o.svg.schaetzeTextbreite(lb.width, ctx.FS) / (2 * scale);
       let tx, ty;
       // Bei Kollisionen nur entlang des Bogens ausweichen.
@@ -247,7 +248,19 @@
       cr(a, b, c) * cr(a, b, d) < 0 && cr(c, d, a) * cr(c, d, b) < 0;
     /* disp: Ausgabe von deviate, L: Beschriftungen, o:{fs,rad,gap,len,proof,sand} */
     let s = "";
-    if (mode === "cross") {
+    if (mode === "angle") {
+      const length = 135;
+      const x = length * Math.cos(disp.a * R);
+      const y = -length * Math.sin(disp.a * R);
+      const cx = (W - length - Math.min(-42, x)) / 2;
+      const cy = (H - Math.min(-52, y) - Math.max(0, y)) / 2;
+      const vertex = [cx, cy];
+      geraden.push([vertex, [cx + length, cy]], [vertex, [cx + x, cy + y]]);
+      s += mark(vertex, 0, disp.a, rad, "alpha", L, fs);
+      if (disp.a === 90 && !L.alpha.hide) {
+        s += `<circle class="mtg-r-punkt" cx="${cx + 6}" cy="${cy - 6}" r="2"/>`;
+      }
+    } else if (mode === "cross") {
       const cx = 320,
         cy = 230,
         a = disp.a,
@@ -545,6 +558,7 @@
     return geraden.map(([a, b]) => ln(a, b)).join("") + s;
   }
   const typen = {
+    winkel: "Einzelwinkel",
     geradenkreuzung: "Einfache Geradenkreuzung",
     parallelen: "Doppelte Kreuzung an Parallelen",
     geradenbuendel: "Drei Geraden durch einen Punkt",
@@ -556,6 +570,7 @@
     sanduhr: "Strahlensätze (Sanduhr)",
   };
   const modes = {
+    winkel: "angle",
     geradenkreuzung: "cross",
     parallelen: "parallel",
     geradenbuendel: "concurrent",
@@ -596,7 +611,7 @@
     if (mode === "parallel")
       referenzhoehe = o.parallelenabstand + 2 * o.schnittgeradenueberstand + 14;
     const scale =
-        typ === "dreieck" ? 1 : Math.min(breite / W, hoehe / referenzhoehe),
+        mode === "angle" || typ === "dreieck" ? 1 : Math.min(breite / W, hoehe / referenzhoehe),
       ox = (breite - scale * W) / 2,
       oy = (hoehe - scale * H) / 2;
     const opt = {
@@ -663,6 +678,7 @@
     zeichne,
     pflichtmasse: (typ) =>
       ({
+        angle: ["alpha"],
         cross: ["alpha"],
         parallel: ["alpha"],
         concurrent: main.slice(0, 3),

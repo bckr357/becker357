@@ -157,7 +157,342 @@ window.MTGSachaufgaben = (() => {
     ];
   }
 
-  function prozent(multi) {
+  // Jede Frage enthält ihre eigene Rechnung, damit sie auch einzeln im Quiz funktioniert.
+  const decimal = (n) =>
+    n.toLocaleString("de-DE", { maximumFractionDigits: 6 });
+  const cents = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+  const question = (text, formula, value, unit = "€") => [
+    text,
+    formula +
+      " = <b>" +
+      (unit === "€" ? euro(value) : decimal(value) + " %") +
+      "</b>",
+    value,
+    unit,
+  ];
+  function everyday(variant, multi) {
+    const price = int(5, 45) * 20;
+    const rate = pick([10, 15, 20, 25]);
+    const reduced = (price * (100 - rate)) / 100;
+    const factor = (p) => decimal(1 - p / 100);
+    const choose = (intro, hint, parts, extra = []) => ({
+      intro,
+      hint,
+      parts: multi ? parts : [pick([...parts, ...extra])],
+    });
+    if (variant === "mwst") {
+      const tax = pick([7, 19]);
+      const amount = (price * tax) / 100;
+      const gross = cents(price + amount);
+      const hint =
+        "Netto ist der Preis ohne Mehrwertsteuer (100 %). Brutto ist der Preis mit Steuer. Bei " +
+        tax +
+        " % entspricht er " +
+        (100 + tax) +
+        " %.";
+      if (!multi && pick([true, false])) {
+        if (pick([true, false]))
+          return choose(
+            "Eine Rechnung beträgt brutto " +
+              euro(gross) +
+              " einschließlich " +
+              tax +
+              " % Mehrwertsteuer.",
+            hint,
+            [
+              question(
+                "Wie hoch ist der Nettopreis?",
+                euro(gross) + " : " + decimal(1 + tax / 100),
+                price,
+              ),
+            ],
+          );
+        return choose(
+          "Eine Ware kostet netto " +
+            euro(price) +
+            " und brutto " +
+            euro(gross) +
+            ".",
+          "Brutto enthält die Steuer, Netto nicht. Die Differenz ist die Mehrwertsteuer. Beziehe sie auf den Nettopreis (100 %).",
+          [
+            question(
+              "Wie viel Prozent Mehrwertsteuer wurden berechnet?",
+              "(" +
+                euro(gross) +
+                " − " +
+                euro(price) +
+                ") : " +
+                euro(price) +
+                " · 100 %",
+              tax,
+              "%",
+            ),
+          ],
+        );
+      }
+      const other = tax === 19 ? 7 : 19;
+      const total = (p) =>
+        question(
+          "Wie hoch ist der Bruttopreis bei " + p + " % Mehrwertsteuer?",
+          euro(price) + " · " + decimal(1 + p / 100),
+          (price * (100 + p)) / 100,
+        );
+      return choose("Der Nettopreis beträgt " + euro(price) + ".", hint, [
+        question(
+          "Wie viel sind " + tax + " % Mehrwertsteuer in Euro?",
+          euro(price) + " · " + decimal(tax / 100),
+          amount,
+        ),
+        total(tax),
+        ...(multi ? [total(other)] : []),
+      ]);
+    }
+    if (variant === "skonto") {
+      const sk = pick([2, 3]);
+      const end = cents((reduced * (100 - sk)) / 100);
+      const hint =
+        "Rabatt ist ein Preisnachlass. Skonto ist ein weiterer Nachlass für schnelle Zahlung. Er bezieht sich auf den bereits reduzierten Preis.";
+      const conditions =
+        rate +
+        " % Rabatt und anschließend " +
+        sk +
+        " % Skonto bei Sofortzahlung";
+      if (!multi && int(1, 5) === 1)
+        return choose(
+          "Mia erhält " + conditions + ". Sie zahlt sofort " + euro(end) + ".",
+          hint + " Teile rückwärts durch beide Preisfaktoren.",
+          [
+            question(
+              "Wie hoch war der ursprüngliche Preis?",
+              euro(end) + " : " + factor(sk) + " : " + factor(rate),
+              price,
+            ),
+          ],
+        );
+      return choose(
+        "Ein Fahrrad kostet " +
+          euro(price) +
+          ". Der Händler gewährt " +
+          conditions +
+          ".",
+        hint,
+        [
+          question(
+            "Wie hoch ist der Preis nach Rabatt, vor Skonto?",
+            euro(price) + " · " + factor(rate),
+            reduced,
+          ),
+          question(
+            "Wie viel kostet es bei Sofortzahlung?",
+            euro(price) + " · " + factor(rate) + " · " + factor(sk),
+            end,
+          ),
+          question(
+            "Wie viel Prozent spart man insgesamt bei Sofortzahlung?",
+            "(1 − " + factor(rate) + " · " + factor(sk) + ") · 100 %",
+            rate + sk - (rate * sk) / 100,
+            "%",
+          ),
+        ],
+        [
+          question(
+            "Wie viel Euro spart man insgesamt bei Sofortzahlung?",
+            euro(price) + " · (1 − " + factor(rate) + " · " + factor(sk) + ")",
+            cents(price - end),
+          ),
+          question(
+            "Wie hoch ist allein der Rabatt in Euro?",
+            euro(price) + " · " + decimal(rate / 100),
+            price - reduced,
+          ),
+        ],
+      );
+    }
+    if (variant === "angebote") {
+      const kind = int(0, 4);
+      const shipping = kind === 3 ? pick([5, 9, 15]) : 0;
+      const second = price + (kind === 1 ? pick([20, 40]) : 0);
+      const fixed = price - reduced + pick([-5, 5, 10]);
+      const a = reduced + shipping;
+      const b = cents(
+        [
+          price - fixed,
+          (second * (95 - rate)) / 100,
+          price * 0.9 * 0.9,
+          (price * (105 - rate)) / 100,
+          price * 0.8,
+        ][kind],
+      );
+      const offer = [
+        euro(fixed) + " Preisnachlass",
+        rate + 5 + " % Rabatt",
+        "erst 10 % und danach nochmals 10 % Rabatt",
+        rate - 5 + " % Rabatt",
+      ][kind];
+      const formulaA =
+        euro(price) +
+        " · " +
+        factor(rate) +
+        (shipping ? " + " + euro(shipping) : "");
+      const formulaB = [
+        euro(price) + " − " + euro(fixed),
+        euro(second) + " · " + factor(rate + 5),
+        euro(price) + " · 0,9 · 0,9",
+        euro(price) + " · " + factor(rate - 5),
+        euro(price) + " : 5 · 4",
+      ][kind];
+      const winner =
+        a === b ? "Beide gleich teuer" : (a < b ? "A" : "B") + " günstiger";
+      const gap = question(
+        "Um wie viel Euro unterscheiden sich die Endpreise?",
+        "A = " +
+          formulaA +
+          " = " +
+          euro(a) +
+          ", B = " +
+          formulaB +
+          " = " +
+          euro(b) +
+          ". " +
+          winner +
+          ", Differenz " +
+          euro(Math.max(a, b)) +
+          " − " +
+          euro(Math.min(a, b)),
+        cents(Math.abs(a - b)),
+      );
+      return choose(
+        (kind === 4
+          ? "Fünf gleiche Stühle kosten zusammen "
+          : "Ein Regal kostet bei A ") +
+          euro(price) +
+          (kind === 4 ? "." : ", bei B " + euro(second) + ".") +
+          " A bietet " +
+          rate +
+          " % Rabatt" +
+          (shipping ? " zuzüglich " + euro(shipping) + " Versand" : "") +
+          (kind === 4
+            ? ". Bei B bezahlt man nur vier der fünf Stühle."
+            : ". B bietet " + offer + ".") +
+          " Sonst fallen keine Kosten an.",
+        "Rabatt senkt den Preis. Addiere mögliche Versandkosten erst danach. Die Differenz ist der größere Endpreis minus der kleinere.",
+        multi
+          ? [
+              question("Berechne den Endpreis bei A.", formulaA, a),
+              question("Berechne den Endpreis bei B.", formulaB, b),
+              [
+                "Welches Angebot ist günstiger oder sind beide gleich teuer? Bestimme die Differenz.",
+                gap[1],
+              ],
+            ]
+          : [gap],
+      );
+    }
+    const start = int(2, 9) * 10000;
+    const years = int(2, 3);
+    const rates = Array.from({ length: years }, () => rate);
+    if (pick([false, true])) rates[0] = rate + 5;
+    const factors = rates.map(factor).join(" · ");
+    const residual = rates.reduce((n, p) => n * (100 - p), 1) / 100 ** years;
+    const end = cents(start * residual);
+    const loss = cents(start - end);
+    const pattern =
+      rates[0] === rate
+        ? "jedes Jahr " + rate + " %"
+        : "im ersten Jahr " +
+          rates[0] +
+          " % und danach jährlich " +
+          rate +
+          " %";
+    const hint =
+      "Der Wertverlust gibt an, um wie viel der Wert sinkt. Der Restwert ist der verbleibende Wert. Jedes Jahr zählt der Restwert des Vorjahres als 100 %.";
+    if (!multi && int(1, 5) === 1)
+      return choose(
+        "Ein Auto verliert " +
+          pattern +
+          " seines jeweiligen Wertes. Nach " +
+          years +
+          " Jahren ist es " +
+          euro(end) +
+          " wert.",
+        hint + " Teile durch die Wertfaktoren.",
+        [
+          question(
+            "Wie hoch war der Neupreis?",
+            euro(end) + " : (" + factors + ")",
+            start,
+          ),
+        ],
+      );
+    return choose(
+      "Ein Auto kostet neu " +
+        euro(start) +
+        ". Es verliert " +
+        pattern +
+        " seines jeweiligen Wertes.",
+      hint,
+      [
+        question(
+          "Wie viel ist es nach einem Jahr wert?",
+          euro(start) + " · " + factor(rates[0]),
+          (start * (100 - rates[0])) / 100,
+        ),
+        question(
+          "Wie hoch ist der Restwert nach " + years + " Jahren?",
+          euro(start) + " · " + factors,
+          end,
+        ),
+        question(
+          "Wie viel Prozent des Neupreises verliert es in " +
+            years +
+            " Jahren insgesamt?",
+          "(1 − " + factors + ") · 100 %",
+          Math.round((1 - residual) * 1e6) / 1e4,
+          "%",
+        ),
+      ],
+      [
+        question(
+          "Wie hoch ist der Wertverlust in " + years + " Jahren in Euro?",
+          euro(start) + " · (1 − " + factors + ")",
+          loss,
+        ),
+      ],
+    );
+  }
+
+  function percentQuiz(variant) {
+    const {
+      intro,
+      hint,
+      parts: [[prompt, solution, value, unit]],
+    } = everyday(
+      variant ||
+        pick(
+          Object.keys(window.MTGTaskTypes.quizVariantChoices.prozent_alltag),
+        ),
+      false,
+    );
+    const text = intro + " " + prompt;
+    return {
+      textDisplay: text,
+      textPrint: text,
+      solution,
+      answer: { kind: "number", value, unit, unitOptional: true },
+      help: { text: hint },
+    };
+  }
+
+  function prozent(multi, calculator, variant) {
+    if (calculator) {
+      const id =
+        variant ||
+        pick(Object.keys(window.MTGTaskTypes.variantChoices.sach_prozent));
+      if (id !== "allgemein") {
+        const { intro, parts } = everyday(id, multi);
+        return [intro, ...parts];
+      }
+    }
     if (pick([true, false])) {
       const nights = int(2, 5),
         price = int(24, 42),
@@ -390,6 +725,7 @@ window.MTGSachaufgaben = (() => {
     const [intro, ...questions] = generate(
       multi,
       options.mode === "calculator",
+      options.variant,
     );
     const parts = multi ? questions : [questions[0]];
     const render = (column) =>
@@ -405,5 +741,5 @@ window.MTGSachaufgaben = (() => {
     };
   }
 
-  return { definitions, create };
+  return { definitions, create, percentQuiz };
 })();

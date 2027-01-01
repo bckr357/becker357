@@ -315,7 +315,7 @@ dialog.site-nav-drawer {
   appearance: none;
   border: none;
   background: transparent;
-  padding: 0 0 12px;
+  padding: 0;
   font: inherit;
   font-size: 0.9rem;
   font-weight: 800;
@@ -451,13 +451,27 @@ body:has(.presentation-view.dark-mode) .site-footer__grid a {
     left: 8px;
     right: 8px;
     bottom: 8px;
-    align-items: stretch;
-    flex-direction: column;
-    gap: 10px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px 10px;
+    padding: 10px 12px;
+    font-size: 0.875rem;
+    line-height: 1.3;
+  }
+
+  .cookie-notice__text,
+  .cookie-notice__body {
+    display: contents;
+    line-height: 1.3;
+  }
+
+  .cookie-notice__text strong,
+  .cookie-notice__message {
+    grid-column: 1 / -1;
   }
 
   .cookie-notice__accept {
-    width: 100%;
+    padding-inline: 10px;
   }
 }
 
@@ -611,6 +625,10 @@ body:has(.presentation-view.dark-mode) .cookie-notice__text strong {
 @media (max-width: 640px) {
   .site-header {
     padding: 0 14px;
+  }
+  .site-header-sep,
+  .site-header-page {
+    display: none;
   }
 }
 

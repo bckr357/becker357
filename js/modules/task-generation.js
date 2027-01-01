@@ -244,6 +244,14 @@ window.MTGTaskGenerationModule = {
     };
 
     const builderMetadata = (item) => ({
+      ...(item.functionConfig && window.MTGFunctionBuilder &&
+        Object.hasOwn(window.MTGFunctionBuilder.types, item.functionConfig.md) && {
+          functionConfig: item.functionConfig,
+        }),
+      ...(item.geometry &&
+        window.MTGGeometryBuilder?.find(item.geometry.id) && {
+          geometry: item.geometry,
+        }),
       ...(item.pageBreak === true && { pageBreak: true }),
       ...Object.fromEntries(
         ["heading", "blockTitle", "builderVariant"]
@@ -313,10 +321,40 @@ window.MTGTaskGenerationModule = {
       };
     };
 
+    // Beim JSON-Import auch gespeicherte Schrägbild-Aufgaben erhalten.
+    function migrateSolidSelection(config) {
+      if (!Array.isArray(config?.types)) return config;
+      const drawing = config.types.includes("schraegbild");
+      const old = config.variants?.koerper;
+      const counts = ["ecken", "kanten", "flaechen"];
+      if (!drawing && !old?.some?.(id => counts.includes(id))) return config;
+      const rename = keys => [...new Set(keys.map(k => k === "schraegbild" ? "koerper" : k))];
+      const selected = new Set((Array.isArray(old) ? old :
+        config.types.includes("koerper") ? ["netz", "anzahl"] : [])
+        .map(id => counts.includes(id) ? "anzahl" : id));
+      if (drawing) selected.add("schraegbild");
+      config.types = rename(config.types);
+      config.variants = { ...config.variants, koerper: [...selected] };
+      if (Array.isArray(config.individualTaskTypeOrder))
+        config.individualTaskTypeOrder = rename(config.individualTaskTypeOrder);
+      if (config.weights?.schraegbild != null) {
+        config.weights.koerper ??= config.weights.schraegbild;
+        delete config.weights.schraegbild;
+      }
+      return config;
+    }
+
     const parseTaskImportData = (data) => {
       if (!Array.isArray(data?.tasks) || !Array.isArray(data.metadata?.types))
         return [];
-      const rawArray = data.tasks;
+      migrateSolidSelection(data.metadata);
+      const rawArray = data.tasks.map(item => {
+        if (item?.aufgabentyp === "schraegbild")
+          return { ...item, aufgabentyp: "koerper", builderVariant: "schraegbild" };
+        if (item?.aufgabentyp === "koerper" && ["ecken", "kanten", "flaechen"].includes(item.builderVariant))
+          return { ...item, builderVariant: "anzahl" };
+        return item;
+      });
 
       const sanitize = (value) => {
         if (typeof sanitizeImportedHtml === "function") {

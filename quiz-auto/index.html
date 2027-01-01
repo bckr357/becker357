@@ -9,7 +9,7 @@
     <script src="../js/modules/site-theme.js"></script>
     <link rel="stylesheet" href="../css/base.css" />
     <link rel="stylesheet" href="../css/shell.css" />
-    <link rel="stylesheet" href="./quiz-auto.css?v=angle-diagram-550" />
+    <link rel="stylesheet" href="./quiz-auto.css?v=partial" />
 
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
     <script>
@@ -322,8 +322,34 @@
                 }}
                 bei richtiger Antwort · +3 für die längste Serie
               </p>
+              <select
+                v-if="live.state.mode === 'choice'"
+                v-model="live.input"
+                class="quiz-answer-select"
+                aria-label="Antwort auswählen"
+                :disabled="live.busy || !live.connected"
+              >
+                <option disabled value="">Antwort auswählen …</option>
+                <option v-for="choice in live.state.choices" :key="choice" :value="choice">
+                  {{ choice }}
+                </option>
+              </select>
+              <div v-else-if="live.state.mode === 'truth'" class="truth-buttons">
+                <button
+                  v-for="choice in ['Wahr', 'Falsch']"
+                  :key="choice"
+                  type="button"
+                  class="btn"
+                  :class="live.input === choice ? 'btn--primary' : ''"
+                  :aria-pressed="live.input === choice"
+                  :disabled="live.busy || !live.connected"
+                  @click="live.input = choice; liveActions.submit()"
+                >
+                  {{ choice }}
+                </button>
+              </div>
               <fraction-picker
-                v-if="live.state.fractionPicker"
+                v-else-if="live.state.fractionPicker"
                 v-model="live.input"
                 :spec="live.state.fractionPicker"
                 :disabled="live.busy"
@@ -369,6 +395,7 @@
                 </template>
               </math-key-input>
               <button
+                v-if="live.state.mode !== 'truth'"
                 class="btn btn--primary"
                 :disabled="
                   live.busy ||
@@ -392,10 +419,13 @@
             <p v-if="live.state.phase === 'locked'">Auswertung läuft …</p>
             <div v-if="['result', 'board', 'ended'].includes(live.state.phase)">
               <h2 v-if="live.state.phase === 'ended'">Quiz beendet</h2>
-              <h2 v-if="live.score?.round === live.state.round && live.score">
+              <h2 v-if="live.score?.round === live.state.round && live.score"
+                  :class="{ 'quiz-single-feedback--partial': live.score.partial }">
                 {{
                   live.score.correct
                     ? "✓ Richtig!"
+                    : live.score.partial
+                      ? "Teilweise richtig"
                     : live.score.answered
                       ? "Falsch"
                       : "Keine Antwort"
@@ -988,7 +1018,8 @@
                 'quiz-single-card--correct':
                   currentTask.checked && currentTask.correct,
                 'quiz-single-card--incorrect':
-                  currentTask.checked && !currentTask.correct,
+                  currentTask.checked && !currentTask.correct && !currentTask.partial,
+                'quiz-single-card--partial': currentTask.checked && currentTask.partial,
               }"
             >
               <div class="quiz-single-card-header">
@@ -1008,8 +1039,35 @@
               ></div>
 
               <div class="quiz-single-answer-section">
+                <select
+                  v-if="currentTask.answer?.kind === 'choice'"
+                  ref="taskInputRef"
+                  v-model="currentTask.userInput"
+                  class="quiz-answer-select"
+                  aria-label="Antwort auswählen"
+                  :disabled="currentTask.checked"
+                >
+                  <option disabled value="">Antwort auswählen …</option>
+                  <option v-for="choice in currentTask.answer.choices" :key="choice" :value="choice">
+                    {{ choice }}
+                  </option>
+                </select>
+                <div v-else-if="currentTask.answer?.kind === 'truth'" class="truth-buttons">
+                  <button
+                    v-for="choice in ['Wahr', 'Falsch']"
+                    :key="choice"
+                    type="button"
+                    class="btn"
+                    :class="currentTask.userInput === choice ? 'btn--primary' : ''"
+                    :aria-pressed="currentTask.userInput === choice"
+                    :disabled="currentTask.checked"
+                    @click="currentTask.userInput = choice; checkCurrentTask()"
+                  >
+                    {{ choice }}
+                  </button>
+                </div>
                 <fraction-picker
-                  v-if="currentTask.answer?.picker"
+                  v-else-if="currentTask.answer?.picker"
                   :key="currentTask.resultId"
                   v-model="currentTask.userInput"
                   v-model:selection="currentTask.fractionSelection"
@@ -1069,11 +1127,15 @@
                   </template>
                 </math-key-input>
 
-                <div class="quiz-single-answer-actions">
+                <div
+                  v-if="currentTask.checked || currentTask.answer?.kind !== 'truth'"
+                  class="quiz-single-answer-actions"
+                >
                   <button
                     v-if="!currentTask.checked"
                     class="btn btn--primary quiz-single-check-button"
                     type="button"
+                    :disabled="currentTask.answer?.kind === 'choice' && !currentTask.userInput"
                     @click="checkCurrentTask"
                   >
                     Prüfen
@@ -1097,10 +1159,12 @@
                   :class="
                     currentTask.correct
                       ? 'quiz-single-feedback--correct'
+                    : currentTask.partial
+                      ? 'quiz-single-feedback--partial'
                       : 'quiz-single-feedback--incorrect'
                   "
                 >
-                  <span aria-hidden="true" class="ui-icon" :class="currentTask.correct ? 'ui-icon--check' : 'ui-icon--cross'"></span> {{ currentTask.correct ? "Richtig!" : "Falsch" }}
+                  <span v-if="!currentTask.partial" aria-hidden="true" class="ui-icon" :class="currentTask.correct ? 'ui-icon--check' : 'ui-icon--cross'"></span> {{ currentTask.correct ? "Richtig!" : currentTask.partial ? "Teilweise richtig" : "Falsch" }}
                 </div>
               </div>
 
@@ -1184,6 +1248,10 @@
     </div>
 
     <script type="module" src="./presence.js?v=live-1"></script>
+    <script src="../js/solver/net-solver.js"></script>
+    <script src="../js/renderer/net-renderer.js"></script>
+    <script src="../js/solver/function-solver.js"></script>
+    <script src="../js/renderer/function-renderer.js"></script>
     <script src="../js/utils.js?v=answer-validation"></script>
     <script src="../js/modules/share-link.js"></script>
     <script src="../js/solver/solver-base.js"></script>
@@ -1194,17 +1262,19 @@
     <script src="../js/renderer/line-renderer.js"></script>
     <script src="../js/renderer/triangle-renderer.js"></script>
     <script src="../js/renderer/quadrilateral-renderer.js"></script>
-    <script src="../generator/task-types.js?v=angle-hints"></script>
+    <script src="../generator/task-types.js?v=quiz-equations"></script>
     <script src="../js/renderer/fraction-renderer.js"></script>
     <script src="../js/solver/fraction-solver.js"></script>
     <script src="../js/bruchlabor-generator.js"></script>
-    <script src="../generator/tasks.js?v=angle-hints"></script>
+    <script src="../generator/tasks-true-false.js"></script>
+    <script src="../generator/tasks-sachaufgaben.js"></script>
+    <script src="../generator/tasks.js?v=quiz-equations"></script>
     <script src="../generator/random-selection-config.js"></script>
-    <script src="./grading.js?v=answer-validation"></script>
-    <script src="./mathKeyInput.js?v=live-1"></script>
-    <script src="./live-scoring.js"></script>
-    <script src="./live-quiz.js"></script>
-    <script src="./quiz-auto.js?v=live-1"></script>
+    <script src="./grading.js?v=partial"></script>
+    <script src="./mathKeyInput.js?v=quiz-equations"></script>
+    <script src="./live-scoring.js?v=partial"></script>
+    <script src="./live-quiz.js?v=partial"></script>
+    <script src="./quiz-auto.js?v=partial"></script>
     <script src="../js/modules/site-shell.js"></script>
   </body>
 </html>

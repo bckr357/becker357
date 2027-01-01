@@ -116,15 +116,16 @@
   function modelTask({
     model = pick(["rechteck", "streifen", "strecke"]),
     direction = pick(["mark", "read"]),
+    percent = false,
     grade = 5,
   } = {}) {
     if (
-      !["rechteck", "streifen", "strecke"].includes(model) ||
+      !["rechteck", "streifen", "strecke", "kreis"].includes(model) ||
       !["mark", "read"].includes(direction)
     )
       throw new TypeError("Ungültige Modellaufgabe");
     const max = grade <= 5 ? 8 : 12;
-    const den = pick(
+    const den = percent ? pick(model === "rechteck" ? [4, 10, 20] : [2, 4, 5, 10, 20]) : pick(
       range(2, max).filter(
         (d) => model !== "rechteck" || [4, 6, 8, 9, 10, 12].includes(d),
       ),

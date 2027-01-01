@@ -71,12 +71,13 @@ test("Freie Auswahl gibt kein Verfahren in der Aufgabe vor", () => {
 test("Der Katalog führt LGS ab Klasse 8 als einen Typ mit sieben Varianten", () => {
   const catalog = context.MTGTaskTypes;
   assert.deepEqual(
-    Array.from(catalog.forGrade("default", "klasse8")).filter((key) =>
+    Array.from(catalog.forGrade("calculator", "klasse8")).filter((key) =>
       key.startsWith(type),
     ),
     [type],
   );
-  assert.equal(catalog.isAvailable(type, "default", "klasse7"), false);
+  assert.equal(catalog.isAvailable(type, "calculator", "klasse7"), false);
+  assert.equal(catalog.isAvailable(type, "default", "klasse8"), false);
   assert.equal(catalog.isAvailable(type, "quiz", "klasse8"), false);
   assert.deepEqual(Object.keys(catalog.variantChoices[type]), [
     "gleichsetzen",

@@ -70,6 +70,30 @@ body {
 .quiz-setup-title {
   margin-top: 0;
 }
+@media (max-width: 640px) {
+  .setup-screen {
+    padding: calc(var(--shell-header-h, 56px) + 16px) 4vw 24px;
+  }
+  .quiz-setup-title {
+    font-size: clamp(1.25rem, 5.5vw, 1.75rem);
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+  .file-input {
+    padding: 14px;
+  }
+  .file-input input {
+    box-sizing: border-box;
+    max-width: 100%;
+  }
+  .input-row {
+    gap: 3vw;
+    margin: 20px 0;
+  }
+  .input-row input {
+    box-sizing: border-box;
+  }
+}
 .quiz-title {
   margin: 0;
   color: var(--slate-800);

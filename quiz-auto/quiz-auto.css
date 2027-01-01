@@ -334,7 +334,8 @@
   text-align: left;
 }
 
-.quiz-single-setup-row select {
+.quiz-single-setup-row select,
+.quiz-answer-select {
   padding: 12px 16px;
   border-radius: 12px;
   border: 1px solid var(--slate-300);
@@ -609,6 +610,17 @@
   background: #fef2f2;
 }
 
+.quiz-single-card--partial {
+  border-color: #eab308;
+  background: #fef9c3;
+}
+
+.quiz-single-feedback--partial {
+  color: #713f12;
+  background: #fef08a;
+  border-color: #eab308;
+}
+
 .quiz-single-card-header {
   display: flex;
   justify-content: space-between;
@@ -758,6 +770,24 @@
   gap: 12px;
   margin-top: 18px;
   width: 100%;
+}
+
+.quiz-answer-select {
+  width: min(100%, 320px);
+  min-height: 48px;
+  padding-right: 2rem;
+}
+
+.truth-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.truth-buttons .btn {
+  min-width: min(112px, 35vw);
+  min-height: 48px;
+  font-size: 1.1rem;
 }
 
 .fraction-picker {
@@ -1417,6 +1447,7 @@
 
 :root[data-theme="dark"] .quiz-single-type-chip,
 :root[data-theme="dark"] .quiz-single-setup-row select,
+:root:not([data-theme="light"]) .quiz-answer-select,
 :root[data-theme="dark"] .quiz-code-login input,
 :root:not([data-theme="light"]) .quiz-single-type-chip,
 :root:not([data-theme="light"]) .quiz-single-setup-row select,
@@ -1478,6 +1509,13 @@
 :root:not([data-theme="light"]) .quiz-single-card--correct {
   border-color: #22c55e;
   background: #17352a;
+}
+
+:root:is([data-theme="dark"], :not([data-theme="light"])) .quiz-single-card--partial,
+:root:is([data-theme="dark"], :not([data-theme="light"])) .quiz-single-feedback--partial {
+  background: #463b14;
+  border-color: #eab308;
+  color: #fef9c3;
 }
 
 :root[data-theme="dark"] .quiz-single-card--incorrect,
@@ -1655,7 +1693,7 @@
     padding: 0;
     font-size: 1rem;
   }
-  .quiz-single-card:is(.quiz-single-card--correct, .quiz-single-card--incorrect)
+  .quiz-single-card:is(.quiz-single-card--correct, .quiz-single-card--incorrect, .quiz-single-card--partial)
     .math-key-pad {
     display: none;
   }

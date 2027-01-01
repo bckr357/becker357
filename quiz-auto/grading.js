@@ -151,8 +151,7 @@
       .replace(/–/g, "-")
       .replace(/×/g, "*")
       .replace(/·/g, "*")
-      .replace(/÷/g, "/")
-      .replace(/:/g, "/")
+      .replace(/[÷:⁄∕]/g, "/")
       .replace(/π/g, "Math.PI")
       .replace(/√\(/g, "Math.sqrt(")
       .replace(/\s+/g, "")
@@ -395,6 +394,16 @@
       return false;
     }
 
+    if (answer.kind === "linear") {
+      const input = normalizeRaw(raw).toLowerCase().replace(/\s/g, "");
+      if (answer.solutionSet === "none")
+        return ["∅", "{}", "keinelösung", "keineloesung"].includes(input);
+      if (answer.solutionSet === "all")
+        return ["ℝ", "r", "unendlichvielelösungen", "unendlichvieleloesungen"].includes(input);
+      return isCorrect({ kind: "number", value: answer.value }, input.replace(/^x=/, ""));
+    }
+    if (answer.kind === "choice") return raw === answer.value;
+    if (answer.kind === "truth") return raw === (answer.value ? "Wahr" : "Falsch");
     if (answer.kind === "geometry") return checkGeometry(answer, raw);
     if (answer.kind === "operator") {
       const normalizeOperator = (value) =>
@@ -441,6 +450,18 @@
         }
       }
       try {
+        if (answer.isolatedVariable) {
+          const equation = splitEquation(userExpr.toLowerCase());
+          if (!equation) return false;
+          const { lhs, rhs } = equation;
+          const variable = answer.isolatedVariable;
+          const term = lhs === variable ? rhs : rhs === variable ? lhs : null;
+          return (
+            term !== null &&
+            !term.includes(variable) &&
+            expressionEquivalent(splitEquation(expectedExpr).rhs, term)
+          );
+        }
         return expectedExpr.includes("=") || userExpr.includes("=")
           ? equationEquivalent(expectedExpr, userExpr)
           : expressionEquivalent(expectedExpr, userExpr);
@@ -465,6 +486,10 @@
       answer.geometry ? geometryNumbers(raw) : raw,
     );
     if (!parsed) return false;
+    return matchesNumber(answer, parsed);
+  }
+
+  function matchesNumber(answer, parsed) {
     const value = toComparableValue(parsed);
     const matches = (expected) =>
       Math.abs(value - expected) < NUMERIC_TOLERANCE;
@@ -472,6 +497,8 @@
     if (parsed.unit === "%" && answer.percentValue !== undefined) {
       return matches(answer.percentValue);
     }
+    if (answer.alternative && parsed.unit === normalizeUnit(answer.alternative.unit))
+      return matches(answer.alternative.value);
     const expectedUnit = normalizeUnit(answer.unit) || undefined;
     if (parsed.unit !== expectedUnit && (parsed.unit || !answer.unitOptional)) {
       return false;
@@ -509,7 +536,44 @@
     return false;
   }
 
-  const api = { parseUserAnswer, isCorrect };
+  function isPartial(answer, raw) {
+    if (!answer || isCorrect(answer, raw)) return false;
+    if (answer.kind === "list") {
+      const actual = parseList(raw, answer.values.length);
+      if (!actual?.length || actual.length > answer.values.length) return false;
+      const remaining = [...answer.values];
+      for (const value of actual) {
+        const index = remaining.findIndex(
+          (expected) => Math.abs(Math.abs(value) - Math.abs(expected)) < NUMERIC_TOLERANCE,
+        );
+        if (index < 0) return false;
+        remaining.splice(index, 1);
+      }
+      return true;
+    }
+    if (answer.kind === "geometry") {
+      const positive = geometryNumbers(raw).replace(/(^|[\s;])[-−–](?=\d)/g, "$1");
+      return checkGeometry(answer, positive);
+    }
+    if (answer.kind === "linear") {
+      if (answer.solutionSet) return false;
+      answer = { kind: "number", value: answer.value };
+      raw = normalizeRaw(raw).replace(/\s/g, "").replace(/^x=/i, "");
+    }
+    if (!["number", "fraction", "either"].includes(answer.kind)) return false;
+    const parsed = parseUserAnswer(answer.geometry ? geometryNumbers(raw) : raw);
+    if (!parsed) return false;
+    const opposite = "value" in parsed
+      ? { ...parsed, value: -parsed.value }
+      : { ...parsed, num: -parsed.num };
+    if (matchesNumber(answer, opposite)) return true;
+    if (answer.requireReduced && !answer.exact && parsed.den > 0) {
+      return matchesNumber({ ...answer, requireReduced: false }, parsed);
+    }
+    return false;
+  }
+
+  const api = { parseUserAnswer, isCorrect, isPartial };
 
   if (typeof module !== "undefined" && module.exports) {
     module.exports = api;

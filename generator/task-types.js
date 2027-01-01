@@ -367,6 +367,13 @@ const taskTypeDefinitions = {
     modes: ["default"],
     hasHelp: true,
   },
+  groessen_plus_minus: {
+    shareLinkId: 168,
+    topic: "zahlen_groessen",
+    label: "Größen +/−",
+    from: "klasse5",
+    modes: ["default", "calculator", "quiz"],
+  },
   einheiten: {
     hasHelp: true,
     shareLinkId: 36,
@@ -476,7 +483,7 @@ const taskTypeDefinitions = {
     topic: "zahlen_groessen",
     label: "Zahlenstrahl",
     from: "klasse5",
-    modes: ["default", "quiz"],
+    modes: ["default", "calculator", "quiz"],
   },
   additionstabellen: {
     shareLinkId: 48,
@@ -611,6 +618,21 @@ const taskTypeDefinitions = {
     from: "klasse6",
     modes: ["default", "calculator", "quiz"],
   },
+  prozentsaetze_darstellen: {
+    shareLinkId: 169,
+    topic: "proportionalitaet",
+    label: "Prozentsätze darstellen",
+    from: "klasse7",
+    modes: ["default", "calculator", "quiz"],
+  },
+  prozent_alltag: {
+    shareLinkId: 172,
+    topic: "proportionalitaet",
+    label: "Prozentrechnung im Alltag",
+    from: "klasse7",
+    modes: ["quiz"],
+    hasHelp: true,
+  },
   prozentrechnung: {
     shareLinkId: 62,
     topic: "proportionalitaet",
@@ -689,7 +711,7 @@ const taskTypeDefinitions = {
     topic: "gleichungen_funktionen",
     label: "Lin. Gleichungen umstellen",
     from: "klasse8",
-    modes: ["default", "calculator"],
+    modes: ["default", "calculator", "quiz"],
     punkte: 2,
   },
   lineare_gleichungssysteme: {
@@ -697,7 +719,7 @@ const taskTypeDefinitions = {
     topic: "gleichungen_funktionen",
     label: "Lineare Gleichungssysteme",
     from: "klasse8",
-    modes: ["default"],
+    modes: ["calculator"],
     punkte: 3,
   },
   quadratische_gleichungen: {
@@ -705,7 +727,7 @@ const taskTypeDefinitions = {
     topic: "gleichungen_funktionen",
     label: "Quadratische Gleichungen",
     from: "klasse9",
-    modes: ["calculator"],
+    modes: ["calculator", "quiz"],
     punkte: 3,
   },
   quadratische_normalform_umgeformt: {
@@ -723,6 +745,13 @@ const taskTypeDefinitions = {
     from: "klasse8",
     modes: ["default", "calculator"],
     punkte: 2,
+  },
+  koerper: {
+    shareLinkId: 170,
+    topic: "geometrie",
+    label: "Körper darstellen",
+    from: "klasse5",
+    modes: ["default", "calculator", "quiz"],
   },
   geometrie: {
     shareLinkId: 74,
@@ -754,6 +783,13 @@ const taskTypeDefinitions = {
     modes: ["calculator"],
   },
   */
+  kombinatorik: {
+    shareLinkId: 171,
+    topic: "stochastik",
+    label: "Kombinatorik",
+    from: "klasse5",
+    modes: ["default", "calculator", "quiz"],
+  },
   statistik: {
     shareLinkId: 79,
     topic: "stochastik",
@@ -791,14 +827,6 @@ const taskTypeDefinitions = {
     from: "klasse6",
     modes: ["default", "calculator", "quiz"],
   },
-  schraegbild: {
-    shareLinkId: 77,
-    topic: "geometrie",
-    label: "Schrägbilder",
-    from: "klasse5",
-    modes: ["default"],
-    punkte: 2,
-  },
   dreiecke_zeichnen: {
     shareLinkId: 78,
     topic: "geometrie",
@@ -835,7 +863,7 @@ const taskTypeDefinitions = {
     topic: "gemischt",
     label: "Wahr oder falsch?",
     from: "klasse5",
-    modes: ["default", "calculator"],
+    modes: ["default", "calculator", "quiz"],
     punkte: 1,
   },
 };
@@ -1054,7 +1082,37 @@ Object.freeze(taskTypeDefinitions);
 const additionChoices = { add: "Addition", subtract: "Subtraktion" };
 const productChoices = { multiply: "Multiplikation", divide: "Division" };
 
+const diagramVariants = {
+  mark_rechteck: "Rechteck markieren",
+  mark_streifen: "Streifen markieren",
+  mark_strecke: "Strecke markieren",
+  read_rechteck: "Rechteck ablesen",
+  read_streifen: "Streifen ablesen",
+  read_strecke: "Strecke ablesen",
+};
+
+const everydayPercent = {
+  mwst: "Mehrwertsteuer",
+  skonto: "Rabatt und Skonto",
+  angebote: "Angebote vergleichen",
+  wertverlust: "Wertverlust",
+};
+const percentStories = { allgemein: "Allgemeine Prozentrechnung", ...everydayPercent };
 const TASK_VARIANT_CHOICES = {
+  sach_prozent: percentStories,
+  sach_prozent_teile: percentStories,
+  prozent_alltag: everydayPercent,
+  prozentuale_veraenderung: {
+    single: "Einfache Prozentänderung",
+    multiple: "Mehrfache Prozentänderung",
+  },
+  zahlengerade: { graphic: "Mit Zeichnung", middle: "Zahl in der Mitte" },
+  groessen_plus_minus: { add: "Addieren", subtract: "Subtrahieren" },
+  prozentsaetze_darstellen: {
+    ...diagramVariants,
+    mark_kreis: "Kreis markieren",
+    read_kreis: "Kreis ablesen",
+  },
   statistik: {
     mittel: "Arithmetisches Mittel",
     median: "Median",
@@ -1075,6 +1133,16 @@ const TASK_VARIANT_CHOICES = {
     kapital: "Anfangskapital",
     monate: "Monatszinsen",
     laufzeit: "Laufzeit in Monaten",
+  },
+  koerper: {
+    netz: "Netz erkennen",
+    schraegbild: "Schrägbild zeichnen",
+    anzahl: "Ecken, Kanten, Flächen",
+  },
+  kombinatorik: {
+    kombinieren: "Möglichkeiten kombinieren",
+    mit: "Mit Wiederholung",
+    ohne: "Ohne Wiederholung",
   },
   geometrie: {
     quadrat_A: "Quadrat · Flächeninhalt",
@@ -1135,16 +1203,6 @@ const TASK_VARIANT_CHOICES = {
     addition_umformen: "Addition mit Umformen",
     frei: "Freie Verfahrenswahl",
   },
-  zahlenfolgen: {
-    add: "Addition",
-    sub: "Subtraktion",
-    mul: "Multiplikation",
-    div: "Division",
-    add_sub: "Addition und Subtraktion",
-    add_mul: "Addition und Multiplikation",
-    mul_sub: "Multiplikation und Subtraktion",
-    add_div: "Addition und Division",
-  },
   brueche_verstehen: {
     compare: "Brüche vergleichen",
     complement: "Zum Ganzen ergänzen",
@@ -1167,14 +1225,7 @@ const TASK_VARIANT_CHOICES = {
     add_visual: "Addieren mit Bild",
     subtract_visual: "Subtrahieren mit Bild",
   },
-  brueche_darstellen: {
-    mark_rechteck: "Rechteck markieren",
-    mark_streifen: "Streifen markieren",
-    mark_strecke: "Strecke markieren",
-    read_rechteck: "Rechteck ablesen",
-    read_streifen: "Streifen ablesen",
-    read_strecke: "Strecke ablesen",
-  },
+  brueche_darstellen: diagramVariants,
   zinseszins: {
     anlage: "Geldanlage",
     kredit: "Kreditrückzahlung",
@@ -1225,9 +1276,18 @@ const TASK_VARIANT_CHOICES = {
 // Feste Bitpositionen für Freigabelinks, unabhängig von der Menüsortierung.
 // Neue Varianten hinten anfügen, entfernte Positionen mit null belegen.
 const variantBitOrder = {
+  sach_prozent: ["allgemein", "mwst", "skonto", "angebote", "wertverlust"],
+  sach_prozent_teile: ["allgemein", "mwst", "skonto", "angebote", "wertverlust"],
+  prozent_alltag: ["mwst", "skonto", "angebote", "wertverlust"],
+  prozentuale_veraenderung: ["single", "multiple"],
+  zahlengerade: ["graphic", "middle"],
+  groessen_plus_minus: ["add", "subtract"],
+  prozentsaetze_darstellen: [...Object.keys(diagramVariants), "mark_kreis", "read_kreis"],
   statistik: ["mittel", "median", "modal", "spanne"],
   einheiten: ["laenge", "flaeche", "volumen", "masse", "zeit"],
   zinsen: ["jahreszinsen", "endkapital", "zinssatz", "kapital", "monate", "laufzeit"],
+  koerper: ["netz", "schraegbild", "anzahl"],
+  kombinatorik: ["kombinieren", "mit", "ohne"],
   geometrie: ["quadrat_A", "quadrat_u", "quadrat_seite", "rechteck_A", "rechteck_u", "rechteck_seite", "rechteck_offen", "dreieck_A", "dreieck_seite", "dreieck_offen"],
   funktionen: ["linear_wert", "linear_punkt", "linear_tabelle", "quadratisch_wert", "quadratisch_punkt", "quadratisch_tabelle"],
   wahrscheinlichkeiten: ["urne", "relativ", "prim", "groesser", "teilbar", "rad", "summe"],
@@ -1253,16 +1313,6 @@ const variantBitOrder = {
     "addition_umformen",
     "frei",
   ],
-  zahlenfolgen: [
-    "add",
-    "sub",
-    "mul",
-    "div",
-    "add_sub",
-    "add_mul",
-    "mul_sub",
-    "add_div",
-  ],
   brueche_verstehen: ["compare", "complement", "equivalent", "line", "reduce_gap", "expand_gap", "between", "common"],
   brueche_kuerzen: ["reduce", "reduce_visual", "reduce_gap", "expand_gap"],
   brueche_addieren_subtrahieren: [
@@ -1278,6 +1328,7 @@ const variantBitOrder = {
     "read_rechteck",
     "read_streifen",
     "read_strecke",
+    "read_kreis",
   ],
   zinseszins: ["anlage", "kredit"],
   brueche_multiplizieren_dividieren: [
@@ -1349,15 +1400,21 @@ const MTGTaskTypes = {
   variantChoices: TASK_VARIANT_CHOICES,
   quizVariantChoices: Object.fromEntries(
     Object.entries(TASK_VARIANT_CHOICES)
-      .filter(([type]) => taskTypeDefinitions[type].modes.includes("quiz"))
+      .filter(([type]) => type !== "prozentuale_veraenderung" && taskTypeDefinitions[type].modes.includes("quiz"))
       .map(([type, choices]) => [
         type,
         Object.fromEntries(
-          Object.entries(choices).filter(
+          Object.entries(type === "brueche_darstellen"
+            ? { ...choices, read_kreis: "Kreis ablesen" }
+            : choices).filter(
             ([id]) =>
+              id !== "schraegbild" &&
               id !== "frac_to_mixed" &&
               !id.endsWith("_tabelle") &&
-              !(type === "brueche_verstehen" && id === "common"),
+              !(type === "brueche_verstehen" && id === "common") &&
+              (type !== "quadratische_gleichungen" ||
+                id === "rein" ||
+                id.startsWith("rein_")),
           ),
         ),
       ]),

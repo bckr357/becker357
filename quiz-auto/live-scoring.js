@@ -26,7 +26,7 @@ globalThis.LiveScoring = (() => {
       );
   }
 
-  function evaluate(game, check) {
+  function evaluate(game, check, checkPartial) {
     const { state, task } = game;
     if (state.phase !== "locked") return;
     const entries = game.entries?.[state.round] || {};
@@ -40,6 +40,7 @@ globalThis.LiveScoring = (() => {
       row.streak = correct ? row.streak + 1 : 0;
       longest = Math.max(longest, row.streak);
       details[row.id] = { input, helped, correct };
+      if (!correct && checkPartial?.(answer, input)) details[row.id].partial = true;
     }
     const scores = {};
     for (const row of rows) {
@@ -54,6 +55,7 @@ globalThis.LiveScoring = (() => {
         correctCount: (row.correctCount || 0) + Number(correct),
         played: (row.played || 0) + 1,
         correct,
+        ...(details[row.id].partial ? { partial: true } : {}),
         helped,
         gain,
         bonus,

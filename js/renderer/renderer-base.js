@@ -372,6 +372,8 @@
           seiten: true,
           winkel: true,
           rechteWinkelbeschriftung: true,
+          winkeltexte: true,
+          gleichheitsstriche: false,
           ecken: true,
           werte: true,
           berechneteWerte: true,
@@ -1778,6 +1780,16 @@
         const V = S[i];
         const N = S[(i + 1) % n];
         const sk = def.seiten[i];
+        if (o.zeige.gleichheitsstriche && def.seiten.some(
+          (key) => key !== sk && Math.abs(k.m[key] - k.m[sk]) < 1e-8,
+        )) {
+          const mx = (V[0] + N[0]) / 2;
+          const my = (V[1] + N[1]) / 2;
+          const angle = Math.atan2(N[1] - V[1], N[0] - V[0]);
+          const dx = 6 * Math.sin(angle);
+          const dy = 6 * Math.cos(angle);
+          out += `<line class="mtg-r-bogen" stroke-width="${SW}" x1="${mx - dx}" y1="${my + dy}" x2="${mx + dx}" y2="${my - dy}"/>`;
+        }
         const ss = k.spec(sk);
         if (ss.linie) {
           out +=
@@ -1844,7 +1856,7 @@
           !rechter ||
           (o.zeige.rechteWinkelbeschriftung &&
             (wb.position !== 0.5 || wb.abstand !== null));
-        if (o.zeige.winkel && zeigeWinkelbeschriftung && k.sichtbar(wk)) {
+        if (o.zeige.winkel && o.zeige.winkeltexte && zeigeWinkelbeschriftung && k.sichtbar(wk)) {
           const ux = Math.cos(mp);
           const uy = -Math.sin(mp);
           const lr = k.winkelabstand(wk, r, ux, uy);

@@ -48,8 +48,10 @@
   function selectType(key) {
     selected = key;
     variants.replaceChildren();
-    for (const [id, label] of Object.entries(catalog.variantChoices[key] ?? {}))
-      choice(variants, id, label);
+    if (mode() === "calculator" || !stories[key]) {
+      for (const [id, label] of Object.entries(catalog.variantChoices[key] ?? {}))
+        choice(variants, id, label);
+    }
     $("title").textContent =
       (stories[key] ?? catalog.definitions[key])?.label ??
       "Keine Aufgaben verfügbar";

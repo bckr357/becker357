@@ -340,6 +340,25 @@ $\dfrac12<\dfrac23<\dfrac34$`,
 Gerundet: $6{,}24\,\text{€}$`,
     ],
   ],
+  prozent_alltag: [
+    "",
+    [
+      tex`Brutto 238 € einschließlich $19\,\%$ Mehrwertsteuer. Wie hoch ist der Nettopreis?`,
+      prozent([[119, 238], [1, 2], [100, 200]]),
+    ],
+    [
+      tex`200 € mit $20\,\%$ Rabatt und anschließend $3\,\%$ Skonto. Was zahlst du?`,
+      tex`Nach Rabatt $200\cdot0{,}8=160$ €. Mit Skonto $160\cdot0{,}97=155{,}20$ €.`,
+    ],
+    [
+      tex`A bietet $15\,\%$ Rabatt auf 80 € plus 5 € Versand. B verlangt 70 € inklusive Versand. Was ist günstiger?`,
+      tex`A kostet $80\cdot0{,}85+5=73$ €. B ist um $73-70=3$ € günstiger.`,
+    ],
+    [
+      tex`Ein Fahrrad für 500 € verliert jährlich $20\,\%$ seines jeweiligen Wertes. Was bleibt nach zwei Jahren?`,
+      tex`Nach einem Jahr $500\cdot0{,}8=400$ €. Nach zwei Jahren $400\cdot0{,}8=320$ €. Der Wertverlust beträgt 180 €.`,
+    ],
+  ],
   prozentuale_veraenderung: [
     tex`Um $20\,\%$ gesenkt heißt auf $80\,\%$ des ursprünglichen Preises gesenkt.`,
     [
@@ -681,7 +700,7 @@ $360^\circ-120^\circ=240^\circ$`,
     ],
     [tex`Dreieck · Außenwinkel`, tex`$\beta=180^\circ-60^\circ=120^\circ$`],
   ],
-  schraegbild: [
+  koerper: [
     tex`Tiefenkanten verkürzt und parallel zeichnen.`,
     [
       tex`Würfel mit $a=4\,\mathrm{cm}$ bei $45^\circ$ und Faktor $\frac12$`,

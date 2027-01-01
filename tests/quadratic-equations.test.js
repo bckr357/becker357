@@ -9,6 +9,7 @@ for (const path of [
   "js/utils.js",
   "generator/task-types.js",
   "generator/tasks.js",
+  "quiz-auto/grading.js",
 ]) {
   vm.runInContext(
     readFileSync(new URL("../" + path, import.meta.url), "utf8"),
@@ -27,12 +28,14 @@ const variants = [
 ];
 const math = vm.runInContext("Math", context);
 const originalRandom = math.random;
+const quizVariants = ["rein", "rein_koeffizient", "rein_konstante"];
 
 function createWithOutcome(
   variant,
   outcomeRoll,
   type = "quadratische_gleichungen",
   kindRoll = 0.25,
+  mode = "calculator",
 ) {
   const draws = [kindRoll, outcomeRoll, 0.57, 0.31, 0.74, 0.46];
   let fallbackIndex = 0;
@@ -40,7 +43,7 @@ function createWithOutcome(
     draws.shift() ?? [0.57, 0.31, 0.74, 0.46][fallbackIndex++ % 4];
   try {
     return context.createTask(type, 9, {
-      mode: "calculator",
+      mode,
       variant,
     });
   } finally {
@@ -48,11 +51,11 @@ function createWithOutcome(
   }
 }
 
-test("quadratische Gleichungen sind nur mit Taschenrechner verfügbar", () => {
+test("Quiz Auto bietet ab Klasse 9 nur die rein quadratischen Varianten an", () => {
   const catalog = context.MTGTaskTypes;
   const definition = catalog.definitions.quadratische_gleichungen;
 
-  assert.deepEqual([...definition.modes], ["calculator"]);
+  assert.deepEqual([...definition.modes], ["calculator", "quiz"]);
   assert.equal(definition.from, "klasse9");
   assert.equal(
     catalog.isAvailable("quadratische_gleichungen", "calculator", "klasse9"),
@@ -67,6 +70,12 @@ test("quadratische Gleichungen sind nur mit Taschenrechner verfügbar", () => {
     variants,
   );
   assert.deepEqual(
+    Object.keys(catalog.quizVariantChoices.quadratische_gleichungen),
+    quizVariants,
+  );
+  assert.ok(catalog.isAvailable("quadratische_gleichungen", "quiz", "klasse9"));
+  assert.ok(!catalog.isAvailable("quadratische_gleichungen", "quiz", "klasse8"));
+  assert.deepEqual(
     [...catalog.definitions.quadratische_normalform_umgeformt.modes],
     ["calculator"],
   );
@@ -74,6 +83,54 @@ test("quadratische Gleichungen sind nur mit Taschenrechner verfügbar", () => {
     Object.keys(catalog.variantChoices.quadratische_normalform_umgeformt),
     ["q_rechts", "px_rechts", "beides_rechts"],
   );
+});
+
+test("Quiz Auto wertet beide ganzzahligen Lösungen in beliebiger Reihenfolge", () => {
+  const { isCorrect } = context.quizAutoGrading;
+  const equationPatterns = {
+    rein: /^x\^\{2\} = [1-9]\d*$/,
+    rein_koeffizient: /^\d+x\^\{2\} = [1-9]\d*$/,
+    rein_konstante: /^\d+x\^\{2\} - [1-9]\d* = 0$/,
+  };
+  for (const variant of [...variants, undefined]) {
+    const task = createWithOutcome(variant, 0.5, undefined, 0.9, "quiz");
+    const [negative, positive] = task.answer.values;
+    const equation = task.textDisplay.match(/\\\( (.+) \\\)/)[1];
+    if (quizVariants.includes(variant)) {
+      assert.match(equation, equationPatterns[variant]);
+    } else {
+      assert.ok(
+        Object.values(equationPatterns).some((pattern) => pattern.test(equation)),
+      );
+    }
+    assert.ok(Number.isInteger(positive) && positive > 0);
+    assert.equal(negative, -positive);
+    assert.match(task.textDisplay, /Semikolon/);
+    assert.ok(isCorrect(task.answer, `${positive}; ${negative}`));
+    assert.ok(isCorrect(task.answer, `${negative}; ${positive}`));
+    assert.ok(!isCorrect(task.answer, String(positive)));
+    assert.ok(!isCorrect(task.answer, `${positive}; ${positive}`));
+  }
+});
+
+test("Quiz Auto verlangt beim Umstellen eine Gleichung mit isoliertem y", () => {
+  const catalog = context.MTGTaskTypes;
+  const type = "lineare_gleichungen_umstellen";
+  assert.ok(catalog.isAvailable(type, "quiz", "klasse8"));
+  assert.ok(!catalog.isAvailable(type, "quiz", "klasse7"));
+
+  const { isCorrect } = context.quizAutoGrading;
+  for (let index = 0; index < 20; index++) {
+    const task = context.createTask(type, 8, { mode: "quiz" });
+    const expression = task.answer.expr.split("=")[1].trim();
+    const original = task.textDisplay.match(/\\\( ([^=]+=[^=]+?) \\\)/)[1];
+    assert.ok(isCorrect(task.answer, task.answer.expr));
+    assert.ok(isCorrect(task.answer, `(${expression}) = y`));
+    assert.ok(isCorrect(task.answer, `y = (2 * (${expression})) ⁄ 2`));
+    assert.ok(!isCorrect(task.answer, expression));
+    assert.ok(!isCorrect(task.answer, original));
+    assert.ok(!isCorrect(task.answer, `y = (${expression}) + 1`));
+  }
 });
 
 test("alle Gleichungsformen erzeugen fachlich vollständige Aufgaben", () => {
@@ -125,6 +182,7 @@ test("Lösungen folgen der 50-30-20-Verteilung", () => {
         assert.doesNotMatch(task.textDisplay, /Runde Dezimalwerte/);
       } else {
         assert.match(task.solution, /\\approx/);
+        assert.match(task.qualityData.result, /\\sqrt\{/);
         assert.match(task.textDisplay, /Runde Dezimalwerte/);
       }
     }

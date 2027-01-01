@@ -117,12 +117,14 @@ window.MTGStateModule = {
       return points;
     };
 
-    const worksheetTaskColumns = computed(() => {
+    const worksheetGroups = computed(() => {
+      const membership = [];
       const entries = [];
       const regularGroups = new Map();
       const bonusGroups = new Map();
       for (const task of visibleTasks.value) {
         if (!worksheetGroupByType.value || !task.type) {
+          membership.push({ group: entries.length });
           entries.push({ task });
           continue;
         }
@@ -133,15 +135,35 @@ window.MTGStateModule = {
           entry = {
             task,
             title: typeLabels[task.type] ?? task.type,
+            group: entries.length,
             subtasks: [],
           };
           groups.set(task.type, entry);
           entries.push(entry);
         }
+        membership.push({ group: entry.group, part: entry.subtasks.length });
         entry.subtasks.push(task);
       }
 
       const numbers = numberTasks(entries.map((entry) => entry.task));
+      return { entries, numbers, membership };
+    });
+
+    const builderNumbers = computed(() => {
+      if (!worksheetGroupByType.value) return taskNumbers.value;
+      const { entries, numbers, membership } = worksheetGroups.value;
+      return membership.map(({ group, part }) => {
+        if (!(entries[group].subtasks?.length > 1)) return numbers[group];
+        let letters = "";
+        for (let n = part + 1; n > 0; n = Math.floor((n - 1) / 26)) {
+          letters = String.fromCharCode(97 + (n - 1) % 26) + letters;
+        }
+        return numbers[group] + letters;
+      });
+    });
+
+    const worksheetTaskColumns = computed(() => {
+      const { entries, numbers } = worksheetGroups.value;
       const left = entries.map((entry, index) => {
         const number = numbers[index];
         if (entry.subtasks?.length > 1) {
@@ -171,7 +193,7 @@ window.MTGStateModule = {
       { key: "worksheet", label: "Arbeitsblatt" },
       { key: "presentation", label: "Präsentation" },
       { key: "worksheet-builder", label: "Customizer" },
-      { key: "quiz", label: "Quiz generieren" },
+      // { key: "quiz", label: "Quiz generieren" },
     ];
 
     return {
@@ -205,6 +227,7 @@ window.MTGStateModule = {
       quizNumber,
       taskMode,
       taskNumbers,
+      builderNumbers,
       rowWiseFirstColumnTasks,
       rowWiseSecondColumnTasks,
       presentationTaskColumns,

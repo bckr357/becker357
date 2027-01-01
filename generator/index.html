@@ -228,38 +228,39 @@
                 </label>
               </div>
               <div class="type-grid settings-type-grid">
-                <label
-                  v-for="[key, story] in storyEntries"
-                  :key="key"
-                  class="checkbox-label type-label"
-                >
-                  <input
-                    type="checkbox"
-                    v-model="activeSelectedTypes"
-                    name="selectedTypes"
-                    :value="key"
-                  />
-                  <input
-                    v-if="weights"
-                    type="number"
-                    v-model.number="activeTaskWeights[key]"
-                    name="taskWeight"
-                    min="0"
-                    max="9"
-                    step="1"
-                    class="weight-input"
-                    :aria-label="'Gewicht für ' + story.label"
-                    title="Gewichte (0 = einmal pro Satz)"
-                  />
-                  <span
-                    >{{ story.label
-                    }}{{
-                      storyMulti === null && story.multi
-                        ? " (mit Teilaufgaben)"
-                        : ""
-                    }}</span
-                  >
-                </label>
+                <div v-for="[key, story] in storyEntries" :key="key"
+                  class="type-option" :class="{ 'type-option--with-variants': variantChoices[key] }">
+                  <label class="checkbox-label type-label">
+                    <input
+                      type="checkbox"
+                      v-model="activeSelectedTypes"
+                      name="selectedTypes"
+                      :value="key"
+                    />
+                    <input
+                      v-if="weights"
+                      type="number"
+                      v-model.number="activeTaskWeights[key]"
+                      name="taskWeight"
+                      min="0"
+                      max="9"
+                      step="1"
+                      class="weight-input"
+                      :aria-label="'Gewicht für ' + story.label"
+                      title="Gewichte (0 = einmal pro Satz)"
+                    />
+                    <span
+                      >{{ story.label
+                      }}{{
+                        storyMulti === null && story.multi
+                          ? " (mit Teilaufgaben)"
+                          : ""
+                      }}</span
+                    >
+                  </label>
+                  <variant-picker v-if="activeSelectedTypes.includes(key) && variantChoices[key]"
+                    v-model="taskVariants[key]" :choices="variantChoices[key]" :label="story.label"></variant-picker>
+                </div>
               </div>
             </details>
             <div
@@ -799,7 +800,11 @@
             <!-- <button @click="toggleWorksheetLayoutMode" class="btn btn--export">
                     {{ worksheetLayoutMode === 'presentation' ? 'Arbeitsblatt' : 'Präsentation' }}
                 </button> -->
-            <button @click="toggleWorksheetSolutions" class="btn btn--toggle">
+            <button
+              @click="toggleWorksheetSolutions"
+              class="btn btn--toggle"
+              :disabled="!hasGeneratedTasks"
+            >
               {{ showWorksheetSolutions ? "Aufgaben" : "Lösungen" }}
             </button>
             <button @click="generateWorksheet" class="btn btn--primary">
@@ -1175,7 +1180,7 @@
                   </h3>
                   <h4 v-if="row.heading">{{ row.heading }}</h4>
                   <div class="proof-line">
-                    <b>{{ taskNumbers[i] }})</b>
+                    <b>{{ builderNumbers[i] }})</b>
                     <div
                       class="worksheet-math"
                       v-html="getBuilderTaskMarkup(row, editor.solutions)"
@@ -1195,7 +1200,7 @@
           <h2>Qualitätsbericht</h2>
           <template v-if="editor.report">
             <p>
-              {{ tasks.length }} Aufgaben · {{ builderTotals }} ·
+              {{ tasks.length }} Aufgaben | {{ builderTotals }} ·
               {{ editor.report.length }} Hinweise
             </p>
             <p>
@@ -1210,11 +1215,11 @@
               :key="i"
               @click="jumpTo(hit.index)"
             >
-              Aufgabe {{ taskNumbers[hit.index] }} · {{ findings[hit.kind] }}
+              Aufgabe {{ builderNumbers[hit.index] }} · {{ findings[hit.kind] }}
               <span v-if="hit.other !== undefined">{{
                 hit.other === hit.index
                   ? "innerhalb der Aufgabe"
-                  : "wie bei Aufgabe " + taskNumbers[hit.other]
+                  : "wie bei Aufgabe " + builderNumbers[hit.other]
               }}</span>
               ↗
             </button>
@@ -1226,7 +1231,7 @@
         >
           <div class="toolbar-main-controls">
             <button
-              class="mini"
+              class="btn btn--export"
               @click="panel.open = !panel.open"
               aria-controls="builderCatalog"
               :aria-expanded="panel.open"
@@ -1234,7 +1239,7 @@
               ☰ Aufgaben
             </button>
             <button
-              class="mini"
+              class="btn btn--export"
               title="Rückgängig"
               aria-label="Rückgängig"
               :disabled="
@@ -1245,7 +1250,7 @@
               ↶
             </button>
             <button
-              class="mini"
+              class="btn btn--export"
               title="Wiederholen"
               aria-label="Wiederholen"
               :disabled="
@@ -1255,11 +1260,6 @@
             >
               ↷
             </button>
-            <span class="totals">
-              {{ tasks.length }} {{ tasks.length === 1 ? "Aufgabe" : "Aufgaben" }}
-              · {{ builderTotals }}
-            </span>
-            <small role="status">{{ panel.error || panel.status }}</small>
             <select
               :value="currentView"
               @change="onModuleSelect"
@@ -1274,6 +1274,11 @@
                 {{ tab.label }}
               </option>
             </select>
+            <span class="totals">
+              {{ tasks.length }} {{ tasks.length === 1 ? "Aufgabe" : "Aufgaben" }}
+              | {{ builderTotals }}
+            </span>
+            <small v-if="panel.error" role="status">{{ panel.error }}</small>
           </div>
 
           <div
@@ -1282,153 +1287,87 @@
           >
             <span class="builder-replace-hint">
               Ersetzen aktiv für Aufgabe
-              {{ taskNumbers[builderReplaceIndex] }}:
+              {{ builderNumbers[builderReplaceIndex] }}:
               {{ builderReplaceTargetLabel }}
             </span>
           </div>
 
           <div class="builder-navigation">
             <nav class="tool-categories" aria-label="Werkzeugleiste">
+              <input type="file" ref="builderImportInput" name="builderImport"
+                @change="importBuilderJSON" accept=".json" class="u-hidden-file-input" />
+              <button class="btn btn--toggle builder-solution-toggle" @click="builderToggleTaskSolutions" :disabled="!hasGeneratedTasks"
+                :aria-pressed="builderAllSolutionsVisible" title="Alle Lösungen ein- oder ausblenden">
+                Lösung
+              </button>
+              <label class="builder-format">
+                <select v-model="worksheetGroupByType" name="worksheetGroupByType"
+                  aria-label="Nummerierung" title="Nummerierung" class="settings-input">
+                  <option :value="false">Einzeln</option>
+                  <option :value="true">Bündel</option>
+                </select>
+              </label>
+              <label class="builder-format">
+                <select v-model.number="worksheetA5Pages" name="worksheetA5Pages" class="settings-input">
+                  <option :value="1">A4</option>
+                  <option :value="2">A5</option>
+                </select>
+              </label>
+              <label class="builder-format">
+                <select
+                  v-model="taskArrangementMode"
+                  name="taskArrangementMode"
+                  class="settings-input"
+                  aria-label="Anordnung"
+                >
+                  <option value="ordered">Blöcke</option>
+                  <option value="random">zufällig</option>
+                  <option value="random-ordered">zuf. Blöcke</option>
+                  <option value="individual">Individuell</option>
+                </select>
+              </label>
               <button
-                class="mini"
-                v-for="name in ['Datei', 'Bearbeiten', 'Ansicht', 'Ausgabe']"
-                :key="name"
-                :aria-expanded="panel.category === name"
-                :aria-controls="'tools-' + name"
-                @click="panel.category = panel.category === name ? null : name"
+                @click="builderResortTasks"
+                class="btn btn--export"
+                :disabled="!canResortTasks"
               >
-                {{ name }} {{ panel.category === name ? "▴" : "▾" }}
+                Anordnen
+              </button>
+              <button
+                class="btn btn--export"
+                v-if="editor.folded.size"
+                @click="editor.folded.clear()"
+              >
+                Alle Blöcke öffnen
+              </button>
+              <button class="btn btn--export" @click="runReport" :disabled="!tasks.length || builderActiveEditIndex !== null">
+                Qualität prüfen
               </button>
             </nav>
-            <button type="button" class="site-hamburger" aria-haspopup="dialog" aria-controls="module-navigation" aria-label="Module öffnen" title="Module"><span class="ui-icon ui-icon--menu" aria-hidden="true"></span></button>
-          </div>
-          <div
-            v-show="panel.category === 'Datei'"
-            id="tools-Datei"
-            class="tool-group"
-          >
-            <button
-              @click="openBuilderImportDialog"
-              class="btn btn--export"
-              type="button"
-              aria-label="Öffnen"
-              title="Öffnen"
-            >
-              Öffnen
-            </button>
-            <button
-              @click="exportBuilderJSON"
-              class="btn btn--export"
-              :disabled="!hasGeneratedTasks"
-              title="Speichern"
-            >
-              Speichern
-            </button>
-
-            <input
-              type="file"
-              ref="builderImportInput"
-              name="builderImport"
-              @change="importBuilderJSON"
-              accept=".json"
-              class="u-hidden-file-input"
-            />
-          </div>
-          <div
-            v-show="panel.category === 'Bearbeiten'"
-            id="tools-Bearbeiten"
-            class="tool-group"
-          >
-            <label class="settings-topbar-label">
-              Anordnung
-              <select
-                v-model="taskArrangementMode"
-                name="taskArrangementMode"
-                class="settings-input settings-select settings-topbar-select settings-topbar-control--arrangement"
-              >
-                <option value="ordered">Blöcke</option>
-                <option value="random">zufällig</option>
-                <option value="random-ordered">zuf. Blöcke</option>
-                <option value="individual">Individuell</option>
-              </select>
-            </label>
-            <button
-              @click="builderResortTasks"
-              class="btn btn--export"
-              :disabled="!canResortTasks"
-            >
-              Anordnen
-            </button>
-            <button class="mini" @click="showSearch" title="Strg + F">
-              Blatt durchsuchen
-            </button>
-            <details>
-              <summary>Kürzel</summary>
-              Strg + F Blatt durchsuchen · Strg + Umschalt + F Aufgabentyp
-              suchen · Strg + P Vorschau · Strg + S JSON speichern · Strg + Z
-              Rückgängig · Strg + Y Wiederholen · Strg + D Auswahl kopieren ·
-              Entf Auswahl entfernen · Esc Abbrechen
-            </details>
-          </div>
-          <div
-            v-show="panel.category === 'Ansicht'"
-            id="tools-Ansicht"
-            class="tool-group"
-          >
-            <button
-              @click="builderToggleTaskSolutions"
-              class="btn btn--toggle"
-              :disabled="!hasGeneratedTasks"
-              :aria-pressed="builderAllSolutionsVisible"
-              :class="{ 'btn--active': builderAllSolutionsVisible }"
-            >
-              Alle Lösungen
-            </button>
-            <button
-              @click="builderToggleDisplayMode"
-              class="btn btn--export"
-              :disabled="!hasGeneratedTasks"
-            >
-              {{
-                builderDisplayMode === "presentation"
-                  ? "Arbeitsblatt"
-                  : "Präsentation"
-              }}
-            </button>
-            <button
-              class="mini"
-              v-if="editor.folded.size"
-              @click="editor.folded.clear()"
-            >
-              Alle Blöcke öffnen
-            </button>
-          </div>
-          <div
-            v-show="panel.category === 'Ausgabe'"
-            id="tools-Ausgabe"
-            class="tool-group"
-          >
-            <label class="settings-topbar-label">
-              Papierformat
-              <select
-                v-model.number="worksheetA5Pages"
-                name="worksheetA5Pages"
-                class="settings-input settings-select settings-topbar-select settings-topbar-control--worksheet-pages"
-              >
-                <option :value="1">A4</option>
-                <option :value="2">A5</option>
-              </select>
-            </label>
-            <template v-if="tasks.length && builderActiveEditIndex === null">
-              <button class="mini" @click="runReport">Qualität prüfen</button>
-              <button
-                class="mini"
-                @click="showPreview(true)"
-                title="Strg + P"
-              >
-                Druckvorschau
+            <div class="worksheet-toolbar-actions builder-icon-actions">
+              <button class="btn btn--export worksheet-file-action" @click="builderToggleDisplayMode" :disabled="!hasGeneratedTasks"
+                :title="builderDisplayMode === 'presentation' ? 'Arbeitsblatt' : 'Präsentation'"
+                :aria-label="builderDisplayMode === 'presentation' ? 'Arbeitsblatt' : 'Präsentation'">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+                  <path v-if="builderDisplayMode === 'presentation'" d="M5 2h10l4 4v16H5z M8 10h8 M8 14h8 M8 18h5" />
+                  <path v-else d="M2 3h20v13H2z M12 16v5 M7 21h10 M10 7l5 2.5L10 12z" />
+                </svg>
               </button>
-            </template>
+              <button class="btn btn--export worksheet-file-action" @click="openBuilderImportDialog" aria-label="Öffnen" title="Öffnen">
+                <span class="ui-icon ui-icon--folder" aria-hidden="true"></span>
+              </button>
+              <button class="btn btn--export worksheet-file-action" @click="exportBuilderJSON" :disabled="!hasGeneratedTasks"
+                aria-label="Speichern" title="Speichern (Strg + S)">
+                <span class="ui-icon ui-icon--save" aria-hidden="true"></span>
+              </button>
+              <button class="btn btn--export worksheet-file-action" @click="showPreview(true)"
+                :disabled="!tasks.length || builderActiveEditIndex !== null"
+                aria-label="Druckvorschau" title="Druckvorschau (Strg + P)">
+                <span class="ui-icon ui-icon--print" aria-hidden="true"></span>
+              </button>
+              <button type="button" class="site-hamburger" aria-haspopup="dialog" aria-controls="module-navigation" aria-label="Module öffnen" title="Module"><span class="ui-icon ui-icon--menu" aria-hidden="true"></span></button>
+            </div>
           </div>
           <div class="batch sheet-search" v-if="editor.search">
             <input
@@ -1463,7 +1402,7 @@
           </div>
           <div
             class="batch"
-            v-if="tasks.length && builderActiveEditIndex === null"
+            v-if="panel.selection.size && builderActiveEditIndex === null"
           >
             <label
               ><input
@@ -1550,7 +1489,7 @@
             </div>
 
             <div class="batch" v-if="editor.insert !== null">
-              Vor Aufgabe {{ taskNumbers[editor.insert] }} einfügen
+              Vor Aufgabe {{ builderNumbers[editor.insert] }} einfügen
               <button class="mini" @click="editor.insert = null">
                 Abbrechen
               </button>
@@ -1575,7 +1514,11 @@
           </div>
 
           <div class="catalog-list">
-            <p v-if="!builderGroups.length && !builderStories.length">
+            <p
+              v-if="
+                !geoVisible && !fnVisible && !builderGroups.length && !builderStories.length
+              "
+            >
               Keine passenden Aufgaben. Bitte den Suchbegriff anpassen.
             </p>
             <details
@@ -1620,14 +1563,323 @@
                         : ""
                     }}
                   </button>
+                  <variant-picker v-if="builderDraftType === key && variantChoices[key]"
+                    :model-value="taskVariants[key]" :choices="variantChoices[key]" :label="story.label"
+                    @update:model-value="taskVariants[key] = $event; builderGenerateTaskPreview(key)"></variant-picker>
                 </div>
+              </div>
+            </details>
+            <details class="topic" id="function-builder" v-if="fnVisible" :open="!!panel.query">
+              <summary>Funktionen-Baukasten</summary>
+              <div class="geo-form">
+                <label class="builder-inline">Funktionsart
+                  <select v-model="fnForm.md" @change="fnResetType">
+                    <option v-for="(item,key) in functions.types" :value="key">{{ item[0] }}</option>
+                  </select>
+                </label>
+                <select v-model="fnForm.source" @change="fnSource" aria-label="Aufgabenform">
+                  <option v-for="(label,key) in functions.sourceOptions(fnForm)" :value="key">{{ label }}</option>
+                </select>
+                <select v-if="fnForm.md==='z'" v-model="fnForm.type" aria-label="Zuordnung">
+                  <option value="d">Direkt proportional</option>
+                  <option value="i">Indirekt proportional</option>
+                </select>
+                <label v-if="fnForm.md==='l'"><input type="checkbox" v-model="fnForm.second"> Zweite Gerade g(x) = mx + d</label>
+                <label><input type="checkbox" v-model="fnForm.manual"> Eigene Werte · f(x) = {{ functions.types[fnForm.md][1] }}</label>
+                <div class="fn-fields" v-if="fnForm.manual">
+                  <label v-for="key in (fnForm.md==='q' ? 'abc' : fnForm.md==='l' && fnForm.second ? 'abmd' : 'pz'.includes(fnForm.md) ? 'a' : 'ab')">
+                    {{ fnForm.md==='z' ? 'k' : key }} <input inputmode="decimal" v-model="fnForm[key]">
+                  </label>
+                  <label v-if="fnForm.md==='p'">n
+                    <select v-model="fnForm.n"><option v-for="n in functions.powers" :value="n">{{n}}</option></select>
+                  </label>
+                </div>
+                <div class="fn-options">
+                  <label v-for="(label,key) in fnOptions.basic" :key="key">
+                    <input type="checkbox" v-model="fnForm[key]"> {{ label }}
+                  </label>
+                </div>
+                <div class="fn-fields" v-if="fnForm.value || fnForm.point || fnForm.probe || (fnOptions.basic.inverse && fnForm.inverse)">
+                  <label>x <input inputmode="decimal" v-model="fnForm.x" aria-label="x-Wert für die Aufgabe"></label>
+                  <label v-if="fnForm.probe && fnForm.manual">y <input inputmode="decimal" v-model="fnForm.testY" aria-label="y-Wert der Punktprobe"></label>
+                </div>
+                <details>
+                  <summary>Weitere Ziele · {{ fnSelectedGoals }}</summary>
+                  <div class="fn-options">
+                    <label v-for="(label,key) in fnOptions.properties" :key="key">
+                      <input type="checkbox" v-model="fnForm[key]"> {{ label }}
+                    </label>
+                  </div>
+                  <div v-if="fnForm.transform" class="fn-options">
+                    <label>Faktor <input inputmode="decimal" v-model="fnForm.factor"></label>
+                    <label>Verschiebung y <input inputmode="decimal" v-model="fnForm.shift"></label>
+                  </div>
+                  <template v-if="fnForm.md==='l'">
+                    <button v-for="[key,story] in storyEntries.filter(([,s]) => s.name==='funktionen')" :key="key"
+                      class="builder-type-btn" @click="builderGenerateTaskPreview(key)">
+                      Separate Sachaufgabe{{ story.multi ? ' mit Teilaufgaben' : '' }}
+                    </button>
+                  </template>
+                </details>
+                <p v-if="fnError" role="alert">{{fnError}}</p>
+                <button class="btn btn--export settings-compact-btn" @click="fnPreview()">Aufgabe generieren</button>
+              </div>
+            </details>
+            <details
+              class="topic"
+              id="geometry-builder"
+              v-if="geoVisible"
+              :open="!!panel.query"
+            >
+              <summary>Geometrie-Baukasten</summary>
+              <div class="geo-form">
+                <label class="builder-inline"
+                  >Figur
+                  <select
+                    :value="geoForm.id"
+                    @change="geoSelect($event.target.value)"
+                  >
+                    <optgroup
+                      v-for="group in geo.groups"
+                      :label="group"
+                      :key="group"
+                    >
+                      <option
+                        v-for="f in geo.figures.filter(
+                          (f) => f.group === group,
+                        )"
+                        :key="f.id"
+                        :value="f.id"
+                      >
+                        {{ f.name }}
+                      </option>
+                    </optgroup>
+                  </select>
+                </label>
+                <label class="builder-inline" v-if="geoSpec.ground"
+                  >Grundfläche
+                  <select
+                    :value="geoForm.gf"
+                    @change="geoSelect(geoForm.id, $event.target.value)"
+                  >
+                    <option v-for="(base, key) in geo.bases" :value="key">
+                      {{ base.bezeichnung }}
+                    </option>
+                  </select>
+                </label>
+                <div class="geo-actions">
+                  <label
+                    ><input
+                      type="radio"
+                      v-model="geoForm.manual"
+                      :value="false"
+                    />
+                    Zufällig</label
+                  >
+                  <label
+                    ><input
+                      type="radio"
+                      v-model="geoForm.manual"
+                      :value="true"
+                    />
+                    Eigene Werte</label
+                  >
+                </div>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Größe</th>
+                      <th>Gegeben</th>
+                      <th>Gesucht</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="row in geoSpec.rows" :key="row.key || row.input">
+                      <td>
+                        <div class="geo-entry">
+                          <span>{{ row.label }}</span>
+                          <label
+                            class="geo-value"
+                            v-if="
+                              geoForm.manual &&
+                              row.input &&
+                              geoForm.given.includes(row.input)
+                            "
+                          >
+                            <input
+                              inputmode="decimal"
+                              :aria-label="row.label"
+                              v-model="geoForm.values[row.input]"
+                            />
+                            <span>{{ geo.unit(geoForm, row.art) }}</span>
+                          </label>
+                        </div>
+                      </td>
+                      <td>
+                        <input
+                          v-if="row.input"
+                          type="checkbox"
+                          :aria-label="'Gegeben ' + row.label"
+                          :value="row.input"
+                          v-model="geoForm.given"
+                          :disabled="geoForm.goals.includes(row.key)"
+                        />
+                      </td>
+                      <td>
+                        <input
+                          v-if="row.key"
+                          type="checkbox"
+                          :aria-label="'Gesucht ' + row.label"
+                          :value="row.key"
+                          v-model="geoForm.goals"
+                          :disabled="geoForm.given.includes(row.input)"
+                        />
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+                <button
+                  class="builder-type-btn"
+                  @click="
+                    geoForm.given = [];
+                    geoForm.goals = [];
+                    geoForm.values = {};
+                  "
+                >
+                  Auswahl zurücksetzen
+                </button>
+                <template v-if="geoForm.goals.includes('koerpermasse')">
+                  <label
+                    >Material<select v-model="geoForm.material">
+                      <option v-for="m in geo.materials">{{ m.name }}</option>
+                      <option value="">Eigene Dichte</option>
+                    </select></label
+                  >
+                  <label v-if="!geoForm.material"
+                    >Dichte ({{ geo.unit(geoForm, "dichte") }})<input
+                      inputmode="decimal"
+                      v-model="geoForm.density"
+                  /></label>
+                </template>
+                <div class="geo-pair">
+                  <label
+                    >Lösung
+                    <select v-model="geoForm.mode">
+                      <option value="table">Tabelle</option>
+                      <option value="short">Kurzlösungsweg</option>
+                      <option value="long">Ausführliche Lösung</option>
+                    </select>
+                  </label>
+                  <label
+                    ><input type="checkbox" v-model="geoForm.draw" />
+                    Zeichnung</label
+                  >
+                  <template v-if="geoForm.draw">
+                    <label
+                      >Beschriftung
+                      <select v-model="geoForm.labels">
+                        <option value="name">Nur Bezeichnung</option>
+                        <option value="value">Nur Maße</option>
+                        <option value="both">Beides</option>
+                      </select>
+                    </label>
+                    <label
+                      >Schriftgröße
+                      <input
+                        type="number"
+                        min="6"
+                        max="60"
+                        step="1"
+                        :value="geoForm.fontSize"
+                        @change="geoSetSize($event.target)"
+                      />
+                    </label>
+                    <label class="geo-width">
+                      Zeichnung {{ geoForm.width }} %
+                      <input type="range" min="15" max="85" step="1"
+                        v-model.number="geoForm.width" />
+                    </label>
+                  </template>
+                </div>
+                <details>
+                  <summary>Weitere Einstellungen</summary>
+                  <template v-if="geoSpec.presets.length">
+                    <small>Vorgaben für den Rechenweg</small>
+                    <div class="geo-actions">
+                      <button
+                        v-for="preset in geoSpec.presets"
+                        :key="preset.name"
+                        class="builder-type-btn"
+                        @click="
+                          geoForm.given = [...preset.given];
+                          geoForm.goals = [...preset.goals];
+                        "
+                      >
+                        {{ preset.name }}
+                      </button>
+                    </div>
+                  </template>
+                  <div class="geo-pair">
+                    <label
+                      >Einheit<select v-model="geoForm.unit">
+                        <option v-for="u in ['mm', 'cm', 'dm', 'm']">
+                          {{ u }}
+                        </option>
+                      </select></label
+                    >
+                    <label
+                      >Rundung<select v-model="geoForm.round">
+                        <option value="durchgehend">Immer 2 Stellen</option>
+                        <option value="zwischen">4 → 2 Stellen</option>
+                        <option value="exakt">Exakt → 2 Stellen</option>
+                      </select></label
+                    >
+                    <label
+                      v-if="
+                        geoForm.id === 'viereck-allgemein' ||
+                        (geoSpec.ground && geoForm.gf === 'allgemein')
+                      "
+                      >Diagonale<select v-model="geoForm.diagonal">
+                        <option value="auto">Automatisch</option>
+                        <option>AC</option>
+                        <option>BD</option>
+                      </select></label
+                    >
+                    <template v-if="geoSpec.solid && geoForm.draw">
+                      <label
+                        >Darstellung<select v-model="geoForm.view">
+                          <option value="schraegbild">Schrägbild</option>
+                          <option
+                            v-if="geoForm.id !== 'koerper-kugel'"
+                            value="netz"
+                          >
+                            Netz
+                          </option>
+                          <option value="zweitafelbild">Zweitafelbild</option>
+                        </select></label
+                      >
+                      <label
+                        ><input type="checkbox" v-model="geoForm.standard" />
+                        Nicht maßstäblich</label
+                      >
+                    </template>
+                  </div>
+                  <small>{{ geoSpec.hint }}</small>
+                </details>
+                <p v-if="geoError" role="alert">{{ geoError }}</p>
+                <button
+                  class="btn btn--export settings-compact-btn"
+                  @click="geoPreview(!geoForm.manual)"
+                >
+                  Aufgabe generieren
+                </button>
               </div>
             </details>
             <details
               class="topic"
               v-for="group in builderGroups"
               :key="group.id"
-              :open="!!panel.query || group.id === builderGroups[0].id"
+              :open="!!panel.query"
             >
               <summary>
                 {{ group.label }} <small>({{ group.entries.length }})</small>
@@ -1669,11 +1921,28 @@
             v-if="builderDraftTask"
           >
             <div class="builder-draft-header">
-              <strong>{{
-                typeLabels[builderDraftTask.type] ?? builderDraftTask.type
+              <div
+                v-if="builderDraftTask.geometry?.draw"
+                class="geo-actions geo-edit-actions"
+              >
+                <button class="mini" @click="geoEnlarge">
+                  Zeichnung vergrößern
+                </button>
+                <button
+                  class="mini"
+                  :disabled="!Object.keys(geoForm.offsets).length"
+                  @click="geoForm.offsets = {}"
+                >
+                  Positionen zurücksetzen
+                </button>
+              </div>
+              <strong v-else>{{
+                builderDraftTask.functionConfig ? "Funktionen" : builderDraftTask.geometry
+                  ? "Geometrie"
+                  : (typeLabels[builderDraftTask.type] ?? builderDraftTask.type)
               }}</strong>
               <span v-if="builderReplaceIndex !== null"
-                >Ersetzt Aufgabe {{ taskNumbers[builderReplaceIndex] }}</span
+                >Ersetzt Aufgabe {{ builderNumbers[builderReplaceIndex] }}</span
               >
             </div>
             <div
@@ -1681,8 +1950,63 @@
                 'builder-draft-math',
                 { 'is-solution': builderShowPreviewSolution },
               ]"
+              v-on="geoLabelEvents"
               v-html="builderDraftMarkup"
             ></div>
+            <template v-if="builderDraftTask.geometry?.draw">
+              <dialog
+                ref="geoDialog"
+                class="geo-dialog"
+                aria-label="Zeichnung bearbeiten"
+                @close="geoZoom = false"
+                @keydown.stop
+              >
+                <div class="geo-actions">
+                  <strong>Zeichnung bearbeiten</strong>
+                  <button class="btn btn--primary" @click="geoDialog.close()">
+                    Fertig
+                  </button>
+                </div>
+                <div class="geo-pair">
+                  <label
+                    >Beschriftung
+                    <select v-model="geoForm.labels">
+                      <option value="name">Nur Bezeichnung</option>
+                      <option value="value">Nur Maße</option>
+                      <option value="both">Beides</option>
+                    </select>
+                  </label>
+                  <label
+                    >Schriftgröße
+                    <input
+                      type="number"
+                      min="6"
+                      max="60"
+                      step="1"
+                      :value="geoForm.fontSize"
+                      @change="geoSetSize($event.target)"
+                    />
+                  </label>
+                </div>
+                <div
+                  v-if="geoZoom"
+                  v-on="geoLabelEvents"
+                  v-html="builderDraftTask.textDisplay"
+                ></div>
+                <div class="geo-actions">
+                  <small
+                    >Beschriftungen ziehen, mit Doppelklick zurücksetzen.</small
+                  >
+                  <button
+                    class="mini"
+                    :disabled="!Object.keys(geoForm.offsets).length"
+                    @click="geoForm.offsets = {}"
+                  >
+                    Alle zurücksetzen
+                  </button>
+                </div>
+              </dialog>
+            </template>
             <div class="builder-draft-actions">
               <button
                 @click="builderTogglePreviewSolution"
@@ -1691,7 +2015,12 @@
                 {{ builderShowPreviewSolution ? "Aufgabe" : "Lösung" }}
               </button>
               <button
-                @click="builderGenerateTaskPreview(builderDraftType)"
+                v-if="!builderDraftTask.geometry?.manual && !builderDraftTask.functionConfig?.manual"
+                @click="
+                  builderDraftTask.functionConfig ? fnPreview() : builderDraftTask.geometry
+                    ? geoPreview(true)
+                    : builderGenerateTaskPreview(builderDraftType)
+                "
                 class="btn btn--export settings-compact-btn"
               >
                 Neu würfeln
@@ -1790,50 +2119,6 @@
                 @drop.prevent="builderHandleDrop(index)"
                 @dragend="builderHandleDragEnd"
               >
-                <div class="row-divider" v-if="builderActiveEditIndex === null">
-                  <button
-                    class="mini plus-menu"
-                    aria-label="Einfügen und Gliederung"
-                    title="Einfügen und Gliederung"
-                    @click.stop="
-                      panel.menu =
-                        panel.menu === 'add' + index ? null : 'add' + index
-                    "
-                    :aria-expanded="panel.menu === 'add' + index"
-                  >
-                    ＋
-                  </button>
-                  <div class="task-menu" v-if="panel.menu === 'add' + index">
-                    <button
-                      class="mini"
-                      @click="insertBefore(index)"
-                      :aria-pressed="editor.insert === index"
-                    >
-                      ＋ Davor einfügen
-                    </button>
-                    <button class="mini" @click="editLayout(index, 'heading')">
-                      {{
-                        task.heading ? "Überschrift ändern" : "+ Überschrift"
-                      }}
-                    </button>
-                    <button
-                      class="mini"
-                      @click="editLayout(index, 'blockTitle')"
-                    >
-                      {{ task.blockTitle ? "Block ändern" : "+ Block" }}
-                    </button>
-                    <button
-                      v-if="index"
-                      class="mini"
-                      @click="editLayout(index, 'pageBreak')"
-                      :aria-pressed="!!task.pageBreak"
-                    >
-                      {{
-                        task.pageBreak ? "Umbruch entfernen" : "+ Seitenumbruch"
-                      }}
-                    </button>
-                  </div>
-                </div>
                 <form
                   class="layout-form"
                   v-if="editor.layout?.index === index"
@@ -1925,21 +2210,67 @@
                 </h3>
                 <div v-show="!foldedRows[index]">
                   <div class="builder-task-meta">
+                    <div class="row-divider" v-if="builderActiveEditIndex === null">
+                      <button
+                        class="mini plus-menu"
+                        aria-label="Einfügen und Gliederung"
+                        title="Einfügen und Gliederung"
+                        @click.stop="
+                          panel.menu =
+                            panel.menu === 'add' + index ? null : 'add' + index
+                        "
+                        :aria-expanded="panel.menu === 'add' + index"
+                      >
+                        ＋
+                      </button>
+                      <div class="task-menu" v-if="panel.menu === 'add' + index">
+                        <button
+                          class="mini"
+                          @click="insertBefore(index)"
+                          :aria-pressed="editor.insert === index"
+                        >
+                          ＋ Davor einfügen
+                        </button>
+                        <button class="mini" @click="editLayout(index, 'heading')">
+                          {{
+                            task.heading ? "Überschrift ändern" : "+ Überschrift"
+                          }}
+                        </button>
+                        <button
+                          class="mini"
+                          @click="editLayout(index, 'blockTitle')"
+                        >
+                          {{ task.blockTitle ? "Block ändern" : "+ Block" }}
+                        </button>
+                        <button
+                          v-if="index"
+                          class="mini"
+                          @click="editLayout(index, 'pageBreak')"
+                          :aria-pressed="!!task.pageBreak"
+                        >
+                          {{
+                            task.pageBreak ? "Umbruch entfernen" : "+ Seitenumbruch"
+                          }}
+                        </button>
+                      </div>
+                    </div>
                     <input
                       v-if="builderActiveEditIndex === null"
                       type="checkbox"
                       :value="task"
                       v-model="panel.selection"
-                      :aria-label="'Aufgabe ' + (index + 1) + ' auswählen'"
+                      :aria-label="'Aufgabe ' + builderNumbers[index] + ' auswählen'"
                     />
                     <span class="builder-task-number"
                       >{{
-                        taskNumbers[index] ??
-                        taskNumbers.filter(Number.isInteger).length + 1
+                        builderNumbers[index] ??
+                        worksheetTaskColumns.left.filter((entry) => !entry.task.zusatzaufgabe).length + 1
                       }})</span
                     >
                     <strong>{{
-                      typeLabels[task.type] || task.type || "Eigene Aufgabe"
+                      task.functionConfig ? "Funktionen" : task.geometry
+                        ? "Geometrie"
+                        : typeLabels[task.type] || task.type || "Eigene Aufgabe"
                     }}</strong>
                     <span
                       v-if="
@@ -1974,7 +2305,9 @@
                         title="Neu würfeln"
                         aria-label="Neu würfeln"
                         @click.stop="builderRerollTask(index)"
-                        v-if="task.type"
+                        v-if="
+                          task.type || (task.functionConfig && !task.functionConfig.manual) || (task.geometry && !task.geometry.manual)
+                        "
                       >
                         <svg viewBox="0 0 24 24" aria-hidden="true">
                           <path d="M21 4v6h-6M21 10a9 9 0 1 0 0 5" />
@@ -1984,7 +2317,11 @@
                         class="mini"
                         title="Bearbeiten"
                         aria-label="Bearbeiten"
-                        @click.stop="builderBeginInlineEdit(index)"
+                        @click.stop="
+                          task.functionConfig ? fnEdit(index) : task.geometry
+                            ? geoEdit(index)
+                            : builderBeginInlineEdit(index)
+                        "
                         :disabled="builderActiveEditIndex !== null"
                       >
                         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -2029,6 +2366,12 @@
                             </option>
                           </select></label
                         >
+                        <button
+                          v-if="task.geometry || task.functionConfig"
+                          @click="builderBeginInlineEdit(index)"
+                        >
+                          Text und Punkte bearbeiten
+                        </button>
                         <button @click="builderDuplicateTask(index)">
                           Duplizieren
                         </button>
@@ -2062,7 +2405,8 @@
                             :name="'builderEdit-' + field"
                             :required="!!builderNewTask && field === 'task'"
                             class="builder-edit-textarea"
-                            rows="6"
+                            rows="1"
+                            v-fit-content
                           ></textarea>
                         </label>
                         <div
@@ -2105,6 +2449,26 @@
                             ⧉
                           </button>
                         </div>
+                        <div
+                          v-if="field === 'task' && !task.type"
+                          class="builder-image-tools"
+                          @dragover.prevent.stop
+                          @drop.prevent.stop="loadBuilderImage($event.dataTransfer.files[0])"
+                        >
+                          <label class="builder-image-drop">
+                            <input type="file" accept="image/png,image/jpeg,image/webp,image/gif"
+                              @change="loadBuilderImage($event.target.files[0]); $event.target.value = ''" />
+                            <img v-if="builderImage.src" :src="builderImage.src" alt="Vorschau" />
+                            {{ builderImage.busy ? 'Lädt…' : builderImage.src ? 'Bild ersetzen' : '+ Bild auswählen oder hier ablegen' }}
+                          </label>
+                          <template v-if="builderImage.src">
+                            <label>Breite rechts
+                              <input type="number" min="1" max="99" required v-model.number="builderImage.width" /> %
+                            </label>
+                            <button type="button" class="mini" @click="resetBuilderImage()">Entfernen</button>
+                          </template>
+                          <span v-if="builderImage.error" role="alert">{{ builderImage.error }}</span>
+                        </div>
                         <span class="builder-prompt-status" role="status">{{
                           builderPromptFeedback?.field === field
                             ? builderPromptFeedback.status
@@ -2128,100 +2492,6 @@
                         </label>
                       </div>
                     </div>
-                    <details class="topic">
-                      <summary>Antwortbereich und Punkte</summary>
-                      <div class="builder-space-fields">
-                        <label class="builder-edit-label">
-                          <span>Platz nach der Aufgabe</span>
-                          <select
-                            v-model="builderEditSpace.kind"
-                            class="settings-input"
-                          >
-                            <option value="none">
-                              Kein zusätzlicher Platz
-                            </option>
-                            <option value="blank">Freier Platz</option>
-                            <option value="grid">Karofeld</option>
-                          </select>
-                        </label>
-                        <label
-                          v-if="builderEditSpace.kind === 'blank'"
-                          class="builder-edit-label"
-                        >
-                          <span>Höhe (cm)</span>
-                          <input
-                            v-model.trim="builderEditSpace.height"
-                            type="text"
-                            inputmode="decimal"
-                            class="settings-input builder-space-number"
-                            :aria-invalid="!builderSpaceValid"
-                          />
-                        </label>
-                        <template v-if="builderEditSpace.kind === 'grid'">
-                          <label class="builder-edit-label">
-                            <span>Zeilen</span>
-                            <input
-                              v-model.number="builderEditSpace.rows"
-                              type="number"
-                              min="1"
-                              max="100"
-                              step="1"
-                              required
-                              class="settings-input builder-space-number"
-                            />
-                          </label>
-                          <label class="builder-edit-label">
-                            <span>Spalten</span>
-                            <input
-                              v-model.number="builderEditSpace.columns"
-                              type="number"
-                              min="1"
-                              max="100"
-                              step="1"
-                              required
-                              class="settings-input builder-space-number"
-                            />
-                          </label>
-                        </template>
-                        <button
-                          v-if="builderEditPoints === null"
-                          type="button"
-                          class="btn btn--export settings-compact-btn"
-                          @click="builderEditPoints = 1"
-                        >
-                          Punktzahl hinzufügen
-                        </button>
-                        <template v-else>
-                          <label class="builder-edit-label">
-                            <span>Maximalpunktzahl</span>
-                            <input
-                              v-model.number="builderEditPoints"
-                              type="number"
-                              min="0"
-                              step="any"
-                              required
-                              class="settings-input builder-space-number"
-                            />
-                          </label>
-                          <button
-                            type="button"
-                            class="btn btn--back settings-compact-btn"
-                            @click="builderEditPoints = null"
-                          >
-                            Punktzahl entfernen
-                          </button>
-                        </template>
-                        <button
-                          type="button"
-                          class="btn btn--toggle settings-compact-btn"
-                          :aria-pressed="builderEditBonus"
-                          :class="{ 'btn--active': builderEditBonus }"
-                          @click="builderEditBonus = !builderEditBonus"
-                        >
-                          Zusatzaufgabe
-                        </button>
-                      </div>
-                    </details>
                     <p
                       v-if="!builderSpaceValid"
                       class="builder-space-error"
@@ -2233,25 +2503,117 @@
                           : "Gib für Zeilen und Spalten ganze Zahlen von 1 bis 100 ein."
                       }}
                     </p>
-                    <div class="builder-task-actions">
-                      <button
-                        type="submit"
-                        class="btn btn--primary settings-compact-btn"
-                        :disabled="
-                          !builderSpaceValid ||
-                          !builderPointsValid ||
-                          (!!builderNewTask && !builderEditTexts.task.trim())
-                        "
+                    <div class="builder-space-fields">
+                      <label class="builder-edit-label">
+                        <span>Platz nach der Aufgabe</span>
+                        <select
+                          v-model="builderEditSpace.kind"
+                          class="settings-input"
+                        >
+                          <option value="none">
+                            Kein zusätzlicher Platz
+                          </option>
+                          <option value="blank">Freier Platz</option>
+                          <option value="grid">Karofeld</option>
+                        </select>
+                      </label>
+                      <label
+                        v-if="builderEditSpace.kind === 'blank'"
+                        class="builder-edit-label"
                       >
-                        Speichern
+                        <span>Höhe (cm)</span>
+                        <input
+                          v-model.trim="builderEditSpace.height"
+                          type="text"
+                          inputmode="decimal"
+                          class="settings-input builder-space-number"
+                          :aria-invalid="!builderSpaceValid"
+                        />
+                      </label>
+                      <template v-if="builderEditSpace.kind === 'grid'">
+                        <label class="builder-edit-label">
+                          <span>Zeilen</span>
+                          <input
+                            v-model.number="builderEditSpace.rows"
+                            type="number"
+                            min="1"
+                            max="100"
+                            step="1"
+                            required
+                            class="settings-input builder-space-number"
+                          />
+                        </label>
+                        <label class="builder-edit-label">
+                          <span>Spalten</span>
+                          <input
+                            v-model.number="builderEditSpace.columns"
+                            type="number"
+                            min="1"
+                            max="100"
+                            step="1"
+                            required
+                            class="settings-input builder-space-number"
+                          />
+                        </label>
+                      </template>
+                      <button
+                        v-if="builderEditPoints === null"
+                        type="button"
+                        class="btn btn--export settings-compact-btn"
+                        @click="builderEditPoints = 1"
+                      >
+                        Punktzahl hinzufügen
                       </button>
+                      <template v-else>
+                        <label class="builder-edit-label">
+                          <span>Maximalpunktzahl</span>
+                          <input
+                            v-model.number="builderEditPoints"
+                            type="number"
+                            min="0"
+                            step="any"
+                            required
+                            class="settings-input builder-space-number"
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          class="btn btn--back settings-compact-btn"
+                          @click="builderEditPoints = null"
+                        >
+                          Punktzahl entfernen
+                        </button>
+                      </template>
                       <button
                         type="button"
-                        @click="builderCancelInlineEdit"
-                        class="btn btn--back settings-compact-btn"
+                        class="btn btn--toggle settings-compact-btn"
+                        :aria-pressed="builderEditBonus"
+                        :class="{ 'btn--active': builderEditBonus }"
+                        @click="builderEditBonus = !builderEditBonus"
                       >
-                        Abbrechen
+                        Zusatzaufgabe
                       </button>
+                      <div class="builder-task-actions">
+                        <button
+                          type="submit"
+                          class="btn btn--primary settings-compact-btn"
+                          :disabled="
+                            !builderSpaceValid ||
+                            !builderPointsValid ||
+                            builderImage.busy ||
+                            (!!builderNewTask && !builderEditTexts.task.trim())
+                          "
+                        >
+                          Speichern
+                        </button>
+                        <button
+                          type="button"
+                          @click="builderCancelInlineEdit(true)"
+                          class="btn btn--back settings-compact-btn"
+                        >
+                          Abbrechen
+                        </button>
+                      </div>
                     </div>
                   </form>
 
@@ -2606,7 +2968,7 @@
             </button>
             <button
               @click="openPresentationImportDialog"
-              class="btn btn--export"
+              class="btn btn--export worksheet-file-action"
               type="button"
               aria-label="Öffnen"
               title="Öffnen"
@@ -2615,7 +2977,7 @@
             </button>
             <button
               @click="exportJSON"
-              class="btn btn--export"
+              class="btn btn--export worksheet-file-action"
               title="Speichern"
             >
               <span class="ui-icon ui-icon--save" aria-hidden="true"></span>
@@ -2630,7 +2992,7 @@
             />
             <button
               @click="toggleDarkMode"
-              class="btn btn--theme"
+              class="btn btn--theme worksheet-file-action"
               :title="
                 isDarkMode
                   ? 'Auf Hell-Modus wechseln'
@@ -2641,7 +3003,7 @@
             </button>
             <button
               @click="togglePresentationFullWindow()"
-              class="btn btn--export"
+              class="btn btn--export worksheet-file-action"
               :class="{ 'btn--active': presentationFullWindow }"
               :title="
                 presentationFullWindow
@@ -2842,6 +3204,10 @@
       </dialog>
     </div>
 
+    <script src="../js/solver/net-solver.js"></script>
+    <script src="../js/renderer/net-renderer.js"></script>
+    <script src="../js/solver/function-solver.js"></script>
+    <script src="../js/renderer/function-renderer.js"></script>
     <script src="../js/utils.js"></script>
     <script src="../js/modules/share-link.js?v=lgs-varianten"></script>
     <script src="../js/solver/solver-base.js"></script>
@@ -2854,6 +3220,12 @@
     <script src="../js/renderer/triangle-renderer.js"></script>
     <script src="../js/renderer/quadrilateral-renderer.js"></script>
     <script src="../js/renderer/solid-renderer.js"></script>
+    <script src="../js/solver/circle-solver.js"></script>
+    <script src="../js/renderer/circle-renderer.js"></script>
+    <script src="../js/geometrie-aufgaben.js"></script>
+    <script src="../js/geometrie-ausgabe.js"></script>
+    <script src="./function-builder.js"></script>
+    <script src="./geometry-builder.js"></script>
     <script src="./task-types.js?v=lgs-varianten"></script>
     <script src="../js/solver/probability-solver.js"></script>
     <script src="../js/renderer/tree-renderer.js"></script>

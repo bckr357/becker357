@@ -275,3 +275,20 @@ Der Renderer verwendet `zeichnungsmasse` für die Geometrie und die Pflichtmaßp
 Eine Figurdefinition mit `zeichenmasse(daten, optionen)` darf vor der Pflichtmaßprüfung eine Standardvorlage einsetzen. So kann der Körperrenderer bei `standardgeometrie: true` auch ein Ergebnis aus Volumen und Dichte zeichnen. In diesem Fall blendet er Zahlenwerte und Legende aus. Eine maßstäbliche Zeichnung erfordert die Maße der konkreten Figur.
 
 Bei Körpern liefert `versatzMoeglich(typ)` den Wert `false`. Die Option `zeichnungsversatz` bleibt dort ohne Wirkung.
+
+## Funktionen
+
+Nach dem [Funktionssolver](../solver/SOLVER-FORMAT.md#funktionen) wird `function-renderer.js` geladen. `MTGFunctionRenderer` akzeptiert ein Ergebnis oder mehrere Ergebnisse derselben Funktionsart und Winkeleinheit.
+
+```js
+const graph = MTGFunctionSolver.berechne("l", { a: 2, b: 1, show: true });
+const svg = MTGFunctionRenderer.zeichneAlsSvg(graph, {
+  W: 420, H: 320, sc: 30, step: 1, gridStep: 0.5, tri: true
+});
+```
+
+`W` und `H` bestimmen die Größe, `ox` und `oy` den Ursprung in Pixeln. `sc` ist die Zahl der Pixel je Einheit. `step` steuert die Achsenbeschriftung, `gridStep` das Raster. `tri` zeigt das Steigungsdreieck, `zero` besondere Punkte und `par` die Parameter. `labels: false` blendet Graphennamen aus. Für eine vollständige Gleichung wird beim Berechnen `show: true` gesetzt.
+
+`zeichneAlsSvg` erzeugt eigenständiges SVG. `zeichneAlsTexSvg` stellt mathematische Beschriftungen für MathJax bereit. `zeichne(ziel, ergebnis, optionen)` setzt das SVG ins Zielelement ein. Für Animationen verwendet die UI dieselbe Zeichenroutine über `zeichneCanvas(ctx, md, funktionen, optionen)`.
+
+Die Modultests laufen mit `node --test tests/function-modules.test.js`.

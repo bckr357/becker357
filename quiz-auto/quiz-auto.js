@@ -518,7 +518,9 @@ const app = createApp({
           ?.scrollIntoView({ block: "start" });
         return;
       }
-      taskInputRef.value?.focusInput?.();
+      if (currentTask.value?.answer?.kind === "choice")
+        taskInputRef.value?.focus?.();
+      else taskInputRef.value?.focusInput?.();
     };
 
     const showConfetti = (target = taskCardRef.value) => {
@@ -593,6 +595,7 @@ const app = createApp({
       const task = currentTask.value;
       task.checked = true;
       task.correct = quizAutoGrading.isCorrect(task.answer, task.userInput);
+      task.partial = !task.correct && quizAutoGrading.isPartial(task.answer, task.userInput);
 
       stats.totalChecked++;
       if (task.correct) {
