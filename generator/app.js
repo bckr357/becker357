@@ -435,6 +435,22 @@ createApp({
       }
       return [...groups.values()].filter((group) => group.entries.length > 0);
     });
+    const settingsTypeSections = computed(() => {
+      const groups = activeVisibleTypeGroups.value;
+      const sections = [{ id: "stories" }, { id: "topics", groups }];
+      if (state.currentView.value !== "worksheet") return sections;
+
+      const truthGroup = groups.find((group) =>
+        group.entries.some(([key]) => key === "wahr_falsch"),
+      );
+      if (!truthGroup) return sections;
+
+      return [
+        { id: "truth", groups: [truthGroup] },
+        { id: "stories" },
+        { id: "topics", groups: groups.filter((group) => group !== truthGroup) },
+      ];
+    });
 
     if (initialShareConfig.types && initialShareConfig.types.length > 0) {
       const initialTypes = new Set(initialShareConfig.types);
@@ -995,6 +1011,15 @@ createApp({
     let builderResizeStartWidth = 0;
     const builderDragIndex = ref(null);
     const builderToolbar = ref(null);
+    watch(builderToolbar, (toolbar, _, onCleanup) => {
+      if (!toolbar) return;
+      const view = toolbar.parentElement;
+      const observer = new ResizeObserver(() => {
+        view.style.setProperty("--toolbar-height", toolbar.offsetHeight + "px");
+      });
+      observer.observe(toolbar, { box: "border-box" });
+      onCleanup(() => observer.disconnect());
+    });
     let builderDragScrollFrame = 0;
     let builderDragScrollSpeed = 0;
     const builderEditingIndex = ref(null);
@@ -1149,22 +1174,6 @@ createApp({
       return typeLabels[typeKey] || typeKey || "Eigene Aufgabe";
     });
 
-    const builderTaskTypeStats = computed(() => {
-      const counts = Object.fromEntries(
-        Object.keys(typeLabels).map((type) => [type, 0]),
-      );
-      state.tasks.value.forEach((task) => {
-        if (task && typeof task.type === "string") {
-          counts[task.type] = (counts[task.type] ?? 0) + 1;
-        }
-      });
-      return Object.entries(typeLabels).map(([type, label]) => ({
-        type,
-        label,
-        count: counts[type] ?? 0,
-      }));
-    });
-
     const readBuilderData = (key, fallback) => {
       try {
         return (
@@ -1175,13 +1184,10 @@ createApp({
       }
     };
     const savedSheet = readBuilderData("sheet", null);
-    const favorites = readBuilderData("favorites", []);
     const panel = reactive({
       open: !window.matchMedia("(max-width: 900px)").matches,
       query: "",
-      favoritesOnly: false,
       category: null,
-      favorites: new Set(Array.isArray(favorites) ? favorites : []),
       count: 1,
       selection: new Set(),
       past: [],
@@ -1201,13 +1207,7 @@ createApp({
         return false;
       }
     };
-    const toggleFavorite = (key) => {
-      if (panel.favorites.has(key)) panel.favorites.delete(key);
-      else panel.favorites.add(key);
-      writeBuilderData("favorites", [...panel.favorites]);
-    };
-    const matchesType = (key, label, topic) =>
-      (!panel.favoritesOnly || panel.favorites.has(key)) &&
+    const matchesType = (label, topic) =>
       (topic + " " + label)
         .toLocaleLowerCase("de")
         .includes(panel.query.trim().toLocaleLowerCase("de"));
@@ -1215,28 +1215,34 @@ createApp({
       activeVisibleTypeGroups.value
         .map((group) => ({
           ...group,
-          entries: group.entries.filter(([key, label]) =>
-            matchesType(key, label, group.label),
+          entries: group.entries.filter(([, label]) =>
+            matchesType(label, group.label),
           ),
         }))
         .filter((group) => group.entries.length),
     );
     const builderStories = computed(() =>
-      storyEntries.value.filter(([key, story]) =>
-        matchesType(key, story.label, "Sachaufgaben"),
+      storyEntries.value.filter(([, story]) =>
+        matchesType(story.label, "Sachaufgaben-Baukasten"),
       ),
+    );
+    const rowsForPrint = computed(() =>
+      state.tasks.value.map((task) => state.taskForSourceFormat(task)),
+    );
+    const builderTaskPoints = computed(() =>
+      rowsForPrint.value.map((row) => state.getWorksheetTaskPoints(row, 1)),
     );
     const builderTotals = computed(() => {
       let points = 0,
         bonus = 0;
-      for (const task of state.tasks.value) {
-        const n = Number(task.punkte) || 0;
+      for (const [index, task] of state.tasks.value.entries()) {
+        const n = builderTaskPoints.value[index];
         if (task.zusatzaufgabe) bonus += n;
         else points += n;
       }
       return (
         points.toLocaleString("de-DE") +
-        " Punkte" +
+        (points === 1 ? " Punkt" : " Punkte") +
         (bonus ? " + " + bonus.toLocaleString("de-DE") + " Bonus" : "")
       );
     });
@@ -1440,16 +1446,14 @@ createApp({
       layout: null,
       folded: new Set(),
     });
-    const rowsForPrint = computed(() =>
-      state.tasks.value.map((task) => state.taskForSourceFormat(task)),
-    );
     const blockAt = (index) => {
       const tasks = state.tasks.value;
       let end = index + 1;
       while (end < tasks.length && !tasks[end].blockTitle) end++;
       const rows = tasks.slice(index, end);
       const points = rows.reduce(
-        (n, t) => n + (t.zusatzaufgabe ? 0 : Number(t.punkte) || 0),
+        (sum, task, offset) =>
+          sum + (task.zusatzaufgabe ? 0 : builderTaskPoints.value[index + offset]),
         0,
       );
       return { rows, points: points.toLocaleString("de-DE"), end };
@@ -2379,10 +2383,12 @@ createApp({
       if (builderDragIndex.value === null || !toolbar) return;
 
       const bounds = toolbar.getBoundingClientRect();
+      const sheet = toolbar.parentElement.querySelector(".builder-main");
+      const { left, right } = sheet.getBoundingClientRect();
       const { clientX, clientY } = event;
       const bottom = window.innerHeight;
       const edge = Math.min(72, (bottom - bounds.bottom) / 3);
-      if (edge <= 0 || clientX < bounds.left || clientX >= bounds.right) {
+      if (edge <= 0 || clientX < left || clientX >= right) {
         builderStopDragScroll();
         return;
       }
@@ -2941,7 +2947,7 @@ createApp({
       gradeOptions,
       visibleTypeEntries,
       activeVisibleTypeKeys,
-      activeVisibleTypeGroups,
+      settingsTypeSections,
       storyEntries,
       storyMulti,
       changeStoryMode,
@@ -3018,7 +3024,6 @@ createApp({
       builderStartReplaceTask,
       builderCancelReplaceTask,
       builderApplyDraftReplacement,
-      builderTaskTypeStats,
       editor,
       blockAt,
       moveBlock,
@@ -3038,7 +3043,7 @@ createApp({
       panel,
       builderGroups,
       builderStories,
-      toggleFavorite,
+      builderTaskPoints,
       builderTotals,
       changeHistory,
       bulkChange,

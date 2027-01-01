@@ -1,5 +1,26 @@
 (() => {
-  if (window.parent === window || location.hash !== "#generator") return;
+  if (window.parent === window) {
+    for (const file of ["typography", "shell"]) {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = "../../css/" + file + ".css";
+      document.head.append(link);
+    }
+    const theme = document.createElement("script");
+    theme.src = "../../js/modules/site-theme.js";
+    const shell = document.createElement("script");
+    shell.src = "../../js/modules/site-shell.js";
+    shell.dataset.navigationOnly = "";
+    shell.onload = () => {
+      const button = window.MTGSiteShell.createMenuButton();
+      button.classList.add("collection-menu");
+      document.body.prepend(button);
+    };
+    theme.async = shell.async = false;
+    document.head.append(theme, shell);
+    return;
+  }
+  if (location.hash !== "#generator") return;
 
   const base = document.createElement("base");
   base.target = "_blank";

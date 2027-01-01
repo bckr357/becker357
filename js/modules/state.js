@@ -196,6 +196,7 @@ window.MTGStateModule = {
       gtNumber,
       worksheetA5Pages,
       taskForSourceFormat,
+      getWorksheetTaskPoints,
       worksheetGroupByType,
       weights,
       detailedSolutions,

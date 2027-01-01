@@ -14,39 +14,18 @@
       desc: "Alle Module im Überblick",
     },
     {
-      key: "generator",
-      label: "Aufgabengenerator",
-      icon: "sheet",
-      url: "generator/",
-      desc: "Aufgaben ohne TR & TW",
-    },
-    {
-      key: "visualisierung",
-      label: "Visualisierung",
-      icon: "chart",
-      url: "visualisierung/",
-      desc: "Interaktive Mathe-Werkzeuge",
-    },
-    {
-      key: "quiz",
-      label: "Quiz für die ganze Klasse",
-      icon: "group",
-      url: "quiz/",
-      desc: "Gemeinsam im Unterricht spielen",
-    },
-    {
       key: "quiz-auto",
       label: "Mathe-Quiz",
       icon: "target",
       url: "quiz-auto/",
-      desc: "Kostenloses freies Üben",
+      desc: "Frei üben oder mit Anmeldung lernen",
     },
     {
-      key: "teacher-dashboard",
-      label: "Lehrer-Dashboard",
-      icon: "group",
-      url: "quiz-auto/teacher-dashboard.html",
-      desc: "Klassen und Anwesenheit",
+      key: "generator",
+      label: "Arbeitsblatt-Generator",
+      icon: "sheet",
+      url: "generator/",
+      desc: "Arbeitsblätter und Aufgaben erstellen",
     },
     {
       key: "lexikon",
@@ -56,11 +35,11 @@
       desc: "Begriffe und Beispiele",
     },
     {
-      key: "powerpoint",
-      label: "PowerPoint",
-      icon: "sheet",
-      url: "powerpoint/",
-      desc: "Aufgaben für Folien kopieren",
+      key: "visualisierung",
+      label: "Interaktive Werkzeuge",
+      icon: "chart",
+      url: "visualisierung/",
+      desc: "Mathematische Konzepte visualisieren",
     },
   ];
 
@@ -69,48 +48,54 @@
     "data-navigation-only",
   );
 
+  const root = new URL("../../", document.currentScript.src);
+
   function getBaseHref() {
-    // Zuverlässig für file:// (Windows) UND http:// (Live Server):
-    // Prüfe nur, ob das letzte Verzeichnis-Segment ein bekannter Unterordner ist.
-    const path = window.location.pathname;
-    const dir = path.substring(0, path.lastIndexOf("/"));
-    const lastSegment = dir.split("/").filter(Boolean).pop() || "";
-    const SUBFOLDERS = [
-      "generator",
-      "lexikon",
-      "powerpoint",
-      "quiz",
-      "quiz-auto",
-      "kompetenzraster",
-      "rechner-tools",
-      "visualisierung",
-    ];
-    return SUBFOLDERS.includes(lastSegment) ? "../" : "";
+    return root.href;
   }
 
   function getCurrentKey() {
-    const path = window.location.pathname;
-    const dir = path.substring(0, path.lastIndexOf("/"));
-    const lastSegment = dir.split("/").filter(Boolean).pop() || "";
-
-    const dirMap = {
-      generator: "generator",
-      lexikon: "lexikon",
-      powerpoint: "powerpoint",
-      quiz: "quiz",
-      "quiz-auto": "quiz-auto",
-      visualisierung: "visualisierung",
-    };
-    if (window.location.pathname.endsWith("/teacher-dashboard.html"))
-      return "teacher-dashboard";
-    return dirMap[lastSegment] ?? "home";
+    const path = location.pathname.slice(root.pathname.length);
+    if (!path) return "home";
+    if (path === "quiz-auto/teacher-dashboard.html") return "teacher-dashboard";
+    return MODULES.find((mod) => path.startsWith(mod.url))?.key;
   }
 
-  function openNav() {
+  function createMenuButton() {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "site-hamburger";
+    button.setAttribute("aria-haspopup", "dialog");
+    button.setAttribute("aria-controls", "module-navigation");
+    button.setAttribute("aria-label", "Module öffnen");
+    button.title = "Module";
+    button.innerHTML = '<span class="ui-icon ui-icon--menu" aria-hidden="true"></span>';
+    return button;
+  }
+
+  function openNav(trigger) {
     if (!_drawer || _drawer.open) return;
+    const rect = trigger?.getBoundingClientRect?.();
+    const close = _drawer.querySelector(".site-nav-close");
+    if (rect) {
+      Object.assign(close.style, {
+        position: "fixed",
+        left: "clamp(0px, " + rect.left + "px, 100vw - " + rect.width + "px)",
+        top: "clamp(0px, " + rect.top + "px, 100dvh - " + rect.height + "px)",
+        width: rect.width + "px",
+        height: rect.height + "px",
+      });
+    } else close.removeAttribute("style");
     _drawer.showModal();
     document.body.classList.add("site-nav-is-open");
-    _drawer.querySelector("[aria-current=page]")?.focus();
+    // Wrapped toolbars can place the trigger alongside the list.
+    const header = _drawer.querySelector(".site-nav-header");
+    _drawer.scrollTop = 0;
+    const clearance = rect && rect.bottom > header.getBoundingClientRect().bottom
+      ? Math.min(innerWidth - rect.left + 6, _drawer.clientWidth / 3)
+      : 10;
+    _drawer.style.setProperty("--menu-clearance", clearance + "px");
+    close.focus();
   }
 
   function closeNav() {
@@ -152,7 +137,7 @@
     drawer.addEventListener("click", (e) => {
       if (
         e.target === drawer &&
-        e.clientX > drawer.getBoundingClientRect().right
+        e.clientX < drawer.getBoundingClientRect().left
       )
         closeNav();
     });
@@ -180,6 +165,7 @@
 
     MODULES.forEach(function (mod) {
       const a = document.createElement("a");
+      if (window.parent !== window) a.target = "_top";
       a.href = base + mod.url + (mod.url.endsWith("/") ? "index.html" : "");
       a.className =
         "site-nav-item" + (mod.key === activeKey ? " is-active" : "");
@@ -265,7 +251,8 @@
     _drawer = buildDrawer();
     document.body.append(_drawer);
     document.addEventListener("click", (e) => {
-      if (e.target.closest(".site-hamburger")) openNav();
+      const trigger = e.target.closest(".site-hamburger");
+      if (trigger) openNav(trigger);
     });
     const bar = document.querySelector("[data-site-bar]");
     if (bar) {
@@ -286,7 +273,7 @@
         if (key === getCurrentKey()) link.setAttribute("aria-current", "page");
         nav.append(link);
       }
-      bar.append(nav, themeButton());
+      bar.append(nav, themeButton(), bar.querySelector(".site-hamburger"));
     }
     if (navigationOnly) return;
     initCookieNotice();
@@ -350,6 +337,6 @@
     init();
   }
 
-  window.MTGSiteShell = { openNav: openNav, closeNav: closeNav };
+  window.MTGSiteShell = { openNav, closeNav, createMenuButton };
   window.MTGSiteShellModule = window.MTGSiteShell;
 })();

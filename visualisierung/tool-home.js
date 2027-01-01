@@ -6,7 +6,7 @@
     const style = document.createElement("style");
     style.textContent = `
       html.unterricht-fokus :is(.visualization-tool-home,h1,#fullscreen) { display:none!important }
-      html.unterricht-fokus header[data-tool-home]:not(:has(button:not(#fullscreen),input,select,label,a:not(.visualization-tool-home))) { display:none!important }
+      html.unterricht-fokus header[data-tool-home]:not(:has(button:not(#fullscreen,.visualization-tool-home),input,select,label,a:not(.visualization-tool-home))) { display:none!important }
       html.unterricht-fokus body { margin:0; max-width:none }
     `;
     document.head.append(style);
@@ -21,17 +21,8 @@
     });
   }
 
-  const home = document.createElement("a");
-  home.className = "site-home-button visualization-tool-home";
-  home.href = "../../index.html";
-  home.target = "_top";
-  home.setAttribute("aria-label", "Zur Startseite");
-  home.title = "Zur Startseite";
-  home.innerHTML = `
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d="M3 10.5 12 3l9 7.5M5 9v12h5v-6h4v6h5V9" />
-    </svg>
-  `;
+  const home = window.MTGSiteShell.createMenuButton();
+  home.classList.add("visualization-tool-home");
 
   if (target.dataset.toolHome === "fixed") {
     home.classList.add("visualization-tool-home--fixed");
