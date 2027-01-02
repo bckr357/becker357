@@ -132,6 +132,26 @@ const ergebnis = MTGLineSolver.berechne('parallelen', {alpha: 65},
 
 **Oberflächen und Tests.** `geometrie-aufgaben.js` nach dem Geradensolver laden. Die Vorlagen unter `geometrieAufgaben.geraden` versorgen die Geometrie-UI und das Werkzeug in der Visualisierung. `node tests/line-solver.test.js` prüft alle 464 Kombinationen von Eingabefeldern einschließlich Rückrechnung, Zielauswahl und Zufallswerten.
 
+## Ähnlichkeit und Strahlensätze
+
+Nach `solver-base.js` und `line-solver.js` folgen `similarity-solver.js` und optional `../geometrie-aufgaben.js`. Die Familie `aehnlichkeit` umfasst `dreieck`, `streckung`, `strahlensatz`, `sanduhr`, `quadrat` und `wuerfel`. Der Solver übernimmt die beiden Strahlensatztypen und deren Rechenwege aus `MTGLineSolver`. Die Geometrie-UI blendet diese Typen aus.
+
+Für Streckungen, Quadrate und Würfel genügen `a` sowie der positive Faktor `k` oder die Bildlänge `bildA`. Beim Dreieck kommen `b` und `c` hinzu. Bei der zentrischen Streckung bezeichnen `a` und `bildA` die Abstände ZA und ZA′. Alle Eingabesätze stehen in `typen[typ].varianten`. Die freie Gegenprobe `strahlen(zeichnungsmasse, faktorB, sanduhr)` liefert nur Zeichnungsmaße für den Vergleich ohne Parallelitätsannahme.
+
+```js
+const solver = MTGSimilaritySolver;
+const vorlage = geometrieAufgaben.aehnlichkeit.find(v => v.typ === "wuerfel");
+const { eingabe, bild, loesung, ziele, kennung } = generiereGeometrieAufgabe({
+  dom: "aehnlichkeit", vorlage, solver,
+  variante: ["a", "bildA"], ziel: "bildVolumen", rundung: "exakt"
+});
+const svg = MTGSimilarityRenderer.zeichneAlsSvg(bild, {
+  zeige: { berechneteWerte: false }
+});
+```
+
+Ohne `variante` gilt der erste Eingabesatz. Ohne `ziel` werden alle fehlenden Größen berechnet. Für die nächste Aufgabe kann `kennung` als `letzte` übergeben werden. Für den Aufgabentext die Angaben aus `eingabe` einschließlich eines gegebenen Faktors k verwenden.
+
 ## Kreisfiguren (circle-solver.js)
 `berechneKreisfigur(figur, masse, optionen)` mit `figur` ∈ `kreis | kreisring | sektor | bogen` (API-Objekt `MTGCircleSolver`, nur `solver-base.js` nötig; Kurzformen `berechneKreis`, `berechneKreisring`, `berechneSektor`, `berechneBogen`). Ergebnis: `figur: 'kreisfigur'`, `typ`, `kreisfigur`, dazu `darstellbar`/`darstellbarFehlt`.
 

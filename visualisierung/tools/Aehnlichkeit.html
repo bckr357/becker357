@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ähnlichkeit &amp; Strahlensätze</title>
+    <script src="../../js/modules/site-theme.js"></script>
+    <link rel="stylesheet" href="bogenmass.css" />
+    <link rel="stylesheet" href="../../css/shell.css" />
+    <link rel="stylesheet" href="aehnlichkeit.css" />
+    <script
+      defer
+      data-navigation-only
+      src="../../js/modules/site-shell.js"
+    ></script>
+    <script defer src="../tool-home.js"></script>
+    <script defer src="../../js/solver/solver-base.js"></script>
+    <script defer src="../../js/solver/line-solver.js"></script>
+    <script defer src="../../js/solver/similarity-solver.js"></script>
+    <script defer src="../../js/renderer/renderer-base.js"></script>
+    <script defer src="../../js/renderer/similarity-renderer.js"></script>
+    <script defer src="../../js/geometrie-aufgaben.js"></script>
+    <script defer src="aehnlichkeit.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1 data-tool-home="title">Ähnlichkeit &amp; Strahlensätze</h1>
+      <div id="topics" role="group" aria-label="Thema">
+        <button data-type="dreieck">Ähnlichkeit</button>
+        <button data-type="streckung">Zentrische Streckung</button>
+        <button data-type="strahlensatz">Strahlensätze</button>
+        <button data-type="quadrat">Flächen</button>
+        <button data-type="wuerfel">Volumen</button>
+      </div>
+      <div class="workspace" id="lab">
+        <section class="diagram">
+          <div id="legend"><b>Original</b><b>Bild</b></div>
+          <div id="drawing"></div>
+          <div id="results"></div>
+        </section>
+        <section class="controls">
+          <div id="modes" role="group" aria-label="Modus">
+            <button id="discover">Entdecken</button
+            ><button id="calculate">Berechnen</button>
+          </div>
+          <div id="shapes" role="group" aria-label="Strahlensatzfigur">
+            <button id="classic">Klassisch</button
+            ><button id="hourglass">Sanduhr</button>
+          </div>
+          <div id="explore">
+            <strong id="prompt"></strong>
+            <p id="guide"></p>
+            <label id="binding"
+              ><input id="parallel" type="checkbox" checked /> AB und A′B′
+              parallel halten</label
+            >
+            <div id="sliders"></div>
+            <div class="presets">
+              <button id="double">Verdoppeln</button
+              ><button id="reset">Zurücksetzen</button>
+            </div>
+            <details id="solution">
+              <summary>Auflösung</summary>
+              <p></p>
+            </details>
+          </div>
+          <div id="exercise" hidden>
+            <label>Gegeben<select id="variant"></select></label>
+            <div id="fields"></div>
+            <label>Gesucht<select id="target"></select></label>
+            <div class="presets">
+              <button id="random">Neue Aufgabe</button
+              ><button id="solve">Lösung zeigen</button>
+            </div>
+          </div>
+          <p role="alert" id="error" hidden></p>
+        </section>
+      </div>
+      <section class="diagram" id="steps" hidden></section>
+    </main>
+  </body>
+</html>

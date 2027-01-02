@@ -977,6 +977,15 @@
                 >
                   <div class="worksheet-num">{{ entry.number }})</div>
                   <div class="worksheet-content">
+                    <div
+                      v-if="showWorksheetPoints && entry.points > 0"
+                      class="worksheet-points"
+                    >
+                      <span>
+                        / {{ entry.task.zusatzaufgabe ? "+ " : ""
+                        }}{{ String(entry.points).replace(".", ",") }}
+                      </span>
+                    </div>
                     <div v-if="entry.subtasks" class="worksheet-group-title">
                       {{ entry.title }}
                     </div>
@@ -990,13 +999,6 @@
                       class="worksheet-math"
                       v-html="entry.task.textPrint"
                     ></div>
-                  </div>
-                  <div
-                    v-if="showWorksheetPoints && entry.points > 0"
-                    class="worksheet-points"
-                  >
-                    / {{ entry.task.zusatzaufgabe ? "+ " : ""
-                    }}{{ String(entry.points).replace(".", ",") }}
                   </div>
                   <ol
                     v-if="entry.subtasks"

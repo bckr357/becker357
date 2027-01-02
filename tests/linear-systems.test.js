@@ -33,6 +33,16 @@ for (const [variant, label] of Object.entries(methods)) {
       assert.match(task.textDisplay, /\\begin\{cases\}/);
       assert.match(task.solution, /\\mathbb\{L\}=\\\{\(-?\d+\\mid -?\d+\)\\}/);
       assert.match(task.qualityData.result, /^-?\d+\|-?\d+$/);
+      if (variant === "gleichsetzen") {
+        const [, x, y] = task.solution.match(/\((-?\d+)\\mid (-?\d+)\)/);
+        const equations = task.textDisplay.replace(/\s/g, "");
+        const rows = [...equations.matchAll(/y=(-?\d*)x([+-]\d+)?(?=\\)/g)];
+        assert.equal(rows.length, 2, task.textDisplay);
+        for (const [, coefficient, constant] of rows) {
+          const slope = coefficient === "-" ? -1 : Number(coefficient || 1);
+          assert.equal(slope * Number(x) + Number(constant || 0), Number(y), task.textDisplay);
+        }
+      }
       assert.equal(task.qualityData.features.at(-1), "normal");
     }
   });

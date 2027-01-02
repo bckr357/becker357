@@ -21,6 +21,16 @@ for (const path of [
 }
 
 const bank = vm.runInContext("truthStatements", context);
+// Unabhängige Stichprobe aus dem Katalog.
+const f = (x) => (x - 4) ** 2;
+for (const [statement, expected] of [
+  ["Der Graph von \\(f(x)=(x-4)^2\\) ist eine Gerade.", f(4) - f(3) === f(5) - f(4)],
+  ["\\(f(x)=(x-4)^2\\) hat bei \\(x=4\\) eine Nullstelle.", f(4) === 0],
+  ["Ein fünfseitiges Prisma hat zehn Kanten.", 2 * 5 + 5 === 10],
+]) {
+  const row = bank.find((entry) => entry[3] === statement);
+  assert.equal(row?.[2], expected, statement);
+}
 assert.equal(
   vm.runInContext("taskTypeDefinitions.wahr_falsch.punkte", context),
   1,

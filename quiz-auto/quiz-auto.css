@@ -352,6 +352,16 @@
   margin-left: auto;
 }
 
+.quiz-single-type-group {
+  margin-bottom: 8px;
+}
+
+.quiz-single-type-group > summary {
+  cursor: pointer;
+  padding: 8px 0;
+  font-weight: 600;
+}
+
 .quiz-single-type-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1034,11 +1044,9 @@
   background: #fee2e2;
 }
 
-/* Musterlösung */
 .quiz-single-solution-box {
   margin-top: 22px;
   padding: 22px 24px;
-  border-top: 2px dashed #cbd5e1;
   background: rgba(255, 255, 255, 0.85);
   border-radius: 14px;
   text-align: center;

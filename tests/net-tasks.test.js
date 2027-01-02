@@ -59,31 +59,34 @@ test("Körpernetz mit genau einer kleinen Grafik und sechs Antwortmöglichkeiten
     assert.equal(sheet.solution, t.answer.value);
   }
 });
-test("Ecken, Kanten und Flächen aller zwölf Körper", () => {
-  const counts = [
-    [8, 12, 6],
-    [8, 12, 6],
-    [6, 9, 5],
-    [10, 15, 7],
-    [12, 18, 8],
-    [4, 6, 4],
-    [5, 8, 5],
-    [6, 10, 6],
-    [7, 12, 7],
-    [0, 2, 3],
-    [1, 1, 2],
-    [0, 0, 1],
-  ];
-  counts.forEach((row, i) => {
+test("Ecken, Kanten und Flächen der angebotenen Körper", () => {
+  const counts = new Map([
+    ["Würfel", [8, 12, 6]],
+    ["Quader", [8, 12, 6]],
+    ["dreiseitiges Prisma", [6, 9, 5]],
+    ["fünfseitiges Prisma", [10, 15, 7]],
+    ["dreiseitige Pyramide", [4, 6, 4]],
+    ["quadratische Pyramide", [5, 8, 5]],
+    ["Zylinder", [0, 2, 3]],
+    ["Kegel", [1, 1, 2]],
+    ["Kugel", [0, 0, 1]],
+  ]);
+  const seen = new Set();
+  for (let i = 0; i < counts.size; i++) {
     ["Ecken", "Kanten", "Flächen"].forEach((label, j) => {
-      const draws = [(j + 0.5) / 3, (i + 0.5) / counts.length];
+      const draws = [(j + 0.5) / 3, (i + 0.5) / counts.size];
       ctx.draw = () => draws.shift() ?? 0;
       vm.runInContext("Math.random = draw", ctx);
       const t = ctx.createTask("koerper", 5, { mode: "quiz", variant: "anzahl" });
       assert.ok(t.textDisplay.includes(label));
+      const body = t.textDisplay.match(/ hat eine? (.+?)\?/)[1];
+      const row = counts.get(body);
+      assert.ok(row, t.textDisplay);
+      seen.add(body + label);
       assert.equal(t.answer.value, row[j]);
       assert.ok(G.isCorrect(t.answer, String(row[j])));
       assert.ok(!G.isCorrect(t.answer, String(row[j] + 1)));
     });
-  });
+  }
+  assert.equal(seen.size, counts.size * 3);
 });

@@ -1075,6 +1075,7 @@ globalThis.MTGFunctionSolver = (() => {
         term: termOf(md, f),
         tex: ts(md, f),
         domain: domainOf(md, f),
+        xs: [...xs],
         werte: xs.map(fn),
         ...(md === "q"
           ? quadraticFacts(f)
@@ -1083,7 +1084,248 @@ globalThis.MTGFunctionSolver = (() => {
             : {}),
       };
     }
+    const math = term => "\\(" + term + "\\)";
+    const num = value => tex(fd(value));
+    const n = num;
+    const par = value => value < 0 ? "(" + num(value) + ")" : num(value);
+
+    function punktprobe(md, f, x, y) {
+      const value = fnOf(md, f)(x);
+      const defined = Number.isFinite(value) && Number.isFinite(y);
+      return {
+        value,
+        exact: defined && Math.abs(value-y) < 1e-12 * (1+Math.abs(y)),
+        rounded: defined && d2(value) === d2(y),
+      };
+    }
+
+    function argumente(result, y) {
+      const {md, f} = result;
+      if (md === "l") {
+        if (!f.a) return {all: f.b === y, xs: []};
+        return {all:false, xs:[(y-f.b)/f.a]};
+      }
+      if (md !== "q") throw Error("Umkehraufgabe nur für Geraden und Parabeln.");
+      const [a,b,c] = co(f);
+      return quadraticArguments(a,b,c-y);
+    }
+
+    function quadraticArguments(a,b,c) {
+      if (!a) return {all: !b && !c, xs:b ? [-c/b] : []};
+      return {all:false, xs:quadraticFacts({form:"g",a,b,c}).roots.sort((x,y)=>x-y)};
+    }
+
+    function umkehrLoesung(result, y) {
+      const {all,xs} = argumente(result,y);
+      const start = result.tex+"="+num(y)+"\\Rightarrow ";
+      if (all) return math(start+"x\\in\\mathbb R");
+      if (!xs.length) return math(start+"x\\in\\varnothing");
+      return math(start+"x"+approx(xs[0])+num(xs[0])) +
+        xs.slice(1).map(x=>" oder "+math("x"+approx(x)+num(x))).join("");
+    }
+    const coord = (x, y) => "(" + num(x) + "\\mid " + num(y) + ")";
+    const clean = (v) => Math.abs(v - Math.round(v * 1e4) / 1e4) < 1e-9;
+    const approx = (v) => (clean(v) ? "=" : "\\approx ");
+    function eigenschaften(r) {
+      const md = r.md;
+      const { a, b, n, type } = r.f,
+        v = r.vertex;
+      const real = "\\mathbb R",
+        positive = "]0;\\infty[",
+        nonnegative = "[0;\\infty[";
+      const odd = md === "p" && n % 2 !== 0;
+      const neg = md === "p" && n < 0;
+      const direct = md === "z" && type === "d";
+      const abs = num(Math.abs(a)),
+        k = ",\\ k\\in\\mathbb Z";
+      const half = (x) =>
+        a > 0 ? "[" + num(x) + ";\\infty[" : "]-\\infty;" + num(x) + "]";
+      const dir = (x) => (x > 0 ? "steigend" : x < 0 ? "fallend" : "konstant");
+      const p = {
+        domain: math(real),
+        range: math(real),
+        extrema: "keine",
+        roots: "keine",
+        symmetry: "weder zur y-Achse noch zum Ursprung",
+        monotone: dir(a),
+      };
+      if (r.roots?.length)
+        p.roots = r.roots.map((x) => math("x" + approx(x) + num(x))).join(", ");
+      if (md === "l") {
+        if (!a) {
+          p.range = math("\\{" + num(b) + "\\}");
+          p.extrema = "konstant, keine strikten Extrempunkte";
+          if (!b) p.roots = math(real);
+        }
+        if (!b) p.symmetry = "punktsymmetrisch zum Ursprung";
+        if (!a) p.symmetry = "achsensymmetrisch zur y-Achse";
+      }
+      if (md === "q" || (md === "p" && n === 2)) {
+        const { x, y } = v ?? { x: 0, y: 0 };
+        p.vertex = math(
+          "S" + (clean(x) && clean(y) ? "" : "\\approx ") + coord(x, y),
+        );
+        p.range = math((clean(y) ? "" : "\\approx ") + half(y));
+        p.extrema = (a > 0 ? "Tiefpunkt " : "Hochpunkt ") + p.vertex;
+        p.symmetry = "achsensymmetrisch zu " + math("x" + approx(x) + num(x));
+        p.monotone =
+          dir(-a) + " links und " + dir(a) + " rechts vom Scheitelpunkt";
+      }
+      if (md === "p") {
+        if (!neg) p.roots = math("x=0");
+        if (odd) p.symmetry = "punktsymmetrisch zum Ursprung";
+        if (neg) {
+          p.domain = math(real + "\\setminus\\{0\\}");
+          p.range = odd ? p.domain : math(a > 0 ? positive : "]-\\infty;0[");
+          p.monotone =
+            dir(odd ? -a : a) + " für x < 0, " + dir(-a) + " für x > 0";
+          if (!odd) p.symmetry = "achsensymmetrisch zur y-Achse";
+        }
+      }
+      if (md === "z") {
+        p.domain = p.range = math(direct ? nonnegative : positive);
+        p.monotone = dir(direct ? 1 : -1);
+        if (direct) {
+          p.roots = math("x=0");
+          p.extrema = "Randminimum im Ursprung";
+        }
+        p.relation = direct
+          ? "Direkt proportional, der Quotient y/x ist für x > 0 konstant."
+          : "Indirekt proportional, das Produkt xy ist konstant.";
+      }
+      if (md === "e") {
+        p.range = math(a > 0 ? positive : "]-\\infty;0[");
+        p.monotone = dir(a * (b - 1));
+      }
+      if (md === "s") {
+        const w = num(Math.abs(b)),
+          up = a * b > 0;
+        const at = (sign) => "\\frac{" + sign + "\\pi/2+2k\\pi}{" + w + "}";
+        p.amplitude = math("A=" + abs);
+        p.period = math("T=\\frac{2\\pi}{" + w + "}");
+        p.roots = math("x=\\frac{k\\pi}{" + w + "}" + k);
+        p.symmetry = "punktsymmetrisch zum Ursprung";
+        p.range = math("[-" + abs + ";" + abs + "]");
+        p.extrema = math(
+          "H(" +
+            at(up ? "" : "-") +
+            "\\mid " +
+            abs +
+            "),\\ T(" +
+            at(up ? "-" : "") +
+            "\\mid -" +
+            abs +
+            ")" +
+            k,
+        );
+        p.monotone =
+          dir(a * b) +
+          " von " +
+          math(at("-")) +
+          " bis " +
+          math(at("") + k) +
+          ", dazwischen " +
+          dir(-a * b);
+      }
+      if (md === "s" && unit === "deg") {
+        for (const key of ["period","roots","extrema","monotone"])
+          p[key] = p[key].replaceAll("2\\pi","360^\\circ").replaceAll("\\pi/2","90^\\circ").replaceAll("\\pi","180^\\circ");
+      }
+      return p;
+    }
+    function scheitelLoesung(result) {
+      const {x:h,y:k} = result.vertex;
+      const [a,b] = co(result.f);
+      let s;
+        s =
+          math(
+            "x_S=\\frac{-(" + n(b) + ")}{2\\cdot " + par(a) + "}=" + n(h),
+          ) +
+          "<br>" +
+          math(
+            "y_S=f(" +
+              n(h) +
+              ")=" +
+              n(k) +
+              "\\Rightarrow S(" +
+              n(h) +
+              "\\mid " +
+              n(k) +
+              ")",
+          );
+      return s;
+    }
+
+    function nullstellenLoesung(result) {
+      const {f,md} = result;
+      let s;
+      if (md === "l") {
+          result.tex +
+            "=0\\Rightarrow x_0=\\frac{" +
+            n(-f.b) +
+            "}{" +
+            n(f.a) +
+            "}=" +
+            n(result.roots[0]),
+        );
+        return {html:s, rounded:false};
+      }
+        const rounded = result.roots.some(
+          (v) => Math.abs(v * 100 - Math.round(v * 100)) > 1e-8,
+        );
+        s = math(result.tex + "=0") + "<br>";
+        if (f.form === "w" || f.b === 0) {
+          const base =
+            f.form === "w" ? "(x" + (f.b > 0 ? "+" : "") + n(f.b) + ")" : "x";
+          s += math(
+            base +
+              "^2=" +
+              n(-f.c / f.a) +
+              "\\Rightarrow " +
+              base +
+              "=\\pm " +
+              n(Math.sqrt(-f.c / f.a)),
+          );
+        } else if (!f.c) {
+          s += math("x(" + ts("l", { a: f.a, b: f.b }) + ")=0");
+        } else {
+          const half = -f.b / (2 * f.a);
+          const rad = half * half - f.c / f.a;
+          if (f.a !== 1)
+            s +=
+              math(
+                ts("q", {
+                  form: "g",
+                  a: 1,
+                  b: f.b / f.a,
+                  c: f.c / f.a,
+                }) + "=0",
+              ) + "<br>";
+          s +=
+            rad < 0
+              ? math(
+                  "(" + n(half) + ")^2-" + par(f.c / f.a) + "=" + n(rad) + "<0",
+                )
+              : math("x_{1,2}=" + n(half) + "\\pm\\sqrt{" + n(rad) + "}");
+        }
+        s +=
+          "<br>" +
+          (result.roots.length
+            ? result.roots
+                .map((v, i) =>
+                  math(
+                    "x_" +
+                      (i + 1) +
+                      (rounded ? "\\approx " : "=") +
+                      dd(v),
+                  ),
+                )
+                .join(", ")
+            : "Keine reellen Nullstellen.");
+      return {html:s, rounded};
+    }
     return {
+      eigenschaften, punktprobe, argumente, umkehrLoesung, scheitelLoesung, nullstellenLoesung,
       berechne,
       loesung,
       pruefe,

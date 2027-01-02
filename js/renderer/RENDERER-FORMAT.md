@@ -17,6 +17,7 @@ Dieses Dokument legt fest, wie jeder Figurenrenderer aufgebaut sein muss. Es gil
 | `quadrilateral-renderer.js` | Viereck (alle Typen) | `MTGQuadrilateralRenderer` |
 | `solid-renderer.js` | Körper | `MTGKoerperRenderer` |
 | `circle-renderer.js` | Kreisfiguren | `MTGCircleRenderer` |
+| `similarity-renderer.js` | Ähnlichkeit und Strahlensätze | `MTGSimilarityRenderer` |
 | `line-renderer.js` | Geraden und Winkel (neu am 19.12.2026) | `MTGLineRenderer` |
 | `<figur>-renderer.js` | künftige Renderer | `MTG<Figur>Renderer` |
 

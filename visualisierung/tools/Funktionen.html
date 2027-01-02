@@ -1525,11 +1525,8 @@
               `<div class="st"><span><b>${pl(k)}(${ux(q.x)} | ${d2(q.y)})</b></span>` +
               act
                 .map((i) => {
-                  const v = fnOf(md, L[i])(q.x),
-                    ok =
-                      isFinite(v) &&
-                      Math.abs(v - q.y) < 1e-12 * (1 + Math.abs(q.y));
-                  return `<span style="color:${COL[i]}">${NM[i]}(${ux(q.x)}) = ${isFinite(v) ? d2(v) : "nicht definiert"} ${ok ? "✓ liegt auf " + NM[i] : d2(v) === d2(q.y) ? "(nur gerundet gleich) ✗" : "≠ " + d2(q.y) + " ✗"}</span>`;
+                  const {value:v, exact:ok, rounded} = solver().punktprobe(md, L[i], q.x, q.y);
+                  return `<span style="color:${COL[i]}">${NM[i]}(${ux(q.x)}) = ${isFinite(v) ? d2(v) : "nicht definiert"} ${ok ? "✓ liegt auf " + NM[i] : rounded ? "(nur gerundet gleich) ✗" : "≠ " + d2(q.y) + " ✗"}</span>`;
                 })
                 .join("") +
               "</div>",

@@ -248,6 +248,14 @@ createApp({
     watch(
       state.taskMode,
       (mode) => {
+        for (const type of ["funktionen", "sinusfunktionen"]) {
+          const available = taskCatalog.functionVariants(type, mode);
+          const current = taskVariants[type];
+          const all = current.length === Object.keys(variantChoices[type]).length;
+          const valid = current.filter(key => Object.hasOwn(available, key));
+          variantChoices[type] = available;
+          taskVariants[type] = all || !valid.length ? Object.keys(available) : valid;
+        }
         for (const type of ["prozentuale_veraenderung", "sach_prozent", "sach_prozent_teile"]) {
           if (mode === "calculator") {
             variantChoices[type] = taskCatalog.variantChoices[type];

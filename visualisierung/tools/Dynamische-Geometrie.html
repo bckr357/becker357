@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dynamische Geometrie</title>
+    <script src="../../js/modules/site-theme.js"></script>
+    <link rel="stylesheet" href="bogenmass.css" />
+    <link rel="stylesheet" href="../../css/shell.css" />
+    <script
+      defer
+      data-navigation-only
+      src="../../js/modules/site-shell.js"
+    ></script>
+    <script defer src="../tool-home.js"></script>
+    <script defer src="dynamische-geometrie.js"></script>
+    <style>
+      #experiment {
+        display: block;
+        max-height: 56vh;
+        touch-action: none;
+        user-select: none;
+        font-size: 19px;
+      }
+      #experiment [data-point] {
+        cursor: grab;
+        outline: none;
+      }
+      #experiment [data-point]:focus-visible {
+        stroke: currentColor;
+        stroke-width: 3;
+      }
+      #experiment text {
+        pointer-events: none;
+        paint-order: stroke;
+        stroke: var(--ui-surface);
+        stroke-width: 4px;
+        stroke-linejoin: round;
+      }
+      #measurements {
+        font-size: 1.08rem;
+      }
+      #measurements strong {
+        display: block;
+        font-size: 1.25rem;
+      }
+      #constraint {
+        display: block;
+        margin: 18px 0;
+      }
+      #constraint input {
+        accent-color: var(--accent);
+        width: 18px;
+        height: 18px;
+        vertical-align: middle;
+      }
+      #guide {
+        font-size: 0.92rem;
+      }
+      @media (max-width: 550px) {
+        #lab .diagram {
+          padding: 5px;
+        }
+        #experiment {
+          font-size: 23px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1 data-tool-home="title">Dynamische Geometrie</h1>
+      <div id="topics" role="group" aria-label="Versuch auswählen">
+        <button>Winkelsumme</button><button>Dreiecksfläche</button
+        ><button>Pythagoras</button>
+        <button>Satz des Thales</button>
+      </div>
+      <div class="workspace" id="lab">
+        <section class="diagram">
+          <svg
+            id="experiment"
+            viewBox="0 0 600 420"
+            aria-label="Dreieck mit beweglichen Eckpunkten"
+          ></svg>
+          <div id="measurements" aria-live="polite"></div>
+        </section>
+        <section class="controls">
+          <strong id="question"></strong>
+          <p id="guide"></p>
+          <label id="constraint"
+            ><input type="checkbox" id="lock" /> <span></span
+          ></label>
+          <label id="cosineOption" hidden
+            ><input type="checkbox" id="cosine" /> Kosinussatz zeigen</label
+          >
+          <div id="calculation" hidden></div>
+          <div class="presets"><button id="reset">Zurücksetzen</button></div>
+          <details id="solution">
+            <summary>Auflösung</summary>
+            <p></p>
+          </details>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

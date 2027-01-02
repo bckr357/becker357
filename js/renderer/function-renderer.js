@@ -154,7 +154,7 @@ globalThis.MTGFunctionRenderer = (() => {
         }
       }
     }
-    const gx = options.gridStep || stx,
+    const gx = md === "s" && options.angularGrid ? stx / 2 : options.gridStep || stx,
       gy = options.gridStep || step;
     const ax = ox,
       ay = oy,
@@ -1038,7 +1038,67 @@ globalThis.MTGFunctionRenderer = (() => {
   function zeichneAlsTexSvg(result, options) {
     return zeichneAlsSvg(result, { ...options, texLabels: true });
   }
+  function arbeitsblatt(result, {ablesen = false} = {}) {
+    const {md, xs, werte} = result;
+    const sinus = md === "s";
+    const linear = md === "l";
+    const unitX = sinus ? Math.PI/2 : 1;
+    const extentX = sinus ? [0,2*Math.PI] : [xs[0],xs.at(-1)];
+    const ys = sinus ? [-Math.abs(result.f.a),Math.abs(result.f.a)] : werte;
+    const left = Math.min(0,...extentX)-unitX;
+    const right = Math.max(0,...extentX)+unitX;
+    const top = Math.ceil(2*Math.max(0,...ys))/2+1;
+    const bottom = Math.floor(2*Math.min(0,...ys))/2-1;
+    const sc = linear || md==="q" ? 32 : 30;
+    const svg = zeichneAlsSvg(result,{
+      W:Math.round(sc*(right-left)), H:sc*(top-bottom),
+      ox:-left*sc, oy:top*sc, sc, step:1, gridStep:0.5,
+      angularGrid:sinus, labels:false, details:!ablesen,
+      tri:linear, markSlope:true, zero:linear,
+    });
+    return {svg, extentX, rows:2*(top-bottom), cols:Math.round(2*(right-left)/unitX)};
+  }
+
+  function aufgabenSvg(results, {details, zero, intersection, names} = {}) {
+    const solver = MTGFunctionSolver;
+    const {md,f} = results[0];
+    const list = results.map(r=>r.f);
+    const pair = list.length===2 && md==="l";
+      const opts = {
+        W: 420,
+        H: 320,
+        sc: 30,
+        step: 1,
+        gridStep: 0.5,
+        zero: zero,
+        tri: md === "l" && !pair,
+      };
+      if (md === "z") Object.assign(opts, { ox: 32, oy: 285 });
+      // Achsenabschnitte und wichtige Punkte mit Platz für die Beschriftung.
+      const points = results.map((r) => [0, solver.fnOf(md, r.f)(0)]);
+      if (pair && intersection) {
+        const hit = solver.lineIntersection(...list);
+        if (hit) points.push([hit.x, hit.y]);
+      }
+      if (md === "q") {
+        const { vertex, roots } = results[0];
+        points.push([vertex.x, vertex.y], ...roots.map((x) => [x, 0]));
+      }
+      if (md === "s") points.push([0, f.a]);
+      for (const [x, y] of points) {
+        if (Number.isFinite(y))
+          opts.sc = Math.min(opts.sc, 184 / Math.abs(x), 132 / Math.abs(y));
+      }
+      if (opts.sc < 26) {
+        const target = 30 / opts.sc;
+        const decade = 10 ** Math.floor(Math.log10(target));
+        opts.step = decade * [1, 2, 5, 10].find((v) => v * decade >= target);
+        opts.gridStep = opts.step / 2;
+      }
+    return zeichneAlsSvg(results, {...opts, details, reveal:false, NM:names});
+  }
   return {
+    arbeitsblatt, aufgabenSvg,
     figur: "funktionen",
     zeichne,
     zeichneCanvas,

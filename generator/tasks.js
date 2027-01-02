@@ -75,18 +75,22 @@ function createTask(type, selectedGrade = 5, options = {}) {
         "increasing_add", "decreasing_add", "previous_sum",
       ]);
       const negative = grade >= 7 && chance(0.5);
+      const preferCrossing = negative && chance(0.75);
       const step = randInt(2, 9);
-      const factor = pick([2, 3]);
+      const factor = key === "double_minus" ? 2 : 3;
       const larger = step + randInt(1, 5);
       const decreasing = key === "decreasing_add";
       const firstTerm = decreasing ? randInt(8, 12) : randInt(1, 5);
       let start = negative ? -randInt(1, 30) : randInt(1, 30);
+      let crossingLimit = 30;
       let rule;
       switch (key) {
         case "add":
+          crossingLimit = 4 * step - 1;
           rule = `Immer \\(+${step}\\).`;
           break;
         case "add_sub":
+          crossingLimit = 2 * (larger - step) - 1;
           rule = `Abwechselnd \\(+${larger}\\) und \\(-${step}\\).`;
           break;
         case "mul_sub":
@@ -95,10 +99,11 @@ function createTask(type, selectedGrade = 5, options = {}) {
           break;
         case "double_minus":
           start = negative ? -randInt(1, 3) : step + randInt(1, 3);
-          rule = `Immer verdoppeln und dann ${step} abziehen.`;
+          rule = `Abwechselnd verdoppeln und ${step} abziehen.`;
           break;
         case "increasing_add":
         case "decreasing_add":
+          crossingLimit = 4 * firstTerm + (decreasing ? -6 : 6) - 1;
           rule = `Zuerst ${firstTerm} addieren. Der Summand wird jedes Mal um 1 ${decreasing ? "kleiner" : "größer"}.`;
           break;
         case "previous_sum":
@@ -106,10 +111,18 @@ function createTask(type, selectedGrade = 5, options = {}) {
           rule = "Immer die beiden vorherigen Zahlen addieren.";
           break;
       }
+      if (preferCrossing && start < -crossingLimit) {
+        start = -randInt(1, crossingLimit);
+      }
       const values = [start];
-      if (key === "previous_sum") values.push(randInt(1, 9));
+      if (key === "previous_sum") {
+        values.push(
+          preferCrossing ? randInt(Math.floor(-start / 2) + 1, -start) : randInt(1, 9),
+        );
+      }
       const calculations = [];
       const length = isQuizMode ? 7 : 9;
+      const alternatesMultiplication = key === "mul_sub" || key === "double_minus";
       while (values.length < length) {
         const i = values.length - 1;
         const a = values[i];
@@ -118,13 +131,10 @@ function createTask(type, selectedGrade = 5, options = {}) {
         if (key === "previous_sum") {
           value = values[i - 1] + a;
           expression = `${values[i - 1]} + ${wrapNegative(a)}`;
-        } else if (key === "double_minus") {
-          value = 2 * a - step;
-          expression = `${a} \\cdot 2 - ${step}`;
-        } else if ((key === "mul_sub" || key === "add_sub") && i % 2) {
+        } else if ((alternatesMultiplication || key === "add_sub") && i % 2) {
           value = a - step;
           expression = `${a} - ${step}`;
-        } else if (key === "mul_sub") {
+        } else if (alternatesMultiplication) {
           value = a * factor;
           expression = `${a} \\cdot ${factor}`;
         } else {
@@ -405,11 +415,8 @@ function createTask(type, selectedGrade = 5, options = {}) {
           ["ein Quader", 8, 12, 6],
           ["ein dreiseitiges Prisma", 6, 9, 5],
           ["ein fünfseitiges Prisma", 10, 15, 7],
-          ["ein sechsseitiges Prisma", 12, 18, 8],
           ["eine dreiseitige Pyramide", 4, 6, 4],
           ["eine quadratische Pyramide", 5, 8, 5],
-          ["eine fünfseitige Pyramide", 6, 10, 6],
-          ["eine sechsseitige Pyramide", 7, 12, 7],
           ["ein Zylinder", 0, 2, 3],
           ["ein Kegel", 1, 1, 2],
           ["eine Kugel", 0, 0, 1],
@@ -3846,49 +3853,429 @@ function createTask(type, selectedGrade = 5, options = {}) {
       answer = listAnswer(prims);
       break;
     }
-    case "lineare_funktionen_zeichnen": {
-      // Generiere eine zufällige lineare Funktion
-      // Steigung m ≠ 0 (früher möglich → Nullstelle "Infinity") und eine ablesbare Nullstelle (ganz- oder halbzahlig, |x₀| ≤ 5).
-      let m, b;
-      for (let attempt = 0; ; attempt++) {
-        b = randInt(-8, 8) / 2;
-        if (b >= 2) m = randInt(-6, -2) / 2;
-        else if (b <= -2) m = randInt(2, 6) / 2;
-        else m = randIntWhere(-6, 6, (n) => n !== 0) / 2;
-        const x0 = -b / m;
-        if ((Number.isInteger(x0 * 2) && Math.abs(x0) <= 5) || attempt > 200)
-          break;
+    case "potenzfunktionen":
+    case "exponentialfunktionen":
+    case "sinusfunktionen": {
+      const md = type === "potenzfunktionen" ? "p" : type === "sinusfunktionen" ? "s" : "e";
+      const sinus = md === "s";
+      const variants = window.MTGTaskTypes.functionVariants(type, options.mode);
+      const goal = Object.hasOwn(variants, options.variant)
+        ? options.variant : pick(Object.keys(variants));
+      const solver = MTGFunctionSolver;
+      const math = term => "\\(" + term + "\\)";
+      const num = v => solver.tex(solver.fd(v));
+      const sign = pick([-1, 1]);
+      const valueTask = goal === "wert";
+      const f = { a: sign * pick([1, 2]) };
+      let xs = [-2, -1, 0, 1, 2];
+      let x = pick([-2, -1, 2, 3]);
+      if (md === "p") {
+        f.n = pick([-2, -1, 2, 3]);
+        if (valueTask) {
+          if (isCalculatorMode) {
+            f.a = sign * randInt(5, 28) / 10;
+            x = pick([-1, 1]) * randInt(12, 35) / 10;
+          } else if (f.n < 0) x = pick([-2, -1, 1, 2]);
+        } else if (f.n < 0) {
+          f.a = sign;
+          xs = [-2, -1, -0.5, 0.5, 1, 2];
+        } else {
+          f.a = sign * (f.n === 3 ? 0.5 : pick([0.5, 1]));
+        }
+      } else if (md === "e") {
+        f.a = valueTask ? pick([1, 2, 3]) : 1;
+        f.b = pick([0.5, 2]);
+        if (goal === "ablesen") f.a = pick([0.5, 1, 1.5]);
+        if (isCalculatorMode && valueTask) {
+          f.b = randInt(101, 175) / 100;
+          x = randInt(2, 6);
+        } else if (isCalculatorMode && goal === "zeichnen") {
+          f.b = pick([0.6, 0.8, 1.25, 1.5, 2]);
+        }
+      } else {
+        f.b = pick([0.5, 1, 2]);
+        x = randInt(3, 29) / 10;
+        xs = [0, 0.5, 1, 1.5, 2];
+      }
+      const result = solver.berechne(md, f, xs);
+      const fn = solver.fnOf(md, f);
+      const equation = math("f(x)=" + result.tex);
+      const angle = sinus ? " (Bogenmaß)" : "";
+      const rounding = " Runde bei Bedarf auf zwei Nachkommastellen.";
+      const values = [f.a, f.n ?? f.b];
+      let solutionKey = result.tex;
+      punkte = 1;
+      if (valueTask) {
+        const y = fn(x);
+        const exact = Math.abs(y - Math.round(y * 100) / 100) < 1e-9;
+        textDisplay = equation + angle + "<br>" + math("f(" + num(x) + ")=") + blank(1.8);
+        if (!exact) textDisplay += rounding;
+        const term = result.tex.replace("x", md === "e" ? "{" + num(x) + "}" : "(" + num(x) + ")");
+        s = math("f(" + num(x) + ")=" + term + (exact ? "=" : "\\approx ") + solver.dd(y));
+        values.push(x);
+        solutionKey = solver.dd(y);
+      } else if (goal === "ablesen") {
+        const form = {p:"ax^n", e:"a\\cdot b^x", s:"a\\sin(bx),\\ b>0"}[md];
+        textDisplay = "Lies die Funktionsgleichung der Form " + math("f(x)=" + form) + " ab" + angle + ".";
+        s = equation;
+        punkte = 2;
+      } else {
+        const draw = goal === "zeichnen";
+        const table = !sinus || !draw;
+        textDisplay = (table ? "Ergänze die Wertetabelle für " : "Zeichne den Graphen von ") + equation + angle;
+        textDisplay += table && draw ? " und zeichne den Graphen." : ".";
+        if (table) {
+          const render = filled => htmlUtils.buildValueTable(xs, v => Math.round(fn(v)*100)/100, {filled, centered:false});
+          if (sinus || (md === "e" && isCalculatorMode)) textDisplay += rounding;
+          textDisplay += render(false);
+          s = render(true);
+        }
+        if (draw) punkte = table ? 3 : 2;
+      }
+      if (goal === "zeichnen" || goal === "ablesen") {
+        // Zwei Kästchen Reserve an jeder Seite, auch bei asymmetrischen Graphen.
+        const unitX = sinus ? Math.PI / 2 : 1;
+        const left = sinus ? -unitX : -3;
+        const right = sinus ? 2 * Math.PI + unitX : 3;
+        const ys = sinus ? [-Math.abs(f.a), Math.abs(f.a)] : result.werte;
+        const top = Math.ceil(2 * Math.max(0, ...ys)) / 2 + 1;
+        const bottom = Math.floor(2 * Math.min(0, ...ys)) / 2 - 1;
+        const sc = 30;
+        const svg = MTGFunctionRenderer.zeichneAlsSvg(result, {
+          W: Math.round(sc * (right-left)), H: sc * (top-bottom),
+          ox: -left * sc, oy: top * sc, sc, step: 1, gridStep: 0.5,
+          angularGrid: sinus, labels: false, details: false,
+        });
+        if (goal === "ablesen") {
+          textDisplay += "<br>" + svg;
+          textPrint = textDisplay + space(0.6);
+        } else {
+          textDisplay += sinus
+            ? "<br>" + math("0\\le x\\le 2\\pi") + ", 2 Kästchen entsprechen auf der x-Achse " + math("\\pi/2") + ", auf der y-Achse 1."
+            : "<br>" + math("-2\\le x\\le 2" + (f.n < 0 ? ",\\ x\\ne 0" : "")) + ", 1 Einheit = 2 Kästchen.";
+          textPrint = textDisplay + "<br>" + karo(2*(top-bottom), Math.round(2*(right-left)/unitX));
+          s += "<br>" + svg;
+        }
+      }
+      recordQuality(values, solutionKey, goal);
+      break;
+    }
+    case "lineare_funktionen_zeichnen":
+    case "funktionen": {
+      const solver = MTGFunctionSolver;
+      const linear = type === "lineare_funktionen_zeichnen";
+      const md = linear ? "l" : "q";
+      const variants = window.MTGTaskTypes.functionVariants(type, options.mode);
+      const variant = Object.hasOwn(variants, options.variant)
+        ? options.variant
+        : pick(Object.keys(variants));
+      const goal = variant.split("_")[1];
+      const tr = isCalculatorMode;
+      const math = (term) => "\\(" + term + "\\)";
+      const n = (value) => solver.tex(solver.fd(value));
+      const par = (value) => (value < 0 ? "(" + n(value) + ")" : n(value));
+      const sign = pick([-1, 1]);
+      const graph =
+        goal === "graph" ||
+        goal === "ablesen" ||
+        (!linear && goal === "tabelle");
+      const x = tr
+        ? (randInt(2, 35) / 10) * pick([-1, 1])
+        : pick([-3, -2, -1, 1, 2, 3]);
+      let f;
+      if (linear) {
+        if (graph) {
+          const a = sign * pick([0.5, 1, 1.5]);
+          const root = pick([-2, -1, 0, 1, 2]);
+          f = { a, b: -a * root };
+        } else if (goal === "null") {
+          const a = sign * (tr ? randInt(6, 29) / 10 : pick([1, 2, 3, 4, 5]));
+          const root =
+            (tr ? randInt(5, 55) / 10 : randInt(1, 6)) * pick([-1, 1]);
+          f = { a, b: -a * root };
+        } else {
+          f = {
+            a: sign * (tr ? randInt(4, 32) / 10 : pick([1, 2, 3, 4])),
+            b: tr ? randInt(-65, 65) / 10 : randInt(-6, 6),
+          };
+        }
+      } else if (graph) {
+        // Fünf Stützstellen symmetrisch zum Scheitel, alle auf dem Halbraster.
+        f = {
+          form: "w",
+          a: sign * pick([0.5, 1]),
+          b: pick([-2, -1, 1, 2]),
+          c: tr ? randInt(-4, 4) / 2 : randInt(-2, 2),
+        };
+      } else if (goal === "normal") {
+        const p = pick([-7, -5, -4, -3, -2, 2, 3, 4, 5, 7]);
+        f = { form: "g", a: 1, b: p, c: pick([-1, 1]) * randInt(1, 10) };
+      } else if (goal === "null") {
+        const a = sign * (tr ? pick([0.5, 2, 4]) : pick([1, 2, 3]));
+        const r = tr ? randInt(2, 9) / 2 : randInt(1, 4);
+        const form = pick(
+          tr
+            ? ["pure", "factor", "vertex", "general"]
+            : ["pure", "factor", "vertex"],
+        );
+        if (form === "vertex")
+          f = { form: "w", a, b: pick([-3, -2, -1, 1, 2, 3]), c: -a * r * r };
+        if (form === "pure") f = { form: "g", a, b: 0, c: -a * r * r };
+        if (form === "factor") f = { form: "g", a, b: -a * r, c: 0 };
+        if (form === "general")
+          f = {
+            form: "g",
+            a,
+            b: pick([-5, -3, 3, 5]),
+            c: -sign * randInt(1, 8),
+          };
+      } else if (goal === "scheitel") {
+        const a = sign * pick([0.5, 1, 1.5, 2, 2.5]);
+        f = {
+          form: "g",
+          a,
+          b: a * pick([-7, -5, -3, 3, 5, 7]),
+          c: randInt(-50, 50) / 10,
+        };
+      } else {
+        f = {
+          form: "g",
+          a: sign * (tr ? randInt(5, 25) / 10 : pick([1, 2])),
+          b: 0,
+          c: tr ? randInt(-50, 50) / 10 : randInt(-5, 5),
+        };
+      }
+      const center = !linear && graph ? -f.b : 0;
+      const xs = [-2, -1, 0, 1, 2].map((v) => center + v);
+      const result = solver.berechne(md, f, xs);
+      const fn = solver.fnOf(md, f);
+      const y = Math.round(fn(x) * 1e4) / 1e4;
+      const equation = math("f(x)=" + result.tex);
+      const substitution = result.tex.replace("x", "(" + n(x) + ")");
+      const evaluation = "f(" + n(x) + ")=" + substitution + "=" + n(y);
+      let qualityResult = null;
+      const values = linear ? [f.a, f.b] : solver.co(f);
+      punkte = 1;
+
+      if (goal === "wert") {
+        textDisplay = equation + "<br>" + math("f(" + n(x) + ")=") + blank(1.7);
+        s = math(evaluation);
+        qualityResult = y;
+        values.push(x);
+      } else if (goal === "punkt") {
+        const inverse = chance(0.5);
+        const coord = inverse ? "x\\mid " + n(y) : n(x) + "\\mid y";
+        textDisplay =
+          "Ergänze " +
+          math("P(" + coord + ")") +
+          " auf dem Graphen von " +
+          equation +
+          ".";
+        if (!inverse) {
+          textDisplay += "<br>" + math("y=") + blank(1.7);
+          s = math(evaluation);
+          qualityResult = y;
+        } else {
+          textDisplay += linear
+            ? "<br>" + math("x=") + blank(1.7)
+            : " Gib alle möglichen Werte für x an.";
+          s = math(
+            result.tex +
+              "=" +
+              n(y) +
+              "\\Rightarrow " +
+              (linear ? "x" : "x^2") +
+              "=\\frac{" +
+              n(y) +
+              "-" +
+              par(linear ? f.b : f.c) +
+              "}{" +
+              n(f.a) +
+              "}=" +
+              n(linear ? x : x * x),
+          );
+          if (!linear) s += math("\\Rightarrow x=\\pm " + n(Math.abs(x)));
+          qualityResult = linear ? x : Math.abs(x);
+        }
+        values.push(inverse ? y : x);
+      } else if (goal === "probe") {
+        const onGraph = chance(0.5);
+        const test = y + (onGraph ? 0 : pick([-2, -1, 1, 2]));
+        qualityResult = onGraph ? "ja" : "nein";
+        textDisplay =
+          "Liegt " +
+          math("P(" + n(x) + "\\mid " + n(test) + ")") +
+          " auf dem Graphen von " +
+          equation +
+          "?";
+        textPrint = textDisplay + space(0.6);
+        s =
+          math(evaluation + (onGraph ? "" : "\\ne " + n(test))) +
+          (onGraph ? " – ja." : " – nein.");
+        values.push(x, test);
+      } else if (goal === "tabelle") {
+        const table = (filled) =>
+          htmlUtils.buildValueTable(xs, (v) => Math.round(fn(v) * 100) / 100, {
+            filled,
+            centered: false,
+          });
+        textDisplay =
+          "Ergänze die Wertetabelle für " +
+          equation +
+          (linear ? "." : " und zeichne den Graphen.") +
+          table(false);
+        s = table(true);
+        qualityResult = result.werte.map(n).join("|");
+        punkte = linear ? 1 : 3;
+      } else if (goal === "graph") {
+        textDisplay =
+          "Zeichne den Graphen von " + equation + " und gib die Nullstelle an.";
+        qualityResult = result.roots[0];
+        s = math("x_0=" + n(qualityResult));
+        punkte = 2;
+      } else if (goal === "ablesen") {
+        textDisplay = linear
+          ? "Lies die Funktionsgleichung ab."
+          : "Lies die Funktionsgleichung in Scheitelpunktform ab.";
+        s = equation;
+        qualityResult = result.tex;
+        punkte = 2;
+      } else if (goal === "scheitel") {
+        const { x: h, y: k } = result.vertex;
+        qualityResult = n(h) + "|" + n(k);
+        textDisplay = "Berechne den Scheitelpunkt von " + equation + ".";
+        s =
+          math(
+            "x_S=\\frac{-(" + n(f.b) + ")}{2\\cdot " + par(f.a) + "}=" + n(h),
+          ) +
+          "<br>" +
+          math(
+            "y_S=f(" +
+              n(h) +
+              ")=" +
+              n(k) +
+              "\\Rightarrow S(" +
+              n(h) +
+              "\\mid " +
+              n(k) +
+              ")",
+          );
+        punkte = 2;
+      } else if (linear) {
+        textDisplay =
+          "Berechne die Nullstelle von " +
+          equation +
+          ".<br>" +
+          math("x_0=") +
+          blank(1.7);
+        qualityResult = result.roots[0];
+        s = math(
+          result.tex +
+            "=0\\Rightarrow x_0=\\frac{" +
+            n(-f.b) +
+            "}{" +
+            n(f.a) +
+            "}=" +
+            n(qualityResult),
+        );
+      } else {
+        const rounded = result.roots.some(
+          (v) => Math.abs(v * 100 - Math.round(v * 100)) > 1e-8,
+        );
+        textDisplay =
+          "Berechne die Nullstellen von " +
+          equation +
+          "." +
+          (rounded ? " Runde auf zwei Nachkommastellen." : "");
+        s = math(result.tex + "=0") + "<br>";
+        if (f.form === "w" || f.b === 0) {
+          const base =
+            f.form === "w" ? "(x" + (f.b > 0 ? "+" : "") + n(f.b) + ")" : "x";
+          s += math(
+            base +
+              "^2=" +
+              n(-f.c / f.a) +
+              "\\Rightarrow " +
+              base +
+              "=\\pm " +
+              n(Math.sqrt(-f.c / f.a)),
+          );
+        } else if (!f.c) {
+          s += math("x(" + solver.ts("l", { a: f.a, b: f.b }) + ")=0");
+        } else {
+          const half = -f.b / (2 * f.a);
+          const rad = half * half - f.c / f.a;
+          if (f.a !== 1)
+            s +=
+              math(
+                solver.ts("q", {
+                  form: "g",
+                  a: 1,
+                  b: f.b / f.a,
+                  c: f.c / f.a,
+                }) + "=0",
+              ) + "<br>";
+          s +=
+            rad < 0
+              ? math(
+                  "(" + n(half) + ")^2-" + par(f.c / f.a) + "=" + n(rad) + "<0",
+                )
+              : math("x_{1,2}=" + n(half) + "\\pm\\sqrt{" + n(rad) + "}");
+        }
+        qualityResult = result.roots.map(solver.dd).sort().join("|") || "keine";
+        s +=
+          "<br>" +
+          (result.roots.length
+            ? result.roots
+                .map((v, i) =>
+                  math(
+                    "x_" +
+                      (i + 1) +
+                      (rounded ? "\\approx " : "=") +
+                      solver.dd(v),
+                  ),
+                )
+                .join(", ")
+            : "Keine reellen Nullstellen.");
+        punkte = 2;
       }
 
-      const graph = MTGFunctionSolver.berechne("l", { a: m, b });
-      const xIntercept = graph.roots[0];
-      const graphSvg = MTGFunctionRenderer.zeichneAlsSvg(graph, {
-        W: 345, H: 285, ox: 165, oy: 150, sc: 30,
-        step: 1, gridStep: 0.5, tri: true, labels: false,
-        COL: ["#e74c3c"], markSlope: true,
-      });
-
-      // Funktionsgleichung
-      const mStr = formatUtils.formatCoefficient(m, "x", {
-        format: printNumber,
-      });
-      const funcStr = `f(x) = ${formatUtils.appendSignedTerm(mStr, b, printNumber)}`;
-
-      textDisplay = `Zeichne den Graphen und gib die Nullstelle an: \\( ${funcStr} \\)`;
-      textPrint = `Zeichne und gib die Nullstelle an: \\( \\; ${funcStr} \\) ${karo(11, 20)}`;
-
-      const x0 = formatUtils.formatNumber(xIntercept, { maxDecimals: 2 });
-      s = `<div style="display:flex; justify-content: center; align-items:center; gap:20px;">
-			<div style="min-width:180px;">
-				<span>\\( ${funcStr} \\)</span><br><br>
-				<span>Nst. \\( \\; x_0 = ${x0} \\)</span>
-			</div>
-			<div>${graphSvg}</div>
-		</div>`;
-      recordQuality([m, b], xIntercept, "linear", ["m=" + m, "b=" + b]);
-      if (isQuizMode) {
-        answer = numericAnswer(xIntercept);
+      if (graph) {
+        const extentX = linear ? [-2, 2] : xs;
+        const extentY = extentX.map(fn);
+        const left = Math.min(0, ...extentX) - 1;
+        const right = Math.max(0, ...extentX) + 1;
+        const bottom = Math.min(0, ...extentY) - 1;
+        const top = Math.max(0, ...extentY) + 1;
+        const sc = 32;
+        const svg = MTGFunctionRenderer.zeichneAlsSvg(result, {
+          W: sc * (right - left),
+          H: sc * (top - bottom),
+          ox: -left * sc,
+          oy: top * sc,
+          sc,
+          step: 1,
+          gridStep: 0.5,
+          labels: false,
+          tri: linear && goal === "graph",
+          markSlope: true,
+          zero: goal === "graph",
+          details: goal !== "ablesen",
+        });
+        if (goal === "ablesen") {
+          textDisplay += "<br>" + svg;
+          textPrint = textDisplay + space(0.6);
+        } else {
+          const limits = math(
+            n(extentX[0]) + "\\le x\\le " + n(extentX.at(-1)),
+          );
+          textDisplay += "<br>" + limits + ", 1 Einheit = 2 Kästchen.";
+          textPrint =
+            textDisplay + "<br>" + karo(2 * (top - bottom), 2 * (right - left));
+          s += "<br>" + svg;
+        }
       }
+      recordQuality(values, qualityResult, variant);
       break;
     }
     case "zahlengerade": {
@@ -4243,61 +4630,6 @@ function createTask(type, selectedGrade = 5, options = {}) {
       s = `${resStr}`;
       if (isQuizMode) {
         answer = probabilityAnswer(answerValue);
-      }
-      break;
-    }
-    case "funktionen": {
-      const [family, task] = (options.variant ?? "").split("_");
-      const forms = isQuizMode ? ["wert", "punkt"] : ["wert", "punkt", "tabelle"];
-      const subType = forms.includes(task) ? forms.indexOf(task) : randInt(0, forms.length - 1);
-      const isLinear = family ? family === "linear" : randInt(0, 1) === 0;
-      const m = rnd(-8, 8) / 2;
-      const b = rnd(-5, 5);
-
-      let funcStr;
-      let calcF;
-      if (isLinear) {
-        calcF = (x) => m * x + b;
-        const linearTerm = formatUtils.formatCoefficient(m, "x", {
-          format: printNumber,
-        });
-        funcStr = `f(x) = ${formatUtils.appendSignedTerm(linearTerm, b, printNumber)}`;
-      } else {
-        const quadType = randInt(0, 1);
-        if (quadType === 0) {
-          calcF = (x) => x * x + b;
-          funcStr = `f(x) = ${formatUtils.appendSignedTerm("x^2", b, printNumber)}`;
-        } else {
-          const a = randInt(2, 4) * (randInt(0, 1) === 0 ? 1 : -1);
-          calcF = (x) => a * x * x;
-          funcStr = `f(x) = ${printNumber(a)}x^2`;
-        }
-      }
-      switch (subType) {
-        case 0: {
-          const xVal = randInt(-4, 4);
-          const rhs = funcStr.replace("f(x) = ", "");
-          textDisplay = `Berechne bei der Funktion \\( ${funcStr} \\) den Funktionswert zum Argument \\( ${printNumber(xVal)} \\).`;
-          s = `\\( f(${printNumber(xVal)}) = ${formatUtils.substituteValue(rhs, "x", xVal)} = ${printNumber(calcF(xVal))} \\)`;
-          answer = numericAnswer(calcF(xVal));
-          break;
-        }
-        case 1: {
-          const px = randInt(-4, 4);
-          const py = calcF(px);
-          const rhs = funcStr.replace("f(x) = ", "");
-          textDisplay = `\\( P(\\;${printNumber(px)} \\;|\\; y\\;) \\) liegt auf \\( ${funcStr} \\).<br>Bestimme \\( y \\).`;
-          s = `\\( y = f(${printNumber(px)}) = ${formatUtils.substituteValue(rhs, "x", px)} = ${printNumber(py)} \\)`;
-          answer = numericAnswer(py);
-          break;
-        }
-        default: {
-          const xValues = [-2, -1, 0, 1, 2];
-          textDisplay = `Fülle die Wertetabelle für \\( ${funcStr} \\) aus.<br>${htmlUtils.buildValueTable(xValues, calcF)}`;
-          textPrint = `Fülle die Wertetabelle für \\( ${funcStr} \\) aus.<br>${htmlUtils.buildValueTable(xValues, calcF, { centered: false })}`;
-          s = htmlUtils.buildValueTable(xValues, calcF, { filled: true });
-          break;
-        }
       }
       break;
     }

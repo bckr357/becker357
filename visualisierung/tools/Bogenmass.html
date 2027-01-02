@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Bogenmaß</title>
+    <title>Kreislabor</title>
     <script src="../../js/modules/site-theme.js"></script>
     <link rel="stylesheet" href="bogenmass.css" />
     <script>
@@ -15,14 +15,41 @@
     </script>
     <script defer src="../vendor/mathjax-3.2.2/tex-svg.js"></script>
     <script defer src="bogenmass.js"></script>
+    <script defer src="kreislabor.js"></script>
     <link rel="stylesheet" href="../../css/shell.css" />
     <script defer data-navigation-only src="../../js/modules/site-shell.js"></script>
     <script defer src="../tool-home.js"></script>
   </head>
   <body>
     <main>
-      <h1 data-tool-home="title">Bogenmaß</h1>
-      <div class="workspace">
+      <h1 data-tool-home="title">Kreislabor</h1>
+      <div id="topics" role="group" aria-label="Versuch auswählen">
+        <button data-topic="roll">π · Abrollen</button>
+        <button data-topic="polygon">π · Vielecke</button>
+        <button data-topic="area">Kreisfläche</button>
+        <button data-topic="sector">Kreisausschnitt</button>
+        <button data-topic="line">Kreis und Gerade</button>
+        <button data-topic="rad">Bogenmaß</button>
+      </div>
+      <div class="workspace" id="lab">
+        <section class="diagram">
+          <svg id="experiment" viewBox="0 0 540 360" role="img"></svg>
+          <div id="measurements"></div>
+        </section>
+        <section class="controls">
+          <strong id="question"></strong>
+          <div id="sliders"></div>
+          <div class="presets">
+            <button id="action"></button>
+            <button id="reset">Zurücksetzen</button>
+          </div>
+          <details id="solution">
+            <summary>Auflösung</summary>
+            <p id="reason"></p>
+          </details>
+        </section>
+      </div>
+      <div class="workspace" id="radianLab" hidden>
         <section
           class="diagram"
           aria-label="Einheitskreis und abgewickelter Bogen"

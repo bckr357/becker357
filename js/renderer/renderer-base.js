@@ -39,6 +39,9 @@
     // Symbole: Klartext (klar, optional index) und TeX (tex) jedes Maßes
     // -------------------------------------------------------------------------
     const SYMBOLE = {
+      bildA: { klar: "a′", tex: "a'" },
+      bildB: { klar: "b′", tex: "b'" },
+      bildC: { klar: "c′", tex: "c'" },
       bogenlaenge: { klar: "b", tex: "b" },
       sehne: { klar: "s", tex: "s" },
       a: { klar: "a", tex: "a" },

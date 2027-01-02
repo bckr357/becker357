@@ -78,11 +78,11 @@ const patterns = [
   "increasing_add", "decreasing_add", "previous_sum",
 ];
 
-function sequenceTask(variant, grade, mode) {
+function sequenceTask(variant, grade, mode, nextRandom) {
   const math = vm.runInContext("Math", context);
   const random = math.random;
   math.random = () => {
-    math.random = random;
+    math.random = nextRandom ?? random;
     return (patterns.indexOf(variant) + 0.5) / patterns.length;
   };
   try {
@@ -105,9 +105,21 @@ test("Zahlenfolgen verwenden das Generator- und Quiz-Lückenschema", () => {
     assert.ok(Number.isInteger(quiz.answer.value), variant);
     if (variant === "double_minus") {
       const [a, b, c, d, e, , control] = quiz.textDisplay.match(/\d+/g).map(Number);
-      const offset = 2 * a - b;
-      assert.deepEqual([c, d, e, quiz.answer.value, control],
-        [b, c, d, e, quiz.answer.value].map(value => 2 * value - offset));
+      const offset = b - c;
+      assert.ok(offset > 0);
+      assert.deepEqual([b, d, e, quiz.answer.value, control],
+        [2 * a, 2 * c, d - offset, 2 * e, quiz.answer.value - offset]);
+    }
+  }
+});
+
+test("Negative Zahlenfolgen wechseln bevorzugt im sichtbaren Bereich ins Positive", () => {
+  for (const variant of ["add", "add_sub", "increasing_add", "decreasing_add", "previous_sum"]) {
+    for (const mode of ["default", "quiz"]) {
+      const rolls = [0.1, 0.1, 0.1, 0.1, 0.1];
+      const task = sequenceTask(variant, 7, mode, () => rolls.shift() ?? 0.95);
+      const values = task.textDisplay.split("\\(")[1].split(";\\; ").slice(0, 5).map(Number);
+      assert.ok(values[0] < 0 && values.some(value => value > 0), task.textDisplay);
     }
   }
 });
@@ -209,6 +221,16 @@ test("Die Zeiger der Analoguhr passen minutengenau zur Lösung", () => {
     const [, h, m] = task.solution.match(/<strong>(\d+):(\d\d) Uhr/);
     const lines = [...task.textPrint.matchAll(/<line [^>]*x2="([\d.]+)" y2="([\d.]+)"/g)];
     assert.equal(lines.length, 62);
+    const labels = [...task.textPrint.matchAll(/<text x="([\d.]+)" y="([\d.]+)"[^>]*>(\d+)<\/text>/g)];
+    assert.equal(labels.length, 12);
+    const positions = new Set();
+    for (const [, x, y, digit] of labels) {
+      const angle = Math.atan2(Number(x) - 80, 85 - Number(y));
+      const position = (Math.round(angle * 6 / Math.PI) + 12) % 12 || 12;
+      assert.equal(Number(digit), position);
+      positions.add(position);
+    }
+    assert.equal(positions.size, 12);
     const hands = [[30 * h + m / 2, 38], [6 * m, 68]];
     lines.slice(-2).forEach(([, x, y], index) => {
       const [angle, length] = hands[index];

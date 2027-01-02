@@ -543,7 +543,8 @@
                   <option>Notenspiegel</option>
                   <option>Körpergrößen (cm)</option>
                   <option>Würfelergebnisse</option>
-                  <option>Ausreißer</option></select
+                  <option>Ausreißer</option>
+                  <option>Diagramme manipulieren</option></select
                 ><button id="load">Laden</button>
               </div>
             </details>
@@ -673,6 +674,23 @@
               ><button id="next">Nächster Sektor</button
               ><button id="all">Alle zeigen</button><span id="progress"></span>
             </div>
+            <details id="distortion" hidden>
+              <summary>Entdecken · Diagramme manipulieren</summary>
+              <p>Wie kannst du dieselben Unterschiede größer wirken lassen?</p>
+              <div class="controls">
+                <label>Achsenanfang
+                  <input id="cutoff" type="range" min="0" value="0" step="0.1" />
+                  <output id="baselineValue" for="cutoff"></output>
+                </label>
+                <button id="compareScale">Ab null zeigen</button>
+                <button id="resetScale">Zurücksetzen</button>
+              </div>
+              <p id="zeroHint" class="hint" hidden>Bei einem Wert von null lässt sich die Achse nicht kürzen. Probiere positive Anzahlen wie 48, 50 und 52.</p>
+              <details id="scaleSolution">
+                <summary>Auflösung</summary>
+                <p>Bei einem Achsenanfang von 46 sind die Säulen für 48 und 50 nur 2 und 4 Einheiten hoch. Die zweite wirkt doppelt so groß, obwohl der Wert nur um etwa 4 % steigt. Vergleiche die Längen ab null.</p>
+              </details>
+            </details>
             <div id="chart" class="chart-scroll"></div>
             <div class="legend" id="legend"></div>
             <p id="selection" role="status" hidden></p>
@@ -854,6 +872,7 @@
         ["numbers", [152, 165, 161, 158, 162, 165, 170, 155]],
         ["numbers", [4, 6, 2, 1, 3, 5, 4, 6, 2, 2, 4, 2]],
         ["numbers", [4, 5, 6, 6, 7, 8, 30]],
+        ["categories", [["Team A", 48], ["Team B", 50], ["Team C", 52]], "columns"],
       ];
       let rows = [],
         total = 0,
@@ -1375,39 +1394,52 @@
         const percent = get("diagram-unit").value === "relative";
         const value = (r) => (percent ? r.share * 100 : r.count);
         const peak = data.reduce((max, r) => Math.max(max, value(r)), 0);
+        const smallest = data.reduce((min, r) => Math.min(min, value(r)), peak);
+        const cutoff = get("cutoff");
+        cutoff.step = percent ? "0.01" : "0.1";
+        cutoff.max = (Math.max(0, Math.ceil(smallest / +cutoff.step - 1e-9) - 1) * +cutoff.step).toFixed(2);
+        cutoff.disabled = +cutoff.max === 0;
+        get("zeroHint").hidden = !cutoff.disabled;
+        const compare = get("compareScale");
+        const original = compare.getAttribute("aria-pressed") === "true";
+        const min = get("distortion").open && !original ? +cutoff.value : 0;
+        compare.disabled = !+cutoff.value;
+        compare.textContent = original ? "Gekürzte Achse zeigen" : "Ab null zeigen";
+        get("baselineValue").value = exact(min) + (percent ? " %" : "");
         const requested = Math.min(
           Number.MAX_SAFE_INTEGER,
           +get("maximum").value,
         );
         const target = Math.max(peak, requested);
+        const span = target - min;
         let tick = +get("tick").value;
         const warnings = [];
         if (requested && requested < peak)
           warnings.push("Maximum auf den größten Wert angehoben.");
         if (
           !(tick > 0) ||
-          target / tick > 100 ||
+          span / tick > 100 ||
           tick > Number.MAX_SAFE_INTEGER
         ) {
           if (tick)
             warnings.push(
               "Automatische Schrittweite für höchstens 100 Intervalle.",
             );
-          const base = 10 ** Math.floor(Math.log10(target / 6));
+          const base = 10 ** Math.floor(Math.log10(span / 6));
           tick = [1, 2, 5, 10]
             .map((v) => v * base)
-            .find((v) => v >= target / 6);
-          if (!percent) tick = Math.max(1, tick);
+            .find((v) => v >= span / 6);
+          if (!percent && !min) tick = Math.max(1, tick);
         }
         const max =
-          requested >= peak ? requested : Math.ceil(target / tick) * tick;
-        const ticks = Math.floor(max / tick + 1e-9);
+          requested >= peak ? requested : min + Math.ceil(span / tick) * tick;
+        const ticks = Math.floor((max - min) / tick + 1e-9);
         get("scaleHint").textContent = warnings.join(" ");
         const nameWidth = data.reduce(
           (n, r) => Math.max(n, r.label.length * 9),
           0,
         );
-        const numberWidth = Math.max(50, exact(max).length * 9);
+        const numberWidth = Math.max(50, exact(+max.toPrecision(12)).length * 9);
         const left = horizontal
           ? Math.max(60, nameWidth + 18)
           : numberWidth + 14;
@@ -1442,9 +1474,9 @@
             line(root, left, y, left + width, y, "var(--line)");
         }
         for (let i = 0; i <= ticks; i++) {
-          const n = i * tick;
-          const x = left + (width * n) / max,
-            y = bottom - (height * n) / max;
+          const n = min + i * tick;
+          const x = left + (width * i * tick) / (max - min),
+            y = bottom - (height * i * tick) / (max - min);
           if (horizontal) {
             line(root, x, bottom, x, bottom + 5);
             label(root, x, bottom + 20, exact(+n.toPrecision(12)));
@@ -1476,7 +1508,7 @@
           100;
         data.forEach((row, i) => {
           const offset = (i + 0.5) * spacing;
-          const amount = value(row) / max;
+          const amount = (value(row) - min) / (max - min);
           const x = horizontal ? left : left + offset - size / 2;
           const y = horizontal
             ? 55 + offset - size / 2
@@ -1520,6 +1552,7 @@
         legend.replaceChildren();
         const pie = type.value === "pie",
           part = pie || type.value === "strip";
+        get("distortion").hidden = part || !total;
         for (const id of ["parts", "build", "circle", "axes", "diagram-unit"])
           get(id).hidden =
             id === "parts"
@@ -1872,8 +1905,17 @@
       get("add").onclick = () => addRow(get(mode.value)).focus();
       get("clear").onclick = () =>
         setData(mode.value, mode.value === "numbers" ? [] : [["", ""]]);
-      get("load").onclick = () =>
-        setData(...samples[get("example").selectedIndex]);
+      get("load").onclick = () => {
+        const [kind, data, diagram] = samples[get("example").selectedIndex];
+        if (diagram) {
+          type.value = diagram;
+          get("diagram-unit").value = "absolute";
+          get("maximum").value = get("tick").value = "";
+          get("distortion").open = true;
+        }
+        setData(kind, data);
+        resetScale();
+      };
       get("random").onclick = () => {
         const [n, a, b] = ["amount", "low", "high"].map(
           (id) => get(id).valueAsNumber,
@@ -1918,7 +1960,25 @@
       }
       document.querySelector(".toolbar").onchange = layout;
       get("settings").oninput = draw;
-      type.onchange = get("diagram-unit").onchange = draw;
+      function resetScale() {
+        get("cutoff").value = 0;
+        get("compareScale").setAttribute("aria-pressed", "false");
+        get("scaleSolution").open = false;
+        draw();
+      }
+      get("distortion").ontoggle = () => {
+        if (!get("distortion").open) resetScale();
+      };
+      get("resetScale").onclick = resetScale;
+      get("cutoff").oninput = () => {
+        get("compareScale").setAttribute("aria-pressed", "false");
+        draw();
+      };
+      get("compareScale").onclick = function () {
+        this.setAttribute("aria-pressed", this.getAttribute("aria-pressed") !== "true");
+        draw();
+      };
+      type.onchange = get("diagram-unit").onchange = resetScale;
       get("fields").onchange = table;
       for (const id of ["cover", "reveal"])
         get(id).onclick = () => {

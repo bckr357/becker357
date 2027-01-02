@@ -124,6 +124,16 @@ test("Dreischrittgleichungen haben drei mögliche Lösungsfälle", () => {
         task.answer?.solutionSet ?? task.qualityData?.variant ?? "unique";
       seen.add(kind);
       if (mode !== "quiz") continue;
+      const equation = task.textDisplay.replaceAll("−", "-").replace(/\s/g, "");
+      const parts = equation.match(/(-?\d+)x([+-]\d+)=(-?\d+)x([+-]\d+)/);
+      assert.ok(parts, task.textDisplay);
+      const [a, b, c, d] = parts.slice(1).map(Number);
+      const expected = a !== c ? "unique" : b === d ? "all" : "none";
+      assert.equal(kind, expected, task.textDisplay);
+      if (expected === "unique") {
+        const x = task.answer.value;
+        assert.equal(a * x + b, c * x + d, task.textDisplay);
+      }
       assert.equal(isCorrect(task.answer, "Keine Lösung"), kind === "none");
       assert.equal(
         isCorrect(task.answer, "Unendlich viele Lösungen"),

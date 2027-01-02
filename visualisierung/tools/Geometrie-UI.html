@@ -1915,6 +1915,8 @@
           "kreis:bogen",
         ]);
         function figurVerfuegbar(dom, typ) {
+          if (dom === "geraden" && ["strahlensatz", "sanduhr"].includes(typ))
+            return false;
           return (
             expert() ||
             (dom !== "geraden" && !lehrerFiguren.has(dom + ":" + typ))

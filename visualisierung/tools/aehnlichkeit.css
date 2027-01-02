@@ -1,0 +1,163 @@
+main {
+  --vergleich-original: #1468b5;
+  --vergleich-bild: #b2510c;
+  --vergleich-text: var(--ui-text);
+}
+:root[data-theme="dark"] main {
+  --vergleich-original: #78baff;
+  --vergleich-bild: #ffab64;
+}
+#legend,
+#modes,
+#shapes {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+#legend {
+  justify-content: center;
+  gap: 26px;
+  margin: 0;
+}
+#legend b:first-child,
+.original {
+  color: var(--vergleich-original);
+}
+#legend b:last-child,
+.image {
+  color: var(--vergleich-bild);
+}
+#legend b::before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  background: currentColor;
+  margin-right: 6px;
+}
+#drawing svg {
+  display: block;
+  width: 100%;
+  max-height: 49vh;
+}
+#drawing.draggable,
+#drawing.rays {
+  touch-action: none;
+  user-select: none;
+}
+#drawing.draggable [data-punkt="C"] {
+  cursor: grab;
+  stroke: var(--vergleich-original);
+  stroke-opacity: 0.18;
+  stroke-width: 22px;
+}
+#drawing.rays :is([data-punkt="A′"], [data-punkt="B′"]) {
+  cursor: grab;
+  stroke: var(--vergleich-bild);
+  stroke-opacity: 0.12;
+  stroke-width: 24px;
+}
+#results {
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+#results table {
+  width: 100%;
+  border-collapse: collapse;
+}
+#results th,
+#results td {
+  padding: 7px 3px;
+  border-top: 1px solid var(--border);
+}
+#results th {
+  font-weight: 600;
+}
+#results strong {
+  display: block;
+  margin: 10px 0 0;
+}
+#results p,
+#guide {
+  margin: 8px 0;
+  font-size: 0.94rem;
+}
+#sliders label {
+  margin: 16px 0;
+}
+#sliders input {
+  min-width: 0;
+}
+#modes button,
+#shapes button {
+  flex: 1;
+}
+#binding {
+  display: block;
+  margin: 15px 0;
+}
+#binding input {
+  accent-color: var(--accent);
+}
+#exercise select,
+#exercise input {
+  box-sizing: border-box;
+  display: block;
+  background: var(--ui-surface);
+  color: inherit;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font: inherit;
+  width: 100%;
+  padding: 6px;
+}
+#fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+#steps {
+  margin-top: 16px;
+  overflow: auto;
+}
+#steps h2 {
+  margin-top: 0;
+  font-size: 1.2rem;
+}
+#steps h3 {
+  font-size: 1rem;
+}
+#steps .kg {
+  color: #16803c;
+}
+:root[data-theme="dark"] #steps .kg {
+  color: #77de9a;
+}
+#steps .res {
+  border-bottom: 3px double;
+}
+#steps td {
+  padding: 3px;
+}
+#steps .eq {
+  white-space: nowrap;
+}
+#error {
+  color: var(--vergleich-bild);
+}
+@media (max-width: 550px) {
+  #lab .diagram {
+    padding: 10px 6px;
+  }
+  #results table {
+    font-size: 0.84rem;
+  }
+  #topics button {
+    padding: 4px 7px;
+  }
+  #legend {
+    font-size: 0.9rem;
+  }
+}

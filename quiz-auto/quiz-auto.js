@@ -225,6 +225,17 @@ const app = createApp({
       const gradeKey = window.MTGTaskTypes.quizGradeKey(grade.value);
       return window.MTGTaskTypes.forGrade("quiz", gradeKey);
     });
+    const availableTypeGroups = computed(() =>
+      Object.entries(catalog.TOPICS)
+        .map(([id, label]) => ({
+          id,
+          label,
+          types: availableTypes.value.filter(
+            (type) => catalog.definitions[type].topic === id,
+          ),
+        }))
+        .filter((group) => group.types.length > 0),
+    );
 
     if (initialShareConfig.types && initialShareConfig.types.length > 0) {
       const allowed = new Set(availableTypes.value);
@@ -1410,7 +1421,7 @@ ${safePlainJson}
       toggleTaskHelp,
       worksheetImportInput,
       stats,
-      availableTypes,
+      availableTypeGroups,
       typeLabels: quizTypeLabels,
       successRate,
       accessMode,

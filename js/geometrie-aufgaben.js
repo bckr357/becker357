@@ -87,6 +87,20 @@ globalThis.geometrieAufgaben = (() => {
     };
   }
   return {
+    aehnlichkeit: Object.entries(globalThis.MTGSimilaritySolver?.typen || {}).map(
+      ([typ, meta]) => vorlage(
+        meta.bezeichnung,
+        typ,
+        () => {
+          if (typ === "strahlensatz" || typ === "sanduhr") return geradenWerte(typ);
+          const k = [0.5, 1.5, 2, 2.5, 3][zahl(0, 4)];
+          if (typ !== "dreieck") return { a: zahl(2, 8), k };
+          const c = zahl(4, 8);
+          return { a: c + 1, b: c - 1, c, k };
+        },
+        meta.zeichenmasse.filter((key) => !Object.hasOwn(meta.beispiel, key)),
+      ),
+    ),
     geraden: Object.entries(globalThis.MTGLineSolver?.typen || {}).map(
       ([typ, meta]) =>
         vorlage(
@@ -330,6 +344,7 @@ globalThis.generiereGeometrieAufgabe = function ({
   vorlage,
   solver,
   ziel,
+  variante,
   schwer,
   grundflaeche,
   diagonale,
@@ -339,6 +354,21 @@ globalThis.generiereGeometrieAufgabe = function ({
   const { typ } = vorlage;
   const ziele = dom === "koerper" ? [ziel] : vorlage.ziele;
   const opt = { einheit: { laenge: "cm" }, rundung, formelsatz: "tex" };
+  if (dom === "aehnlichkeit") {
+    const meta = solver.typen[typ];
+    const keys = variante ?? meta.varianten[0];
+    if (!meta.varianten.some(v => v.length === keys.length && v.every(k => keys.includes(k))))
+      throw new Error(meta.hinweis);
+    const offen = meta.zeichenmasse.filter(k => !keys.includes(k));
+    if (ziel !== undefined && !offen.includes(ziel))
+      throw new Error("Wähle eine nicht gegebene Zielgröße.");
+    const auswahl = ziel === undefined ? offen : [ziel];
+    const { eingabe, kennung } = generiereExpertenWerte({
+      vorlage, solver, variante: keys, optionen: opt, letzte,
+    });
+    const [loesung] = solver.berechne(typ, eingabe, { ...opt, loesungFuer: auswahl }).loesungen;
+    return { eingabe, kennung, ziele: auswahl, loesung, bild: loesung };
+  }
   if (typ === "prisma") opt.grundflaeche = grundflaeche;
   if (typ === "allgemein" || opt.grundflaeche === "allgemein")
     opt.diagonale = diagonale ?? "auto";

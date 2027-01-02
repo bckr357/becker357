@@ -846,16 +846,36 @@ const taskTypeDefinitions = {
   lineare_funktionen_zeichnen: {
     shareLinkId: 81,
     topic: "gleichungen_funktionen",
-    label: "Lineare Funktionen zeichnen",
+    label: "Lineare Funktionen",
     from: "klasse8",
     modes: ["default", "calculator"],
-    punkte: 2,
   },
   funktionen: {
     shareLinkId: 82,
     topic: "gleichungen_funktionen",
-    label: "Funktionen",
-    from: "klasse8",
+    label: "Quadratische Funktionen",
+    from: "klasse9",
+    modes: ["default", "calculator"],
+  },
+  potenzfunktionen: {
+    shareLinkId: 173,
+    topic: "gleichungen_funktionen",
+    label: "Potenzfunktionen",
+    from: "klasse10",
+    modes: ["default", "calculator"],
+  },
+  exponentialfunktionen: {
+    shareLinkId: 174,
+    topic: "gleichungen_funktionen",
+    label: "Exponentialfunktionen",
+    from: "klasse10",
+    modes: ["default", "calculator"],
+  },
+  sinusfunktionen: {
+    shareLinkId: 175,
+    topic: "gleichungen_funktionen",
+    label: "Sinusfunktionen",
+    from: "klasse10",
     modes: ["default", "calculator"],
   },
   wahr_falsch: {
@@ -1156,13 +1176,40 @@ const TASK_VARIANT_CHOICES = {
     dreieck_seite: "Dreieck · Grundseite oder Höhe",
     dreieck_offen: "Dreieck · Mögliche Maße",
   },
+  lineare_funktionen_zeichnen: {
+    linear_wert: "Funktionswert berechnen",
+    linear_punkt: "Fehlende Koordinate bestimmen",
+    linear_probe: "Punktprobe",
+    linear_tabelle: "Wertetabelle erstellen",
+    linear_graph: "Graph zeichnen und Nullstelle angeben",
+    linear_ablesen: "Funktionsgleichung ablesen",
+    linear_null: "Nullstelle berechnen",
+  },
   funktionen: {
-    linear_wert: "Linear · Funktionswert",
-    linear_punkt: "Linear · Punkt ergänzen",
-    linear_tabelle: "Linear · Wertetabelle",
-    quadratisch_wert: "Quadratisch · Funktionswert",
-    quadratisch_punkt: "Quadratisch · Punkt ergänzen",
-    quadratisch_tabelle: "Quadratisch · Wertetabelle",
+    quadratisch_wert: "Funktionswert berechnen",
+    quadratisch_punkt: "Fehlende Koordinate bestimmen",
+    quadratisch_probe: "Punktprobe",
+    quadratisch_tabelle: "Wertetabelle erstellen und Graph zeichnen",
+    quadratisch_ablesen: "Funktionsgleichung ablesen (Scheitelpunktform)",
+    quadratisch_normal: "Nullstellen berechnen (Normalform)",
+    quadratisch_null: "Nullstellen berechnen (allgemein)",
+    quadratisch_scheitel: "Scheitelpunkt berechnen",
+  },
+  potenzfunktionen: {
+    wert: "Funktionswert berechnen",
+    zeichnen: "Wertetabelle erstellen und Graph zeichnen",
+    ablesen: "Funktionsgleichung ablesen",
+  },
+  exponentialfunktionen: {
+    wert: "Funktionswert berechnen",
+    zeichnen: "Wertetabelle erstellen und Graph zeichnen",
+    ablesen: "Funktionsgleichung ablesen",
+  },
+  sinusfunktionen: {
+    wert: "Funktionswert berechnen",
+    tabelle: "Wertetabelle erstellen",
+    zeichnen: "Graph zeichnen",
+    ablesen: "Funktionsgleichung ablesen",
   },
   wahrscheinlichkeiten: {
     urne: "Kugeln aus einer Urne",
@@ -1276,6 +1323,9 @@ const TASK_VARIANT_CHOICES = {
 // Feste Bitpositionen für Freigabelinks, unabhängig von der Menüsortierung.
 // Neue Varianten hinten anfügen, entfernte Positionen mit null belegen.
 const variantBitOrder = {
+  potenzfunktionen: ["wert", "zeichnen", "ablesen"],
+  exponentialfunktionen: ["wert", "zeichnen", "ablesen"],
+  sinusfunktionen: ["wert", "tabelle", "zeichnen", "ablesen"],
   sach_prozent: ["allgemein", "mwst", "skonto", "angebote", "wertverlust"],
   sach_prozent_teile: ["allgemein", "mwst", "skonto", "angebote", "wertverlust"],
   prozent_alltag: ["mwst", "skonto", "angebote", "wertverlust"],
@@ -1289,7 +1339,8 @@ const variantBitOrder = {
   koerper: ["netz", "schraegbild", "anzahl"],
   kombinatorik: ["kombinieren", "mit", "ohne"],
   geometrie: ["quadrat_A", "quadrat_u", "quadrat_seite", "rechteck_A", "rechteck_u", "rechteck_seite", "rechteck_offen", "dreieck_A", "dreieck_seite", "dreieck_offen"],
-  funktionen: ["linear_wert", "linear_punkt", "linear_tabelle", "quadratisch_wert", "quadratisch_punkt", "quadratisch_tabelle"],
+  lineare_funktionen_zeichnen: ["linear_wert", "linear_punkt", "linear_tabelle", "linear_probe", "linear_graph", "linear_ablesen", "linear_null"],
+  funktionen: [null, null, null, "quadratisch_wert", "quadratisch_punkt", "quadratisch_tabelle", "quadratisch_probe", "quadratisch_ablesen", "quadratisch_normal", "quadratisch_null", "quadratisch_scheitel"],
   wahrscheinlichkeiten: ["urne", "relativ", "prim", "groesser", "teilbar", "rad", "summe"],
   addition_subtraktion_bis_20: ["add", "subtract"],
   addition_subtraktion_bis_100: ["add", "subtract"],
@@ -1364,6 +1415,19 @@ const variantBitOrder = {
   quadratische_normalform_umgeformt: ["q_rechts", "px_rechts", "beides_rechts"],
 };
 
+function functionVariants(type, mode) {
+  const choices = { ...TASK_VARIANT_CHOICES[type] };
+  if (mode !== "calculator") {
+    delete choices.quadratisch_normal;
+    delete choices.quadratisch_scheitel;
+    if (type === "sinusfunktionen") {
+      delete choices.wert;
+      delete choices.tabelle;
+    }
+  }
+  return choices;
+}
+
 function variantsForGrade(choices, grade) {
   const level = Number(String(grade).replace(/\D/g, "")) || 10;
   const result = { ...choices };
@@ -1394,6 +1458,7 @@ function updateGradeVariants(catalog, grade, choices, selections) {
 }
 
 const MTGTaskTypes = {
+  functionVariants,
   updateGradeVariants,
   variantsForGrade,
   variantBitOrder,

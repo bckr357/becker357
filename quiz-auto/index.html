@@ -9,7 +9,7 @@
     <script src="../js/modules/site-theme.js"></script>
     <link rel="stylesheet" href="../css/base.css" />
     <link rel="stylesheet" href="../css/shell.css" />
-    <link rel="stylesheet" href="./quiz-auto.css?v=partial" />
+    <link rel="stylesheet" href="./quiz-auto.css?v=task-categories" />
 
     <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
     <script>
@@ -425,10 +425,10 @@
                   live.score.correct
                     ? "✓ Richtig!"
                     : live.score.partial
-                      ? "Teilweise richtig"
+                      ? "~ Teilweise richtig."
                     : live.score.answered
-                      ? "Falsch"
-                      : "Keine Antwort"
+                      ? "✗ Falsch."
+                      : "Keine Antwort."
                 }}
                 · +{{ live.score.gain }} Punkte
               </h2>
@@ -743,76 +743,83 @@
                 Aufgabentypen auswählen:
               </div>
 
-              <div class="quiz-single-type-grid">
-                <div
-                  v-for="type in availableTypes"
-                  :key="type"
-                  class="quiz-single-type-chip"
-                  :class="{
-                    'quiz-single-type-chip--selected':
-                      selectedTypes.includes(type),
-                    'quiz-single-type-chip--with-variants':
-                      variantChoices[type],
-                  }"
-                >
-                  <label class="quiz-single-type-main">
-                    <input
-                      type="checkbox"
-                      :value="type"
-                      v-model="selectedTypes"
-                      @change="
-                        !$event.target.checked && resetTaskVariants(type)
-                      "
-                    />
-                    <span class="quiz-single-type-name">{{
-                      typeLabels[type] || type
-                    }}</span>
-                  </label>
-                  <button
-                    v-if="variantChoices[type] && selectedTypes.includes(type)"
-                    type="button"
-                    class="quiz-variant-toggle"
-                    :aria-label="'Varianten für ' + (typeLabels[type] || type)"
-                    :aria-expanded="!!expandedVariants[type]"
-                    @click="expandedVariants[type] = !expandedVariants[type]"
-                  >
-                    <small
-                      v-if="
-                        taskVariants[type].length <
-                        Object.keys(variantChoices[type]).length
-                      "
-                    >
-                      {{ taskVariants[type].length }}/{{
-                        Object.keys(variantChoices[type]).length
-                      }}
-                    </small>
-                    {{ expandedVariants[type] ? "▾" : "▸" }}
-                  </button>
+              <details
+                v-for="group in availableTypeGroups"
+                :key="group.id"
+                class="quiz-single-type-group"
+              >
+                <summary>{{ group.label }}</summary>
+                <div class="quiz-single-type-grid">
                   <div
-                    v-if="
-                      variantChoices[type] &&
-                      selectedTypes.includes(type) &&
-                      expandedVariants[type]
-                    "
-                    class="quiz-variant-list"
-                    role="group"
-                    :aria-label="typeLabels[type] || type"
+                    v-for="type in group.types"
+                    :key="type"
+                    class="quiz-single-type-chip"
+                    :class="{
+                      'quiz-single-type-chip--selected':
+                        selectedTypes.includes(type),
+                      'quiz-single-type-chip--with-variants':
+                        variantChoices[type],
+                    }"
                   >
-                    <label v-for="(name, id) in variantChoices[type]" :key="id">
+                    <label class="quiz-single-type-main">
                       <input
                         type="checkbox"
-                        v-model="taskVariants[type]"
-                        :value="id"
-                        :disabled="
-                          taskVariants[type].length === 1 &&
-                          taskVariants[type].includes(id)
+                        :value="type"
+                        v-model="selectedTypes"
+                        @change="
+                          !$event.target.checked && resetTaskVariants(type)
                         "
                       />
-                      {{ name }}
+                      <span class="quiz-single-type-name">{{
+                        typeLabels[type] || type
+                      }}</span>
                     </label>
+                    <button
+                      v-if="variantChoices[type] && selectedTypes.includes(type)"
+                      type="button"
+                      class="quiz-variant-toggle"
+                      :aria-label="'Varianten für ' + (typeLabels[type] || type)"
+                      :aria-expanded="!!expandedVariants[type]"
+                      @click="expandedVariants[type] = !expandedVariants[type]"
+                    >
+                      <small
+                        v-if="
+                          taskVariants[type].length <
+                          Object.keys(variantChoices[type]).length
+                        "
+                      >
+                        {{ taskVariants[type].length }}/{{
+                          Object.keys(variantChoices[type]).length
+                        }}
+                      </small>
+                      {{ expandedVariants[type] ? "▾" : "▸" }}
+                    </button>
+                    <div
+                      v-if="
+                        variantChoices[type] &&
+                        selectedTypes.includes(type) &&
+                        expandedVariants[type]
+                      "
+                      class="quiz-variant-list"
+                      role="group"
+                      :aria-label="typeLabels[type] || type"
+                    >
+                      <label v-for="(name, id) in variantChoices[type]" :key="id">
+                        <input
+                          type="checkbox"
+                          v-model="taskVariants[type]"
+                          :value="id"
+                          :disabled="
+                            taskVariants[type].length === 1 &&
+                            taskVariants[type].includes(id)
+                          "
+                        />
+                        {{ name }}
+                      </label>
+                    </div>
                   </div>
                 </div>
-              </div>
+              </details>
 
               <div class="live-bar" v-if="live.teacher">
                 <label
@@ -852,7 +859,7 @@
                   @click="startQuiz()"
                   :disabled="selectedTypes.length === 0"
                 >
-                  Quiz starten <span class="ui-icon ui-icon--dice" aria-hidden="true"></span>
+                  Quiz starten
                 </button>
                 <button
                   v-if="live.teacher"
@@ -1168,9 +1175,8 @@
                 </div>
               </div>
 
-              <!-- MUSTERLÖSUNG -->
               <div v-if="currentTask.checked" class="quiz-single-solution-box">
-                <div class="quiz-single-solution-title">Musterlösung:</div>
+                <div class="quiz-single-solution-title">Lösung</div>
                 <div
                   class="quiz-single-solution-content"
                   v-html="currentTask.solution"
@@ -1274,7 +1280,7 @@
     <script src="./mathKeyInput.js?v=quiz-equations"></script>
     <script src="./live-scoring.js?v=partial"></script>
     <script src="./live-quiz.js?v=partial"></script>
-    <script src="./quiz-auto.js?v=partial"></script>
+    <script src="./quiz-auto.js?v=task-categories"></script>
     <script src="../js/modules/site-shell.js"></script>
   </body>
 </html>
